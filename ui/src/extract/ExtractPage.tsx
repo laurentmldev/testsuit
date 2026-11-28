@@ -225,7 +225,7 @@ export function ExtractPage() {
       </section>
       {database && <DatabaseDialog onClose={() => setDatabase(false)}
         onAdd={(p) => setSources((s) => (s.includes(p) ? s : [...s, p]))} />}
-      {picker && <PathPicker title="Pick the input (files or folders)" pick="any" roots={roots}
+      {picker && <PathPicker remote="extract" title="Pick the input (files or folders)" pick="any" roots={roots}
         start={roots.find((r) => r.kind === "data")?.path || null}
         onPick={(p) => setSources((s) => [...s, ...p.filter((x) => !s.includes(x))])} onClose={() => setPicker(false)} />}
     </div>

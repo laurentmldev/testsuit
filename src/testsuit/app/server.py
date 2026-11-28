@@ -114,11 +114,13 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
     if config.on("exploit"):
         from testsuit.datasources import Catalog
         from testsuit.exploit.editor import standalone
+        from testsuit.remotefiles import RemoteFiles
         if folder is None:
             folder = config.path(config.exploit.folder) or standalone.last_folder()
         exploit_app = standalone.create_app(folder, plugins=plugins, results=config.path(config.exploit.results),
                                             remember=True, data_roots=sequencer_data_roots(config, tsqd), log=log,
-                                            catalog=Catalog.from_config(config))
+                                            catalog=(catalog := Catalog.from_config(config)),
+                                            files=RemoteFiles.from_config(config, catalog))
 
     client: httpx.AsyncClient | None = None
     streams: set = set()     # the responses passed through and still open (the event streams)

@@ -502,7 +502,7 @@ export function PlotPage() {
         </div>
       </section>
 
-      {picker && <PathPicker title="Add data (files or folders)" pick="any" roots={roots}
+      {picker && <PathPicker remote="plot" title="Add data (files or folders)" pick="any" roots={roots}
         start={sources[0] ? sources[0].replace(/\/[^/]*$/, "") : roots.find((r) => r.kind === "data")?.path || null}
         onPick={addSources} onClose={() => setPicker(false)} />}
     </div>
