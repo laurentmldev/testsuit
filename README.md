@@ -155,6 +155,10 @@ folder = "~/tests"                 # default: the folder opened last; "Change fo
 results = "~/exploit_results"      # where the exploit_runner runs are kept (default <folder>/exploit_results)
 remote = false                     # true: also for other machines, through a reverse proxy (see below)
 
+[cache]                            # the file sources (S3, Nextcloud) downloaded: see "File sources" below
+folder = "/data/testsuit-cache"    # default: the user's cache folder
+reserve = "1GB"                    # free space a sync must leave
+
 [sequencer]
 config = "tsq.yml"                 # tsqd's configuration (default: $TSQ_CONFIG, then /etc/testsuit/tsq.yml)
 listen = "127.0.0.1:8640"          # where the tsqd testsuit starts listens (keep it on 127.0.0.1)
@@ -198,6 +202,48 @@ database, table`; `influxdbV2` destination `url, token, org, database (bucket), 
 destination `url, user, password, database, table, timestampColumn`. `roles` is reserved for access control. A
 plugin adds a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database`
 or `files`).
+
+**File sources: S3 and Nextcloud.** A source of type `s3` or `nextcloud` is a store of data files: the file pickers
+of **Plot**, **Extract** and the data of **Exploit** list it under *Top*, after the folders of the server. It opens
+on its `root` and lists one folder at a time, when that folder is opened (one S3 `ListObjectsV2` with a delimiter,
+one WebDAV `PROPFIND` of depth 1), so a bucket of millions of files is never listed whole. Adding a file, or a
+folder (the data files directly in it, not its subfolders), downloads them into the cache folder of the server
+first, with a progress bar; a file already there with the same size and ETag (else modification time) is not
+downloaded again (*cached* in the picker). The pickers then hand over the local copy, read as any other file by
+the data loaders. Downloads are written under a temporary name, renamed once complete, and locked per file: two
+users (or testsuit and tsqd) picking the same file download it once, the second following the first one's progress.
+A sync that would leave less than `cache.reserve` free in the cache folder is refused before downloading anything.
+A cached file not used (synced, plotted, extracted, run on) within its source's `retention` (default `90d`) is
+removed, at the start and then daily. All their fields are declared in `testsuit.toml` (nothing is asked to the
+user); the browser only names the source.
+
+```toml
+[cache]
+folder = "/data/testsuit-cache"    # default: ~/.cache/testsuit/sources (%LOCALAPPDATA%\testsuit\sources)
+reserve = "2GB"                    # free space kept (default 1GB)
+
+[sources.lab-s3]
+type = "s3"
+label = "Lab S3"
+endpoint = "https://s3.lab.example.org"   # empty: AWS
+region = "eu-west-1"
+bucket = "recordings"
+root = "campaigns/2026"            # the prefix the picker opens on (default: the whole bucket)
+access_key_file = "/run/secrets/s3_access"
+secret_key_file = "/run/secrets/s3_secret"
+retention = "30d"                  # 90d by default; m, h, d or w
+
+[sources.team-cloud]
+type = "nextcloud"
+url = "https://cloud.example.org"  # or a WebDAV folder URL (…/remote.php/dav/files/<user>)
+root = "/Shared/recordings"
+user_file = "secrets/nc_user"
+password_file = "secrets/nc_app_password"
+verify_tls = true                  # default true
+```
+
+Fields: `s3` `endpoint, region, bucket, root, access_key, secret_key, verify_tls, retention`; `nextcloud` `url, root,
+user, password, verify_tls, retention`.
 
 Behind the one port: the UI under `/ui/`, the app's own API under `/app/`, the exploit mode under `/x/`, the REST API
 of tsqd under `/seq/` (passed through, its event stream included). tsqd itself listens on `127.0.0.1` only. The

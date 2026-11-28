@@ -31,6 +31,10 @@ One file names the modes to turn on and has one section per mode::
     results = "..."                    # where the exploit_runner runs are kept (default <folder>/exploit_results)
     remote = false                     # true: also for other machines and through a reverse proxy (it runs code!)
 
+    [cache]                            # where the file sources (S3, Nextcloud) are downloaded (testsuit.remotefiles)
+    folder = "/data/testsuit-cache"    # default: the user's cache folder (~/.cache/testsuit/sources)
+    reserve = "2GB"                    # free space kept: a sync that would leave less is refused (default 1GB)
+
     [sources.lab-influx]               # data sources and destinations of Extract, by name (testsuit.datasources)
     type = "influxdbV3"                # fields given are fixed, blank ones are filled by the user
     host = "http://influx:8181"
@@ -138,6 +142,21 @@ class SequencerSettings(_Model):
         return v.rstrip("/") if v else v
 
 
+class CacheSettings(_Model):
+    folder: str | None = None                 # where the file sources (S3, Nextcloud) are downloaded
+    reserve: str = "1GB"                      # free space kept there: a sync that would leave less is refused
+
+    @field_validator("reserve")
+    @classmethod
+    def _reserve(cls, v):
+        from testsuit.remotefiles import parse_size
+        try:
+            parse_size(v)
+        except ValueError as e:
+            raise ValueError(f"cache.reserve: {e}") from None
+        return v
+
+
 class AppConfig(_Model):
     modes: list[Literal["sequencer", "exploit"]] = Field(default_factory=lambda: ["exploit"])
     title: str = "testsuit"
@@ -147,6 +166,7 @@ class AppConfig(_Model):
     sequencer: SequencerSettings = Field(default_factory=SequencerSettings)
     # the data sources and destinations, by name: {type, label, roles, ...the fields of the type}, checked against
     # their type by testsuit.datasources (types may come from plugins, loaded after this file)
+    cache: CacheSettings = Field(default_factory=CacheSettings)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)
 

@@ -47,6 +47,8 @@ dependencies = [
     "clickhouse-driver>=0.2",
     "npTDMS>=1.10",
     "asammdf>=8.7",
+    # the S3 file sources of testsuit.toml (Nextcloud is reached with requests)
+    "boto3>=1.34",
     # the testsuit app (its web UI): its server, the sequencer's API passed through, testsuit.toml on Python 3.10
     "fastapi>=0.110",
     "uvicorn>=0.29",
@@ -65,7 +67,7 @@ plotly = []
 file_formats = []
 editor = []
 # what the test suite needs on top of the runtime deps: pip install -e ".[test]"
-test = ["testsuit[sequencer]"]
+test = ["testsuit[sequencer]", "moto>=5"]
 # the test sequencer (tsq, tsqd), with the criteria editor in its Editor: pip install "testsuit[sequencer]"
 sequencer = ["asyncssh>=2.14", "python-multipart>=0.0.9", "jq>=1.6"]
 # contributor tooling: pip install -e ".[dev]"
