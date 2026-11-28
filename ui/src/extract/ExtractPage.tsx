@@ -16,7 +16,7 @@
 // HDF5 or CSV file, or into a database (the Data2Db implementations of data2db), with the modifiers of data2db (date
 // unit and offset, min/max date, vertical offset, timezone, renaming) (routes /extract, testsuit.exploit.editor.extract),
 // with a progress bar and Stop. The data are listed by the Plot routes (/plot/sources).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
 import { Dialog } from "../fields";
@@ -24,9 +24,40 @@ import { classes, notify } from "../util";
 
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
 interface Job { id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string; size: number | null; skipped?: string[]; error: string | null }
-/** An output of the extraction (route /extract/outputs): a file format, or a database of data2db with its fields. */
-interface OutField { key: string; label: string; hint?: string; default?: string; secret?: boolean; pattern?: string }
-interface OutFormat { type: string; label: string; kind: "file" | "database"; fields?: OutField[]; needs?: string[] }
+/** A file output of the extraction (route /extract/outputs); the databases are the destinations declared. */
+interface OutFormat { type: string; label: string; kind: "file" }
+/** A source or destination declared in testsuit.toml (testsuit.datasources): fixed fields, and blank ones to fill. */
+interface DeclField { key: string; label: string; hint?: string; default?: string; secret?: boolean; list?: "databases" | "tables"; regex?: boolean; fixed: boolean; value?: string }
+interface Declared { name: string; label: string; type: string; typeLabel: string; kind: string | null; fields: DeclField[]; needs: string[]; error: string | null }
+/** The values of the blank fields of a declared entry, their defaults to start with. */
+const blanksOf = (d: Declared | undefined): Record<string, string> =>
+  Object.fromEntries((d?.fields || []).filter((f) => !f.fixed).map((f) => [f.key, f.default ?? ""]));
+const CONFIG_HINT = "Declare it in testsuit.toml: [sources.<name>] (or [destinations.<name>]) with its type and the fields to fix; blank fields are filled here.";
+
+/** The fields of a declared source or destination: those testsuit.toml fixes, read-only (a secret only as set),
+ * then those it leaves blank, to fill (* when needed). `extra` adds to a field (the List button of a source). */
+export function DeclaredFields({ entry, values, onChange, disabled, extra }: {
+  entry: Declared; values: Record<string, string>; onChange: (k: string, v: string) => void; disabled?: boolean;
+  extra?: (f: DeclField, input: ReactElement) => ReactElement;
+}) {
+  return (
+    <div className="extract-grid">
+      {entry.fields.map((f) => {
+        const input = f.fixed
+          ? <input className="mono" style={{ flex: 1 }} disabled value={f.secret ? "" : f.value ?? ""} title="set in testsuit.toml"
+              placeholder={f.secret ? "•••••• set in testsuit.toml" : ""} />
+          : <input className="mono" style={{ flex: 1 }} type={f.secret ? "password" : "text"} list={f.list ? `extract-${f.list}` : undefined}
+              value={values[f.key] ?? ""} disabled={disabled} autoComplete="off" placeholder={f.hint || ""}
+              onChange={(e) => onChange(f.key, e.target.value)} />;
+        return (
+          <label key={f.key} className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span>{f.label}{entry.needs.includes(f.key) ? " *" : ""}{f.fixed && <span className="muted"> · fixed</span>}</span>
+            {extra && !f.fixed ? extra(f, input) : input}
+          </label>);
+      })}
+    </div>
+  );
+}
 interface Modifier { key: string; label: string; hint?: string; options?: string[]; default?: string }
 const SUFFIX: Record<string, string> = { hdf5: ".h5", csv: ".csv" };
 const withSuffix = (path: string, fmt: string) => (SUFFIX[fmt] ? path.replace(/\.(h5|hdf5|csv)$/i, "") + SUFFIX[fmt] : path);
@@ -58,7 +89,7 @@ export function ExtractPage() {
   const [job, setJob] = useState<Job | null>(null);
   const [database, setDatabase] = useState(false);
   const [folder, setFolder] = useState<string | null>(null);      // set: the server decides where files are written (tsqd)
-  const [outputs, setOutputs] = useState<{ formats: OutFormat[]; modifiers: Modifier[] }>({ formats: [], modifiers: [] });
+  const [outputs, setOutputs] = useState<{ formats: OutFormat[]; destinations: Declared[]; modifiers: Modifier[]; error?: string | null }>({ formats: [], destinations: [], modifiers: [] });
   const [format, setFormat] = useState("hdf5");
   const [db, setDb] = useState<Record<string, string>>({});
   const [mods, setMods] = useState<Record<string, string>>({});
@@ -66,16 +97,16 @@ export function ExtractPage() {
 
   useEffect(() => { get<Info>("exploit").then(setInfo).catch(() => setInfo(null)); }, []);
   useEffect(() => { get<{ folder: string | null }>("extract/info").then((i) => setFolder(i.folder)).catch(() => undefined); }, []);
-  useEffect(() => { get<{ formats: OutFormat[]; modifiers: Modifier[] }>("extract/outputs").then(setOutputs).catch(() => undefined); }, []);
-  const out = outputs.formats.find((f) => f.type === format);
-  const isFile = !out || out.kind === "file";
+  useEffect(() => { get<typeof outputs>("extract/outputs").then(setOutputs).catch(() => undefined); }, []);
+  // format: "hdf5", "csv", or "db:<name>" (a destination declared)
+  const dest = format.startsWith("db:") ? outputs.destinations.find((d) => d.name === format.slice(3)) : undefined;
+  const isFile = !format.startsWith("db:");
   const pickFormat = (type: string) => {
-    const f = outputs.formats.find((x) => x.type === type);
     setFormat(type);
-    if (f?.kind === "file") setOutput((o) => withSuffix(o, type));
-    else setDb(Object.fromEntries((f?.fields || []).map((x) => [x.key, x.default ?? ""])));
+    if (!type.startsWith("db:")) setOutput((o) => withSuffix(o, type));
+    else setDb(blanksOf(outputs.destinations.find((d) => d.name === type.slice(3))));
   };
-  const dbReady = !out || out.kind === "file" || (out.needs || []).every((k) => (db[k] || "").trim());
+  const dbReady = isFile || (!!dest && !dest.error && dest.needs.every((k) => (db[k] || "").trim()));
   const modsGiven = Object.values(mods).filter((v) => v.trim()).length;
   useEffect(() => {
     setFound(null); setError(null); setTicked(new Set());
@@ -93,7 +124,7 @@ export function ExtractPage() {
 
   const running = job?.state === "running";
   const start = async () => {
-    try { setJob(await post<Job>("extract/start", { paths: sources, fields: [...ticked], format, output, overwrite, db, modifiers: mods })); }
+    try { setJob(await post<Job>("extract/start", { paths: sources, fields: [...ticked], format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods })); }
     catch (e: any) { notify(e.message, "error"); }
   };
   useEffect(() => {
@@ -147,22 +178,20 @@ export function ExtractPage() {
           <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>Format
             <select value={format} disabled={running} onChange={(e) => pickFormat(e.target.value)}>
               <optgroup label="File">{outputs.formats.filter((f) => f.kind === "file").map((f) => <option key={f.type} value={f.type}>{f.label}</option>)}</optgroup>
-              <optgroup label="Database">{outputs.formats.filter((f) => f.kind === "database").map((f) => <option key={f.type} value={f.type}>{f.label}</option>)}</optgroup>
+              <optgroup label={outputs.destinations.length ? "Database (testsuit.toml)" : "Database: none declared in testsuit.toml"}>
+                {outputs.destinations.map((d) => <option key={d.name} value={`db:${d.name}`} disabled={!!d.error}>{d.label} ({d.typeLabel})</option>)}</optgroup>
             </select></label>
           {isFile ? <>
             <label className="small muted">{folder ? `Output file name (kept on the server in ${folder}; download it once done)` : "Output file"}</label>
             <input className="mono" value={output} onChange={(e) => setOutput(e.target.value)} disabled={running} placeholder={`/path/to/params${SUFFIX[format] || ""}`} />
             <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => setOverwrite(e.target.checked)} /> Overwrite if it exists</label>
             {format === "csv" && <p className="muted small">One file: a Timestamps column (seconds since 1970), then a column per parameter, merged in time.</p>}
-          </> : <div className="extract-grid">
-            {(out?.fields || []).map((f) => (
-              <label key={f.key} className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <span>{f.label}{out?.needs?.includes(f.key) ? " *" : ""}</span>
-                <input className="mono" type={f.secret ? "password" : "text"} value={db[f.key] ?? ""} disabled={running} autoComplete="off"
-                  placeholder={f.hint || ""} onChange={(e) => setDb((d) => ({ ...d, [f.key]: e.target.value }))} />
-              </label>))}
-            {folder && <p className="muted small" style={{ gridColumn: "1 / -1" }}>The token or password is given as it is, kept in memory for this extraction only.</p>}
-          </div>}
+          </> : dest && <>
+            {dest.error ? <div className="banner error">{dest.error}</div>
+              : <DeclaredFields entry={dest} values={db} disabled={running} onChange={(k, v) => setDb((d) => ({ ...d, [k]: v }))} />}
+            {folder && <p className="muted small">A token or password typed here is given as it is, kept in memory for this extraction only.</p>}
+          </>}
+          {!outputs.destinations.length && <p className="muted small">{CONFIG_HINT}</p>}
           <details className="extract-modifiers" open={modsGiven > 0 || undefined}>
             <summary className="small"><strong>Modifiers</strong> <span className="muted">{modsGiven ? `${modsGiven} set` : "dates, offsets, renaming (data2db)"}</span></summary>
             <div className="extract-grid">
@@ -202,73 +231,63 @@ export function ExtractPage() {
   );
 }
 
-/** A type of database of the Database dialog (route /extract/database/types): its fields and those each action needs. */
-interface DbField { key: string; label: string; hint?: string; default?: string; secret?: boolean; list?: "databases" | "tables"; regex?: boolean }
-interface DbType { type: string; label: string; fields: DbField[]; add: string[]; databases: string[]; tables: string[] }
-
-const formOf = (t: DbType): Record<string, string> =>
-  Object.fromEntries([["type", t.type], ...t.fields.map((f) => [f.key, f.default ?? ""])]);
-
-/** The access to a database, written to a temporary file its data loader reads (route /extract/database). */
+/** A database source declared in testsuit.toml (route /extract/sources), its blank fields filled here, written to a
+ * temporary file its data loader reads (route /extract/database). */
 function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onClose: () => void }) {
-  const [types, setTypes] = useState<DbType[]>([]);
-  const [form, setForm] = useState<Record<string, string>>({});
+  const [sources, setSources] = useState<Declared[] | null>(null);
+  const [name, setName] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // lists of the server (databases, tables) behind a field: type to search (the browser filters the list)
   const [lists, setLists] = useState<{ databases: string[]; tables: string[] }>({ databases: [], tables: [] });
   const [listing, setListing] = useState<string | null>(null);
   useEffect(() => {
-    get<{ types: DbType[] }>("extract/database/types")
-      .then((r) => { setTypes(r.types); if (r.types.length) setForm(formOf(r.types[0])); })
+    get<{ sources: Declared[]; error: string | null }>("extract/sources")
+      .then((r) => { setSources(r.sources); setError(r.error); const first = r.sources.find((x) => !x.error); if (first) pick(first.name, r.sources); })
       .catch((e) => setError(e.message));
   }, []);
-  const spec = types.find((t) => t.type === form.type);
-  const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
-  const pickType = (type: string) => {
-    const t = types.find((x) => x.type === type);
-    if (t) { setForm(formOf(t)); setLists({ databases: [], tables: [] }); setError(null); }
+  const spec = sources?.find((t) => t.name === name);
+  const pick = (n: string, all = sources || []) => {
+    setName(n); setValues(blanksOf(all.find((x) => x.name === n))); setLists({ databases: [], tables: [] }); setError(null);
   };
-  const ready = (needs: string[] | undefined) => !!spec && (needs || []).every((k) => (form[k] || "").trim());
+  const ready = !!spec && !spec.error && spec.needs.every((k) => (values[k] || "").trim());
   const add = async () => {
     setBusy(true); setError(null);
-    try { onAdd((await post<{ path: string }>("extract/database", form)).path); onClose(); }
+    try { onAdd((await post<{ path: string }>("extract/database", { source: name, ...values })).path); onClose(); }
     catch (e: any) { setError(e.message); }
     finally { setBusy(false); }
   };
   const load = async (what: "databases" | "tables") => {
     setListing(what); setError(null);
-    try { const r = await post<{ items: string[] }>("extract/database/list", { ...form, what }); setLists((l) => ({ ...l, [what]: r.items })); }
+    try { const r = await post<{ items: string[] }>("extract/database/list", { source: name, ...values, what }); setLists((l) => ({ ...l, [what]: r.items })); }
     catch (e: any) { setError(e.message); }
     finally { setListing(null); }
   };
-  const field = (f: DbField) => {
-    const input = <input className="mono" style={{ flex: 1 }} type={f.secret ? "password" : "text"} list={f.list ? `extract-${f.list}` : undefined}
-      value={form[f.key] ?? ""} placeholder={f.hint || ""} autoComplete="off" onChange={(e) => set(f.key, e.target.value)} />;
+  const withList = (f: DeclField, input: ReactElement) => {
     const what = f.list;
-    return (
-      <label key={f.key} className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>{f.label}
-        {what ? <>
-          <span style={{ display: "flex", gap: 6 }}>{input}
-            <button type="button" className="small" disabled={listing !== null || !ready(spec?.[what])} onClick={() => load(what)}
-              title={`List the ${f.label.toLowerCase()}s of the server, then type to search (needs: ${(spec?.[what] || []).map((k) => spec?.fields.find((x) => x.key === k)?.label || k).join(", ")})`}>
-              {listing === what ? "…" : `List (${lists[what].length || "?"})`}</button>
-          </span>
-          <datalist id={`extract-${what}`}>{lists[what].map((n) => <option key={n} value={n} />)}</datalist>
-        </> : input}
-      </label>
-    );
+    if (!what) return input;
+    return <>
+      <span style={{ display: "flex", gap: 6 }}>{input}
+        <button type="button" className="small" disabled={listing !== null} onClick={() => load(what)}
+          title={`List the ${f.label.toLowerCase()}s of the server, then type to search`}>
+          {listing === what ? "…" : `List (${lists[what].length || "?"})`}</button>
+      </span>
+      <datalist id={`extract-${what}`}>{lists[what].map((n) => <option key={n} value={n} />)}</datalist>
+    </>;
   };
   return (
     <Dialog title="Database" onClose={onClose} footer={<>
       <span style={{ flex: 1 }} />
-      <button className="primary" disabled={busy || !ready(spec?.add)} onClick={add}>Add</button>
+      <button className="primary" disabled={busy || !ready} onClick={add}>Add</button>
     </>}>
-      <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>Type
-        <select value={form.type || ""} onChange={(e) => pickType(e.target.value)}>
-          {types.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}</select></label>
-      {spec?.fields.map(field)}
-      <p className="muted small">Written to a temporary file (readable by you only) that the data loader reads, removed when the server stops.</p>
+      {sources && !sources.length && <p className="muted small">No database source is declared. {CONFIG_HINT}</p>}
+      {!!sources?.length && <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>Source
+        <select value={name} onChange={(e) => pick(e.target.value)}>
+          {sources.map((t) => <option key={t.name} value={t.name} disabled={!!t.error}>{t.label} ({t.typeLabel})</option>)}</select></label>}
+      {spec && (spec.error ? <div className="banner error">{spec.error}</div>
+        : <DeclaredFields entry={spec} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} extra={withList} />)}
+      {!!sources?.length && <p className="muted small">Written to a temporary file (readable by you only) that the data loader reads, removed when the server stops.</p>}
       {error && <div className="banner error">{error}</div>}
     </Dialog>
   );

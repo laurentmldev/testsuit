@@ -106,6 +106,8 @@ def start(args) -> int:
         return 2
     if args.listen:
         config.ui.listen = args.listen
+    if config.file:     # tsqd, started below, reads the data sources and destinations of the same file
+        os.environ["TESTSUIT_CONFIG"] = str(config.file)
     step(f"configuration {config.file or 'none (defaults)'}: modes {', '.join(config.modes)}, listen {config.ui.listen}")
     browser = config.ui.browser and not args.no_browser
     folder = None
