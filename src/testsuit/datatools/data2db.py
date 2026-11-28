@@ -216,9 +216,9 @@ Example of conf dictionary:
         minDate=_confDateToNanosec(conf,"minDate")
         maxDate=_confDateToNanosec(conf,"maxDate")
 
-        verticalOffset=0
-        if "verticalOffset" in conf: verticalOffset=conf["verticalOffset"]    
-        df=df+getVerticalOffset(df,verticalOffset)
+        verticalOffset=getVerticalOffset(df,conf.get("verticalOffset"))
+        if not (isinstance(verticalOffset,(int,float)) and verticalOffset==0):
+            df=df+verticalOffset   # no offset: values left as they are (text values cannot be added to)
 
         df.index = (df.index + dateOffset) * dateCoefToNanosec # date expected in nanoseconds by InfluxDB
         # applying time range if required

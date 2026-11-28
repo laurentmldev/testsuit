@@ -12,6 +12,7 @@
 # see <https://www.gnu.org/licenses/>.
 
 import yaml
+import math
 import pandas as pd
 import threading
 from typing import Any
@@ -27,6 +28,12 @@ import os
 import re
 
 from testsuit.credentials import resolve_secret
+
+
+def _usDate(sec: float, rounding, plusUs: int = 0) -> str:
+    """The date of sec (seconds since 1970) as an RFC 3339 UTC string to the microsecond, rounded with rounding
+    (math.floor for a start, math.ceil for an end, so that the range holds the bounds), plusUs microseconds later."""
+    return pd.to_datetime(int(rounding(round(sec * 1e6, 3))) + plusUs, unit="us").strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 class InfluxDbV3FileMgr(ADatabaseFileMgr):
     """Uses a YML description as a pseudo data file to access DB contents."""
@@ -385,13 +392,14 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
         # Build time filter for SQL queries
         time_conditions = []
         if minDateSec is not None:
-            min_time_str = pd.to_datetime(minDateSec, unit='s').strftime('%Y-%m-%dT%H:%M:%SZ')
+            # to the microsecond: the bounds are exact (a date cut to the second would drop the end of the range)
+            min_time_str = _usDate(minDateSec, math.floor)
             time_conditions.append(f"time >= '{min_time_str}'")
         else:
             time_conditions.append("time > '1970-01-01T00:00:00Z'")
         
         if maxDateSec is not None:
-            max_time_str = pd.to_datetime(maxDateSec, unit='s').strftime('%Y-%m-%dT%H:%M:%SZ')
+            max_time_str = _usDate(maxDateSec, math.ceil)
             time_conditions.append(f"time <= '{max_time_str}'")
         
         time_filter = " AND ".join(time_conditions)
@@ -812,10 +820,11 @@ class InfluxDbV2FileMgr(ADatabaseFileMgr):
         self._connect()
 
         # Build range clause for Flux queries
-        min_time_str = pd.to_datetime(minDateSec, unit='s').strftime('%Y-%m-%dT%H:%M:%SZ') if minDateSec is not None else '1970-01-01T00:00:00Z'
+        # to the microsecond; Flux's stop is excluded: a microsecond after maxDateSec, so that it is included
+        min_time_str = _usDate(minDateSec, math.floor) if minDateSec is not None else '1970-01-01T00:00:00Z'
         range_clause = f'range(start: {min_time_str}'
         if maxDateSec is not None:
-            max_time_str = pd.to_datetime(maxDateSec, unit='s').strftime('%Y-%m-%dT%H:%M:%SZ')
+            max_time_str = _usDate(maxDateSec, math.ceil, 1)
             range_clause += f', stop: {max_time_str}'
         range_clause += ')'
 

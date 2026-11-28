@@ -11,10 +11,11 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
-// The Extract page of the exploit mode (#/extract) and of the sequencer (#/exploit/extract): pick data files or folders, tick the parameters to keep (quick
-// search, "select all" on what the search shows), and write them to an HDF5 file (routes /extract,
-// testsuit.exploit.editor.extract), with a progress bar. The data are listed by the Plot routes (/plot/sources).
-// CSV output and other sources of parameters (an InfluxDB query, as a pseudo-file) are not there yet.
+// The Extract page of the exploit mode (#/extract) and of the sequencer (#/exploit/extract): pick data files, folders or
+// databases, tick the parameters to keep (quick search, "select all" on what the search shows), and write them to an
+// HDF5 or CSV file, or into a database (the Data2Db implementations of data2db), with the modifiers of data2db (date
+// unit and offset, min/max date, vertical offset, timezone, renaming) (routes /extract, testsuit.exploit.editor.extract),
+// with a progress bar and Stop. The data are listed by the Plot routes (/plot/sources).
 import { useEffect, useMemo, useState } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
@@ -22,7 +23,13 @@ import { Dialog } from "../fields";
 import { classes, notify } from "../util";
 
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
-interface Job { id: string; state: "running" | "done" | "failed"; phase: string; done: number; total: number; output: string; size: number | null; error: string | null }
+interface Job { id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string; size: number | null; skipped?: string[]; error: string | null }
+/** An output of the extraction (route /extract/outputs): a file format, or a database of data2db with its fields. */
+interface OutField { key: string; label: string; hint?: string; default?: string; secret?: boolean; pattern?: string }
+interface OutFormat { type: string; label: string; kind: "file" | "database"; fields?: OutField[]; needs?: string[] }
+interface Modifier { key: string; label: string; hint?: string; options?: string[]; default?: string }
+const SUFFIX: Record<string, string> = { hdf5: ".h5", csv: ".csv" };
+const withSuffix = (path: string, fmt: string) => (SUFFIX[fmt] ? path.replace(/\.(h5|hdf5|csv)$/i, "") + SUFFIX[fmt] : path);
 
 const MAX_LISTED = 500;
 const paramOf = (f: string) => (f.includes("::") ? f.slice(f.indexOf("::") + 2) : f);
@@ -51,16 +58,31 @@ export function ExtractPage() {
   const [job, setJob] = useState<Job | null>(null);
   const [database, setDatabase] = useState(false);
   const [folder, setFolder] = useState<string | null>(null);      // set: the server decides where files are written (tsqd)
+  const [outputs, setOutputs] = useState<{ formats: OutFormat[]; modifiers: Modifier[] }>({ formats: [], modifiers: [] });
+  const [format, setFormat] = useState("hdf5");
+  const [db, setDb] = useState<Record<string, string>>({});
+  const [mods, setMods] = useState<Record<string, string>>({});
   const roots: Root[] = info?.roots || [];
 
   useEffect(() => { get<Info>("exploit").then(setInfo).catch(() => setInfo(null)); }, []);
   useEffect(() => { get<{ folder: string | null }>("extract/info").then((i) => setFolder(i.folder)).catch(() => undefined); }, []);
+  useEffect(() => { get<{ formats: OutFormat[]; modifiers: Modifier[] }>("extract/outputs").then(setOutputs).catch(() => undefined); }, []);
+  const out = outputs.formats.find((f) => f.type === format);
+  const isFile = !out || out.kind === "file";
+  const pickFormat = (type: string) => {
+    const f = outputs.formats.find((x) => x.type === type);
+    setFormat(type);
+    if (f?.kind === "file") setOutput((o) => withSuffix(o, type));
+    else setDb(Object.fromEntries((f?.fields || []).map((x) => [x.key, x.default ?? ""])));
+  };
+  const dbReady = !out || out.kind === "file" || (out.needs || []).every((k) => (db[k] || "").trim());
+  const modsGiven = Object.values(mods).filter((v) => v.trim()).length;
   useEffect(() => {
     setFound(null); setError(null); setTicked(new Set());
     if (!sources.length) return;
     setOpening(true);
     post<Sources>("plot/sources", { paths: sources }).then(setFound).catch((e) => setError(e.message)).finally(() => setOpening(false));
-    if (!output) setOutput(folder ? sources[0].split(/[\\/]/).filter(Boolean).pop()!.replace(/\.[^.]*$/, "") + "_params.h5" : sources[0].replace(/[\\/]+$/, "").replace(/\.[^./\\]*$/, "") + "_params.h5");
+    if (!output) setOutput(folder ? sources[0].split(/[\\/]/).filter(Boolean).pop()!.replace(/\.[^.]*$/, "") + "_params" + (SUFFIX[format] || ".h5") : sources[0].replace(/[\\/]+$/, "").replace(/\.[^./\\]*$/, "") + "_params" + (SUFFIX[format] || ".h5"));
   }, [sources]);
 
   const match = useMemo(() => matcher(filter), [filter]);
@@ -71,7 +93,7 @@ export function ExtractPage() {
 
   const running = job?.state === "running";
   const start = async () => {
-    try { setJob(await post<Job>("extract/start", { paths: sources, fields: [...ticked], output, overwrite })); }
+    try { setJob(await post<Job>("extract/start", { paths: sources, fields: [...ticked], format, output, overwrite, db, modifiers: mods })); }
     catch (e: any) { notify(e.message, "error"); }
   };
   useEffect(() => {
@@ -80,6 +102,8 @@ export function ExtractPage() {
     return () => clearInterval(timer);
   }, [running, job?.id]);
   const percent = job ? Math.round((100 * job.done) / Math.max(1, job.total)) : 0;
+  const stop = () => job && post<Job>(`extract/${job.id}/stop`, {}).then(setJob).catch((e) => notify(e.message, "error"));
+  const downloadable = job?.state === "done" && (job.format || "hdf5") in SUFFIX;
 
   return (
     <div className="plot-page">
@@ -118,18 +142,52 @@ export function ExtractPage() {
       </aside>
       <section className="plot-main">
         <div className="card plot-section">
-          <div className="card-head"><strong>3. Extract to HDF5</strong></div>
-          <label className="small muted">{folder ? `Output file name (kept on the server in ${folder}; download it once done)` : "Output file"}</label>
-          <input className="mono" value={output} onChange={(e) => setOutput(e.target.value)} disabled={running} placeholder="/path/to/params.h5" />
-          <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => setOverwrite(e.target.checked)} /> Overwrite if it exists</label>
+          <div className="card-head"><strong>3. Output</strong>
+            <span className="muted small">{isFile ? "a new file" : "written into the database (created when missing)"}</span></div>
+          <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>Format
+            <select value={format} disabled={running} onChange={(e) => pickFormat(e.target.value)}>
+              <optgroup label="File">{outputs.formats.filter((f) => f.kind === "file").map((f) => <option key={f.type} value={f.type}>{f.label}</option>)}</optgroup>
+              <optgroup label="Database">{outputs.formats.filter((f) => f.kind === "database").map((f) => <option key={f.type} value={f.type}>{f.label}</option>)}</optgroup>
+            </select></label>
+          {isFile ? <>
+            <label className="small muted">{folder ? `Output file name (kept on the server in ${folder}; download it once done)` : "Output file"}</label>
+            <input className="mono" value={output} onChange={(e) => setOutput(e.target.value)} disabled={running} placeholder={`/path/to/params${SUFFIX[format] || ""}`} />
+            <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => setOverwrite(e.target.checked)} /> Overwrite if it exists</label>
+            {format === "csv" && <p className="muted small">One file: a Timestamps column (seconds since 1970), then a column per parameter, merged in time.</p>}
+          </> : <div className="extract-grid">
+            {(out?.fields || []).map((f) => (
+              <label key={f.key} className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <span>{f.label}{out?.needs?.includes(f.key) ? " *" : ""}</span>
+                <input className="mono" type={f.secret ? "password" : "text"} value={db[f.key] ?? ""} disabled={running} autoComplete="off"
+                  placeholder={f.hint || ""} onChange={(e) => setDb((d) => ({ ...d, [f.key]: e.target.value }))} />
+              </label>))}
+            {folder && <p className="muted small" style={{ gridColumn: "1 / -1" }}>The token or password is given as it is, kept in memory for this extraction only.</p>}
+          </div>}
+          <details className="extract-modifiers" open={modsGiven > 0 || undefined}>
+            <summary className="small"><strong>Modifiers</strong> <span className="muted">{modsGiven ? `${modsGiven} set` : "dates, offsets, renaming (data2db)"}</span></summary>
+            <div className="extract-grid">
+              {outputs.modifiers.map((m) => (
+                <label key={m.key} className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }} title={m.hint}>{m.label}
+                  {m.options ? <select value={mods[m.key] || ""} disabled={running} onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))}>
+                    <option value="">{m.default ? `${m.default} (default)` : "none"}</option>
+                    {m.options.filter((o) => o !== m.default).map((o) => <option key={o} value={o}>{o}</option>)}</select>
+                    : <input className="mono" value={mods[m.key] || ""} disabled={running} placeholder={m.hint || ""}
+                      onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))} />}
+                </label>))}
+            </div>
+            <p className="muted small">Min and max date go into the query of a database input (InfluxDB, ClickHouse); <code>autoz</code> zeroes each parameter on the mean of its first seconds within them.</p>
+          </details>
           <div className="plot-field-actions">
-            <button className="primary" disabled={running || !ticked.size || !output.trim()} onClick={start}>Extract {ticked.size || ""} parameter{ticked.size === 1 ? "" : "s"}</button>
+            <button className="primary" disabled={running || !ticked.size || (isFile && !output.trim()) || !dbReady} onClick={start}>Extract {ticked.size || ""} parameter{ticked.size === 1 ? "" : "s"}</button>
+            {running && <button onClick={stop} title="Stops after the parameter being written (a database: after its current chunk)">Stop</button>}
           </div>
           {job && (
             <div style={{ marginTop: 10 }}>
               <progress value={percent} max={100} style={{ width: "100%" }} />
-              <div className="small muted">{job.state === "running" ? `${percent}% · ${job.phase}` : job.state === "done" ? `Done: ${count(job.total)} parameters written to` : "Failed"}
-                {job.state === "done" && <> <code>{job.output}</code> ({bytes(job.size ?? 0)}) · <a href={url(`extract/${job.id}/download`)} download>Download</a></>}</div>
+              <div className="small muted">{job.state === "running" ? `${percent}% · ${job.phase}` : job.state === "done" ? `Done: ${count(job.done)} parameters written to` : job.state === "stopped" ? `Stopped: ${count(job.done)} parameters written to` : "Failed"}
+                {(job.state === "done" || job.state === "stopped") && <> <code>{job.output}</code>{job.size != null && <> ({bytes(job.size)})</>}</>}
+                {downloadable && <> · <a href={url(`extract/${job.id}/download`)} download>Download</a></>}</div>
+              {!!job.skipped?.length && <div className="small muted">No data{modsGiven ? " within the dates" : ""}, left out: <span className="mono">{job.skipped.join(", ")}</span></div>}
               {job.error && <div className="banner error">{job.error}</div>}
             </div>
           )}

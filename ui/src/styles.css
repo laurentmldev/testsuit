@@ -1098,6 +1098,9 @@ tr.bypassed td { background: var(--warn-soft); }
 .plot-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 .plot-field-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .plot-field-actions select { max-width: 150px; }
+.extract-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 12px; margin: 6px 0; }
+.extract-modifiers { margin: 8px 0; }
+.extract-modifiers summary { cursor: pointer; padding: 4px 0; }
 .plot-trace { border-top: 1px solid var(--border); padding: 4px 0; }
 .plot-trace:first-of-type { border-top: none; }
 .plot-trace.hidden .plot-trace-name { opacity: 0.45; text-decoration: line-through; }
