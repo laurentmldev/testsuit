@@ -66,7 +66,7 @@ from typing import Any, Callable, Iterator
 from urllib.parse import quote, unquote, urlparse
 from xml.etree import ElementTree
 
-from testsuit.datasources import Catalog, EntryType, SourceError, register_source_type
+from testsuit.datasources import Catalog, EntryType, SourceAccessError, SourceError, register_source_type
 
 MAX_ENTRIES = 2000                 # entries of a folder listed
 DEFAULT_RETENTION = "90d"
@@ -415,6 +415,11 @@ class RemoteFiles:
         that use (browse | plot | extract): the one place where access to a source is to be checked."""
         if use not in USES:
             raise SourceError(f"unknown use '{use}' (one of {', '.join(USES)})")
+        if user is None:
+            from testsuit.auth import current_user
+            user = current_user()
+        if use == "extract" and user is not None and not user.can("editor"):
+            raise SourceAccessError(f"extracting from source '{name}' needs the editor role")
         entry = self.catalog.entry("sources", name, user)
         if entry.spec.kind != "files":
             raise SourceError(f"source '{name}' is not a file source (its type is {entry.type})")
@@ -443,7 +448,7 @@ class RemoteFiles:
         error}], folder, error}."""
         out = []
         for e in self.catalog.entries("sources"):
-            if e.spec is None or e.spec.kind != "files":
+            if e.spec is None or e.spec.kind != "files" or not self.catalog.allowed(e, user):
                 continue
             error = e.error
             if not error:

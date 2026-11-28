@@ -199,9 +199,70 @@ database = "extracts"
 Fields: `influxdbV3` source `host, token, org, database, table`; `influxdbV2` source `host, token, org, bucket,
 measurement`; `clickhouse` source `url, user, password, database, table`; `influxdbV3` destination `url, token,
 database, table`; `influxdbV2` destination `url, token, org, database (bucket), table (measurement)`; `clickhouse`
-destination `url, user, password, database, table, timestampColumn`. `roles` is reserved for access control. A
-plugin adds a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database`
-or `files`).
+destination `url, user, password, database, table, timestampColumn`. `roles` (with login on, see below): the OIDC
+roles that may use the source or destination (see it, browse an S3 or Nextcloud one, plot or extract from it;
+extracting also needs the editor app role); absent, everybody may. A plugin adds
+a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database` or `files`).
+
+### Login and app roles
+
+Off by default: without an `[auth]` section, nobody logs in and everything is open, as on a lab machine. With one,
+testsuit logs the users in with an OpenID Connect provider (Keycloak, or any OIDC one), and every request, to the UI,
+to the exploit mode or to tsqd, is checked on the server by the user's **app role**:
+
+| App role | What it may do (each role may do what the ones above it may) |
+|---|---|
+| `guest` | see the runs, campaigns, the lab and the workspaces (read only); plot data and check criteria (exploit_runner); read run files and reports in the browser. No data file (HDF5, CSV, TDMS, MDF..., archives), no download, no export, no extraction, no change |
+| `editor` | edit the workspaces' files, commit and push, pull, revert; generate and post datapacks and campaigns, cancel, kill, retry; reviews and issues; extract, download data, reports and exports; probe the lab, put components on hold or in maintenance, run their commands by hand, self-test |
+| `admin` | add and remove workspaces (tests repositories), edit the lab (its Editor session, its layout), reload it; the Configuration tab's tsqd log and restart, stop testsuit, change the exploit folder |
+
+```toml
+[auth]
+issuer = "https://sso.example.org/realms/LAB"   # its <issuer>/.well-known/openid-configuration is read
+client_id = "testsuit"                          # a confidential client of the provider
+client_secret_file = "/run/secrets/testsuit-oidc"   # a file of the host (or client_secret = "env:VAR")
+# ca_file = "/etc/ssl/certs/company-ca.pem"     # the provider's CA, when not a public one (TLS is always checked)
+# roles_claims = ["resource_access.testsuit.roles", "realm_access.roles"]   # the default: client, then realm roles
+# audience = "testsuit"                         # what tokens' aud must hold (default: client_id)
+# session_idle = "8h"                           # a session unused this long ends
+
+[auth.roles]                                    # the OIDC roles giving each app role: the highest one matched wins
+guest = ["lab-viewer"]
+editor = ["lab-editor"]
+admin = ["lab-admin"]
+
+[sources.zoneL-influx]
+type = "influxdbV3"
+roles = ["zoneL-data"]                          # only users with this OIDC role see it, plot and extract from it
+```
+
+- **The login**: the testsuit server logs the user in itself (Authorization Code flow with PKCE) and keeps the tokens;
+  the browser only gets an HttpOnly session cookie, so a script injected in a page cannot steal a token, and the
+  downloads, the event stream and the plots work as before. The access token is refreshed on the server. Sessions
+  live in memory: restarting testsuit logs everybody out. A user the provider knows but who has none of the mapped
+  roles sees a "No access" page with their roles.
+- **The user menu**, at the right of the top bar: the user's name and app role; a click shows the app role, the OIDC
+  roles received (those that gave the app role highlighted), the data sources and destinations they may use, and
+  *Log out*. What the role does not allow is greyed out, with the role it needs; the server refuses it anyway.
+- **On the server, every route**: each route of testsuit, of the exploit mode and of tsqd has a rule (the lowest role
+  allowed, `testsuit/auth/guard.py`); a route without one is refused to everybody. testsuit passes the user's access
+  token on to tsqd, which checks it again itself: its signature against the provider's keys (fetched once, again for
+  a new key), its issuer, audience and expiry; no call to the provider per request. So tsqd cannot be reached around
+  testsuit, even when its port can be. A change made with the session cookie needs the `X-Testsuit: 1` header the UI
+  sends (CSRF). Reviews and comments record the logged-in user.
+- **Scripts and CI** (`tsq`, the GitLab runner) use a service account of the provider (a client with the client
+  credentials grant, its service-account roles mapped like a person's): its access token in `$TSQ_TOKEN` (or the file
+  `$TSQ_TOKEN_FILE`) for `tsq`, as `Authorization: Bearer` for any other client, to testsuit's `/seq/...` or to tsqd.
+- **The exploit mode** still answers only this machine unless `exploit.remote`; with login on, `exploit.remote = true`
+  is the way to open it to the other users, by role.
+
+**Keycloak**: a confidential client `testsuit` with the standard flow only (no implicit flow, no direct access
+grants), PKCE `S256`, the redirect URI `<public_url>/app/auth/callback` exactly (no wildcard), and an audience mapper
+putting `testsuit` in the access tokens' `aud`; the app roles as client roles (`lab-viewer`, `lab-editor`,
+`lab-admin`), the data roles apart (`zoneL-data`...), both given to groups. A realm to start from, with test users, is
+[examples/keycloak/testsuit-realm.json](examples/keycloak/testsuit-realm.json). Without a Keycloak at hand,
+`python tests/fake_oidc.py 8655` runs a fake provider (never in production: anybody logs in as anybody) for
+`issuer = "http://127.0.0.1:8655"`, client secret `s3cret`.
 
 **File sources: S3 and Nextcloud.** A source of type `s3` or `nextcloud` is a store of data files: the file pickers
 of **Plot**, **Extract** and the data of **Exploit** list it under *Top*, after the folders of the server. It opens
@@ -255,8 +316,9 @@ the data of the sequencer's runs.
 ### Behind a reverse proxy
 
 Only the one port of `ui.listen` is put behind the proxy (keep it on `127.0.0.1` when the proxy runs on the same
-machine). The proxy brings what testsuit has not: TLS and the authentication of the users (testsuit has none). What
-to know:
+machine). The proxy brings TLS, and the authentication of the users when testsuit's own login is off (without
+`[auth]`, testsuit has none; with it, give `ui.public_url`: the login comes back to `<public_url>/app/auth/callback`).
+What to know:
 
 - **Sub-path**: every URL the UI uses is relative, so it works under any sub-path. Either the proxy strips it (nginx
   `proxy_pass http://127.0.0.1:8650/;` with the trailing slash), and nothing is to set; or the proxy passes it on, and
@@ -274,7 +336,8 @@ to know:
 - `exploit.remote = true`: the exploit mode (and *Stop*) for the users of the proxy too, not only on the machine
   itself. It runs code as the user testsuit runs as, on that machine: only behind a proxy that authenticates them.
 - **The `tsq` command line** reaches tsqd through the same URL: `tsq --server https://lab.example.org/testsuit/seq`
-  (with the credentials the proxy asks, in the URL or a `.netrc`).
+  (with the credentials the proxy asks, in the URL or a `.netrc`; with testsuit's login on, an access token in
+  `$TSQ_TOKEN`).
 
 nginx, the proxy passing the sub-path on:
 
@@ -286,7 +349,7 @@ location /testsuit/ {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_read_timeout 1h;                     # event streams stay open
     client_max_body_size 2g;                   # datapacks posted from the UI
-    auth_basic "testsuit";                     # or your SSO
+    auth_basic "testsuit";                     # or your SSO; or nothing, with testsuit's own login ([auth])
     auth_basic_user_file /etc/nginx/testsuit.htpasswd;
 }
 ```

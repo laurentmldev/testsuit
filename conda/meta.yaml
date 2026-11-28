@@ -89,6 +89,9 @@ requirements:
     - uvicorn >=0.29
     - httpx >=0.27
     - tomli >=2.0
+    # the optional OIDC login ([auth] of testsuit.toml): JWT signatures checked locally
+    - pyjwt >=2.8
+    - cryptography >=41
 
 test:
   imports:

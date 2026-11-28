@@ -13,6 +13,7 @@
 
 // Datapacks (sequencer README, section 13.2): the test definitions of the tests repositories, what each one
 // is made of (logical configuration, input files, dictionaries), its baseline, and generating its datapack.
+import { can, needs } from "../auth";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { del, get, post, url, useResource } from "../api";
@@ -81,15 +82,15 @@ export function DatapacksPage({ route }: { route: Route }) {
     <div className="page datapacks-page">
       <div className="page-head">
         <h2>Datapacks</h2>
-        <button className="small" onClick={() => setAdding(true)} title="Clone another tests repository from its git URL, next to those of server.workspaces">Add repository…</button>
+        <button className="small" onClick={() => setAdding(true)} title="Clone another tests repository from its git URL, next to those of server.workspaces" {...needs("admin")}>Add repository…</button>
       </div>
       {repos.length > 0 && <WorkspacePicker repositories={repos} value={repo} onChange={(id) => navigate("datapacks", { repo: id })} />}
       {current && (
         <div className="workspace-actions" title={`What these act on: the workspace '${current.id}' only`}>
-          <a className="button small" href={url(`edit/repositories/${encodeURIComponent(current.id)}/archive`)} download
-             title="Download this workspace's folder as it is now, local changes included, as a zip (without its git history)">Download files</a>
+          {can("admin") && <a className="button small" href={url(`edit/repositories/${encodeURIComponent(current.id)}/archive`)} download
+             title="Download this workspace's folder as it is now, local changes included, as a zip (without its git history)">Download files</a>}
           {current.added
-            ? <button className="small" onClick={() => setRemoving(true)} title="Remove this repository, added from its URL: its clone on the sequencer host. Only once it is clean (nothing to commit or push).">Remove…</button>
+            ? <button className="small" onClick={() => setRemoving(true)} title="Remove this repository, added from its URL: its clone on the sequencer host. Only once it is clean (nothing to commit or push)." {...needs("admin")}>Remove…</button>
             : <button className="small" disabled title="This workspace is set in the server configuration (server.workspaces of tsq.yml): remove it there. Only the repositories added with Add repository… are removed from here.">Remove…</button>}
           <span className="repo-sync-slot" ref={setSyncSlot} />
           <button className="small edit-workspace" disabled={!sid} onClick={() => openInNewTab({ path: `edit/${sid}` })} title="Open this workspace's test definitions, setups, dictionaries and templates in the Editor, in a new browser tab">
@@ -577,11 +578,11 @@ function RepositoryBanners({ repo, onReread, slot }: { repo: string; onReread: (
           </span>
           {changes.length > 0 && <button className="small" onClick={() => setShowing(true)} title="See the local changes file by file, download them as a patch, or revert them">Show changes…</button>}
           {branch && changes.length > 0 &&
-            <button className="small" onClick={() => setPushing(true)} title="Review the changes, then commit, tag and push them in your name, with your own git credentials (used for this push only, never stored)">Commit and push…</button>}
+            <button className="small" onClick={() => setPushing(true)} title="Review the changes, then commit, tag and push them in your name, with your own git credentials (used for this push only, never stored)" {...needs("editor")}>Commit and push…</button>}
           {!branch && changes.length > 0 && <span className="muted small" title="Check a branch out to push">(no branch: cannot push)</span>}
           <button className={classes("small", (newer || status.behind > 0) && "primary")} onClick={() => setPulling(true)}
                   title={"Fetch the repository and bring the folder to the latest commit of its branch (commits pushed from elsewhere are only known after a fetch)"
-                    + (changes.length ? ". The local changes stay; if upstream changed one of those files, nothing is pulled: commit and push, or revert, it first" : "")}>Pull…</button>
+                    + (changes.length ? ". The local changes stay; if upstream changed one of those files, nothing is pulled: commit and push, or revert, it first" : "")} {...needs("editor")}>Pull…</button>
         </>, slot)}
       {showing && <LocalChangesDialog repo={repo} onClose={() => setShowing(false)} onChanged={reread}
                                       onPush={branch ? () => { setShowing(false); setPushing(true); } : undefined} />}
@@ -746,9 +747,9 @@ function LocalChangesDialog({ repo, onClose, onChanged, onPush }: {
     <Dialog title={`Local changes of ${repo}`} onClose={onClose} wide footer={
       <>
         {diff?.files.length > 0 && <a className="button" href={url(`${base}/diff?download=true`)} download title="The changes as a patch file, to apply at the root of the repository with git apply">Download patch</a>}
-        {diff?.files.length > 0 && <button className="danger" disabled={busy} onClick={() => revert("all")}>
+        {diff?.files.length > 0 && <button className="danger" disabled={busy} onClick={() => revert("all")} {...needs("editor")}>
           {confirm === "all" ? `Click again: revert all ${diff.files.length} files` : "Revert all…"}</button>}
-        {onPush && diff?.files.length > 0 && <button className="primary" onClick={onPush}>Commit and push…</button>}
+        {onPush && diff?.files.length > 0 && <button className="primary" onClick={onPush} {...needs("editor")}>Commit and push…</button>}
       </>
     }>
       <p className="muted small">What is not committed in the workspace's folder, against its last commit{diff?.base ? <> (<code>{diff.base.slice(0, 10)}</code>{diff.branch ? <> on <code>{diff.branch}</code></> : null})</> : null}. Reverting puts a file back as committed, and deletes a new one: it cannot be undone.{diff?.ahead ? ` ${diff.ahead} commit${diff.ahead > 1 ? "s are" : " is"} not pushed: not shown here, and never reverted.` : ""}</p>
@@ -766,7 +767,7 @@ function LocalChangesDialog({ repo, onClose, onChanged, onPush }: {
           </div>
           <div className="diff-view">
             {file && files[file] ? <DiffView key={file} original={files[file].before} modified={files[file].after} height={300} /> : <p className="muted">{file ? "binary file" : ""}</p>}
-            {file && <button className="small danger" disabled={busy} onClick={() => revert(file)}>
+            {file && <button className="small danger" disabled={busy} onClick={() => revert(file)} {...needs("editor")}>
               {confirm === file ? `Click again: revert ${file.split("/").pop()}` : "Revert this file…"}</button>}
           </div>
         </div>

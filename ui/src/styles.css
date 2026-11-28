@@ -1529,3 +1529,22 @@ button.dyn-tag.selected { outline: 2px solid var(--warn, #8a5a00); }
 .plugin-kind > .muted { min-width: 170px; flex-shrink: 0; }
 .plugin-names { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .plugin-error { color: var(--bad); white-space: pre-wrap; }
+
+/* the user logged in (login on, testsuit.toml [auth]): the top bar's user menu, the app role badges */
+.user-menu { position: relative; }
+.user-button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: none; padding: 2px 8px 2px 2px; border-radius: 16px; }
+.user-button:hover, .user-button.open { border-color: var(--border); background: var(--panel-2); }
+.user-avatar { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+.role-badge { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; background: var(--panel-2); color: var(--muted); }
+.role-badge.role-admin { background: var(--bad-soft); color: var(--bad); }
+.role-badge.role-editor { background: var(--accent-soft); color: var(--accent); }
+.role-badge.role-guest { background: var(--ok-soft); color: var(--ok); }
+.user-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 340px; max-height: 70vh; overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgba(20, 30, 50, 0.16); padding: 10px 14px; }
+.user-pop h4 { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.user-pop p { margin: 4px 0; }
+.user-head { padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.user-roles { display: flex; flex-wrap: wrap; gap: 4px; }
+.user-roles .chip.matched { background: var(--accent-soft); color: var(--accent); }
+.user-list { margin: 2px 0; padding-left: 18px; }
+.user-list li { margin: 2px 0; }
+.user-foot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }

@@ -16,6 +16,7 @@
 // HDF5 or CSV file, or into a database (the Data2Db implementations of data2db), with the modifiers of data2db (date
 // unit and offset, min/max date, vertical offset, timezone, renaming) (routes /extract, testsuit.exploit.editor.extract),
 // with a progress bar and Stop. The data are listed by the Plot routes (/plot/sources).
+import { needs } from "../auth";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
@@ -142,7 +143,7 @@ export function ExtractPage() {
         <section className="card plot-section">
           <div className="card-head"><strong>1. Input</strong><span className="muted small">files or folders, any format</span>
             <span style={{ flex: 1 }} /><button className="small" disabled={running} onClick={() => setPicker(true)}>File…</button>
-            <button className="small" disabled={running} onClick={() => setDatabase(true)} title="Read a database: its connection is written to a temporary file the data loaders read">Database…</button></div>
+            <button className="small" disabled={running} onClick={() => setDatabase(true)} title="Read a database: its connection is written to a temporary file the data loaders read" {...needs("editor")}>Database…</button></div>
           <PathList paths={sources} roots={roots} onRemove={(p) => setSources((s) => s.filter((x) => x !== p))}
             empty="Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them." />
           {opening && <p className="muted small">Opening…</p>}
@@ -207,7 +208,7 @@ export function ExtractPage() {
             <p className="muted small">Min and max date go into the query of a database input (InfluxDB, ClickHouse); <code>autoz</code> zeroes each parameter on the mean of its first seconds within them.</p>
           </details>
           <div className="plot-field-actions">
-            <button className="primary" disabled={running || !ticked.size || (isFile && !output.trim()) || !dbReady} onClick={start}>Extract {ticked.size || ""} parameter{ticked.size === 1 ? "" : "s"}</button>
+            <button className="primary" disabled={running || !ticked.size || (isFile && !output.trim()) || !dbReady} onClick={start} {...needs("editor")}>Extract {ticked.size || ""} parameter{ticked.size === 1 ? "" : "s"}</button>
             {running && <button onClick={stop} title="Stops after the parameter being written (a database: after its current chunk)">Stop</button>}
           </div>
           {job && (
@@ -279,7 +280,7 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onC
   return (
     <Dialog title="Database" onClose={onClose} footer={<>
       <span style={{ flex: 1 }} />
-      <button className="primary" disabled={busy || !ready} onClick={add}>Add</button>
+      <button className="primary" disabled={busy || !ready} onClick={add} {...needs("editor")}>Add</button>
     </>}>
       {sources && !sources.length && <p className="muted small">No database source is declared. {CONFIG_HINT}</p>}
       {!!sources?.length && <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>Source

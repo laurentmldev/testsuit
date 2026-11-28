@@ -13,6 +13,7 @@
 
 // One run (sequencer README, section 13.1): its pipeline as a live graph of phases, sub-pipelines and steps,
 // the logs of each step, its files before, during and after the run.
+import { needs } from "../auth";
 import { RunsCoverage } from "./Requirements";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyNodeChanges, Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
@@ -563,8 +564,8 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         <span className="spacer" />
         {r.state === "queued" || r.state === "waiting_resources" ? <>priority <PriorityInput run={r} onDone={run.refresh} /></> : null}
         {live && <StepModeControl run={r} onChanged={run.refresh} />}
-        {live && <button onClick={() => abort(r, "cancel")}>Cancel</button>}
-        {live && <button className="danger" onClick={() => abort(r, "kill")}>Kill</button>}
+        {live && <button onClick={() => abort(r, "cancel")} {...needs("editor")}>Cancel</button>}
+        {live && <button className="danger" onClick={() => abort(r, "kill")} {...needs("editor")}>Kill</button>}
         {["done", "cancelled"].includes(r.state) && r.campaign_run && <button title="Run its datapack again in its campaign, unchanged: a new run, this one kept as an earlier attempt"
           onClick={() => rerun(r).then((n: any) => { if (n?.id) window.location.hash = `#/runs/${n.id}`; })}>Run again</button>}
         {["done", "cancelled"].includes(r.state) && !r.campaign_run && <button title="Clean its outputs and put the datapack back in the queue" onClick={() => repost(r).then(() => { run.refresh(); pipeline.refresh(); })}>Re-post</button>}

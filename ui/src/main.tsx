@@ -37,6 +37,7 @@ import { LabPushDialog } from "./editor/Publish";
 import { ExploitCriteriaPage, SessionCriteriaPage } from "./criteria/CriteriaPage";
 import { AppStopped, FolderButton, FolderPickerPage, type ExploitMode } from "./criteria/FolderPicker";
 import { ExportsBadge } from "./pages/Review";
+import { needs, NoRole, SessionEnded, setAuth, UserMenu } from "./auth";
 
 function LabBanner({ editor }: { editor: boolean }) {
   const lab = useResource<any>("lab", ["lab"]);
@@ -55,7 +56,7 @@ function LabBanner({ editor }: { editor: boolean }) {
           A newer lab configuration was pushed from the Editor: <strong>{d.published.tag || d.published.commit.slice(0, 10)}</strong>{" "}
           by {d.published.author}, “{d.published.message}”. The lab in use is{" "}
           <code>{d.git?.tag || d.git?.commit?.slice(0, 10) || "not in git"}</code>.
-          <button className="primary small" onClick={reload}>Reload the lab on it</button>
+          <button className="primary small" onClick={reload} {...needs("admin")}>Reload the lab on it</button>
           <span className="muted"> Running datapacks keep their components; the new lab applies to the next activations.</span>
         </div>
       )}
@@ -67,7 +68,7 @@ function LabBanner({ editor }: { editor: boolean }) {
           {w.endsWith("has local changes") && d.git?.commit && !editor &&
             <span className="muted"> To commit and push them from here, turn the Editor on (<code>server.editor: true</code>).</span>}
           {editor && w.endsWith("has local changes") && d.git?.commit &&
-            <button className="small" onClick={() => setPushing(true)} title="Review the changes of the lab folder, then commit and push them in your name, with your own git credentials (used for this push only, never stored)">Commit and push…</button>}
+            <button className="small" onClick={() => setPushing(true)} {...needs("admin", "Review the changes of the lab folder, then commit and push them in your name, with your own git credentials (used for this push only, never stored)")}>Commit and push…</button>}
         </div>
       ))}
       {pushing && <LabPushDialog onClose={() => { setPushing(false); lab.refresh(); }} />}
@@ -252,8 +253,10 @@ function App({ initial }: { initial: AppInfo }) {
              title={`testsuit ${info.testsuit} is free software under the GNU AGPL, version 3 or later: get its source code`}>source</a>
           {seqOn && <span className={classes("dot", connected && seqUp ? "on" : "off")}
             title={!seqUp ? `the sequencer is ${info.sequencer?.state}` : connected ? "live updates on" : "no live updates (reconnecting)"} />}
+          <UserMenu />
         </div>
       </header>
+      <SessionEnded />
       {seqOn && <SequencerBanner info={info} />}
       {seqUp && <LabBanner editor={editor} />}
       <main className={classes(plotting && "plot-host")}>
@@ -272,11 +275,12 @@ function Root() {
   const [error, setError] = useState("");
   useEffect(() => {
     get<AppInfo>("app/info")
-      .then((i) => { setSequencerOn(i.available.includes("sequencer")); setInfo(i); })
+      .then((i) => { setSequencerOn(i.available.includes("sequencer")); setAuth(i.auth); setInfo(i); })
       .catch((e) => { setError(String(e.message || e)); setInfo(null); });
   }, []);
   if (info === undefined) return null;
   if (info === null) return <div className="app"><main><div className="page"><h2>testsuit does not answer</h2><p className="muted">{error}</p></div></main></div>;
+  if (info.auth?.enabled && info.auth.user && !info.auth.user.role) return <div className="app"><main><NoRole info={info.auth} /></main></div>;
   if (!info.available.length) return <div className="app"><main><div className="page"><h2>{info.title}</h2>
     <p className="muted">The modes of this testsuit app ({info.modes.join(", ")}) can be used only from the machine it runs on.</p></div></main></div>;
   return <App initial={info} />;

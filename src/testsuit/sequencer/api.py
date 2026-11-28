@@ -104,7 +104,10 @@ def zip_entry(zip_path: Path, path: str, range_header: str | None = None):
     return sorted(children.values(), key=lambda c: c["name"])
 
 
-def create_app(seq: Sequencer, lifespan=None) -> FastAPI:
+def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastAPI:
+    """:param auth: the [auth] of testsuit.toml (testsuit.auth.AuthSettings): every route then needs a bearer token
+        of the OIDC provider, and the app role its rules ask (testsuit.auth.guard); None: no login
+    :param provider: its testsuit.auth.oidc.Provider (default: made from auth)"""
     app = FastAPI(title="testsuit sequencer", version="1", lifespan=lifespan)
     log_buffer = install_log_buffer()
     app.state.seq = seq
@@ -189,7 +192,12 @@ def create_app(seq: Sequencer, lifespan=None) -> FastAPI:
                             headers=headers)
 
     def who(request: Request, body: dict | None) -> str:
-        """Who makes a review entry: the user an authenticating reverse proxy names, else the one the body names."""
+        """Who makes a review entry: the user logged in ([auth]), else the user an authenticating reverse proxy
+        names, else the one the body names."""
+        from testsuit.auth import current_user
+        if auth is not None:
+            user = current_user()
+            return user.username if user else ""
         for header in ("x-remote-user", "remote-user", "x-forwarded-user", "x-auth-request-user"):
             if request.headers.get(header):
                 return request.headers[header]
@@ -782,4 +790,23 @@ def create_app(seq: Sequencer, lifespan=None) -> FastAPI:
     if seq.config.server.editor:
         from testsuit.sequencer.editor_api import add_editor_routes
         add_editor_routes(app, seq)
+    if auth is not None:
+        guard(app, auth, provider)
     return app
+
+
+def guard(app: FastAPI, auth, provider=None) -> None:
+    """Every route of tsqd checked: a bearer token of the OIDC provider (testsuit passes on the user's), the app
+    role its rule asks (testsuit.auth.guard.TSQD); a change in an Editor session of the lab: admins only."""
+    from testsuit.auth.guard import TSQD, Guard, Table
+    from testsuit.auth.login import bearer_authenticator
+    from testsuit.auth.oidc import provider_for
+    provider = provider or provider_for(auth)
+
+    def lab_session(sid: str) -> bool:
+        editor = getattr(app.state, "editor", None)
+        session = editor.sessions.get(sid) if editor is not None else None
+        return session is not None and session.kind == "lab"
+
+    app.add_middleware(Guard, tables=[Table(TSQD)], authenticate=bearer_authenticator(auth, provider),
+                       route_path=lambda scope: scope["path"], lab_session=lab_session, name="tsqd")

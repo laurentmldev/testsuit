@@ -48,6 +48,16 @@ def build(config_path: str | None = None):
              "tsqd: no configuration file (no --config, no $TSQ_CONFIG, no /etc/testsuit/tsq.yml): defaults used")
     load_config_plugins(config)
     seq = Sequencer(config)
+    # login on ([auth] of testsuit.toml: $TESTSUIT_CONFIG, set by the testsuit that started this tsqd): every route
+    # checks the user's bearer token
+    from testsuit.app.config import ConfigError
+    from testsuit.auth import load_settings
+    try:
+        auth = load_settings()
+    except ConfigError as e:
+        raise SequencerError(f"testsuit.toml: {e}") from e
+    if auth is not None:
+        log.info(f"tsqd: login on, tokens of {auth.issuer} checked on every route")
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
@@ -69,7 +79,7 @@ def build(config_path: str | None = None):
             await asyncio.gather(*pending, return_exceptions=True)
             await seq.close()
 
-    return seq, create_app(seq, lifespan)
+    return seq, create_app(seq, lifespan, auth=auth)
 
 
 def main(argv=None) -> int:

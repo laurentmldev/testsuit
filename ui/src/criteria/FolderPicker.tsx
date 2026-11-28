@@ -14,6 +14,7 @@
 // The folder of the exploit mode of the testsuit app: picked when none is open (the first launch from the
 // shortcut), changed later from the top bar or the criteria editor's bar.
 
+import { needs } from "../auth";
 import { useEffect, useState } from "react";
 import { get, post } from "../api";
 import { Dialog } from "../fields";
@@ -132,7 +133,7 @@ export function StopApp({ onStopped }: { onStopped: () => void }) {
   };
   return (
     <>
-      <button className="small" onClick={() => setStopping(true)} title="Stop the testsuit app (and the tsqd it started)">Stop testsuit…</button>
+      <button className="small" onClick={() => setStopping(true)} {...needs("admin", "Stop the testsuit app (and the tsqd it started)")}>Stop testsuit…</button>
       {stopping && (
         <Dialog title="Stop testsuit?" onClose={() => setStopping(false)} footer={<>
           <button onClick={() => setStopping(false)}>Cancel</button>

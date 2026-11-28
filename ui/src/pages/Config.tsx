@@ -14,6 +14,7 @@
 // The Configuration tab of the testsuit app: the app itself (testsuit.toml), then a section per mode on: the
 // exploit mode's folder, the sequencer's tsqd (its state, its log) and its own configuration (tsq.yml, the
 // settings in use with where each value comes from, as tsq config prints them); the plugins of each process.
+import { can, needs } from "../auth";
 import { useState } from "react";
 import { get, post, useResource } from "../api";
 import { NavIcon } from "../navicons";
@@ -76,8 +77,8 @@ function SequencerSection({ info, editor, refresh }: { info: AppInfo; editor: bo
         <span className="muted">{s?.managed ? "tsqd, started and watched by testsuit (restarted if it ends)" : "a tsqd testsuit does not start (sequencer.url, or one already running on its port)"}</span>
         <span className="spacer" />
         {editor && <a href="#/edit" title="Every editing session, and the repositories they can open">Editing sessions</a>}
-        {s?.log && <button className="small" onClick={log === null ? showLog : () => setLog(null)}>{log === null ? "tsqd log" : "Hide the log"}</button>}
-        {s?.managed && <button className="small" disabled={busy} onClick={restart} title="Stop tsqd and start it again (its active runs are killed, their results packed)">Restart tsqd</button>}
+        {s?.log && <button className="small" {...needs("admin")} onClick={log === null ? showLog : () => setLog(null)}>{log === null ? "tsqd log" : "Hide the log"}</button>}
+        {s?.managed && <button className="small" disabled={busy || !can("admin")} onClick={restart} {...needs("admin", "Stop tsqd and start it again (its active runs are killed, their results packed)")}>Restart tsqd</button>}
       </div>
       {s && <Rows rows={[
         ["state", <><span className={`badge ${STATE_BADGE[s.state] || ""}`}>{s.state}</span>{s.detail && <span className="muted"> {s.detail}</span>}</>],

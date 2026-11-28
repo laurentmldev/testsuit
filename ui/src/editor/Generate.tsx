@@ -13,6 +13,7 @@
 
 // Generate a datapack from the session's files (sequencer README, sections 9 and 13.2), look into it, then
 // download it or post it to the queue: a way to try a change before pushing it.
+import { needs } from "../auth";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { get, post, url } from "../api";
 import { Choices, Dialog, Field, Toggle } from "../fields";
@@ -261,20 +262,20 @@ export function GenerateDatapack({ sid, workspace, repository, testdef: initial,
     <>
       <a className="button" href={url(`edit/sessions/${sid}/datapack/${result.name}`)} download>Download {result.zip}</a>
       <input className="priority" type="number" min={0} max={100} placeholder="priority" value={priority} onChange={(e) => setPriority(e.target.value)} />
-      <button className="primary" onClick={submit} disabled={!!posted}>Post to the queue</button>
-      <button onClick={request} disabled={busy || checking}>Generate again</button>
+      <button className="primary" onClick={submit} disabled={!!posted} {...needs("editor")}>Post to the queue</button>
+      <button onClick={request} disabled={busy || checking} {...needs("editor")}>Generate again</button>
     </>
   ) : problems ? (
     <>
       <button onClick={() => setProblems(null)}>Back</button>
-      <button className="primary" onClick={() => generate(true)} title="Inputs that cannot be found or are empty are left out, with a warning; the datapack is a draft">Generate anyway</button>
+      <button className="primary" onClick={() => generate(true)} title="Inputs that cannot be found or are empty are left out, with a warning; the datapack is a draft" {...needs("editor")}>Generate anyway</button>
     </>
   ) : (
     <>
       {busy && <button onClick={stop} disabled={!job || stopping} title="Stop the generation: at its next line of output; a command it runs is killed">{stopping ? "Stopping…" : "Stop"}</button>}
       <ConformBadge reasons={nonconform} />
       <button className="primary" disabled={!testdef || busy || checking || blockedKeys.length > 0 || ungiven.length > 0}
-        title={ungiven.length ? `Give ${ungiven.join(", ")} first` : undefined} onClick={request}>{busy ? "Generating…" : checking ? "Checking…" : "Generate"}</button>
+        title={ungiven.length ? `Give ${ungiven.join(", ")} first` : undefined} onClick={request} {...needs("editor")}>{busy ? "Generating…" : checking ? "Checking…" : "Generate"}</button>
     </>
   );
   return (
