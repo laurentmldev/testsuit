@@ -324,6 +324,27 @@ def test_catalog_roles(tmp_path):
         _current.reset(token)
 
 
+def test_file_sources_by_role(tmp_path):
+    """S3 / Nextcloud sources: listed and resolved by the same roles; extracting from one needs editor."""
+    from testsuit.datasources import Catalog, SourceAccessError
+    from testsuit.remotefiles import RemoteFiles
+    key = tmp_path / "key"
+    key.write_text("k")
+    s3 = {"type": "s3", "bucket": "b", "access_key_file": str(key), "secret_key_file": str(key)}
+    files = RemoteFiles(Catalog({"zoneL": {**s3, "roles": ["zoneL-data"]}, "open": s3}), tmp_path / "cache",
+                        cleanup_every=None)
+    gina = User("gina", "Gina", ["lab-viewer", "zoneL-data"], "guest")
+    eddy = User("eddy", "Eddy", ["lab-editor"], "editor")
+    assert [e["name"] for e in files.listing(gina)["sources"]] == ["zoneL", "open"]
+    assert [e["name"] for e in files.listing(eddy)["sources"]] == ["open"]
+    assert files.source("zoneL", "plot", gina)[0].name == "zoneL"
+    with pytest.raises(SourceAccessError, match="editor"):
+        files.source("zoneL", "extract", gina)
+    with pytest.raises(SourceAccessError, match="zoneL-data"):
+        files.source("zoneL", "browse", eddy)
+    assert files.source("open", "extract", eddy)[0].name == "open"
+
+
 def test_tsqd_gets_the_users_token_not_the_cookie(tmp_path, monkeypatch, fake, settings):
     """The /seq passthrough: the session cookie stays in testsuit, tsqd gets the user's access token; the gateway
     already refuses what the user's role does not allow."""

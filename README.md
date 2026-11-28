@@ -200,7 +200,8 @@ Fields: `influxdbV3` source `host, token, org, database, table`; `influxdbV2` so
 measurement`; `clickhouse` source `url, user, password, database, table`; `influxdbV3` destination `url, token,
 database, table`; `influxdbV2` destination `url, token, org, database (bucket), table (measurement)`; `clickhouse`
 destination `url, user, password, database, table, timestampColumn`. `roles` (with login on, see below): the OIDC
-roles that may use the source or destination, to plot from it or extract from it; absent, everybody may. A plugin adds
+roles that may use the source or destination (see it, browse an S3 or Nextcloud one, plot or extract from it;
+extracting also needs the editor app role); absent, everybody may. A plugin adds
 a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database` or `files`).
 
 ### Login and app roles

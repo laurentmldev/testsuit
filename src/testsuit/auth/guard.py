@@ -88,6 +88,10 @@ POST    /extract/start                              editor
 POST    /extract/{job_id}/stop                      editor
 GET     /extract/{job_id}                           editor
 GET     /extract/{job_id}/download                  editor
+GET     /sources                                    guest
+GET     /sources/{name}/browse                      guest
+POST    /sources/{name}/sync                        guest
+GET     /sources/sync/{job_id}                      guest
 """
 
 EXPLOIT_APP = CRITERIA + EXPLOIT + """
