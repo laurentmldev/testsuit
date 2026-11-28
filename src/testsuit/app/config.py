@@ -31,6 +31,13 @@ One file names the modes to turn on and has one section per mode::
     results = "..."                    # where the exploit_runner runs are kept (default <folder>/exploit_results)
     remote = false                     # true: also for other machines and through a reverse proxy (it runs code!)
 
+    [sources.lab-influx]               # data sources and destinations of Extract, by name (testsuit.datasources)
+    type = "influxdbV3"                # fields given are fixed, blank ones are filled by the user
+    host = "http://influx:8181"
+    token_file = "/run/secrets/influx" # secrets: <field>_file (a file of the host), or env:VAR
+    [destinations.lab-clickhouse]
+    type = "clickhouse"
+
     [sequencer]                        # the test sequencer: tsqd, started and supervised by testsuit
     config = "tsq.yml"                 # its configuration (default: $TSQ_CONFIG, then /etc/testsuit/tsq.yml)
     listen = "127.0.0.1:8640"          # where tsqd listens (the UI reaches it through testsuit's port)
@@ -138,6 +145,10 @@ class AppConfig(_Model):
     ui: UiSettings = Field(default_factory=UiSettings)
     exploit: ExploitSettings = Field(default_factory=ExploitSettings)
     sequencer: SequencerSettings = Field(default_factory=SequencerSettings)
+    # the data sources and destinations, by name: {type, label, roles, ...the fields of the type}, checked against
+    # their type by testsuit.datasources (types may come from plugins, loaded after this file)
+    sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
     # where the file was read from, and which settings it gave (the others are defaults)
     file: Path | None = None
@@ -207,6 +218,12 @@ class AppConfig(_Model):
         def walk(prefix: str, model: BaseModel, given: Any):
             for name in type(model).model_fields:
                 if name in ("file", "given"):
+                    continue
+                if name in ("sources", "destinations"):     # their names and types only: no credential shown
+                    value = getattr(model, name)
+                    rows.append((f"{prefix}{name}", ", ".join(f"{n} ({(d or {}).get('type', '?')})"
+                                                              for n, d in value.items()) or "none",
+                                 str(self.file) if isinstance(given, dict) and name in given else "default"))
                     continue
                 value = getattr(model, name)
                 if isinstance(value, BaseModel):

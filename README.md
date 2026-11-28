@@ -162,6 +162,43 @@ restart = true                     # start tsqd again when it ends by itself
 # url = "http://lab:8640"          # instead: a tsqd running elsewhere, used as it is (not started)
 ```
 
+**Data sources and destinations.** The databases the **Extract** page reads (*Database…*) and writes (*Output*) are
+the ones declared here, by a stable name; there is no ad-hoc database form any more. A field given a value is fixed:
+the page shows it read-only (a secret only as set) and the server uses it as declared, whatever the browser sends; a
+field left blank (or not given) is filled in by the user. An entry with only its `type` is a database the user
+describes wholly. A secret is given as `<field>_file`, a file of the host (relative to `testsuit.toml`), or as
+`env:<VARIABLE>`; the Configuration tab lists only the names and types. tsqd, when testsuit starts it, reads the same
+file (`$TESTSUIT_CONFIG`).
+
+```toml
+[sources.lab-influx]               # source types: influxdbV3, influxdbV2, clickhouse (and those of plugins)
+type = "influxdbV3"
+label = "Lab InfluxDB"             # shown in the page (default: the name)
+host = "http://influx:8181"
+token_file = "/run/secrets/influx_token"
+org = "lab"
+database = "bench"
+table = ""                         # blank: the user fills it in (here a regex, empty meaning all tables)
+
+[sources.any-clickhouse]
+type = "clickhouse"                # everything left to the user (host, user, password, database, table)
+
+[destinations.lab-clickhouse]      # destination types: influxdbV3, influxdbV2, clickhouse (the writers of data2db)
+type = "clickhouse"
+url = "clickhouse:9000"
+user = "writer"
+password_file = "secrets/clickhouse_writer"
+database = "extracts"
+# table: blank, the user names it
+```
+
+Fields: `influxdbV3` source `host, token, org, database, table`; `influxdbV2` source `host, token, org, bucket,
+measurement`; `clickhouse` source `url, user, password, database, table`; `influxdbV3` destination `url, token,
+database, table`; `influxdbV2` destination `url, token, org, database (bucket), table (measurement)`; `clickhouse`
+destination `url, user, password, database, table, timestampColumn`. `roles` is reserved for access control. A
+plugin adds a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database`
+or `files`).
+
 Behind the one port: the UI under `/ui/`, the app's own API under `/app/`, the exploit mode under `/x/`, the REST API
 of tsqd under `/seq/` (passed through, its event stream included). tsqd itself listens on `127.0.0.1` only. The
 exploit mode runs the user's own code and reads any file of the machine: it (and *Stop*) answers only requests made

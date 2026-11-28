@@ -23,7 +23,7 @@ import pandas as pd
 import pytest
 
 import testsuit.exploit.editor.extract as extract
-from testsuit.datatools.data2db import DATA2DB_IMPLEMENTATIONS
+from testsuit.datasources import Catalog
 from testsuit.exploit.editor.extract import ExtractJobs, check_modifiers, source_range
 from testsuit.exploit.editor.service import CriteriaError
 
@@ -56,21 +56,24 @@ def _wait(jobs, job):
     raise AssertionError("still running")
 
 
+DESTS = {"ch": {"type": "clickhouse", "user": "u"}, "v2": {"type": "influxdbV2"}, "v3": {"type": "influxdbV3"}}
+
+
 def _start(monkeypatch, frames, body):
     src = FakeSource(frames)
     monkeypatch.setattr(extract, "FileParamSource", lambda plots, paths: src)
-    jobs = ExtractJobs(None)
+    jobs = ExtractJobs(None, catalog=Catalog({}, DESTS))
     return jobs, _wait(jobs, jobs.start({"paths": ["x"], "overwrite": True, **body})), src
 
 
-def test_outputs_list_files_and_every_data2db():
-    formats = ExtractJobs(None).outputs()["formats"]
-    assert [f["type"] for f in formats] == ["hdf5", "csv", *DATA2DB_IMPLEMENTATIONS]
-    for f in formats[2:]:
-        keys = {x["key"] for x in f["fields"]}
-        assert f["kind"] == "database" and set(f["needs"]) <= keys and {"url", "database", "table"} <= keys
-        assert [x["key"] for x in f["fields"] if x.get("secret")] == ["token"]
-    keys = [m["key"] for m in ExtractJobs(None).outputs()["modifiers"]]
+def test_outputs_list_files_and_destinations():
+    jobs = ExtractJobs(None, catalog=Catalog({}, {"ch": {"type": "clickhouse", "url": "h", "password": "pw"},
+                                                  "v3": {"type": "influxdbV3"}}))
+    out = jobs.outputs()
+    assert [f["type"] for f in out["formats"]] == ["hdf5", "csv"]
+    assert [d["name"] for d in out["destinations"]] == ["ch", "v3"] and "pw" not in str(out)
+    assert out["destinations"][1]["needs"] == ["url", "database", "table"]
+    keys = [m["key"] for m in out["modifiers"]]
     assert keys == ["dateUnit", "dateOffset", "minDate", "maxDate", "verticalOffset", "timezone",
                     "rename_fields_re_match", "rename_fields_re_replace"]
 
@@ -160,27 +163,34 @@ def test_database_output(monkeypatch):
     monkeypatch.setattr("testsuit.datatools.data2db.create_data2db", lambda t: Writer())
     a = pd.DataFrame({"x": np.arange(10.0)}, index=np.arange(10.0))
     jobs, job, _ = _start(monkeypatch, {"s::x": a, "s::y": a.iloc[:2]}, {
-        "fields": ["s::x", "s::y"], "format": "clickhouse",
-        "db": {"url": "ch:9440", "user": "u", "token": "pw", "database": "d", "table": "t"},
+        "fields": ["s::x", "s::y"], "format": "database", "destination": "ch",
+        "db": {"url": "ch:9440", "password": "pw", "database": "d", "table": "t"},
         "modifiers": {"minDate": "3", "maxDate": "5", "timezone": "Europe/Paris"}})
     assert job["state"] == "done", job["error"]
     assert job["skipped"] == ["s::y"] and "pw" not in str(job)
     conf, df, token = seen[0]
     assert token == "pw" and conf["url"] == "http://ch:9440" and conf["dbtype"] == "clickhouse"
-    assert conf["minDate"] == "3" and conf["timezone"] == "Europe/Paris" and "token" not in conf
+    assert conf["user"] == "u" and conf["minDate"] == "3" and conf["timezone"] == "Europe/Paris"
+    assert "password" not in conf and "token" not in conf
     assert df.index.tolist() == [3.0, 4.0, 5.0]       # in seconds: data2db applies the modifiers itself
 
 
 def test_database_output_refusals(monkeypatch):
     monkeypatch.setattr(extract, "FileParamSource", lambda plots, paths: FakeSource({}))
-    jobs = ExtractJobs(None)
+    jobs = ExtractJobs(None, catalog=Catalog({}, DESTS))
     with pytest.raises(CriteriaError, match="unknown output"):
         jobs.start({"fields": ["a"], "format": "mongo"})
+    with pytest.raises(CriteriaError, match="no destination 'x'"):
+        jobs.start({"fields": ["a"], "format": "database", "destination": "x"})
     with pytest.raises(CriteriaError, match="'Measurement' is needed"):
-        jobs.start({"fields": ["a"], "format": "influxdb", "db": {"url": "http://h", "org": "o", "database": "b"}})
-    served = ExtractJobs(None, folder=TMP)
+        jobs.start({"fields": ["a"], "format": "database", "destination": "v2",
+                    "db": {"url": "http://h", "org": "o", "database": "b"}})
+    with pytest.raises(CriteriaError, match="'User' is set in testsuit.toml"):
+        jobs.start({"fields": ["a"], "format": "database", "destination": "ch",
+                    "db": {"url": "h", "user": "admin", "database": "d", "table": "t"}})
+    served = ExtractJobs(None, folder=TMP, catalog=Catalog({}, DESTS))
     with pytest.raises(CriteriaError, match="token itself"):
-        served.start({"fields": ["a"], "format": "influxdb3",
+        served.start({"fields": ["a"], "format": "database", "destination": "v3",
                       "db": {"url": "http://h", "database": "d", "table": "t", "token": "env:X"}})
 
 

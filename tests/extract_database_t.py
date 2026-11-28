@@ -11,84 +11,123 @@
 # You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 # see <https://www.gnu.org/licenses/>.
 
-"""The Database form of the Extract page: the description files it writes per type of database, and the lists
-of the servers (ADatabaseFileMgr) behind its fields, without servers (the listings are patched)."""
+"""The Database form of the Extract page: the description files it writes for the sources declared in testsuit.toml
+(testsuit.datasources), and the lists of the servers (ADatabaseFileMgr) behind its fields, without servers (the
+listings are patched)."""
+import os
 import stat
+from pathlib import Path
 
 import pytest
 import yaml
 
+from testsuit.datasources import BUILTIN_SOURCES, Catalog
 from testsuit.datatools.DataFileMgrs import formats
 from testsuit.datatools.DataFileMgrs.ADatabaseFileMgr import ADatabaseFileMgr
 from testsuit.datatools.DataFileMgrs.ClickhouseFileMgr import ClickhouseFileMgr
 from testsuit.datatools.DataFileMgrs.InfluxDbFileMgr import InfluxDbV2FileMgr, InfluxDbV3FileMgr
+from testsuit.exploit.editor.extract import ExtractJobs
 from testsuit.exploit.editor.service import CriteriaError
-from testsuit.exploit.editor.extract import DATABASES, ExtractJobs
+
+# every type left wholly blank: what the ad-hoc form of before was
+BLANK = {"v3": {"type": "influxdbV3"}, "v2": {"type": "influxdbV2"}, "ch": {"type": "clickhouse"}}
+
+
+def _jobs(sources, folder=None, base=None):
+    return ExtractJobs(None, folder=folder, catalog=Catalog(sources, {}, base))
 
 
 def test_every_database_loader_lists():
     for cls in (InfluxDbV3FileMgr, InfluxDbV2FileMgr, ClickhouseFileMgr):
         assert issubclass(cls, ADatabaseFileMgr)
     # each type of the form is read by a database loader, and names fields that exist
-    for kind, spec in DATABASES.items():
-        assert formats.find_file_format("x." + spec["suffix"]).name == kind
-        keys = {f["key"] for f in spec["fields"]}
-        for needs in ("add", "databases", "tables"):
-            assert set(spec[needs]) <= keys, (kind, needs)
-        assert sorted(f["list"] for f in spec["fields"] if f.get("list")) == ["databases", "tables"]
+    for kind, spec in BUILTIN_SOURCES.items():
+        assert formats.find_file_format("x." + spec.extra["suffix"]).name == kind
+        keys = {f["key"] for f in spec.fields}
+        for needs in (spec.needs, spec.extra["databases"], spec.extra["tables"]):
+            assert set(needs) <= keys, kind
+        assert sorted(f["list"] for f in spec.fields if f.get("list")) == ["databases", "tables"]
 
 
-def test_types_route_hides_suffix():
-    types = ExtractJobs(None).database_types()["types"]
-    assert [t["type"] for t in types] == list(DATABASES)
-    assert all("suffix" not in t and t["fields"] for t in types)
+def test_sources_route_hides_secrets(tmp_path):
+    jobs = _jobs({**BLANK, "lab": {"type": "influxdbV3", "label": "Lab", "host": "http://lab:8181", "token": "s3cr3t"}})
+    listed = jobs.sources()["sources"]
+    assert [s["name"] for s in listed] == ["v3", "v2", "ch", "lab"]
+    lab = listed[-1]
+    assert lab["label"] == "Lab" and lab["kind"] == "database" and "s3cr3t" not in str(listed)
+    fields = {f["key"]: f for f in lab["fields"]}
+    assert fields["host"]["fixed"] and fields["host"]["value"] == "http://lab:8181"
+    assert fields["token"]["fixed"] and fields["token"]["value"] == "" and not fields["database"]["fixed"]
+    assert lab["needs"] == ["org", "database"]       # what is left to fill
+    assert _jobs({}).sources() == {"sources": [], "error": None}
 
 
-@pytest.mark.parametrize("body, cls, expected", [
-    ({"type": "influxdbV3", "host": "http://h:8181", "token": "t", "org": "o", "database": "db", "table": ""},
+@pytest.mark.parametrize("name, body, cls, expected", [
+    ("v3", {"host": "http://h:8181", "token": "t", "org": "o", "database": "db", "table": ""},
      InfluxDbV3FileMgr, {"host": "http://h:8181", "token": "t", "org": "o", "database": "db", "table": ".*"}),
-    ({"type": "influxdbV2", "host": "http://h:8086", "token": "t", "org": "o", "bucket": "b", "measurement": "m"},
+    ("v2", {"host": "http://h:8086", "token": "t", "org": "o", "bucket": "b", "measurement": "m"},
      InfluxDbV2FileMgr, {"host": "http://h:8086", "token": "t", "org": "o", "bucket": "b", "measurement": "m"}),
-    ({"type": "clickhouse", "url": "chhost:9440", "user": "u", "password": "p", "database": "db", "table": "run_.*"},
+    ("ch", {"url": "chhost:9440", "user": "u", "password": "p", "database": "db", "table": "run_.*"},
      ClickhouseFileMgr, {"url": "chhost:9440", "user": "u", "password": "p", "database": "db", "table": "run_.*"}),
 ])
-def test_database_file_per_type(body, cls, expected):
-    jobs = ExtractJobs(None)
-    path = jobs.database(body)["path"]
+def test_database_file_per_type(name, body, cls, expected):
+    jobs = _jobs(BLANK)
+    path = jobs.database({"source": name, **body})["path"]
     assert yaml.safe_load(open(path)) == expected
-    assert stat.S_IMODE(__import__("os").stat(path).st_mode) == 0o600
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
     mgr = formats.create_file_mgr(path)
     assert isinstance(mgr, cls)
     if cls is ClickhouseFileMgr:
         assert (mgr._host, mgr._port, mgr._user, mgr._password) == ("chhost", 9440, "u", "p")
 
 
-def test_database_file_refusals():
-    jobs = ExtractJobs(None)
-    with pytest.raises(CriteriaError, match="unknown database type"):
-        jobs.database({"type": "mongo"})
+def test_declared_fields_fixed_and_secret_files(tmp_path):
+    (tmp_path / "secrets").mkdir()
+    (tmp_path / "secrets" / "ch").write_text("pw\n")
+    jobs = _jobs({"ch": {"type": "clickhouse", "url": "chhost", "password_file": "secrets/ch", "database": "runs",
+                         "table": ""}}, base=tmp_path)
+    path = jobs.database({"source": "ch", "table": "bench"})["path"]
+    data = yaml.safe_load(open(path))
+    # the secret file is passed as a reference (absolute), read by the loader: not copied
+    assert data == {"url": "chhost", "password": "file:" + str((tmp_path / "secrets/ch").resolve()), "database": "runs",
+                    "table": "bench"}
+    assert formats.create_file_mgr(path)._password == "pw"
+    with pytest.raises(CriteriaError, match="set in testsuit.toml"):
+        jobs.database({"source": "ch", "database": "other"})        # a declared field is not the browser's
+
+
+def test_database_file_refusals(tmp_path):
+    jobs = _jobs(BLANK)
+    with pytest.raises(CriteriaError, match="no source 'mongo'"):
+        jobs.database({"source": "mongo"})
     with pytest.raises(CriteriaError, match="'Measurement' is needed"):
-        jobs.database({"type": "influxdbV2", "host": "http://h", "org": "o", "bucket": "b"})
+        jobs.database({"source": "v2", "host": "http://h", "org": "o", "bucket": "b"})
     with pytest.raises(CriteriaError, match="Host"):
-        jobs.database({"type": "influxdbV2", "host": "h:8086", "org": "o", "bucket": "b", "measurement": "m"})
+        jobs.database({"source": "v2", "host": "h:8086", "org": "o", "bucket": "b", "measurement": "m"})
     with pytest.raises(CriteriaError, match="Host"):
-        jobs.database({"type": "clickhouse", "url": "a b", "database": "db"})
-    # in tsqd (a folder), a secret is given as it is: a reference would read the files of the server
-    served = ExtractJobs(None, folder=__import__("pathlib").Path("."))
+        jobs.database({"source": "ch", "url": "a b", "database": "db"})
+    with pytest.raises(CriteriaError, match="unknown type 'mongo'"):
+        _jobs({"m": {"type": "mongo"}}).database({"source": "m"})
+    # in tsqd (a folder), a secret typed is given as it is: a reference would read the files of the server
+    served = _jobs(BLANK, folder=Path("."))
     with pytest.raises(CriteriaError, match="password itself"):
-        served.database({"type": "clickhouse", "url": "h", "database": "db", "password": "file:/etc/x"})
+        served.database({"source": "ch", "url": "h", "database": "db", "password": "file:/etc/x"})
+    # ... but one declared in testsuit.toml is the administrator's: read
+    (tmp_path / "pw").write_text("x")
+    ok = _jobs({"ch": {"type": "clickhouse", "url": "h", "password_file": str(tmp_path / "pw")}}, folder=Path("."))
+    assert ok.database({"source": "ch", "database": "db"})["path"]
 
 
 def test_database_list(monkeypatch):
     seen = []
     monkeypatch.setattr(InfluxDbV2FileMgr, "listDatabases", lambda self: seen.append(self._org) or ["b1", "b2"])
     monkeypatch.setattr(ClickhouseFileMgr, "listTables", lambda self: seen.append(self._database) or ["t1"])
-    jobs = ExtractJobs(None)
-    assert jobs.database_list({"type": "influxdbV2", "host": "http://h", "what": "databases"}) == {"items": ["b1", "b2"]}
-    assert jobs.database_list({"type": "clickhouse", "url": "h", "database": "db", "what": "tables"}) == {"items": ["t1"]}
+    jobs = _jobs(BLANK)
+    assert jobs.database_list({"source": "v2", "host": "http://h", "what": "databases"}) == {"items": ["b1", "b2"]}
+    assert jobs.database_list({"source": "ch", "url": "h", "database": "db", "what": "tables"}) == {"items": ["t1"]}
     assert seen == [None, "db"]
     with pytest.raises(CriteriaError, match="'Database' is needed"):
-        jobs.database_list({"type": "clickhouse", "url": "h", "what": "tables"})
+        jobs.database_list({"source": "ch", "url": "h", "what": "tables"})
     assert list(jobs.connections.iterdir()) == []      # the files of the listings are removed
 
 

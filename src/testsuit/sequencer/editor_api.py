@@ -487,7 +487,10 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
     # the Extract page: parameters of the same data written to HDF5 files in <root>/extract, downloaded from there
     from testsuit.exploit.editor.extract import ExtractJobs
     from testsuit.exploit.editor.routes import extract_routes
-    extracts = ExtractJobs(plots, seq.config.root / "extract")
+    # the databases of the Extract tab: the sources and destinations of testsuit.toml ($TESTSUIT_CONFIG, set by
+    # the testsuit that started this tsqd, else ./testsuit.toml or the user's)
+    from testsuit.datasources import Catalog
+    extracts = ExtractJobs(plots, seq.config.root / "extract", Catalog.load())
     app.include_router(extract_routes(lambda: extracts), prefix="/extract")
 
     @app.get("/plot/runs/{run_id}/{path:path}")
