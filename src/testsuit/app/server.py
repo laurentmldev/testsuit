@@ -25,6 +25,10 @@ from this machine, whatever ``ui.listen`` (stopping the app too); a request thro
 is relative: behind a reverse proxy, the app works under a sub-path the proxy strips, or one it passes on
 (``ui.base_path``). Live updates are Server-Sent Events (``/seq/events``, sent with ``X-Accel-Buffering: no``),
 no websocket.
+
+With an ``[auth]`` section, every request needs a logged-in user (testsuit.auth): ``/app/auth/...`` logs in with
+the OIDC provider, the routes are checked by app role (testsuit.auth.guard), and the user's access token is passed
+on to tsqd, which checks it again.
 """
 from __future__ import annotations
 
@@ -145,6 +149,32 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
 
     remote = config.exploit.remote
 
+    login = None
+    if config.auth is not None:
+        from testsuit.auth.login import Login
+        from testsuit.auth.oidc import provider_for
+        login = Login(config.auth, provider_for(config.auth, config.base_dir), config.public_url)
+        login.add_routes(app)
+    app.state.login = login
+
+    def user_of_request(request):
+        return (request.scope.get("state") or {}).get("user")
+
+    def me(request) -> dict:
+        """Who is logged in, their app role and OIDC roles, the sources and destinations they may use."""
+        user = user_of_request(request)
+        if login is None or user is None:
+            return {"enabled": login is not None, "user": None}
+        from testsuit.datasources import Catalog
+        catalog = Catalog.from_config(config)
+        allowed = {kind: [{"name": e["name"], "label": e["label"], "type": e["typeLabel"]}
+                          for e in catalog.listing(kind, user=user)] for kind in ("sources", "destinations")}
+        return {"enabled": True, "user": user.public(), **allowed, "logout": "app/auth/logout"}
+
+    @app.get("/app/auth/me")
+    async def auth_me(request: Request):
+        return me(request)
+
     def allowed(request) -> bool:
         return remote or is_local_request(request)
 
@@ -178,7 +208,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         return {"app": "testsuit", "testsuit": __version__, "title": config.title, "logo": logo_url(),
                 "modes": config.modes, "available": [m for m in config.modes if m != "exploit" or local],
                 "local": local, "stoppable": stop is not None and local, "config": str(config.file) if config.file else None,
-                "url": config.public_url, "sequencer": sequencer}
+                "url": config.public_url, "sequencer": sequencer, "auth": me(request)}
 
     @app.get("/app/config")
     async def settings():
@@ -246,6 +276,12 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
             """The REST API of tsqd, passed through (event streams and downloads streamed as they come)."""
             url = httpx.URL(f"{tsqd.url}/{path}", query=request.url.query.encode())
             headers = [(k, v) for k, v in request.headers.items() if k.lower() not in HOP_HEADERS]
+            if login is not None:
+                # the session cookie stays here: tsqd gets the user's access token, and checks it itself
+                token = (request.scope.get("state") or {}).get("access_token")
+                headers = [(k, v) for k, v in headers if k.lower() not in ("cookie", "authorization", CSRF)]
+                if token:
+                    headers.append(("authorization", f"Bearer {token}"))
             body = request.stream() if request.method not in ("GET", "HEAD") else None
             upstream = client.build_request(request.method, url, headers=headers, content=body)
             try:
@@ -292,7 +328,35 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
     async def root():
         return RedirectResponse("ui/")      # relative: right behind a reverse proxy that strips its sub-path too
 
-    return BasePath(app, config.ui.base_path) if config.ui.base_path else app
+    served = app
+    if login is not None:
+        from testsuit.auth.guard import APP, EXPLOIT_APP, TSQD, Guard, Table
+        tables = [Table(EXPLOIT_APP, "/x"), Table(TSQD, "/seq"), Table(APP)]
+        served = LoginPages(Guard(app, tables, login.authenticate, route_path, name="testsuit"), login)
+        served.state = app.state
+    return BasePath(served, config.ui.base_path) if config.ui.base_path else served
+
+
+CSRF = "x-testsuit"
+
+
+class LoginPages:
+    """With login on: the UI's page itself, opened without a session, goes to the login first (its scripts and
+    styles stay open: they hold no data)."""
+
+    PAGES = ("/", "/ui", "/ui/", "/ui/index.html")
+
+    def __init__(self, app, login) -> None:
+        self.app, self.login = app, login
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("method") in ("GET", "HEAD") and route_path(scope) in self.PAGES:
+            from testsuit.auth.login import bearer_of
+            session = self.login.session_of(scope)
+            if session is None and not bearer_of(scope):
+                query = scope.get("query_string", b"").decode("latin-1")
+                return await self.login.login_redirect("/ui/" + (f"?{query}" if query else ""))(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 def sequencer_data_roots(config: AppConfig, tsqd) -> list[tuple[str, Path]]:

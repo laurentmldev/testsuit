@@ -13,6 +13,7 @@
 
 // Queue and running datapacks (sequencer README, section 13.1): post a datapack, change priorities,
 // see what each queued run waits for, cancel or kill.
+import { can, needs } from "../auth";
 import { useState } from "react";
 import { post, send, useResource } from "../api";
 import { Dialog, Field } from "../fields";
@@ -89,7 +90,7 @@ function PostDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Post a datapack" onClose={onClose} footer={
       result ? <button className="primary" onClick={() => navigate(`runs/${result.id}`)}>Follow the run</button>
-        : <button className="primary" disabled={!file || busy} onClick={submit}>{busy ? "Checking…" : "Post to the queue"}</button>
+        : <button className="primary" disabled={!file || busy || !can("editor")} onClick={submit} {...needs("editor")}>{busy ? "Checking…" : "Post to the queue"}</button>
     }>
       {!result && (
         <>
@@ -129,7 +130,7 @@ export function QueuePage() {
   return (
     <div className="page">
       <div className="page-head">
-        <button className="primary" onClick={() => setPosting(true)}>Post a datapack</button>
+        <button className="primary" onClick={() => setPosting(true)} {...needs("editor")}>Post a datapack</button>
       </div>
       {runs.error && <div className="error-box">{runs.error}</div>}
       <h3>Running ({active.length})</h3>
@@ -153,7 +154,7 @@ export function QueuePage() {
                 <td>{ago(r.submitted_at)}</td>
                 <td className="waits">{r.waiting_for || (r.state === "queued" ? "its turn" : "")}</td>
                 <td><Badge value={r.conform ? "conform" : "non-conform"} title={(r.nonconform || []).join("\n")} /></td>
-                <td><button className="small" onClick={() => abort(r, "cancel").then(runs.refresh)}>Cancel</button></td>
+                <td><button className="small" onClick={() => abort(r, "cancel").then(runs.refresh)} {...needs("editor")}>Cancel</button></td>
               </tr>
             ))}
           </tbody>
@@ -187,8 +188,8 @@ function ActiveCard({ run }: { run: any }) {
       )}
       {runningSteps.length > 0 && <div className="small">now: {runningSteps.map((s) => `${s.phase}:${s.id}${(s.slot ?? s.component) ? `[${s.slot ?? s.component}]` : ""}`).join(", ")}</div>}
       <div className="card-actions">
-        <button className="small" onClick={() => abort(run, "cancel")}>Cancel</button>
-        <button className="small danger" onClick={() => abort(run, "kill")}>Kill</button>
+        <button className="small" onClick={() => abort(run, "cancel")} {...needs("editor")}>Cancel</button>
+        <button className="small danger" onClick={() => abort(run, "kill")} {...needs("editor")}>Kill</button>
       </div>
     </div>
   );

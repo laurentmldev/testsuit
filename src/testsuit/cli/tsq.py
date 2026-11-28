@@ -71,12 +71,28 @@ def dump(data) -> None:
 
 # ── daemon client ────────────────────────────────────────────────────────────
 
+def bearer_token() -> str | None:
+    """The access token for a tsqd with login on: $TSQ_TOKEN, or the file $TSQ_TOKEN_FILE names (a service
+    account's token, from the OIDC provider's client credentials grant)."""
+    if os.environ.get("TSQ_TOKEN"):
+        return os.environ["TSQ_TOKEN"].strip()
+    if os.environ.get("TSQ_TOKEN_FILE"):
+        try:
+            return Path(os.environ["TSQ_TOKEN_FILE"]).expanduser().read_text().strip() or None
+        except OSError as e:
+            raise CliError(f"$TSQ_TOKEN_FILE: {e}") from e
+    return None
+
+
 class Client:
 
     def __init__(self, server: str):
         import requests
         self.server = server.rstrip("/")
         self.http = requests.Session()
+        token = bearer_token()
+        if token:       # a tsqd with login on (testsuit.auth): an access token of its OIDC provider
+            self.http.headers["Authorization"] = f"Bearer {token}"
 
     def request(self, method: str, path: str, **kwargs):
         import requests
@@ -90,6 +106,8 @@ class Client:
                 detail = response.json().get("detail")
             except ValueError:
                 detail = response.text
+            if response.status_code == 401:
+                detail = f"{detail} (login is on: give an access token in $TSQ_TOKEN or $TSQ_TOKEN_FILE)"
             raise CliError(f"{method} {path}: {detail}")
         return response
 

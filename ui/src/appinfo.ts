@@ -14,6 +14,8 @@
 // What the server of the testsuit app says about itself (GET app/info): its title and logo, the modes on in
 // testsuit.toml, those this viewer can use (the exploit mode only from the machine testsuit runs on), and
 // the state of the sequencer's tsqd.
+import type { AuthInfo } from "./auth";
+
 export type SequencerStatus = {
   state: string; detail: string; url: string; managed: boolean; pid: number | null; restarts: number;
   last_exit: number | null; started_at: number | null; log: string | null; config: string | null;
@@ -22,4 +24,5 @@ export type SequencerStatus = {
 export type AppInfo = {
   app: "testsuit"; testsuit: string; title: string; logo: string | null; modes: string[]; available: string[];
   local: boolean; stoppable: boolean; config: string | null; url: string; sequencer: SequencerStatus | null;
+  auth?: AuthInfo;          // login on ([auth] of testsuit.toml): who is logged in
 };

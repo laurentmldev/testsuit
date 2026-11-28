@@ -17,6 +17,7 @@
 // or 3D (X, Y, Z), style each trace on its own, then export the figure (PNG, interactive HTML, or the CSV
 // of what the view shows). The figure is made by the plotly plot backend of testsuit (routes /plot,
 // testsuit.exploit.editor.plots) and drawn here by plotly.js; the page is kept in the browser's storage.
+import { can } from "../auth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
@@ -473,8 +474,9 @@ export function PlotPage() {
           {drawing && <span className="muted small">drawing…</span>}
           <MenuButton label="Export" disabled={empty} items={[
             { label: "PNG image", title: "The figure as it is shown, 1600×900", onClick: exportPng },
-            { label: "Interactive HTML", title: "A page of its own (works offline): zoom, hover, rotate", onClick: () => exportFile("html") },
-            ...(!is3d ? [{ label: "CSV of the view", title: "Every point inside the current zoom, all traces on one time column", onClick: () => exportFile("csv") }] : []),
+            // the data itself (HTML holds the points, CSV is them): editors only, with login on
+            ...(can("editor") ? [{ label: "Interactive HTML", title: "A page of its own (works offline): zoom, hover, rotate", onClick: () => exportFile("html") }] : []),
+            ...(!is3d && can("editor") ? [{ label: "CSV of the view", title: "Every point inside the current zoom, all traces on one time column", onClick: () => exportFile("csv") }] : []),
           ]} />
         </div>
         <div className="plot-toolbar plot-axes">

@@ -13,6 +13,7 @@
 
 // An editing session: its files by kind, the form or YAML view of the open file, the help panel,
 // and the session actions (check everything, generate a datapack, review and push).
+import { can } from "../auth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { del, post, put, useResource } from "../api";
 import { HelpPanel, HelpProvider, KeysProvider } from "../fields";
@@ -315,6 +316,7 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
               <button className="link muted" onClick={() => leave()} title={`Back to the ${back.label} page`}>{back.label}</button>
               {info.repo === "lab" ? <strong>Lab</strong> : <WorkspaceSwitch current={session.ctx.repository} local={info.local} />}
               {info.local && <span className="badge info" title={`Files are saved directly in ${info.source}, where the sequencer reads them. Closing the session keeps them.`}>in place</span>}
+              {!can(info.repo === "lab" ? "admin" : "editor") && <span className="badge warn" title={`Your role cannot save here: ${info.repo === "lab" ? "the lab is edited by admins" : "the workspaces are edited by editors and admins"}. You can read everything and run the checks.`}>read only</span>}
               {info.git === false ? <span className="muted">not a git work tree: files only</span> : (
                 <span className="muted">branch <code>{info.branch || "detached"}</code>{!info.changed && " · no change yet"}</span>
               )}

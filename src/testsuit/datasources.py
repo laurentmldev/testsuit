@@ -21,7 +21,7 @@ writes them to, by name, with what is preconfigured and what the user fills in::
     token_file = "/run/secrets/influx" # a secret read from a file of the host (<field>_file), or token = "env:VAR"
     database = "bench"
     table = ""                         # left blank (or not given): the user fills it in
-    roles = []                         # reserved: the access roles of the source (empty: everybody)
+    roles = ["zoneL-data"]             # with login on ([auth]): the OIDC roles that may use it (empty: everybody)
 
     [destinations.lab-clickhouse]      # the same, for the outputs (DESTINATION_TYPES: the databases of data2db)
     type = "clickhouse"
@@ -47,6 +47,10 @@ from testsuit.credentials import CredentialError, resolve_secret
 
 class SourceError(ValueError):
     """A source or destination that is not declared, wrongly declared, or not filled in enough."""
+
+
+class SourceAccessError(SourceError):
+    """A source or destination the user may not use (its roles, with login on)."""
 
 
 @dataclass
@@ -169,10 +173,21 @@ class Catalog:
         """Every source ("sources") or destination ("destinations") declared, in the order of the file."""
         return [self._entry(kind, n, r) for n, r in self._raw[kind].items()]
 
+    @staticmethod
+    def allowed(entry: Entry, user: Any = None) -> bool:
+        """Whether a user may use a source or destination (plot or extract from it, write to it): one of its roles
+        (testsuit.auth: the user's OIDC roles), or no roles given. user None: the user of the request being served
+        (none when login is off: everything is open)."""
+        if user is None:
+            from testsuit.auth import current_user
+            user = current_user()
+        return not entry.roles or user is None or user.has_any(entry.roles)
+
     def listing(self, kind: str, of: str | None = None, user: Any = None) -> list[dict]:
         """The sources or destinations a user may use (of: only those of that kind of type, "database" or
-        "files"), as the page shows them. The one place where access to them is to be filtered."""
-        return [e.public() for e in self.entries(kind) if of is None or (e.spec and e.spec.kind == of)]
+        "files"), as the page shows them. The one place where access to them is filtered."""
+        return [e.public() for e in self.entries(kind)
+                if (of is None or (e.spec and e.spec.kind == of)) and self.allowed(e, user)]
 
     def entry(self, kind: str, name: str, user: Any = None) -> Entry:
         """The source or destination of that name (the one lookup of a declared one)."""
@@ -181,6 +196,9 @@ class Catalog:
             names = ", ".join(self._raw[kind]) or "none declared in testsuit.toml"
             raise SourceError(f"no {what} '{name}' (known: {names})")
         e = self._entry(kind, name, self._raw[kind][name])
+        if not self.allowed(e, user):
+            raise SourceAccessError(f"{what} '{name}' is not open to you (it needs one of the roles "
+                                    f"{', '.join(e.roles)})")
         if e.error:
             raise SourceError(e.error)
         return e

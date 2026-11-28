@@ -14,6 +14,7 @@
 // Components and stages (sequencer README, section 13.1): a diagram of the lab (stage areas, components and their
 // links, live states and runs), and a table; monitored state, lock state and holder, self-test results; hold,
 // release, maintenance, resume and self-test.
+import { needs } from "../auth";
 import { useEffect, useState } from "react";
 import { get, post, useEvents, useLabels, useResource } from "../api";
 import { Dialog } from "../fields";
@@ -47,11 +48,11 @@ function Actions({ kind, item, onDone, onSelftest, onCommands }: { kind: "stages
   const off = item.hold || item.maintenance;
   return (
     <div className="row-actions">
-      {!item.hold && <button className="small" title={ACTION_HELP.hold} onClick={() => act("hold")}>Hold</button>}
-      {!item.maintenance && <button className="small" title={ACTION_HELP.maintenance} onClick={() => act("maintenance")}>Maintenance</button>}
-      {off && <button className="small primary" title={ACTION_HELP.resume} onClick={() => act("resume")}>Resume</button>}
-      {item.holders?.length > 0 && <button className="small" title={ACTION_HELP.release} onClick={() => act("release")}>Release</button>}
-      <button className="small" title={ACTION_HELP.selftest} onClick={() => onSelftest(item.id)}>Self-test</button>
+      {!item.hold && <button className="small" title={ACTION_HELP.hold} onClick={() => act("hold")} {...needs("editor")}>Hold</button>}
+      {!item.maintenance && <button className="small" title={ACTION_HELP.maintenance} onClick={() => act("maintenance")} {...needs("editor")}>Maintenance</button>}
+      {off && <button className="small primary" title={ACTION_HELP.resume} onClick={() => act("resume")} {...needs("editor")}>Resume</button>}
+      {item.holders?.length > 0 && <button className="small" title={ACTION_HELP.release} onClick={() => act("release")} {...needs("editor")}>Release</button>}
+      <button className="small" title={ACTION_HELP.selftest} onClick={() => onSelftest(item.id)} {...needs("editor")}>Self-test</button>
       {onCommands && <button className="small" title={ACTION_HELP.commands} onClick={onCommands}>Commands…</button>}
     </div>
   );
@@ -156,7 +157,7 @@ function CommandsDialog({ id, onClose }: { id: string; onClose: () => void }) {
                     : <span className="via-tag" title={c.via_error || ""}>↪ via <strong>{c.spec.via}</strong> <span className="bad-text">(not found)</span></span>)}
                   <span className="spacer" />
                   {c.manual
-                    ? <button className="small" disabled={!!blocked || !!running} onClick={() => run(c.name)}>{running === c.name ? "Running…" : "Run"}</button>
+                    ? <button className="small" disabled={!!blocked || !!running} onClick={() => run(c.name)} {...needs("editor")}>{running === c.name ? "Running…" : "Run"}</button>
                     : <span className="muted small" title="deploy, collect, wait_for and python commands need a datapack">needs a run</span>}
                 </header>
                 <div className="manual-command-body">
@@ -268,7 +269,7 @@ function BypassNote({ comp, check, onChanged }: { comp: string; check: any; onCh
     <div className="bypass-note">
       <span className="badge warn" title={check.ok ? "It passes now: runs stay conform while it passes" : "It fails: runs that use the component are not conform"}>bypassed</span>
       {check.ok && <span className="muted"> (passes now)</span>} until {time(b.until)}{b.by ? <> by <strong>{b.by}</strong></> : null}: {b.reason}
-      {" "}<button className="small" onClick={end}>End bypass</button>
+      {" "}<button className="small" onClick={end} {...needs("editor")}>End bypass</button>
     </div>
   );
 }
@@ -303,7 +304,7 @@ function BypassForm({ comp, check, onClose, onChanged }: { comp: string; check: 
         <label className="grow">Reason <input value={reason} autoFocus onChange={(e) => setReason(e.target.value)} placeholder="why it can be ignored, e.g. clock offset of the simulator host" /></label>
       </div>
       <div className="row-actions">
-        <button className="small primary" disabled={busy || !reason.trim() || !(hours > 0 && hours <= 72)} onClick={submit}>{busy ? "Bypassing…" : "Bypass"}</button>
+        <button className="small primary" disabled={busy || !reason.trim() || !(hours > 0 && hours <= 72)} onClick={submit} {...needs("editor")}>{busy ? "Bypassing…" : "Bypass"}</button>
         <button className="small" onClick={onClose}>Cancel</button>
         <span className="muted small">At most 72 hours. It ends by itself, or with End bypass.</span>
       </div>
@@ -381,7 +382,7 @@ function ProbeDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const bypasses = Object.entries<any>(data?.bypass || {});
   return (
     <Dialog title={`State of ${labelOf(id)}`} onClose={onClose} wide
-      footer={<button disabled={probing} onClick={again}>{probing ? "Probing…" : "Probe again"}</button>}>
+      footer={<button disabled={probing} onClick={again} {...needs("editor")}>{probing ? "Probing…" : "Probe again"}</button>}>
       {error && <div className="error-box">{error}</div>}
       {!data && !error && <p className="muted">Reading its last probe…</p>}
       {data && (
@@ -581,21 +582,21 @@ export function LabPage({ editor }: { editor?: boolean }) {
           { label: "Reload local files", title: "Read the lab folder again as it is (tsq lab reload)", onClick: () => reload(false) },
           { label: "Pull and reload…", title: "Fetch the lab repository and check out a revision first (tsq lab reload --pull)", onClick: () => reload(true) },
         ]} />
-        <button disabled={probing} onClick={probeNow} title="Probe the state of every component now (they are also probed periodically, and when this page opens)">{probing ? "Probing…" : "Probe now"}</button>
-        <button onClick={() => setSelftest(null)}>Self-test the lab</button>
+        <button disabled={probing} onClick={probeNow} title="Probe the state of every component now (they are also probed periodically, and when this page opens)" {...needs("editor")}>{probing ? "Probing…" : "Probe now"}</button>
+        <button onClick={() => setSelftest(null)} {...needs("editor")}>Self-test the lab</button>
         {editor && <button onClick={() => editLab()} title="Open the lab inventory, roles and classes in the Editor (in place), in a new browser tab">Edit lab config</button>}
         <button onClick={() => setLogs(true)} title="The events of the sequencer, its warnings and errors">Logs</button>
       </div>
       {logs && <LogsDialog onClose={() => setLogs(false)} />}
       {changed && <div className="banner warn">
         <span>The lab files changed since the lab was loaded ({changeSummary(changed)}): reload to use them.</span>
-        <button className="small" disabled={reloading} onClick={() => reload(false)} title="Read the lab folder again as it is (tsq lab reload)">Reload local files</button>
+        <button className="small" disabled={reloading} onClick={() => reload(false)} title="Read the lab folder again as it is (tsq lab reload)" {...needs("admin")}>Reload local files</button>
       </div>}
       {changed && changedKey !== asked && !reloading && (
         <Dialog title="The lab files changed" onClose={() => setAsked(changedKey)}
           footer={<>
             <button onClick={() => setAsked(changedKey)}>Not now</button>
-            <button className="primary" onClick={() => { setAsked(changedKey); reload(false); }}>Reload local files</button>
+            <button className="primary" onClick={() => { setAsked(changedKey); reload(false); }} {...needs("admin")}>Reload local files</button>
           </>}>
           <p>Files the lab is read from changed since it was loaded {ago(loadedAt)}. Reload the lab to use them? Until then the sequencer goes on with the lab as it was loaded.</p>
           <ChangedFiles changes={changed} />

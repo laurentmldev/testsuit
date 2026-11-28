@@ -38,6 +38,15 @@ One file names the modes to turn on and has one section per mode::
     [destinations.lab-clickhouse]
     type = "clickhouse"
 
+    [auth]                             # optional: login with an OIDC provider (Keycloak...), app roles (testsuit.auth)
+    issuer = "https://sso.example.org/realms/LAB"
+    client_id = "testsuit"
+    client_secret_file = "/run/secrets/testsuit-oidc"
+    [auth.roles]                       # OIDC roles giving each app role; the highest one matched wins
+    guest = ["lab-viewer"]
+    editor = ["lab-editor"]
+    admin = ["lab-admin"]
+
     [sequencer]                        # the test sequencer: tsqd, started and supervised by testsuit
     config = "tsq.yml"                 # its configuration (default: $TSQ_CONFIG, then /etc/testsuit/tsq.yml)
     listen = "127.0.0.1:8640"          # where tsqd listens (the UI reaches it through testsuit's port)
@@ -55,6 +64,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from testsuit.auth import AuthSettings
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -149,6 +160,8 @@ class AppConfig(_Model):
     # their type by testsuit.datasources (types may come from plugins, loaded after this file)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    # login with an OIDC provider and the app roles (testsuit.auth); None: no login, everything open
+    auth: AuthSettings | None = None
 
     # where the file was read from, and which settings it gave (the others are defaults)
     file: Path | None = None
@@ -226,6 +239,8 @@ class AppConfig(_Model):
                                  str(self.file) if isinstance(given, dict) and name in given else "default"))
                     continue
                 value = getattr(model, name)
+                if name == "client_secret" and value and not str(value).startswith(("env:", "file:")):
+                    value = "(set)"                         # a secret given as it is: never shown
                 if isinstance(value, BaseModel):
                     walk(f"{prefix}{name}.", value, given.get(name) if isinstance(given, dict) else None)
                 else:
