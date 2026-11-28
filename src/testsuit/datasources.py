@@ -240,6 +240,8 @@ def _builtins() -> None:
     _loaded = True
     for t, e in BUILTIN_SOURCES.items():
         SOURCE_TYPES.setdefault(t, e)
+    from testsuit import remotefiles      # the file sources: s3, nextcloud
+    remotefiles.register()
     from testsuit.datatools.data2db import DATA2DB_IMPLEMENTATIONS
     for t, e in BUILTIN_DESTINATIONS.items():
         DESTINATION_TYPES.setdefault(t, e)

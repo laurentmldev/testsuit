@@ -458,8 +458,11 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
                  *((e["id"], editor._added_folder(e)) for e in editor._added())]
         return [Root(f"{wid}: {folder.name}", Path(folder).resolve(), "tests") for wid, folder in named]
 
+    # the file sources of testsuit.toml (S3, Nextcloud): what the pickers sync of them into its [cache] folder
+    from testsuit.remotefiles import RemoteFiles
+    remote_files = RemoteFiles.load()
     exploit = ExploitRuns([*workspace_roots(), Root("Runs", seq.config.storage_path("runs"), "data")],
-                          seq.config.root / "exploit")
+                          seq.config.root / "exploit", files=remote_files)
     app.state.exploit = exploit
 
     def exploit_runs():
@@ -479,7 +482,9 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
         p = Path(os.path.expanduser(str(path))).resolve()
         if p.is_relative_to(extracted) or p.is_relative_to(extracts.connections):    # the Extract tab's databases
             return p
-        return exploit_runs().allowed(path)
+        p = exploit_runs().allowed(path)
+        remote_files.touch(p)       # a file of a source, cached: kept for its retention from now on
+        return p
 
     plots = PlotData(plot_allowed)
     app.include_router(plot_routes(lambda: plots), prefix="/plot")
@@ -489,9 +494,10 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
     from testsuit.exploit.editor.routes import extract_routes
     # the databases of the Extract tab: the sources and destinations of testsuit.toml ($TESTSUIT_CONFIG, set by
     # the testsuit that started this tsqd, else ./testsuit.toml or the user's)
-    from testsuit.datasources import Catalog
-    extracts = ExtractJobs(plots, seq.config.root / "extract", Catalog.load())
+    extracts = ExtractJobs(plots, seq.config.root / "extract", remote_files.catalog)
     app.include_router(extract_routes(lambda: extracts), prefix="/extract")
+    from testsuit.exploit.editor.routes import source_routes
+    app.include_router(source_routes(lambda: remote_files), prefix="/sources")
 
     @app.get("/plot/runs/{run_id}/{path:path}")
     async def run_data_file(run_id: str, path: str):

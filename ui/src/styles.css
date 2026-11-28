@@ -982,6 +982,10 @@ table.grid tr.focused td { background: var(--accent-soft); transition: backgroun
 .picker-meta { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .picker-meta.size { min-width: 64px; text-align: right; }
 .picker-meta.date { min-width: 128px; text-align: right; }
+.picker-section { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+.picker-check { width: 13px; flex: none; }
+.picker-list.busy { opacity: 0.6; pointer-events: none; }
+.sync-progress { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
 .workspace-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -2px 0 8px; padding: 6px 10px;
   border: 1px solid var(--border); border-top: none; border-radius: 0 0 8px 8px; background: var(--panel); }
 .workspace-actions .edit-workspace { margin-left: auto; }

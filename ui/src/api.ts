@@ -26,7 +26,7 @@ export type ApiScope = "seq" | "x";
 let scope: ApiScope = "seq";
 let sequencerOn = true;
 // the routes of the exploit mode (testsuit.exploit.editor.standalone): the others are always the sequencer's
-const EXPLOIT_ROUTES = new Set(["criteria", "exploit", "plot", "extract", "mode", "folder", "folders", "plugins", "config"]);
+const EXPLOIT_ROUTES = new Set(["criteria", "exploit", "plot", "extract", "mode", "folder", "folders", "plugins", "config", "sources"]);
 
 /** The mode of the page shown: its calls go to that mode's API. */
 export function setApiScope(s: ApiScope) {
