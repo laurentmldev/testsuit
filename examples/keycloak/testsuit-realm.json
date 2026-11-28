@@ -1,0 +1,251 @@
+{
+  "realm": "testsuit-lab",
+  "displayName": "testsuit lab",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 86400,
+  "defaultSignatureAlgorithm": "RS256",
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "roles": {
+    "client": {
+      "testsuit": [
+        {
+          "name": "lab-viewer",
+          "description": "testsuit guest: sees, plots, checks criteria; no data file, no change"
+        },
+        {
+          "name": "lab-editor",
+          "description": "testsuit editor: workspaces, datapacks, extract, downloads, hold/maintenance"
+        },
+        {
+          "name": "lab-admin",
+          "description": "testsuit admin: workspaces added/removed, lab edited, tsqd restarted"
+        },
+        {
+          "name": "zoneL-data",
+          "description": "data sources and destinations of zone L (roles of [sources.*] in testsuit.toml)"
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "testsuit-guests",
+      "clientRoles": {
+        "testsuit": [
+          "lab-viewer"
+        ]
+      }
+    },
+    {
+      "name": "testsuit-editors",
+      "clientRoles": {
+        "testsuit": [
+          "lab-editor"
+        ]
+      }
+    },
+    {
+      "name": "testsuit-admins",
+      "clientRoles": {
+        "testsuit": [
+          "lab-admin"
+        ]
+      }
+    },
+    {
+      "name": "zoneL",
+      "clientRoles": {
+        "testsuit": [
+          "zoneL-data"
+        ]
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "testsuit",
+      "name": "testsuit",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "change-me-testsuit-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://127.0.0.1:8650/app/auth/callback",
+        "https://lab.example.org/testsuit/app/auth/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:8650/ui/##https://lab.example.org/testsuit/ui/",
+        "use.refresh.tokens": "true",
+        "backchannel.logout.session.required": "true"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audience testsuit",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "testsuit",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "testsuit-ci",
+      "name": "testsuit scripts and CI (tsq, GitLab runner)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "change-me-ci-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audience testsuit",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "testsuit",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "testsuit roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "testsuit",
+            "claim.name": "resource_access.testsuit.roles",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    }
+  ],
+  "scopeMappings": [],
+  "clientScopeMappings": {
+    "testsuit": [
+      {
+        "client": "testsuit",
+        "roles": [
+          "lab-viewer",
+          "lab-editor",
+          "lab-admin",
+          "zoneL-data"
+        ]
+      },
+      {
+        "client": "testsuit-ci",
+        "roles": [
+          "lab-editor"
+        ]
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "gina",
+      "enabled": true,
+      "firstName": "Gina",
+      "lastName": "Guest",
+      "email": "gina@lab.example.org",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "change-me",
+          "temporary": true
+        }
+      ],
+      "groups": [
+        "/testsuit-guests",
+        "/zoneL"
+      ]
+    },
+    {
+      "username": "eddy",
+      "enabled": true,
+      "firstName": "Eddy",
+      "lastName": "Editor",
+      "email": "eddy@lab.example.org",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "change-me",
+          "temporary": true
+        }
+      ],
+      "groups": [
+        "/testsuit-editors",
+        "/zoneL"
+      ]
+    },
+    {
+      "username": "ada",
+      "enabled": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "email": "ada@lab.example.org",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "change-me",
+          "temporary": true
+        }
+      ],
+      "groups": [
+        "/testsuit-admins",
+        "/testsuit-editors"
+      ]
+    },
+    {
+      "username": "service-account-testsuit-ci",
+      "enabled": true,
+      "serviceAccountClientId": "testsuit-ci",
+      "clientRoles": {
+        "testsuit": [
+          "lab-editor"
+        ]
+      }
+    }
+  ]
+}

@@ -1443,7 +1443,7 @@ A test with a person in the loop may need a step run again even though it succee
 A person can judge a result after the run: a check not met that is known and harmless (a bench slower than the real one), a step that succeeded for the wrong reason. Accepting or rejecting it no longer stays inside one exploit report: it is a **review** of the run, at any level.
 
 - **What**: on the Run page (or `tsq review`), **Accept** a check, a step or the verdict that failed, **Reject** one that succeeded or failed, or **Comment** on it. Accept and Reject ask why (mandatory), and optionally a comment and a reference (a ticket). An `error` cannot be accepted: its outcome is unknown, run it again.
-- **Who and when**: every entry records who (the user the authenticating reverse proxy names, else the name given, remembered in the browser; `--by` or `$TSQ_USER` for the CLI), when, why, and the status it changed. The journal is `review.yml` next to the results; entries are never changed: **Revoke** one, with a reason.
+- **Who and when**: every entry records who (the user logged in, with the testsuit app's login on; else the user the authenticating reverse proxy names, else the name given, remembered in the browser; `--by` or `$TSQ_USER` for the CLI), when, why, and the status it changed. The journal is `review.yml` next to the results; entries are never changed: **Revoke** one, with a reason.
 - **What it changes**: nothing in the results zip nor in `run.yml`, which stay as they ran. The run *as reviewed* is computed from them: an accepted check makes its exploit step succeed when it was the only one not met, the verdict follows from the steps (a run cancelled keeps its `error`), and the campaign's verdict from its runs. The raw verdict is always shown beside it (✎), in All runs, the campaign page and report, the run report, the requirements coverage, and the exploit report (a banner, the checks reviewed). Accepting a failure does not run the steps it held back: a warning says so.
 - **Sign-off**: **Sign off** closes the review (the reports say *Final* instead of *DRAFT*); signing off the campaign run signs off its runs. **Reopen** (with a reason) allows more entries.
 - **Run again**: the reviews of the earlier attempt that still fit (same target, same raw status) are offered on the new run's Review tab, to **Reapply** in one click. A repost archives the review under `reviews-archive/`.
@@ -1716,7 +1716,7 @@ The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration t
 3. It commits and pushes. If the push is rejected (the branch moved meanwhile, or the credentials lack the right), nothing is applied: the UI shows why, and the user can rebase on the latest revision and try again.
 4. Nothing is reloaded at this point. For the lab, the UI shows that a newer configuration exists (its commit, tag and author) next to the one in use, with a **Reload** button. Reload is `tsq lab reload --pull` on that revision (section 6.1): it fetches it into the lab folder, validates it, and applies it to the next activations. Datapack definitions are not loaded by the sequencer at all: they are used when a datapack is next generated from them.
 
-**Access.** The kernel has no access control (SQ-22). With the Editor enabled, the UI should sit behind a reverse proxy with authentication.
+**Access.** Without the testsuit app's login, the kernel has no access control (SQ-22): with the Editor enabled, the UI should then sit behind a reverse proxy with authentication. With it (`[auth]` of `testsuit.toml`, [README, Login and app roles](../../../README.md#login-and-app-roles)), every route of tsqd checks the user's OIDC access token and app role (guest, editor, admin) itself.
 
 **GitLab runner (future).** gitlab-runner's **Custom executor** turns the sequencer into a GitLab runner without implementing the runner protocol:
 - `config` declares the builds dir;
@@ -1726,7 +1726,7 @@ The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration t
 
 Results zips become job artifacts. Runner tags can name stage types, and CI variables can set the priority.
 
-**Auth.** None in the kernel for the first version (single-team lab, behind the lab network or a reverse proxy). OIDC can come later.
+**Auth.** Optional OIDC login ([README, Login and app roles](../../../README.md#login-and-app-roles)): the testsuit app logs users in and passes their access token on; tsqd checks it on every route (signature against the provider's keys, issuer, audience, expiry), with three app roles mapped from OIDC roles. Off, the kernel has none (single-team lab, behind the lab network or a reverse proxy). `tsq` sends `$TSQ_TOKEN`.
 
 ## 14. Building blocks and dependencies
 
@@ -1750,7 +1750,7 @@ Checked against every requirement on 2026-10-23: [benchmark](benchmark.md#6-last
 | YAML written back | ruamel.yaml (already a dependency) | keeps comments and key order when the Editor saves a file | - |
 | Large results | `zipfile` (zip64, files streamed from disk), BagIt `fetch.txt`, Starlette range requests | results zips beyond 4 GB without loading them; downloads that resume | `stream-zip` |
 | UI and Editor (separate build, `ui/`) | React 19 and Vite, React Flow (@xyflow/react) with ELK.js, Monaco with monaco-yaml | pipeline graph, YAML with schema completion and validation, diff view; forms written for each file kind, with help and choices from the JSON Schemas | htmx with server templates, for a lighter monitoring-only UI |
-| Authentication | a reverse proxy (for example oauth2-proxy) | no access control in the kernel (SQ-22) | - |
+| Authentication | optional OIDC login of the testsuit app (`[auth]`), or a reverse proxy (for example oauth2-proxy) | app roles guest, editor, admin, checked by testsuit and by tsqd on every route | - |
 | Optional backends | ansible-runner, labgrid, Jumpstarter; OpenHTF as a step type for measurements with instruments | as plugins only | - |
 
 New dependencies go to an optional extra, `testsuit[sequencer]` (`asyncssh`, `fastapi`, `uvicorn`, `python-multipart`), so datapack and exploit users are not affected. Jinja2, Pydantic, PyYAML and requests are already dependencies; Server-Sent Events are a plain streaming response.

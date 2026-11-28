@@ -33,6 +33,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 import jwt
+from fastapi import Request
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 USERS = {
@@ -153,7 +154,7 @@ def serve(port: int) -> None:  # pragma: no cover - a tool to try the login by h
     import html
 
     import uvicorn
-    from fastapi import FastAPI, Request
+    from fastapi import FastAPI
     from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
     fake = FakeIssuer(f"http://127.0.0.1:{port}")

@@ -322,3 +322,44 @@ def test_catalog_roles(tmp_path):
     finally:
         from testsuit.auth import _current
         _current.reset(token)
+
+
+def test_tsqd_gets_the_users_token_not_the_cookie(tmp_path, monkeypatch, fake, settings):
+    """The /seq passthrough: the session cookie stays in testsuit, tsqd gets the user's access token; the gateway
+    already refuses what the user's role does not allow."""
+    from fastapi import FastAPI, Request
+    from fastapi.testclient import TestClient
+    import testsuit.auth.oidc as oidc
+    from app_t import free_port, serve
+    from testsuit.app.config import AppConfig
+    from testsuit.app.server import create_app
+
+    upstream = FastAPI()
+
+    @upstream.get("/runs")
+    async def runs(request: Request):
+        return {"authorization": request.headers.get("authorization"), "cookie": request.headers.get("cookie")}
+
+    port = free_port()
+    server = serve(upstream, port)
+
+    class Tsqd:
+        url = f"http://127.0.0.1:{port}"
+
+        def status(self):
+            return {"state": "running", "detail": ""}
+
+    real = oidc.provider_for
+    monkeypatch.setattr(oidc, "provider_for", lambda s, base=None: real(s, base, transport=fake.transport()))
+    config = AppConfig(modes=["sequencer"], auth=settings.model_dump())
+    try:
+        with TestClient(create_app(config, tsqd=Tsqd(), plugins=False), base_url="http://127.0.0.1:8650") as c:
+            assert c.get("/seq/runs").status_code == 401
+            log_in(c, fake, "gina")
+            seen = c.get("/seq/runs").json()
+            assert seen["cookie"] is None and seen["authorization"].startswith("Bearer ")
+            claims = Provider(settings, transport=fake.transport()).verify(seen["authorization"][7:])
+            assert claims["preferred_username"] == "gina"
+            assert c.post("/seq/runs", headers={"X-Testsuit": "1"}).status_code == 403     # refused before tsqd
+    finally:
+        server.should_exit = True
