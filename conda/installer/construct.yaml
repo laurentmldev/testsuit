@@ -50,3 +50,12 @@ check_path_spaces: false
 default_prefix: '%LOCALAPPDATA%\testsuit'  # [win]
 license_file: LICENSE.txt  # copied from LICENSE by the workflow (NSIS shows .txt or .rtf)
 icon_image: ../icon.png  # [win]
+
+# a testsuit.toml for a personal local use (the exploit mode alone, for this machine only), with the comments of the
+# sample (src/testsuit/app/samples/testsuit-local.toml, from testsuit.app.sample_config): installed as
+# %LOCALAPPDATA%\testsuit\testsuit-local.toml, then copied by post_install.bat to %APPDATA%\testsuit\testsuit.toml,
+# where the testsuit command reads it, unless the user already has one there (an upgrade keeps their own)
+extra_files:  # [win]
+  - ../../src/testsuit/app/samples/testsuit-local.toml: testsuit-local.toml  # [win]
+post_install: post_install.bat  # [win]
+post_install_desc: "Create a testsuit configuration for a personal local use (kept when one exists)"  # [win]

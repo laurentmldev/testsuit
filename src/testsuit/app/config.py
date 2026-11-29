@@ -66,6 +66,8 @@ One file names the modes to turn on and has one section per mode::
     listen = "127.0.0.1:8640"          # where tsqd listens (the UI reaches it through testsuit's port)
     url = "http://lab:8640"            # or: a tsqd running elsewhere, used as it is (not started)
 
+A sample with every setting, commented and explained: samples/testsuit.toml (testsuit.app.sample_config).
+
 Read from ``--config``, else ``$TESTSUIT_CONFIG``, else ``./testsuit.toml``, else ``testsuit.toml`` in the
 user's configuration folder. Without any, the defaults: the exploit mode alone. Relative paths are relative
 to the file.
