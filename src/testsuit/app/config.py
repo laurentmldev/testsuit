@@ -26,6 +26,11 @@ One file names the modes to turn on and has one section per mode::
     public_url = "https://lab.example.org/testsuit"   # the URL users open, printed and shown
     trusted_proxies = ["127.0.0.1"]    # whose X-Forwarded-For and X-Forwarded-Proto are believed
 
+    [ui.splash]                        # the splash screen: once per login session (with [auth]), else once a day
+    enabled = true
+    duration = 1.0                     # seconds it stays (faded in and out in 0.1 s)
+    image = "splash.png"               # instead of the logo and title: a file, or an http(s) URL (default: none)
+
     [exploit]                          # criteria editor, exploit_runner, Plot and Extract on workspaces (folders)
     folder = "~/tests"                 # the default workspace (default: the folder opened last; a picker the first time)
     folders = ["~/bench-a", "~/bench-b"]   # more shared workspaces (admins add others from the UI, editors personal ones)
@@ -103,12 +108,28 @@ def _host_port(value: str, what: str) -> tuple[str, int]:
         raise ValueError(f"{what}: expected host:port, got '{value}'") from None
 
 
+class SplashSettings(_Model):
+    """The splash screen of the UI ([ui.splash]): the logo and title, or an image, shown at the opening of the UI,
+    once per login session with [auth], else once a day in a browser."""
+    enabled: bool = True
+    duration: float = 1.0                     # seconds it stays on, between a fade in and a fade out of 0.1 s
+    image: str | None = None                  # instead of the logo and title: a file or an http(s) URL
+
+    @field_validator("duration")
+    @classmethod
+    def _duration(cls, v):
+        if not 0 <= v <= 60:
+            raise ValueError("ui.splash.duration: expected seconds between 0 and 60")
+        return v
+
+
 class UiSettings(_Model):
     listen: str = "127.0.0.1:8650"
     browser: bool = True
     base_path: str = ""                       # behind a reverse proxy that keeps its sub-path: "/testsuit"
     public_url: str | None = None             # the URL users open (behind a reverse proxy), printed and shown
     trusted_proxies: list[str] = Field(default_factory=list)   # their X-Forwarded-For/-Proto are believed
+    splash: SplashSettings = Field(default_factory=SplashSettings)
 
     @field_validator("listen")
     @classmethod
@@ -266,6 +287,14 @@ class AppConfig(_Model):
         if not self.logo or self.logo.startswith(("http://", "https://")):
             return None
         return self.path(self.logo)
+
+    @property
+    def splash_file(self) -> Path | None:
+        """The image file of the splash screen (None when there is none, or when it is a URL)."""
+        image = self.ui.splash.image
+        if not image or image.startswith(("http://", "https://")):
+            return None
+        return self.path(image)
 
     def describe(self) -> list[tuple[str, Any, str]]:
         """Every setting with its value and where it comes from (the Configuration tab, testsuit status)."""

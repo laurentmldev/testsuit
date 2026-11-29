@@ -21,6 +21,7 @@ import { attempt, classes, notify, Toasts, useRoute } from "./util";
 import { NavIcon } from "./navicons";
 import { KindLegend } from "./kinds";
 import { setAppName, useTabTitle } from "./title";
+import { Splash } from "./splash";
 import { ACTIVE, QueuePage } from "./pages/Queue";
 import { RunsPage } from "./pages/Runs";
 import { RunPage } from "./pages/Run";
@@ -285,7 +286,7 @@ function Root() {
   if (info.auth?.enabled && info.auth.user && !info.auth.user.role) return <div className="app"><main><NoRole info={info.auth} /></main></div>;
   if (!info.available.length) return <div className="app"><main><div className="page"><h2>{info.title}</h2>
     <p className="muted">The modes of this testsuit app ({info.modes.join(", ")}) can be used only from the machine it runs on.</p></div></main></div>;
-  return <App initial={info} />;
+  return <><Splash info={info} /><App initial={info} /></>;
 }
 
 window.addEventListener("unhandledrejection", (e) => notify(String(e.reason?.message || e.reason), "error"));

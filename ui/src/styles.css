@@ -1588,3 +1588,19 @@ button.dyn-tag.selected { outline: 2px solid var(--warn, #8a5a00); }
 .picker-find { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
 .picker-find input { flex: 1; }
 button.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
+
+/* the splash screen (splash.tsx): over everything at the opening of the UI, faded in and out */
+.splash {
+  position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); opacity: 0; transition-property: opacity; transition-timing-function: ease; cursor: pointer;
+}
+.splash.shown { opacity: 1; }
+.splash-brand { display: flex; flex-direction: column; align-items: center; gap: 3vh; color: var(--text); text-align: center; }
+.splash-brand img { height: 18vh; max-width: 40vw; object-fit: contain; }
+/* the title: 40% of the window's width (splash.tsx fits its size), in Playfair Display (bundled: works offline) */
+.splash-title {
+  font-family: "Playfair Display Variable", "Playfair Display", Didot, "Bodoni 72", Georgia, serif;
+  font-weight: 700; font-style: italic; line-height: 1.1; white-space: nowrap; letter-spacing: 0.01em;
+  background: linear-gradient(120deg, var(--text) 10%, var(--accent) 90%); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.splash-image { max-width: min(80vw, 900px); max-height: 80vh; object-fit: contain; }

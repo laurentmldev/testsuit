@@ -165,6 +165,39 @@ def test_config_sections_and_errors(tmp_path):
     assert load_config(file).sequencer_url == "http://lab:8640"
 
 
+def test_splash_screen(tmp_path, home):
+    from fastapi.testclient import TestClient
+
+    from testsuit.app.server import create_app
+    # on by default: 1 s, the logo and title, once a day without a login (no session)
+    with TestClient(create_app(AppConfig(), plugins=False)) as client:
+        assert client.get("/app/info").json()["splash"] == {"duration": 1.0, "image": None, "session": None}
+        assert client.get("/app/splash.png").status_code == 404
+    # an image file of its own, another duration
+    (tmp_path / "splash.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    file = tmp_path / "testsuit.toml"
+    file.write_text('[ui.splash]\nduration = 2.5\nimage = "splash.png"\n')
+    config = load_config(file)
+    assert config.splash_file == tmp_path / "splash.png"
+    assert {k: v for k, v, _ in config.describe()}["ui.splash.duration"] == 2.5
+    with TestClient(create_app(config, plugins=False)) as client:
+        assert client.get("/app/info").json()["splash"] == {"duration": 2.5, "image": "app/splash.png", "session": None}
+        assert client.get("/app/splash.png").status_code == 200 and client.get("/app/splash.svg").status_code == 404
+    # an image URL, used as it is; off
+    file.write_text('[ui.splash]\nimage = "https://lab.example.org/splash.svg"\n')
+    config = load_config(file)
+    assert config.splash_file is None
+    with TestClient(create_app(config, plugins=False)) as client:
+        assert client.get("/app/info").json()["splash"]["image"] == "https://lab.example.org/splash.svg"
+    for text in ('[ui.splash]\nenabled = false', '[ui.splash]\nduration = 0'):
+        file.write_text(text)
+        with TestClient(create_app(load_config(file), plugins=False)) as client:
+            assert client.get("/app/info").json()["splash"] is None
+    file.write_text('[ui.splash]\nduration = -1')
+    with pytest.raises(ConfigError, match="ui.splash.duration"):
+        load_config(file)
+
+
 # ── the tsqd of the sequencer mode ───────────────────────────────────────
 
 def test_tsqd_started_restarted_and_stopped(tmp_path, fake_tsqd, monkeypatch):
