@@ -133,6 +133,8 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
                                             remember=True, data_roots=sequencer_data_roots(config, tsqd), log=log,
                                             catalog=(catalog := Catalog.from_config(config)),
                                             tools=config.tools.enabled,
+                                            tool_limits={"max_jobs": config.tools.max_jobs,
+                                                         "memory_reserve": config.tools.memory_reserve},
                                             files=RemoteFiles.from_config(config, catalog))
 
     client: httpx.AsyncClient | None = None

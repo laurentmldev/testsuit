@@ -150,3 +150,118 @@ def test_hdf5_time_index_not_a_parameter(tmp_path):
             f.create_dataset(f"bench/{n}", data=np.arange(5.0)).attrs["TimestampRef"] = "/bench//timestamp"
     fields = PlotData().sources([str(path)])["fields"]
     assert fields == ["ref.h5::bench/a", "ref.h5::bench/b"]
+
+
+def _jobs(monkeypatch, frames, **kw):
+    src = Frames(frames)
+    monkeypatch.setattr(extract, "FileParamSource", lambda plots, paths: src)
+    return ExtractJobs(None, catalog=Catalog({}, {}), **kw), src
+
+
+def _until(jobs, job, cond, n=400):
+    for _ in range(n):
+        j = jobs.get(job["id"])
+        if cond(j):
+            return j
+        time.sleep(0.02)
+    raise AssertionError(f"never: {jobs.get(job['id'])}")
+
+
+def test_jobs_queued_beyond_max_jobs(monkeypatch):
+    import threading
+    gate = threading.Event()
+
+    class Slow(Frames):
+        def load(self, field, *a, **k):
+            if field == "s::slow":
+                gate.wait(5)
+            return super().load(field, *a, **k)
+
+    src = Slow({"s::slow": _frame("slow"), "s::a": _frame("a")})
+    monkeypatch.setattr(extract, "FileParamSource", lambda plots, paths: src)
+    jobs = ExtractJobs(None, catalog=Catalog({}, {}), max_jobs=1)
+    first = jobs.inspect({"paths": ["x"], "fields": ["s::slow"]})
+    second = jobs.inspect({"paths": ["x"], "fields": ["s::a"]})
+    third = jobs.inspect({"paths": ["x"], "fields": ["s::a"]})
+    j2 = _until(jobs, second, lambda j: j["queued"] == 1)
+    assert "queued: 1 job running, 0 ahead" in j2["phase"] and j2["done"] == 0
+    assert _until(jobs, third, lambda j: j["queued"] == 2)["queued"] == 2
+    jobs.stop(third["id"])                                       # stopped while queued: never runs
+    assert _until(jobs, third, lambda j: j["state"] != "running")["state"] == "stopped"
+    gate.set()
+    assert _until(jobs, first, lambda j: j["state"] != "running")["state"] == "done"
+    j2 = _until(jobs, second, lambda j: j["state"] != "running")
+    assert j2["state"] == "done" and j2["queued"] is None and j2["done"] == 1
+    assert jobs.get(third["id"])["done"] == 0
+
+
+def test_memory_guard_waits_then_goes_on(monkeypatch):
+    import testsuit.misc.resources as resources
+    free = [10_000_000]        # 10 MB, under the 1 GB kept free
+    monkeypatch.setattr(resources, "available_memory", lambda: free[0])
+    jobs, _ = _jobs(monkeypatch, {"s::a": _frame("a"), "s::b": _frame("b")})
+    job = jobs.inspect({"paths": ["x"], "fields": ["s::a", "s::b"]})
+    j = _until(jobs, job, lambda j: j["waiting"])
+    assert j["waiting"].startswith("waiting for memory: 10 MB available") and j["done"] == 0
+    free[0] = 8 << 30
+    j = _until(jobs, job, lambda j: j["state"] != "running")
+    assert j["state"] == "done" and j["done"] == 2 and j["waiting"] is None
+
+
+def test_memory_guard_gives_up(monkeypatch):
+    import testsuit.misc.resources as resources
+    monkeypatch.setattr(resources, "available_memory", lambda: 1_000_000)
+    monkeypatch.setattr(extract, "MEMORY_WAIT", 0.2)
+    jobs, _ = _jobs(monkeypatch, {"s::a": _frame("a")}, memory_reserve="512MB")
+    job = jobs.inspect({"paths": ["x"], "fields": ["s::a"]})
+    j = _until(jobs, job, lambda j: j["state"] != "running")
+    assert j["state"] == "failed" and "not enough memory" in j["error"] and "512 MB are kept free" in j["error"]
+
+
+def test_memory_left_is_read():
+    from testsuit.misc.resources import available_memory
+    left = available_memory()
+    assert left is None or left > 0
+
+
+def test_hdf5_output_lists_what_was_applied(monkeypatch):
+    TMP.mkdir(parents=True, exist_ok=True)
+    out = TMP / "prov.h5"
+    frames = {"bench::speed": _frame("speed", 200), "bench::ax": _frame("ax", 200)}
+    jobs, _ = _jobs(monkeypatch, frames)
+    body = {"paths": ["x"], "fields": list(frames), "format": "hdf5", "output": str(out), "overwrite": True,
+            "modifiers": {"minDate": str(1e9 + 1), "rename_fields_re_match": "^(.*)$", "rename_fields_re_replace": r"r_\1"},
+            "steps": [{"type": "lowpass", "cutoff": "2"}, {"type": "downsample", "period": "1s"}],
+            "derived": [{"name": "acc", "expression": 'p("ax") * 2'}]}
+    job = jobs.start(body)
+    j = _until(jobs, job, lambda j: j["state"] != "running")
+    assert j["state"] == "done", j["error"]
+    with h5py.File(out) as h:
+        root = dict(h.attrs)
+        assert root["ExtractedBy"].startswith("testsuit ") and "Extract tool" in root["ExtractedBy"]
+        assert root["ExtractSteps"] == ("1. Low-pass filter (method butterworth, cutoff 2, order 4, phase zero); "
+                                        "2. Downsample (method bucket, period 1s, aggregate mean)")
+        assert root["ExtractRange"].startswith("from 1000000001.0 to the end")
+        assert root["ExtractRename"] == r"^(.*)$ -> r_\1" and root["ExtractDerived"] == 'acc = p("ax") * 2'
+        ds = {}
+        h.visititems(lambda n, o: ds.update({n.rsplit("/", 1)[-1]: dict(o.attrs)}) if isinstance(o, h5py.Dataset) else None)
+        assert ds["r_speed"]["ExtractSource"] == "bench::speed"
+        assert ds["r_speed"]["ExtractSteps"] == root["ExtractSteps"]
+        assert ds["r_speed"]["ExtractRenamed"] == r"from 'speed' (^(.*)$ -> r_\1)"
+        assert ds["r_acc"]["ExtractSource"] == 'derived: p("ax") * 2 (with p("ax") = bench::ax)'
+
+
+def test_tools_limits_in_the_config(tmp_path):
+    import pytest
+
+    from testsuit.app.config import ConfigError, load_config
+    p = tmp_path / "testsuit.toml"
+    p.write_text('[tools]\nmax_jobs = 3\nmemory_reserve = "2GB"\n')
+    t = load_config(p).tools
+    assert t.max_jobs == 3 and t.memory_reserve == "2GB"
+    p.write_text('[tools]\nmax_jobs = 0\n')
+    with pytest.raises(ConfigError):
+        load_config(p)
+    p.write_text('[tools]\nmemory_reserve = "lots"\n')
+    with pytest.raises(ConfigError, match="memory_reserve"):
+        load_config(p)

@@ -125,6 +125,12 @@ modes = ["exploit"]
 # (Grafana datasource: only shown with [grafana] below). Default: all.
 #[tools]
 #enabled = ["extract", "inspect", "delete", "grafana"]
+# Extract and Inspect jobs running at once in a process (testsuit, and tsqd for its Exploit tab): the others wait,
+# queued, so that a few heavy extractions do not slow the server down for everyone. Default: 2.
+#max_jobs = 2
+# The memory a job keeps free: before loading a parameter, a job waits while what it would need leaves less than
+# this available (the machine's, or its container's cgroup limit), and fails after 5 minutes. Default: 1GB.
+#memory_reserve = "1GB"
 
 # ── [grafana]: the Grafana datasources of the destinations ───────────────────────────────────────────────────
 # The Grafana datasource tool, and the "Create a Grafana datasource" option of Extract, create a datasource of a

@@ -419,6 +419,20 @@ _APPLY = {"timeOffset": _time_offset, "verticalOffset": _vertical_offset, "scale
           "downsample": _downsample, "lowpass": _filter, "highpass": _filter}
 
 
+def describe_steps(steps: list[dict]) -> str:
+    """The chain as people read it, in the order applied: "1. Low-pass filter (method butterworth, cutoff 5,
+    order 4, phase zero); 2. Downsample (method bucket, period 1s, aggregate mean)" (its parameters as checked:
+    check_steps; private ones, _..., left out)."""
+    labels = {s["type"]: s for s in STEPS}
+    out = []
+    for i, step in enumerate(steps, 1):
+        spec = labels.get(step["type"], {"label": step["type"], "params": []})
+        names = {p["key"]: p["label"].split(" (")[0].lower() for p in spec["params"]}
+        args = ", ".join(f"{names.get(k, k)} {v}" for k, v in step.items() if k != "type" and not k.startswith("_"))
+        out.append(f"{i}. {spec['label']}" + (f" ({args})" if args else ""))
+    return "; ".join(out)
+
+
 def order_warnings(steps: list[dict]) -> list[str]:
     """Advice on the order of a chain: a decimation (minmax, lttb, or a bucket that is not a mean) before a
     filter aliases what the filter would have removed."""

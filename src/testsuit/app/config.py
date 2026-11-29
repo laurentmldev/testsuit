@@ -65,6 +65,8 @@ One file names the modes to turn on and has one section per mode::
     enabled = ["extract", "inspect", "delete", "grafana"]   # Extract (its modifier chain, derived parameters),
                                        # Inspect (stats, rate, gaps of parameters), Delete DB data, Grafana
                                        # datasource (only with [grafana])
+    max_jobs = 2                       # Extract and Inspect jobs running at once, the others queued
+    memory_reserve = "1GB"             # memory kept free: a parameter that would leave less waits
 
     [grafana]                          # optional: the Grafana of the Grafana datasource tool (testsuit.datatools.grafana)
     url = "https://grafana.lab"
@@ -274,6 +276,20 @@ TOOLS = {"extract": "Extract", "inspect": "Inspect", "delete": "Delete DB data",
 
 class ToolsSettings(_Model):
     enabled: list[str] = Field(default_factory=lambda: list(TOOLS))
+    # Extract and Inspect jobs running at once in a process (the others queued), and the memory each keeps free:
+    # a parameter that would leave less waits (a heavy job does not freeze the server for the other users)
+    max_jobs: int = Field(default=2, ge=1, le=64)
+    memory_reserve: str = "1GB"
+
+    @field_validator("memory_reserve")
+    @classmethod
+    def _memory_reserve(cls, v):
+        from testsuit.remotefiles import parse_size
+        try:
+            parse_size(v)
+        except ValueError as e:
+            raise ValueError(f"tools.memory_reserve: {e}") from None
+        return v
 
     @field_validator("enabled")
     @classmethod
@@ -442,7 +458,7 @@ class AppConfig(_Model):
         else:
             tabs += [("Exploit", "Exploit", "exploit"), ("Plot", "Exploit/Plot", "plot"), ("Tools", "Exploit/Tools", "tools")]
         tools_path = "Tools" if x else "Exploit/Tools"
-        tabs += [(TOOLS[t], f"{tools_path}/{t}", t) for t in self.tools.enabled]
+        tabs += [(TOOLS[t], f"{tools_path}/{t}", {"grafana": "gauge"}.get(t, t)) for t in self.tools.enabled]
         tabs += [("Configuration", "Configuration", "config")]
         palette = ["#2f6fde", "#22c55e", "#3fb3b3", "#a855f7", "#f97316", "#0ea5e9", "#e11d48", "#ca8a04", "#64748b"]
         return [HomeBullet(title=title, url=url, icon=icon, color=palette[i % len(palette)])
