@@ -138,8 +138,8 @@ function ExploitSection({ seq }: { seq: boolean }) {
   return (
     <section className="config-section">
       <div className="page-head"><h3><NavIcon name="criteria" /> Exploit mode</h3>
-        <span className="muted">{seq ? "exploit_runner, Plot and Extract, on workspaces (folders) of this machine (criteria are edited on the Datapacks tab)"
-          : "the criteria editor, exploit_runner, Plot and Extract, on workspaces (folders) of this machine"}</span></div>
+        <span className="muted">{seq ? "exploit_runner, Plot and the Tools, on workspaces (folders) of this machine (criteria are edited on the Datapacks tab)"
+          : "the criteria editor, exploit_runner, Plot and the Tools, on workspaces (folders) of this machine"}</span></div>
       {config.error && <div className="error-box">{config.error}</div>}
       {d && <Rows rows={[
         ["workspaces", (d.workspaces || []).length ? <ul className="plain-list">{(d.workspaces || []).map((w: any) => (

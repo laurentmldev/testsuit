@@ -123,7 +123,7 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 
 | Mode | Tabs | What runs |
 |---|---|---|
-| `exploit` (default) | **Criteria** (only with the sequencer mode off: on, the criteria are edited on its **Datapacks** tab), **Exploit**, **Plot**, **Extract** | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
+| `exploit` (default) | **Criteria** (only with the sequencer mode off: on, the criteria are edited on its **Datapacks** tab), **Exploit**, **Plot**, **Tools** (Extract, Inspect, Delete DB data) | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
 **Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the
@@ -181,7 +181,7 @@ restart = true                     # start tsqd again when it ends by itself
 # url = "http://lab:8640"          # instead: a tsqd running elsewhere, used as it is (not started)
 ```
 
-**Data sources and destinations.** The databases the **Extract** page reads (*Database…*) and writes (*Output*) are
+**Data sources and destinations.** The databases the **Extract** tool reads (*Database…*) and writes (*Output*) are
 the ones declared here, by a stable name; there is no ad-hoc database form any more. A field given a value is fixed:
 the page shows it read-only (a secret only as set) and the server uses it as declared, whatever the browser sends; a
 field left blank (or not given) is filled in by the user. An entry with only its `type` is a database the user
@@ -216,7 +216,9 @@ measurement`; `clickhouse` source `url, user, password, database, table`; `influ
 database, table`; `influxdbV2` destination `url, token, org, database (bucket), table (measurement)`; `clickhouse`
 destination `url, user, password, database, table, timestampColumn`. `roles` (with login on, see below): the OIDC
 roles that may use the source or destination (see it, browse an S3 or Nextcloud one, plot or extract from it;
-extracting also needs the editor app role); absent, everybody may. A plugin adds
+extracting also needs the editor app role); absent, everybody may. `roles_delete` (destinations only): the OIDC roles
+that may delete its data with the **Delete DB data** tool (an empty list: whoever may use it; absent: nobody, the
+destination is not offered for deletion). A plugin adds
 a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database` or `files`).
 
 ### Workspaces
@@ -245,6 +247,62 @@ Without login there are no users, so every workspace is shared, as before. A per
 for itself: two workspaces never share a name, whoever owns them. Removing one takes it off the list: in the
 exploit mode its folder is not touched; a tests repository added by URL is removed only once clean, with its clone.
 
+### The Tools tab
+
+The **Tools** tab (`#/tools/<tool>`; in the sequencer mode, the *Tools* subtab of **Exploit**) holds the tools turned
+on in `testsuit.toml` (all by default):
+
+```toml
+[tools]
+enabled = ["extract", "inspect", "delete"]   # any of them, shown in this order
+```
+
+- **Extract** writes parameters of data files or databases to HDF5, CSV or a database destination. Its *Range and
+  names* keeps the min and max dates (on the times of the source, as stored, so that a database source applies them
+  in its query; to the microsecond, the nanosecond for a database) and the renaming (a regex and its replacement),
+  with the names as they will be written, on the parameters picked, the names given twice flagged. Its *Steps* are a
+  chain applied in order to every parameter:
+  - **Time offset**: by a value (seconds, a duration such as `2h30m`, or `now`), or by a **parameter**: its instant
+    value is added to the times (a clock drift, as `apply_clock_correction` does; *inverted* subtracts it), on the
+    times both cover;
+  - **Vertical offset** (a value, or `autoz` / `autoz:<N>s`: the first value, or the mean of the first N seconds, set
+    to 0) and **Scale**;
+  - **Downsample**: `bucket` (a value per period: mean, median, min, max, first or last), `minmax` (the min and the
+    max of each period, keeping the peaks for a plot) or `lttb` (Largest-Triangle-Three-Buckets, to a number of
+    points);
+  - **Low-pass** and **High-pass** filters: `butterworth` or `bessel` (order 1 to 8, a cutoff frequency in Hz),
+    `moving-average` (a window); zero-phase (forward and backward) or causal. Each continuous segment is filtered
+    apart (a gap longer than 5 times the median period splits them), and an irregularly sampled parameter is refused
+    (downsample it with `bucket` first).
+
+  The server checks the chain as it is edited (a wrong value, or an order to reconsider, such as a filter after a
+  downsampling). The former *date offset* and *vertical offset* modifiers are still read, as first steps.
+
+  **Derived parameters** are computed from others: a name and an expression such as
+  `sqrt(p("ax")**2 + p("ay")**2)`, where `p("<parameter>")` reads a parameter (`p("<source>::<name>")` to name its
+  source; a name found in several sources gives a derived parameter per source) and `t` the times in seconds. They
+  have the numbers, the operators, the comparisons, `& | ~`, `pi`, `e`, `nan`, `inf` and the functions `abs sqrt exp
+  log log10 log2 sin cos tan arcsin arccos arctan arctan2 sinh cosh tanh hypot degrees radians floor ceil round sign
+  minimum maximum clip where isnan isfinite mean median std min max diff integral`. The expression is parsed by the
+  server and walked by its own evaluator (`testsuit.misc.safeexpr`): no attribute, subscript, import, keyword or any
+  other Python, so a user cannot run code through it. A derived parameter is computed on the times of the first
+  parameter it reads (the others interpolated), then goes through the steps.
+- **Inspect** shows, for each parameter picked and the same steps, its rows, missing values, first and last times,
+  period and rate, gaps (and the largest), min, max, mean and standard deviation, copied as CSV in one click.
+- **Delete DB data** deletes data of a destination declaring `roles_delete`, for a user with one of those roles and
+  the editor app role: it lists the databases, tables and parameters, and deletes the parameters ticked, a whole table
+  or a whole database, within an optional time range (both bounds included, to the microsecond, the nanosecond where
+  the database stores it). Dropping a database or a table (without a time range) needs the admin app role and its name
+  typed again. What can be deleted depends on the database: ClickHouse everything (a column dropped, or its values in
+  the range set to NULL and the rows left empty deleted); InfluxDB 2 a bucket, a measurement, or a measurement within
+  a time range (its delete API cannot delete a single field); InfluxDB 3 a database or a table only (row deletes are
+  not in its API). A database or table set in `testsuit.toml` cannot be dropped through another name. Every deletion
+  is logged with its user.
+
+**Picking files**: the folder picker of Plot, Extract and Exploit finds the files of a name pattern (`*toto.h5`, case
+ignored) in the folders picked and all their subfolders, local or of an S3 or Nextcloud source, and adds them all
+(at most 2000).
+
 ### Login and app roles
 
 Off by default: without an `[auth]` section, nobody logs in and everything is open, as on a lab machine. With one,
@@ -253,9 +311,9 @@ to the exploit mode or to tsqd, is checked on the server by the user's **app rol
 
 | App role | What it may do (each role may do what the ones above it may) |
 |---|---|
-| `guest` | see the runs, campaigns, the lab and the workspaces (read only); plot data and check criteria (exploit_runner); read run files and reports in the browser. No data file (HDF5, CSV, TDMS, MDF..., archives), no download, no export, no extraction, no change |
-| `editor` | edit the workspaces' files, commit and push, pull, revert; add and remove their own personal workspaces (see Workspaces); generate and post datapacks and campaigns, cancel, kill, retry; reviews and issues; extract, download data, reports and exports; probe the lab, put components on hold or in maintenance, run their commands by hand, self-test |
-| `admin` | add and remove shared workspaces (tests repositories, folders of the exploit mode), download their files, see every personal one; edit the lab (its Editor session, its layout), reload it; the Configuration tab's tsqd log and restart, stop testsuit, change the default exploit workspace |
+| `guest` | see the runs, campaigns, the lab and the workspaces (read only); plot data, inspect it and check criteria (exploit_runner); read run files and reports in the browser. No data file (HDF5, CSV, TDMS, MDF..., archives), no download, no export, no extraction, no change |
+| `editor` | edit the workspaces' files, commit and push, pull, revert; add and remove their own personal workspaces (see Workspaces); generate and post datapacks and campaigns, cancel, kill, retry; reviews and issues; extract, download data, reports and exports; delete parameters of a destination (with its `roles_delete`); probe the lab, put components on hold or in maintenance, run their commands by hand, self-test |
+| `admin` | drop a database or a table (Delete DB data); add and remove shared workspaces (tests repositories, folders of the exploit mode), download their files, see every personal one; edit the lab (its Editor session, its layout), reload it; the Configuration tab's tsqd log and restart, stop testsuit, change the default exploit workspace |
 
 ```toml
 [auth]
@@ -306,7 +364,7 @@ putting `testsuit` in the access tokens' `aud`; the app roles as client roles (`
 `issuer = "http://127.0.0.1:8655"`, client secret `s3cret`.
 
 **File sources: S3 and Nextcloud.** A source of type `s3` or `nextcloud` is a store of data files: the file pickers
-of **Plot**, **Extract** and the data of **Exploit** list it under *Top*, after the folders of the server. It opens
+of **Plot**, the **Tools** and the data of **Exploit** list it under *Top*, after the folders of the server. It opens
 on its `root` and lists one folder at a time, when that folder is opened (one S3 `ListObjectsV2` with a delimiter,
 one WebDAV `PROPFIND` of depth 1), so a bucket of millions of files is never listed whole. Adding a file, or a
 folder (the data files directly in it, not its subfolders), downloads them into the cache folder of the server
@@ -456,7 +514,7 @@ The checks run on test results are mexploit scenarios: YAML files of entries, ea
 | `mxp describe` | every criterion a scenario can use, with its help and the JSON Schema of its fields; the helpers of expressions |
 | `mxp lint` | checks a scenario without running it: fields, expressions, computed parameters, parameter names against data (`--auto`: with the keys of its test definition) |
 | `mxp utest` | unit tests of a scenario: small data cases (`criteria_utests/<scenario>/utests.yml`), each with the status every check must give, and the coverage of each check |
-| `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode (on a folder: `--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one): the criteria editor in the browser: completion of the criteria, fields, helpers, parameters and keys, problems as you type, the unit tests with their matrix and coverage, the data of the cases as tables and plots; **Exploit**, which runs exploit_runner on scenarios, dictionaries, keys set by hand and data picked in the page; and **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV); and **Extract**, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), with the date and value modifiers of `data2db`. Also in its sequencer mode (criteria on the Datapacks tab, and, with the exploit mode off, an Exploit tab with its subtabs Criteria (exploit_runner), Plot and Extract, on the data of its runs). |
+| `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode (on a folder: `--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one): the criteria editor in the browser: completion of the criteria, fields, helpers, parameters and keys, problems as you type, the unit tests with their matrix and coverage, the data of the cases as tables and plots; **Exploit**, which runs exploit_runner on scenarios, dictionaries, keys set by hand and data picked in the page; and **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV); and **Tools**: Extract, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), through a chain of offsets, downsampling and filters, with derived parameters; Inspect, their statistics; Delete DB data. Also in its sequencer mode (criteria on the Datapacks tab, and, with the exploit mode off, an Exploit tab with its subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs). |
 | `mxp vscode` | sets up VSCode with no extension of its own: schemas for completion and validation, unit tests in the Testing view, tasks for lint (Problems view), utest and edit |
 
 Scenarios are Jinja templates rendered before they run: a value can be a key of the test's dictionaries (`max: "{{ train.speed_limit_mps }}"`), a shared part can be included (`{% include "limits.inc.yml" %}`), and a loop can apply the same checks to several parameters (`{% for p in train.monitored %}`). The tools above render them too, and report each problem on the line where it is written ([examples](src/testsuit/exploit/README.md#templating-with-jinja-keys-includes-and-loops)).
@@ -511,7 +569,7 @@ Installing the package puts these commands on your `PATH`. Each prints its full 
 | Command                  | Purpose                                                           |
 |--------------------------|-------------------------------------------------------------------|
 | `data2h5`                | extract parameters from data files or folders into an HDF5 file   |
-| `data2db`                | push parameters from data files into a database (InfluxDB, ClickHouse); also the Extract page of the app, which writes HDF5, CSV or a database |
+| `data2db`                | push parameters from data files into a database (InfluxDB, ClickHouse); also the Extract tool of the app, which writes HDF5, CSV or a database |
 | `extract_data_any`       | decode raw bit fields into parameters from a JSON/YAML config (example: `examples/config_extract_data_any.json`) |
 | `extract_data_flags`     | extract flag values described in a YAML file                      |
 | `apply_clock_correction` | shift timestamps of a folder of data files                        |

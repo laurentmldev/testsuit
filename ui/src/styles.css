@@ -1560,6 +1560,35 @@ button.dyn-tag.selected { outline: 2px solid var(--warn, #8a5a00); }
 .plain-list { list-style: none; margin: 0; padding: 0; }
 .plain-list li { overflow-wrap: anywhere; }
 
+/* the Tools tab: its tools as subtabs, the chain of steps, derived parameters, the renaming preview, Inspect, Delete */
+.tools-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.field-col { display: flex; flex-direction: column; gap: 2px; }
+.steps { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.step-card { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.step-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.step-num { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; font-size: 11px;
+  background: var(--accent); color: #fff; }
+.derived-row { display: flex; align-items: center; gap: 6px; }
+.derived-row input:first-child { width: 90px !important; flex: none; }
+.derived-row input:nth-child(3) { min-width: 0; }
+.rename-preview { max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; margin-top: 4px; }
+.rename-preview table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.rename-preview td { padding: 1px 6px 1px 0; max-width: 0; overflow: hidden; white-space: nowrap; }
+.rename-preview tr.dup td:last-child { color: var(--warn); font-weight: 600; }
+.inspect-table-wrap { overflow: auto; min-height: 0; flex: 1; }
+.inspect-table { border-collapse: collapse; width: 100%; }
+.inspect-table th, .inspect-table td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.inspect-table th:first-child, .inspect-table td:first-child { text-align: left; max-width: 280px; overflow: hidden; }
+.inspect-table thead th { position: sticky; top: 0; background: var(--panel); }
+.inspect-table tr.has-gaps td:nth-child(7) { color: var(--warn); font-weight: 600; }
+.delete-caps { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.delete-scope { display: flex; gap: 14px; flex-wrap: wrap; margin: 6px 0; }
+.delete-scope label { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; }
+.delete-scope input[type=radio] { width: auto; margin: 0; }
+.picker-find { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.picker-find input { flex: 1; }
+button.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
+
 /* the splash screen (splash.tsx): over everything at the opening of the UI, faded in and out */
 .splash {
   position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;

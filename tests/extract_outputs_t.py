@@ -24,7 +24,7 @@ import pytest
 
 import testsuit.exploit.editor.extract as extract
 from testsuit.datasources import Catalog
-from testsuit.exploit.editor.extract import ExtractJobs, check_modifiers, source_range
+from testsuit.exploit.editor.extract import ExtractJobs, check_modifiers, check_steps, source_range
 from testsuit.exploit.editor.service import CriteriaError
 
 TMP = Path(__file__).parent / "tmp" / "extract_outputs"
@@ -74,20 +74,25 @@ def test_outputs_list_files_and_destinations():
     assert [d["name"] for d in out["destinations"]] == ["ch", "v3"] and "pw" not in str(out)
     assert out["destinations"][1]["needs"] == ["url", "database", "table"]
     keys = [m["key"] for m in out["modifiers"]]
-    assert keys == ["dateUnit", "dateOffset", "minDate", "maxDate", "verticalOffset", "timezone",
-                    "rename_fields_re_match", "rename_fields_re_replace"]
+    assert keys == ["dateUnit", "minDate", "maxDate", "rename_fields_re_match", "rename_fields_re_replace"]
+    assert [s["type"] for s in out["steps"]] == ["timeOffset", "verticalOffset", "scale", "downsample", "lowpass",
+                                                 "highpass"]
 
 
 @pytest.mark.parametrize("offset", ["42", "-2.5", "1e3", "autoz", "autoz:5s", "autoz:0.5s"])
 def test_vertical_offset_syntaxes(offset):
-    assert check_modifiers({"verticalOffset": offset}) == {"verticalOffset": offset}
+    """The vertical offset of before the chain: its first step."""
+    assert check_steps({"modifiers": {"verticalOffset": offset}}) == [{"type": "verticalOffset", "offset": offset}]
+
+
+@pytest.mark.parametrize("offset", ["__import__('os')", "autoz:5"])
+def test_vertical_offset_refused(offset):
+    with pytest.raises(CriteriaError, match="Vertical offset"):
+        check_steps({"steps": [{"type": "verticalOffset", "offset": offset}]})
 
 
 @pytest.mark.parametrize("mods, error", [
-    ({"verticalOffset": "__import__('os')"}, "Vertical offset"),
-    ({"verticalOffset": "autoz:5"}, "Vertical offset"),
     ({"dateUnit": "h"}, "Date unit"),
-    ({"timezone": "Mars/Base"}, "Timezone"),
     ({"minDate": "yesterday"}, "Min date"),
     ({"minDate": "2024-10-12 12:00", "maxDate": "2024-10-12 11:00"}, "after"),
     ({"rename_fields_re_match": "("}, "Rename: match"),
@@ -98,11 +103,11 @@ def test_modifiers_refused(mods, error):
         check_modifiers(mods)
 
 
-def test_source_range_undoes_offset_and_unit():
+def test_source_range_on_the_source_times_in_their_unit():
     assert source_range({}) == (None, None)
-    lo, hi = source_range({"minDate": "100", "maxDate": "200", "dateOffset": "10s"})
-    assert lo == pytest.approx(90, abs=1e-5) and hi == pytest.approx(190, abs=1e-5) and lo < 90 < 190 < hi
-    lo, hi = source_range({"minDate": "100", "dateUnit": "ms"})
+    lo, hi = source_range(check_modifiers({"minDate": "100", "maxDate": "200"}))
+    assert lo == pytest.approx(100, abs=1e-5) and hi == pytest.approx(200, abs=1e-5) and lo < 100 < 200 < hi
+    lo, hi = source_range(check_modifiers({"minDate": "100", "dateUnit": "ms"}))
     assert lo == pytest.approx(100_000, abs=1e-2) and hi is None
 
 
@@ -127,11 +132,12 @@ def test_csv_merged_in_time_by_windows(monkeypatch):
 def test_modifiers_applied_and_range_pushed_to_the_loader(monkeypatch):
     TMP.mkdir(parents=True, exist_ok=True)
     a = pd.DataFrame({"dev/temp": np.arange(100.0) + 5}, index=np.arange(100.0))
-    mods = {"dateOffset": "1000s", "minDate": "1010.0", "maxDate": "1020.0", "verticalOffset": "autoz:2s",
+    mods = {"minDate": "10.0", "maxDate": "20.0",       # on the source times, before the steps
             "rename_fields_re_match": r".*/([^/]+)$", "rename_fields_re_replace": r"\1"}
+    steps = [{"type": "timeOffset", "offset": "1000s"}, {"type": "verticalOffset", "offset": "autoz:2s"}]
     jobs, job, src = _start(monkeypatch, {"s::dev/temp": a, "s::none": a.iloc[:5]},
                             {"fields": ["s::dev/temp", "s::none"], "format": "csv", "output": str(TMP / "r.csv"),
-                             "modifiers": mods})
+                             "modifiers": mods, "steps": steps})
     assert job["state"] == "done", job["error"]
     assert job["skipped"] == ["s::none"] and job["done"] == job["total"] == 1
     lo, hi = src.asked[0][1:]
@@ -165,14 +171,14 @@ def test_database_output(monkeypatch):
     jobs, job, _ = _start(monkeypatch, {"s::x": a, "s::y": a.iloc[:2]}, {
         "fields": ["s::x", "s::y"], "format": "database", "destination": "ch",
         "db": {"url": "ch:9440", "password": "pw", "database": "d", "table": "t"},
-        "modifiers": {"minDate": "3", "maxDate": "5", "timezone": "Europe/Paris"}})
+        "modifiers": {"minDate": "3", "maxDate": "5"}})
     assert job["state"] == "done", job["error"]
     assert job["skipped"] == ["s::y"] and "pw" not in str(job)
     conf, df, token = seen[0]
     assert token == "pw" and conf["url"] == "http://ch:9440" and conf["dbtype"] == "clickhouse"
-    assert conf["user"] == "u" and conf["minDate"] == "3" and conf["timezone"] == "Europe/Paris"
+    assert conf["user"] == "u" and conf["dateUnit"] == "s" and "minDate" not in conf
     assert "password" not in conf and "token" not in conf
-    assert df.index.tolist() == [3.0, 4.0, 5.0]       # in seconds: data2db applies the modifiers itself
+    assert df.index.tolist() == [3.0, 4.0, 5.0]       # in seconds, within the range, already through the steps
 
 
 def test_database_output_refusals(monkeypatch):

@@ -27,6 +27,9 @@ writes them to, by name, with what is preconfigured and what the user fills in::
     type = "clickhouse"
     url = "clickhouse:9000"
     password_file = "secrets/ch"       # relative paths are relative to testsuit.toml
+    roles_delete = ["lab-data-admin"]  # Delete DB data on it: the OIDC roles that may (not given: nobody may;
+                                       # empty: whoever may use it); dropping a database or a table also needs
+                                       # the admin app role, deleting parameters the editor one
 
 A source or destination is only ever resolved here, by its name (resolve()): the browser sends the name and the
 values of the fields left blank, never the fields declared. The listing for the page (public()) shows the fixed
@@ -77,7 +80,7 @@ def register_destination_type(entry: EntryType) -> None:
     DESTINATION_TYPES[entry.type] = entry
 
 
-_RESERVED = {"type", "label", "roles"}
+_RESERVED = {"type", "label", "roles", "roles_delete"}
 
 
 @dataclass
@@ -91,6 +94,7 @@ class Entry:
     blank: list[str]              # the fields the user fills in
     spec: EntryType | None
     error: str | None = None
+    roles_delete: list[str] | None = None   # a destination: who may delete its data (None: nobody, not declared)
 
     def public(self) -> dict:
         """What the page shows: the fields, fixed (secrets: only whether set) or to fill."""
@@ -167,7 +171,15 @@ class Catalog:
             if pattern and not keys[k].get("secret") and not re.fullmatch(pattern, v):
                 error = f"{what} '{name}': {keys[k]['label']}: {keys[k].get('hint', 'not valid')}"
         blank = [k for k in keys if k not in values]
-        return Entry(name, typ, label, roles, values, blank, spec, error)
+        roles_delete = raw.get("roles_delete")
+        if roles_delete is not None:
+            if kind == "sources":
+                error, roles_delete = f"{what} '{name}': roles_delete is for destinations only", None
+            elif not isinstance(roles_delete, list):
+                error, roles_delete = f"{what} '{name}': roles_delete: a list of OIDC roles is expected", None
+            else:
+                roles_delete = [str(r) for r in roles_delete]
+        return Entry(name, typ, label, roles, values, blank, spec, error, roles_delete)
 
     def entries(self, kind: str) -> list[Entry]:
         """Every source ("sources") or destination ("destinations") declared, in the order of the file."""
@@ -183,11 +195,31 @@ class Catalog:
             user = current_user()
         return not entry.roles or user is None or user.has_any(entry.roles)
 
+    @classmethod
+    def can_delete(cls, entry: Entry, user: Any = None) -> bool:
+        """Whether a user may delete data of a destination (Delete DB data): it declares roles_delete, the user may
+        use it (roles), and has one of the roles_delete (an empty list: anyone who may use it). Without login, a
+        destination declaring roles_delete is open, as everything is. The app role needed on top (editor to delete
+        parameters, admin to drop a database or a table) is checked by the tool."""
+        if entry.roles_delete is None or not cls.allowed(entry, user):
+            return False
+        if user is None:
+            from testsuit.auth import current_user
+            user = current_user()
+        return not entry.roles_delete or user is None or user.has_any(entry.roles_delete)
+
     def listing(self, kind: str, of: str | None = None, user: Any = None) -> list[dict]:
         """The sources or destinations a user may use (of: only those of that kind of type, "database" or
-        "files"), as the page shows them. The one place where access to them is filtered."""
-        return [e.public() for e in self.entries(kind)
-                if (of is None or (e.spec and e.spec.kind == of)) and self.allowed(e, user)]
+        "files"), as the page shows them (a destination: with deletable, whether the user may delete its data).
+        The one place where access to them is filtered."""
+        out = []
+        for e in self.entries(kind):
+            if (of is None or (e.spec and e.spec.kind == of)) and self.allowed(e, user):
+                item = e.public()
+                if kind == "destinations":
+                    item["deletable"] = self.can_delete(e, user)
+                out.append(item)
+        return out
 
     def entry(self, kind: str, name: str, user: Any = None) -> Entry:
         """The source or destination of that name (the one lookup of a declared one)."""

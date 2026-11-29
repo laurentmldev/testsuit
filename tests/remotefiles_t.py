@@ -309,3 +309,33 @@ def test_threads_safe_reserve(slow):
     for j in jobs:
         assert wait(files, j)["state"] == "done"
     assert files._reserved == 0
+
+
+# ── find by pattern ─────────────────────────────────────────────────────────────────────────────────────
+
+def test_s3_find_by_pattern_in_subfolders(s3):
+    """One listing of the prefix (no delimiter): the files of the subfolders too, case ignored."""
+    files, _ = s3
+    found = files.find("lab-s3", ["run1"], "*.CSV")
+    assert [e["path"] for e in found["entries"]] == ["run1/a.csv", "run1/b.csv", "run1/deep/c.csv"]
+    assert not found["truncated"] and all(not e["dir"] for e in found["entries"])
+    everywhere = files.find("lab-s3", [], "c.csv")
+    assert [e["path"] for e in everywhere["entries"]] == ["run1/deep/c.csv"]
+    with pytest.raises(SourceError, match="pattern"):
+        files.find("lab-s3", ["run1"], " ")
+
+
+def test_nextcloud_find_walks_the_folders(nextcloud):
+    found = nextcloud.find("team", [""], "*.csv")
+    assert [e["path"] for e in found["entries"]] == ["bench 1/speed.csv", "summary.csv"]
+
+
+def test_local_find(tmp_path):
+    from testsuit.exploit.editor.runs import ExploitRuns
+    (tmp_path / "a" / "deep").mkdir(parents=True)
+    (tmp_path / ".hidden").mkdir()
+    for p in ("a/x_toto.h5", "a/deep/y_TOTO.h5", "a/deep/z.h5", ".hidden/w_toto.h5", "toto.h5.bak"):
+        (tmp_path / p).write_text("x")
+    runs = ExploitRuns([], tmp_path / "results", anywhere=True)
+    found = runs.find([str(tmp_path)], "*toto.h5")
+    assert [Path(e["path"]).name for e in found["entries"]] == ["y_TOTO.h5", "x_toto.h5"]   # by path

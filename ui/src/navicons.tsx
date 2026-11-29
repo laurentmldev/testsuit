@@ -22,7 +22,7 @@ const PATHS: Record<string, string> = {
   // the tabs of the exploit mode (with exploit and config above)
   criteria: "M9 11l2.5 2.5L16 8.5M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z",   // a ticked box
   plot: "M3 3v18h18M6.5 15.5l4-5l3.5 3l5.5-7",   // a curve on axes
-  extract: "M12 3v12M7.5 10.5L12 15l4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17",   // down into a file
+  tools: "M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.8 1.8 0 0 0 2.5 2.5l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.3-.5-.5-2.3z",   // a wrench
   // the subtabs of Datapacks
   testdefs: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6",   // a document
   campaigns: "M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M5 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM7 14.5l2 2l3.5-4",   // a stack of documents, run together

@@ -31,7 +31,7 @@ import { ConfigPage } from "./pages/Config";
 import { EditorHome } from "./editor/EditorHome";
 import { DatapacksPage } from "./pages/Datapacks";
 import { ExploitPage } from "./exploit/ExploitPage";
-import { ExtractPage } from "./extract/ExtractPage";
+import { ToolsPage } from "./extract/ToolsPage";
 import { PlotPage } from "./plot/PlotPage";
 import { SessionPage } from "./editor/Session";
 import { LabPushDialog } from "./editor/Publish";
@@ -93,11 +93,12 @@ function RunsSubtabs({ page }: { page: string }) {
   );
 }
 
-// The subtabs of the Exploit tab: check the criteria (run exploit_runner), plot and extract the data of the runs by hand.
+// The subtabs of the Exploit tab: check the criteria (run exploit_runner), plot the data of the runs by hand, and the
+// tools on them (extract, inspect, delete database data).
 const EXPLOIT_SUBTABS: [string, string, string][] = [
   ["exploit", "Criteria", "Check criteria: run exploit_runner on scenarios and the data of runs, open its reports"],
   ["exploit/plot", "Plot", "Plot the parameters of the data of runs (or of the workspaces) by hand"],
-  ["exploit/extract", "Extract", "Extract parameters of the data of runs (or of the workspaces) to an HDF5 file"],
+  ["exploit/tools", "Tools", "Extract, inspect the data of runs (or of the workspaces), delete data of databases"],
 ];
 
 function ExploitSubtabs({ sub }: { sub: string }) {
@@ -126,7 +127,7 @@ const EXPLOIT_TABS = [
   ["criteria", "Criteria", "Edit the scenarios of the folder (completion and checks) and their unit tests"],
   ["exploit", "Exploit", "Run exploit_runner on scenarios and data, open its reports"],
   ["plot", "Plot", "Plot the parameters of data files by hand"],
-  ["extract", "Extract", "Extract parameters of data files to an HDF5 file"],
+  ["tools", "Tools", "Extract and inspect parameters of data files, delete data of databases"],
 ];
 
 /** app/info, again every few seconds while the sequencer's tsqd is not running (it may be starting). */
@@ -161,11 +162,11 @@ function App({ initial }: { initial: AppInfo }) {
   const seqOn = info.available.includes("sequencer");
   const xOn = info.available.includes("exploit");
   const page = route.parts[0] || "";
-  // the pages of the exploit mode, on its folder; #/exploit/plot and #/exploit/extract stay the sequencer's
+  // the pages of the exploit mode, on its folder; #/exploit/plot and #/exploit/tools stay the sequencer's
   // (the data of its runs: the Files tab of a run opens them). With the sequencer on, the criteria are edited
   // on the Datapacks tab (#/criteria/<session>): the exploit mode has no Criteria tab then
   const xCriteria = xOn && !seqOn;
-  const xPage = xOn && ((((page === "criteria" && xCriteria) || page === "exploit") && !route.parts[1]) || page === "plot" || page === "extract");
+  const xPage = xOn && ((((page === "criteria" && xCriteria) || page === "exploit") && !route.parts[1]) || page === "plot" || page === "tools");
   setApiScope(xPage ? "x" : "seq");
   const connected = useConnected();
   const [stopped, setStopped] = useState(false);
@@ -183,17 +184,22 @@ function App({ initial }: { initial: AppInfo }) {
   const logo = info.logo ? (/^https?:/.test(info.logo) ? info.logo : url(info.logo)) : null;
   // without the sequencer, the home page is the criteria editor
   useEffect(() => { if (page === "" && !seqOn) window.location.replace("#/criteria"); }, [page, seqOn]);
+  // the Extract tab of before is a tool of the Tools tab
+  useEffect(() => {
+    if (page === "extract") window.location.replace("#/tools/extract");
+    else if (page === "exploit" && route.parts[1] === "extract") window.location.replace("#/exploit/tools/extract");
+  }, [page, route.parts[1]]);
   // with both modes on, #/criteria alone (no editing session) opens the exploit mode's Exploit tab
   useEffect(() => { if (page === "criteria" && !route.parts[1] && xOn && seqOn) window.location.replace("#/exploit"); }, [page, route.parts[1], xOn, seqOn]);
   // an editor session and the criteria editor name their own browser tab and fill the window
   const editing = (page === "edit" && !!route.parts[1]) || (page === "criteria" && (!!route.parts[1] || xPage));
-  const plotting = page === "plot" || page === "extract" || (page === "exploit" && (route.parts[1] === "plot" || route.parts[1] === "extract"));
+  const plotting = page === "plot" || page === "tools" || (page === "exploit" && (route.parts[1] === "plot" || route.parts[1] === "tools"));
   useEffect(() => { setAppName(title); }, [title]);
   const seqNav: string[][] = seqOn ? [
     ["runs", "Runs", "Runs waiting, running and done"], ...(editor ? [["datapacks", "Datapacks", "Test definitions, campaigns, requirements and issues: edit, generate, run"]] : []),
     ["lab", "Infra", "The lab: its components, their state, the resources"],
     // the sequencer's Exploit tab (on the data of its runs) when the exploit mode is off; with it on, its tabs serve
-    ...(editor && !xOn ? [["exploit", "Exploit", "Check criteria, plot and extract the data of the runs"]] : []),
+    ...(editor && !xOn ? [["exploit", "Exploit", "Check criteria, plot the data of the runs, and the tools on them"]] : []),
   ] : [];
   const xNav = xOn ? EXPLOIT_TABS.filter(([key]) => key !== "criteria" || xCriteria) : [];
   const nav = [...seqNav, ...xNav, ["config", "Configuration", "What this testsuit app runs: its modes, their settings, the plugins"]];
@@ -211,7 +217,7 @@ function App({ initial }: { initial: AppInfo }) {
   else if (xPage && page === "criteria") content = xMode ? <ExploitCriteriaPage mode={xMode} onFolder={() => setPicking(true)} /> : null;
   else if (xPage && page === "exploit") content = <ExploitPage />;
   else if (xPage && page === "plot") content = <PlotPage />;
-  else if (xPage && page === "extract") content = <ExtractPage />;
+  else if (xPage && page === "tools") content = <ToolsPage base="tools" tool={route.parts[1] || ""} />;
   else if (page === "config") content = <ConfigPage info={info} editor={editor} refresh={refreshInfo} onStopped={() => setStopped(true)} />;
   else if (!seqOn) content = null;
   else if (!seqUp) content = <div className="page"><p className="muted">Waiting for the sequencer…</p></div>;
@@ -221,7 +227,7 @@ function App({ initial }: { initial: AppInfo }) {
   else if (page === "campaigns" && route.parts[1]) content = <CampaignRunPage id={route.parts[1]} />;
   else if (page === "lab") content = <LabPage editor={editor} />;
   else if (page === "datapacks") content = <DatapacksPage route={route} />;
-  else if (plotting) content = route.parts[1] === "extract" ? <ExtractPage /> : <PlotPage />;
+  else if (plotting) content = route.parts[1] === "tools" ? <ToolsPage base="exploit/tools" tool={route.parts[2] || ""} /> : <PlotPage />;
   else if (page === "exploit") content = <ExploitPage />;
   else if (page === "edit" && route.parts[1]) content = <SessionPage id={route.parts[1]} route={route} />;
   else if (page === "criteria" && route.parts[1]) content = <SessionCriteriaPage sid={route.parts[1]} route={route} />;

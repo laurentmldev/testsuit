@@ -70,6 +70,7 @@ EXPLOIT = """
 GET     /exploit                                    guest
 GET     /exploit/browse                             guest
 GET     /exploit/scenarios                          guest
+POST    /exploit/find                               guest
 POST    /exploit/keys                               guest
 GET     /exploit/runs                               guest
 POST    /exploit/runs                               guest
@@ -87,12 +88,20 @@ GET     /extract/sources                            guest
 GET     /extract/outputs                            guest
 POST    /extract/database                           editor
 POST    /extract/database/list                      editor
+POST    /extract/check                              guest
+POST    /extract/rename                             guest
+POST    /extract/inspect                            guest
 POST    /extract/start                              editor
-POST    /extract/{job_id}/stop                      editor
-GET     /extract/{job_id}                           editor
+POST    /extract/{job_id}/stop                      guest
+GET     /extract/{job_id}                           guest
+GET     /tools                                      guest
+GET     /tools/delete/destinations                  editor
+POST    /tools/delete/list                          editor
+POST    /tools/delete                               editor
 GET     /extract/{job_id}/download                  editor
 GET     /sources                                    guest
 GET     /sources/{name}/browse                      guest
+POST    /sources/{name}/find                        guest
 POST    /sources/{name}/sync                        guest
 GET     /sources/sync/{job_id}                      guest
 """
