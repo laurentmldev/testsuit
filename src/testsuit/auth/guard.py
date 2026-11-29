@@ -268,6 +268,7 @@ GET     /                                           open
 GET     /ui/{path}                                  open
 GET     /ui                                         open
 GET     /app/logo{suffix}                           open
+GET     /app/splash{suffix}                         open
 GET     /app/auth/login                             open
 GET     /app/auth/callback                          open
 GET,POST /app/auth/logout                           open

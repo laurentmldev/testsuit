@@ -252,6 +252,11 @@ def test_login_flow_and_session(app_client, fake):
     assert [s["name"] for s in me["sources"]] == ["zoneL", "open"]
     info = c.get("/app/info").json()
     assert info["auth"]["user"]["role"] == "editor"
+    # the splash screen: once for this login session (a digest of its cookie, not the cookie itself)
+    sid = c.cookies.get("testsuit_session")
+    assert len(info["splash"]["session"]) == 16 and info["splash"]["session"] not in sid
+    assert c.get("/app/info").json()["splash"]["session"] == info["splash"]["session"]
+    assert c.get("/app/splash.png").status_code == 404                  # open, like the logo: no image here
     assert c.get("/app/config").status_code == 200
     assert c.post("/app/stop").status_code == 403                       # no CSRF header
     assert c.post("/app/stop", headers={"X-Testsuit": "1"}).status_code == 403     # admins only

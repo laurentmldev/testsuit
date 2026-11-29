@@ -42,6 +42,14 @@ current user in `%LOCALAPPDATA%\testsuit` by default, does not add itself to `PA
 system's default, and is removed from Windows' *Installed apps*. An installer of a newer version installs over it
 (uninstall the old one first, or pick another folder).
 
+It also gives the user a `testsuit.toml` for a **personal local use**, `%APPDATA%\testsuit\testsuit.toml` (where
+`testsuit` reads it): the exploit mode alone, its UI on `127.0.0.1:8650` and its workspaces for this machine only
+(`exploit.remote = false`), no login, every other setting there commented out with its explanation (the
+[sample](#the-testsuit-app)'s, [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml)). A `testsuit.toml`
+already there is kept, so an upgrade leaves the user's own settings alone; unticking *Create a testsuit
+configuration...* in the installer skips it. The file is also left in the installation folder, as
+`%LOCALAPPDATA%\testsuit\testsuit-local.toml`.
+
 Plugins (entry points of the `testsuit.plugins` group) are installed with its own Python, from a terminal:
 
 ```bat
@@ -148,6 +156,15 @@ testsuit stop                    # stop it, and the tsqd it started
 user's configuration folder (`%APPDATA%\testsuit` on Windows, `~/.config/testsuit` elsewhere). Without any: the exploit
 mode alone, on the workspaces of the last launch (a folder picker the first time). Relative paths are relative to the file.
 
+**A sample to start from**: [src/testsuit/app/samples/testsuit.toml](src/testsuit/app/samples/testsuit.toml), installed
+with the package (`testsuit/app/samples/testsuit.toml` in its folder), has every section and setting, commented out
+(`#key = value`, its default or an example) with a few lines of explanation each, and an example of every type of data
+source and destination (InfluxDB 3, InfluxDB 2, ClickHouse, S3, Nextcloud), with the environment variables testsuit
+reads. Copy it, then remove the `#` of the settings to set (and of their `[section]` line). Its variant
+[testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml), for a personal local use (the exploit mode alone,
+for this machine only), is the one the [Windows installer](#windows-installer) puts in place. A test keeps both in
+step with the settings of the code.
+
 ```toml
 modes = ["sequencer", "exploit"]   # default ["exploit"]
 title = "Rail lab"                 # the title of the UI (top bar and browser tab); default "testsuit"
@@ -157,6 +174,12 @@ logo = "logo.svg"                  # an image before the title: a file, or an ht
 listen = "127.0.0.1:8650"          # the one port of the UI and of every API behind it
 browser = true                     # open the browser at the start
 # base_path, public_url, trusted_proxies: behind a reverse proxy, see below
+
+[ui.splash]                        # the splash screen at the opening of the UI, faded in and out (0.1 s)
+enabled = true                     # shown once per login session with [auth], else once a day in a browser
+duration = 1.0                     # seconds it stays; 0 turns it off
+image = "splash.png"               # instead of the logo and title (40% of the width, Playfair Display): an image
+                                   # file (png, svg...) or an http(s) URL
 
 [exploit]
 folder = "~/tests"                 # the default workspace (default: the one of the last launch)

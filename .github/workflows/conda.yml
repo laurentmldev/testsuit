@@ -27,6 +27,7 @@ on:
       - "conda/**"
       - ".github/workflows/conda.yml"
       - "pyproject.toml"
+      - "src/testsuit/app/samples/**"
   workflow_dispatch:
 
 permissions:
