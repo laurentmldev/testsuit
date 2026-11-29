@@ -869,6 +869,7 @@ Enabled by `server.editor`. It edits the files the CLI reads and MUST NOT add se
 | `ui.base_path` | none | a sub-path a reverse proxy passes on: everything is served under it (root_path), anything else redirected to `<base_path>/ui/` |
 | `ui.public_url` | none | the URL users open, printed and in `/app/info` (`url`) |
 | `ui.trusted_proxies` | `[]` | addresses whose `X-Forwarded-For`/`-Proto` are believed |
+| `ui.splash.enabled`, `ui.splash.duration`, `ui.splash.image` | `true`, `1.0`, none | the splash screen of the UI: seconds it stays (0 to 60; 0: off), faded in and out in 0.1 s; an image (a file or an http(s) URL) instead of the logo and title. Shown once per login session with `auth` (a click hides it), else once a day per browser |
 | `exploit.folder`, `exploit.results` | the folder opened last, `<folder>/exploit_results` | the exploit mode's folder and exploit_runner runs |
 | `exploit.remote` | `false` | the exploit mode and stop answer every request, not only local ones |
 | `cache.folder`, `cache.reserve` | the user's cache folder (`~/.cache/testsuit/sources`), `1GB` | where the file sources are downloaded; free space a sync must leave |
@@ -884,8 +885,8 @@ Enabled by `server.editor`. It edits the files the CLI reads and MUST NOT add se
 | Path | Purpose |
 |---|---|
 | `/ui/` | the web UI; it shows the tabs of the modes the viewer can use (with both modes on, the exploit mode has no Criteria tab: the criteria are edited on the Datapacks tab, §12.4). Every URL it uses is relative (it works under a reverse proxy's sub-path) |
-| `GET /app/info` | `{app, testsuit, title, logo, modes, available, local, stoppable, config, url, sequencer: {state, detail, url, managed, pid, restarts, last_exit, started_at, log, config} \| null}`; `state`: `starting \| running \| restarting \| failed \| stopped \| unreachable` |
-| `GET /app/config`, `GET /app/about`, `GET /app/plugins`, `GET /app/logo{ext}` | settings with their source, versions, plugins of the app's process, logo |
+| `GET /app/info` | `{app, testsuit, title, logo, modes, available, local, stoppable, config, url, sequencer: {state, detail, url, managed, pid, restarts, last_exit, started_at, log, config} \| null, auth, splash: {duration, image, session} \| null}`; `splash.session`: a digest of the session cookie (never the cookie), null without a login; `state`: `starting \| running \| restarting \| failed \| stopped \| unreachable` |
+| `GET /app/config`, `GET /app/about`, `GET /app/plugins`, `GET /app/logo{ext}`, `GET /app/splash{ext}` | settings with their source, versions, plugins of the app's process, logo, splash image (both open, without a login) |
 | `POST /app/stop`, `GET /app/sequencer/log`, `POST /app/sequencer/restart` | stop the app (and the tsqd it started); tsqd's output; restart it |
 | `/seq/{path}` | the REST API of tsqd (§12.2), passed through, streamed (SSE included, sent with `X-Accel-Buffering: no`); 503 when tsqd does not answer |
 | `/x/{criteria, exploit, plot, extract, mode, folder, folders, config, plugins}` | the exploit mode, on a folder of the machine |

@@ -14,7 +14,7 @@
 """The web server of the ``testsuit`` app: one port, one web UI, the modes of testsuit.toml behind it.
 
 - ``/ui/``: the web UI (built from the repository's ui/ folder), which shows the tabs of the modes on;
-- ``/app/...``: the app itself: its modes and their state (``/app/info``), its settings, its logo, stop;
+- ``/app/...``: the app itself: its modes and their state (``/app/info``), its settings, its logo and splash image, stop;
 - ``/x/...``: the exploit mode (testsuit.exploit.editor.standalone), in this process;
 - ``/seq/...``: the sequencer mode: the REST API of tsqd, passed through to the tsqd testsuit started
   (testsuit.app.supervisor), or to the one of ``sequencer.url``.
@@ -200,6 +200,26 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = logo_file()
         return f"app/logo{file.suffix}" if file and file.is_file() else None
 
+    def splash(request) -> dict | None:
+        """The splash screen of the UI: how long it stays, its image (None: the logo and title), and the login
+        session it is for (a digest of the session cookie, never the cookie itself; None without a login: the
+        UI shows it once a day)."""
+        settings = config.ui.splash
+        if not settings.enabled or settings.duration <= 0:
+            return None
+        image = settings.image
+        if image and not image.startswith(("http://", "https://")):
+            file = config.splash_file
+            image = f"app/splash{file.suffix}" if file and file.is_file() else None
+        session = None
+        if login is not None:
+            import hashlib
+
+            from testsuit.auth.login import COOKIE, cookie_of
+            sid = cookie_of(request.scope, COOKIE)
+            session = hashlib.sha256(sid.encode()).hexdigest()[:16] if sid else None
+        return {"duration": settings.duration, "image": image, "session": session}
+
     @app.get("/app/info")
     async def info(request: Request):
         """What the UI shows: the title and logo, the modes on (those this viewer can use: the exploit mode
@@ -210,7 +230,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         return {"app": "testsuit", "testsuit": __version__, "title": config.title, "logo": logo_url(),
                 "modes": config.modes, "available": [m for m in config.modes if m != "exploit" or local],
                 "local": local, "stoppable": stop is not None and local, "config": str(config.file) if config.file else None,
-                "url": config.public_url, "sequencer": sequencer, "auth": me(request)}
+                "url": config.public_url, "sequencer": sequencer, "auth": me(request), "splash": splash(request)}
 
     @app.get("/app/config")
     async def settings():
@@ -236,6 +256,14 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = logo_file()
         if file is None or not file.is_file():
             raise HTTPException(404, "no logo file (logo in testsuit.toml)")
+        return FileResponse(file)
+
+    @app.get("/app/splash{suffix}", include_in_schema=False)
+    async def splash_image(suffix: str):
+        """The image of the splash screen (ui.splash.image of testsuit.toml), when it is a file."""
+        file = config.splash_file
+        if file is None or not file.is_file() or file.suffix != suffix:
+            raise HTTPException(404, "no splash image file (ui.splash.image in testsuit.toml)")
         return FileResponse(file)
 
     @app.post("/app/stop")

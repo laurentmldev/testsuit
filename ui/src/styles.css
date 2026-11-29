@@ -1548,3 +1548,13 @@ button.dyn-tag.selected { outline: 2px solid var(--warn, #8a5a00); }
 .user-list { margin: 2px 0; padding-left: 18px; }
 .user-list li { margin: 2px 0; }
 .user-foot { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
+
+/* the splash screen (splash.tsx): over everything at the opening of the UI, faded in and out */
+.splash {
+  position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); opacity: 0; transition-property: opacity; transition-timing-function: ease; cursor: pointer;
+}
+.splash.shown { opacity: 1; }
+.splash-brand { display: flex; flex-direction: column; align-items: center; gap: 18px; font-size: 34px; font-weight: 700; color: var(--text); text-align: center; padding: 0 16px; }
+.splash-brand img { height: 140px; max-width: min(420px, 80vw); object-fit: contain; }
+.splash-image { max-width: min(80vw, 900px); max-height: 80vh; object-fit: contain; }
