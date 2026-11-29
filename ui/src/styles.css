@@ -1582,6 +1582,10 @@ button.dyn-tag.selected { outline: 2px solid var(--warn, #8a5a00); }
 .inspect-table thead th { position: sticky; top: 0; background: var(--panel); }
 .inspect-table tr.has-gaps td:nth-child(7) { color: var(--warn); font-weight: 600; }
 .delete-caps { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+/* the Grafana datasource tool, and its option in Extract */
+.extract-grafana { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
+.grafana-fields { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.extract-grafana input[type=checkbox], .grafana-fields input[type=checkbox] { width: auto; margin: 0 4px 0 0; vertical-align: middle; }
 .delete-scope { display: flex; gap: 14px; flex-wrap: wrap; margin: 6px 0; }
 .delete-scope label { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; }
 .delete-scope input[type=radio] { width: auto; margin: 0; }

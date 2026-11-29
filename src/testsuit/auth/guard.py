@@ -98,6 +98,11 @@ GET     /tools                                      guest
 GET     /tools/delete/destinations                  editor
 POST    /tools/delete/list                          editor
 POST    /tools/delete                               editor
+GET     /tools/grafana                              editor
+POST    /tools/grafana/projects                     editor
+POST    /tools/grafana/databases                    editor
+POST    /tools/grafana/lookup                       editor
+POST    /tools/grafana                              editor
 GET     /extract/{job_id}/download                  editor
 GET     /sources                                    guest
 GET     /sources/{name}/browse                      guest
