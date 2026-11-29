@@ -30,6 +30,10 @@ writes them to, by name, with what is preconfigured and what the user fills in::
     roles_delete = ["lab-data-admin"]  # Delete DB data on it: the OIDC roles that may (not given: nobody may;
                                        # empty: whoever may use it); dropping a database or a table also needs
                                        # the admin app role, deleting parameters the editor one
+    [destinations.lab-clickhouse.grafana]   # what a Grafana datasource of it gets (the Grafana tool, [grafana])
+    url = "clickhouse.lab:9000"        # how Grafana reaches the database (default: the destination's url)
+    user = "grafana_ro"                # a read-only user (default: the destination's)
+    password_file = "secrets/ch_ro"    # its secret (token for InfluxDB; default: the destination's, with a warning)
 
 A source or destination is only ever resolved here, by its name (resolve()): the browser sends the name and the
 values of the fields left blank, never the fields declared. The listing for the page (public()) shows the fixed
@@ -80,7 +84,9 @@ def register_destination_type(entry: EntryType) -> None:
     DESTINATION_TYPES[entry.type] = entry
 
 
-_RESERVED = {"type", "label", "roles", "roles_delete"}
+_RESERVED = {"type", "label", "roles", "roles_delete", "grafana"}
+# [destinations.<name>.grafana]: what a Grafana datasource of the destination gets (testsuit.datatools.grafana)
+GRAFANA_KEYS = {"url", "user", "password", "token"}       # password and token: secrets (<key>_file, env:VAR)
 
 
 @dataclass
@@ -95,6 +101,7 @@ class Entry:
     spec: EntryType | None
     error: str | None = None
     roles_delete: list[str] | None = None   # a destination: who may delete its data (None: nobody, not declared)
+    grafana: dict[str, str] = field(default_factory=dict)   # a destination: [.grafana] (secrets as file:/env:)
 
     def public(self) -> dict:
         """What the page shows: the fields, fixed (secrets: only whether set) or to fill."""
@@ -114,15 +121,17 @@ class Catalog:
     """The sources and destinations of one testsuit.toml (base_dir: where its relative paths start)."""
 
     def __init__(self, sources: dict | None = None, destinations: dict | None = None,
-                 base_dir: str | os.PathLike | None = None, error: str | None = None):
+                 base_dir: str | os.PathLike | None = None, error: str | None = None, grafana: Any = None):
+        """:param grafana: the [grafana] section (testsuit.app.config.GrafanaSettings), None: no Grafana"""
         self.base_dir = Path(base_dir) if base_dir else Path.cwd()
         self.error = error
+        self.grafana = grafana
         self._raw = {"sources": dict(sources or {}), "destinations": dict(destinations or {})}
 
     @classmethod
     def from_config(cls, config) -> "Catalog":
         """The catalog of an AppConfig (testsuit.app.config)."""
-        return cls(config.sources, config.destinations, config.base_dir)
+        return cls(config.sources, config.destinations, config.base_dir, grafana=config.grafana)
 
     @classmethod
     def load(cls, path: str | os.PathLike | None = None) -> "Catalog":
@@ -179,7 +188,25 @@ class Catalog:
                 error, roles_delete = f"{what} '{name}': roles_delete: a list of OIDC roles is expected", None
             else:
                 roles_delete = [str(r) for r in roles_delete]
-        return Entry(name, typ, label, roles, values, blank, spec, error, roles_delete)
+        grafana: dict[str, str] = {}
+        raw_grafana = raw.get("grafana")
+        if raw_grafana is not None:
+            if kind == "sources":
+                error = f"{what} '{name}': grafana is for destinations only"
+            elif not isinstance(raw_grafana, dict):
+                error = f"{what} '{name}': grafana: a table is expected ([destinations.{name}.grafana])"
+            else:
+                for k, v in raw_grafana.items():
+                    base = k[:-5] if k.endswith("_file") else k
+                    if base not in GRAFANA_KEYS or (k != base and base not in ("password", "token")):
+                        error = (f"{what} '{name}': grafana: unknown key '{k}' (keys: url, user, password, token, "
+                                 "password_file, token_file)")
+                        continue
+                    v = "" if v is None else str(v).strip()
+                    if v:
+                        grafana[base] = "file:" + str((self.base_dir / os.path.expanduser(v)).resolve()) \
+                            if k != base else v
+        return Entry(name, typ, label, roles, values, blank, spec, error, roles_delete, grafana)
 
     def entries(self, kind: str) -> list[Entry]:
         """Every source ("sources") or destination ("destinations") declared, in the order of the file."""

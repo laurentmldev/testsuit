@@ -75,6 +75,34 @@ browser = true
 # An image instead of the logo and title: a file (png, svg...) or an http(s) URL (default: none).
 #image = "splash.png"
 
+# ── [ui.home]: the Home page ─────────────────────────────────────────────────────────────────────────────────
+# The page at the opening of the UI (and a click on the title): a background image, the user menu at the top
+# right, and big round buttons to the tabs of the app, its tools, or other apps (Grafana...).
+#[ui.home]
+# Default: on in the exploit mode alone, off with the sequencer (its Runs tab opens then).
+#enabled = true
+# The background image: a file (png, svg, jpg...) or an http(s) URL, and the one of the dark theme (default:
+# none, the plain background; background_dark: background).
+#background = "home.svg"
+#background_dark = "home-dark.svg"
+# A text written vertically along the left edge, to tell the instances apart ("Production", "Dev"), and its
+# color (any CSS color; default: none, and the muted text color).
+#label = "Production"
+#label_color = "#c8372d"
+# One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab and each tool).
+# url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",
+# "Tools/Extract", "Exploit/Plot". color: any CSS color (default: a palette). icon: one of home, runs,
+# datapacks, lab, exploit, config, criteria, plot, tools, extract, inspect, delete, chart, database, file, eye,
+# link, book, terminal, gauge, or an http(s) URL of an image (default: the icon of the tab). roles: with
+# [auth], the OIDC roles or app roles (guest, editor, admin: that role or a higher one) that see it (default:
+# everybody).
+#[[ui.home.bullets]]
+#title = "Grafana"
+#url = "https://grafana.example.org"
+#color = "#a855f7"
+#icon = "chart"
+#roles = ["lab-viewer", "editor"]
+
 # ── [exploit]: the exploit mode ──────────────────────────────────────────────────────────────────────────────
 # Its workspaces are folders of this machine holding scenarios, dictionaries and data. Without folder, the
 # default workspace is the one of the last launch (a folder picker the first time); --folder overrides it.
@@ -99,15 +127,47 @@ remote = false
 
 # ── [tools]: the Tools tab ───────────────────────────────────────────────────────────────────────────────────
 # The tools shown, in this order: extract (write parameters to HDF5, CSV or a database destination, through a
-# chain of steps, with derived parameters), inspect (statistics, rate, gaps), delete (Delete DB data). Default: all.
+# chain of steps, with derived parameters), inspect (statistics, rate, gaps), delete (Delete DB data), grafana
+# (Grafana datasource: only shown with [grafana] below). Default: all.
 [tools]
-enabled = ["extract", "inspect", "delete"]
+enabled = ["extract", "inspect", "delete", "grafana"]
 # Extract and Inspect jobs running at once in a process (testsuit, and tsqd for its Exploit tab): the others wait,
 # queued, so that a few heavy extractions do not slow the server down for everyone. Default: 2.
 #max_jobs = 2
 # The memory a job keeps free: before loading a parameter, a job waits while what it would need leaves less than
 # this available (the machine's, or its container's cgroup limit), and fails after 5 minutes. Default: 1GB.
 #memory_reserve = "1GB"
+
+# ── [grafana]: the Grafana datasources of the destinations ───────────────────────────────────────────────────
+# The Grafana datasource tool, and the "Create a Grafana datasource" option of Extract, create a datasource of a
+# database of a destination (below) in this Grafana, named "<project> - <title>" or "<project> - <title> -
+# <YYYY_MM_DD>". One per database and organization: one reading it already is shown instead.
+#[grafana]
+# Grafana's address as testsuit reaches it, and as the users' browsers do (the links; default: url).
+#url = "http://grafana.lab:3000"
+#public_url = "https://grafana.lab.example.org"
+# A Grafana server admin creates datasources in any organization below (picked by X-Grafana-Org-Id). Secrets:
+# <key>_file (a file of the host, relative to this file), or "env:VAR".
+#user = "testsuit"
+#password_file = "/run/secrets/grafana_admin"
+#password = "env:GRAFANA_ADMIN_PASSWORD"
+# Or, without user: the token of a service account (Admin of its organization), which creates datasources in its
+# own organization only.
+#token_file = "/run/secrets/grafana_token"
+#token = "env:GRAFANA_TOKEN"
+# The CA of Grafana, when not a public one (TLS is always checked), and the seconds of each call of its API.
+#ca_file = "certs/grafana-ca.pem"
+#timeout = 10.0
+# The organizations the datasources may go to, as [grafana.orgs.<key>]: name (in Grafana, default: the key) or
+# id, label (shown in the page), roles (with [auth]: the OIDC roles that may create datasources there; not given:
+# everybody, an editor app role being needed anyway).
+#[grafana.orgs.lab]
+#name = "Lab"
+#label = "Lab dashboards"
+#roles = ["lab-data"]
+# Another one, by its id in Grafana, open to everybody.
+#[grafana.orgs.bench]
+#id = 4
 
 # ── [sequencer]: the test sequencer (modes = [..., "sequencer"]) ─────────────────────────────────────────────
 # testsuit starts tsqd as a child process, watches it and stops it with itself. Its own settings are in tsq.yml
@@ -233,6 +293,9 @@ enabled = ["extract", "inspect", "delete"]
 #token_file = "/run/secrets/influx3_writer"
 #database = "extracts"
 #table = ""
+# A read-only token for its Grafana datasources ([grafana]).
+#[destinations.lab-influx3.grafana]
+#token_file = "/run/secrets/influx3_reader"
 
 # ── Destination: InfluxDB 2 (type influxdbV2) ────────────────────────────────────────────────────────────────
 # Fields: url, token, org, database (the bucket, created when missing), table (the measurement).
@@ -259,3 +322,10 @@ enabled = ["extract", "inspect", "delete"]
 # Delete DB data on it: the OIDC roles that may (not given: nobody, it is not offered; empty: whoever may use it).
 # Deleting parameters also needs the editor app role, dropping a database or a table the admin one.
 #roles_delete = ["lab-data-admin"]
+# What its Grafana datasources get ([grafana]): how Grafana reaches the database (default: url), a read-only user
+# (default: user) and its secret (password, or token for InfluxDB). Without a secret here, Grafana gets the
+# destination's own (only one declared in this file), which may write: the admins see a warning.
+#[destinations.lab-clickhouse.grafana]
+#url = "clickhouse.lab:9000"
+#user = "grafana_reader"
+#password_file = "secrets/clickhouse_grafana"

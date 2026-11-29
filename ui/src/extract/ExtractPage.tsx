@@ -26,6 +26,7 @@ import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
 import { Dialog } from "../fields";
 import { classes, notify } from "../util";
+import { choiceBody, grafanaInfo, GrafanaFields, GrafanaOutcome, newChoice, type GrafanaChoice, type GrafanaInfo, type GrafanaResult } from "./GrafanaPage";
 import { DerivedEditor, RenamePreview, StepsCheck, StepsEditor, type Derived, type Step, type StepSpec } from "./Modifiers";
 
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
@@ -40,12 +41,14 @@ interface Job {
   errors?: { field: string; error: string }[];
   // waiting its turn (the jobs ahead of it: [tools] max_jobs at once), or for memory to load the next parameter
   queued?: number | null; waiting?: string | null;
+  // a database output with Create a Grafana datasource: what came of it (pending until the data is written)
+  grafana?: GrafanaResult;
 }
 /** A file output of the extraction (route /extract/outputs); the databases are the destinations declared. */
 interface OutFormat { type: string; label: string; kind: "file" }
 /** A source or destination declared in testsuit.toml (testsuit.datasources): fixed fields, and blank ones to fill. */
 interface DeclField { key: string; label: string; hint?: string; default?: string; secret?: boolean; list?: "databases" | "tables"; regex?: boolean; fixed: boolean; value?: string }
-interface Declared { name: string; label: string; type: string; typeLabel: string; kind: string | null; fields: DeclField[]; needs: string[]; error: string | null }
+export interface Declared { name: string; label: string; type: string; typeLabel: string; kind: string | null; fields: DeclField[]; needs: string[]; error: string | null }
 /** The values of the blank fields of a declared entry, their defaults to start with. */
 const blanksOf = (d: Declared | undefined): Record<string, string> =>
   Object.fromEntries((d?.fields || []).filter((f) => !f.fixed).map((f) => [f.key, f.default ?? ""]));
@@ -127,6 +130,13 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const [db, setDb] = useState<Record<string, string>>({});
   const [mods, setMods] = useState<Record<string, string>>(given?.mods || {});
   const roots: Root[] = info?.roots || [];
+  // Create a Grafana datasource (a database output, with [grafana]): on by default
+  const [grafana, setGrafana] = useState<GrafanaInfo | null>(null);
+  const [withGrafana, setWithGrafana] = useState(true);
+  const [choice, setChoice] = useState<GrafanaChoice>(newChoice(null));
+  const [choiceOk, setChoiceOk] = useState(false);
+  const [choiceFound, setChoiceFound] = useState(false);   // a datasource reads the database already: nothing to create
+  useEffect(() => { if (!inspecting) grafanaInfo().then((i) => { setGrafana(i); setChoice(newChoice(i)); }); }, []);
 
   useEffect(() => { get<Info>("exploit").then(setInfo).catch(() => setInfo(null)); }, []);
   useEffect(() => { get<{ folder: string | null }>("extract/info").then((i) => setFolder(i.folder)).catch(() => undefined); }, []);
@@ -140,6 +150,10 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
     else setDb(blanksOf(outputs.destinations.find((d) => d.name === type.slice(3))));
   };
   const dbReady = isFile || (!!dest && !dest.error && dest.needs.every((k) => (db[k] || "").trim()));
+  const grafanaDest = !isFile && grafana?.orgs.length ? grafana.destinations.find((d) => d.name === dest?.name) : undefined;
+  const grafanaOn = !!grafanaDest?.grafana.ok && withGrafana;
+  const grafanaReady = !grafanaOn || choiceOk;
+  const dbDatabase = dest?.fields.find((f) => f.key === "database" && f.fixed)?.value || db.database || "";
   const shownMods = outputs.modifiers.filter((m) => !inspecting || RANGE_KEYS.includes(m.key));
   const modsGiven = shownMods.filter((m) => (mods[m.key] || "").trim()).length;
   const named = derived.filter((d) => d.name.trim() || d.expression.trim());
@@ -171,7 +185,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
       statsRead.current = 0;
       setJob(inspecting
         ? await post<Job>("extract/inspect", { paths: sources, fields: [...ticked], derived: named, modifiers: Object.fromEntries(RANGE_KEYS.map((k) => [k, mods[k] || ""])) })
-        : await post<Job>("extract/start", { paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods, steps }));
+        : await post<Job>("extract/start", { paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods, steps, ...(grafanaOn && !choiceFound ? { grafana: choiceBody(choice) } : {}) }));
     }
     catch (e: any) { notify(e.message, "error"); }
   };
@@ -273,6 +287,12 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
             {dest.error ? <div className="banner error">{dest.error}</div>
               : <DeclaredFields entry={dest} values={db} disabled={running} onChange={(k, v) => setDb((d) => ({ ...d, [k]: v }))} />}
             {folder && <p className="muted small">A token or password typed here is given as it is, kept in memory for this extraction only.</p>}
+            {grafanaDest && <div className="extract-grafana">
+              <label className="small" title={grafanaDest.grafana.why}><input type="checkbox" checked={grafanaOn} disabled={running || !grafanaDest.grafana.ok}
+                onChange={(e) => setWithGrafana(e.target.checked)} /> <strong>Create a Grafana datasource</strong> <span className="muted">of the database, once written{grafanaDest.grafana.ok ? "" : `: ${grafanaDest.grafana.why}`}</span></label>
+              {grafanaOn && <GrafanaFields info={grafana!} value={choice} onChange={setChoice} disabled={running} onReady={(r, e) => { setChoiceOk(r); setChoiceFound(e); }}
+                target={{ destination: dest!.name, db: Object.fromEntries(Object.entries(db).filter(([k]) => k !== "table")), database: dbDatabase }} />}
+            </div>}
           </>}
           {!outputs.destinations.length && <p className="muted small">{CONFIG_HINT}</p>}
           <details className="extract-modifiers" open={modsGiven > 0 || undefined}>
@@ -296,12 +316,13 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
             <StepsCheck steps={steps} modifiers={mods} />
           </details>
           <div className="plot-field-actions">
-            <button className="primary" disabled={running || !picked || (isFile && !output.trim()) || !dbReady} onClick={start} {...needs("editor")}>Extract {picked || ""} parameter{picked === 1 ? "" : "s"}</button>
+            <button className="primary" disabled={running || !picked || (isFile && !output.trim()) || !dbReady || !grafanaReady} onClick={start} {...needs("editor")}>Extract {picked || ""} parameter{picked === 1 ? "" : "s"}</button>
             {running && <button onClick={stop} disabled={job?.stopping} title="Stops after the parameter being written (a database: after its current chunk)">{job?.stopping ? "Stopping…" : "Stop"}</button>}
           </div>
           {job && <JobProgress job={job} verb="written to" dated={modsGiven > 0}>
             {(job.state === "done" || job.state === "stopped") && <> <code>{job.output}</code>{job.size != null && <> ({bytes(job.size)})</>}</>}
             {downloadable && <> · <a href={url(`extract/${job.id}/download`)} download>Download</a></>}</JobProgress>}
+          {job?.grafana && <GrafanaOutcome result={job.grafana} />}
         </div>
       </section>}
       {database && <DatabaseDialog onClose={() => setDatabase(false)}

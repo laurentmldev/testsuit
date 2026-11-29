@@ -131,7 +131,7 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 
 | Mode | Tabs | What runs |
 |---|---|---|
-| `exploit` (default) | **Criteria** (only with the sequencer mode off: on, the criteria are edited on its **Datapacks** tab), **Exploit**, **Plot**, **Tools** (Extract, Inspect, Delete DB data) | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
+| `exploit` (default) | **Criteria** (only with the sequencer mode off: on, the criteria are edited on its **Datapacks** tab), **Exploit**, **Plot**, **Tools** (Extract, Inspect, Delete DB data, Grafana datasource) | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
 **Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the
@@ -181,6 +181,19 @@ duration = 1.0                     # seconds it stays; 0 turns it off
 image = "splash.png"               # instead of the logo and title (40% of the width, Playfair Display): an image
                                    # file (png, svg...) or an http(s) URL
 
+[ui.home]                          # the Home page: see "The Home page" below
+enabled = true                     # default: on in the exploit mode alone, off with the sequencer
+background = "home.svg"            # its background image (a file, or an http(s) URL), and the dark theme's
+background_dark = "home-dark.svg"
+label = "Production"               # a vertical text along the left edge, to tell the instances apart
+
+[[ui.home.bullets]]                # its buttons (default: one for each top-level tab and each tool)
+title = "Grafana"
+url = "https://grafana.example.org"   # another app (a new browser tab), or a tab of the app: "Plot", "Tools/Extract"
+color = "#a855f7"
+icon = "chart"
+roles = ["lab-viewer", "editor"]   # with [auth]: who sees it (OIDC roles or app roles); default everybody
+
 [exploit]
 folder = "~/tests"                 # the default workspace (default: the one of the last launch)
 folders = ["~/bench-a", "~/bench-b"]   # more shared workspaces; others are added from the top bar (see Workspaces)
@@ -197,6 +210,22 @@ listen = "127.0.0.1:8640"          # where the tsqd testsuit starts listens (kee
 restart = true                     # start tsqd again when it ends by itself
 # url = "http://lab:8640"          # instead: a tsqd running elsewhere, used as it is (not started)
 ```
+
+**The Home page.** With `[ui.home]` on (by default in the exploit mode alone, not with the sequencer), the UI
+opens on a Home page, also reached by a click on the title of the top bar: the whole window, its background image
+(`background`, and `background_dark` for the dark theme), the user menu at the top right (with `[auth]`: a click on
+the name lists the app role, the OIDC roles, the sources and destinations, as in the top bar), an optional `label`
+written vertically along the left edge ("Production", "Dev", in `label_color`), and big round buttons. Each
+`[[ui.home.bullets]]` has a `title`, a `url`, a `color` (any CSS color; the text on it is black or white, whichever
+reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria plot tools extract inspect
+delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.
+`url` is an http(s) URL, opened in a new browser tab, or a tab of the app by its path, by its label or key, in any
+case: `Criteria`, `Plot`, `Infra`, `Configuration`, `Tools/Extract`, `Tools/Delete DB data`, `Exploit/Plot` (Plot and
+Tools are subtabs of Exploit with the sequencer alone, top-level tabs with the exploit mode: either path works). A
+button to a tab this app does not show is greyed out. `roles`: with login on, the OIDC roles, or the app roles
+(`guest`, `editor`, `admin`: that role or a higher one), that see the button; the server sends only those of the
+user's roles. Without buttons, one for each top-level tab and each tool of the app. With the Home page and the
+sequencer, the Runs tab is `#/runs-home` (its Queue or All runs subtab, as before).
 
 **Data sources and destinations.** The databases the **Extract** tool reads (*Database…*) and writes (*Output*) are
 the ones declared here, by a stable name; there is no ad-hoc database form any more. A field given a value is fixed:
@@ -235,8 +264,11 @@ destination `url, user, password, database, table, timestampColumn`. `roles` (wi
 roles that may use the source or destination (see it, browse an S3 or Nextcloud one, plot or extract from it;
 extracting also needs the editor app role); absent, everybody may. `roles_delete` (destinations only): the OIDC roles
 that may delete its data with the **Delete DB data** tool (an empty list: whoever may use it; absent: nobody, the
-destination is not offered for deletion). A plugin adds
-a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database` or `files`).
+destination is not offered for deletion). `[destinations.<name>.grafana]` (optional): what its Grafana datasources get
+(see **Grafana datasource** below): `url` (how Grafana reaches the database; default: the destination's), `user` (a
+read-only one; default: the destination's), `password` or `token` (`password_file`, `token_file`, `env:VAR`). A plugin
+adds a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database` or
+`files`).
 
 ### Workspaces
 
@@ -271,7 +303,7 @@ on in `testsuit.toml` (all by default):
 
 ```toml
 [tools]
-enabled = ["extract", "inspect", "delete"]   # any of them, shown in this order
+enabled = ["extract", "inspect", "delete", "grafana"]   # any of them, shown in this order
 max_jobs = 2                                 # Extract and Inspect jobs running at once, the others queued
 memory_reserve = "1GB"                       # memory kept free: a job waits before a parameter that would take it
 ```
@@ -337,6 +369,29 @@ have the server killed.
   a time range (its delete API cannot delete a single field); InfluxDB 3 a database or a table only (row deletes are
   not in its API). A database or table set in `testsuit.toml` cannot be dropped through another name. Every deletion
   is logged with its user.
+- **Grafana datasource** (only with a `[grafana]` section) creates, for the editor app role, a Grafana datasource of a
+  database of a destination (InfluxDB 2 and 3 through Grafana's InfluxDB plugin, ClickHouse through
+  grafana-clickhouse-datasource), in an organization of `[grafana.orgs]` open to the user (its `roles`). Its name is
+  `<project> - <title>`, with an optional ` - <YYYY_MM_DD>`: the projects, titles and dates already in the
+  organization are offered (read from its datasource names), and a new project is confirmed. **One datasource per
+  database**: its uid comes from what it reads (type, server as Grafana reaches it, database), and a datasource
+  reading that database already in the organization (by that uid, or one made by hand) is shown with its link instead
+  of creating another one. Grafana gets the read-only credential of `[destinations.<name>.grafana]`; without one, the
+  destination's own when `testsuit.toml` declares it (a secret typed in the page is never given to Grafana), and the
+  admins see a warning: it may write, and whoever edits dashboards of the organization can use it. **Extract** to a
+  database offers *Create a Grafana datasource* (ticked by default): checked before the extraction starts, created
+  once the data is written; its failure leaves the extraction done and says why. Every creation is logged.
+
+```toml
+[grafana]
+url = "http://grafana.lab:3000"           # as testsuit reaches it; public_url: as the browsers do (the links)
+user = "testsuit"                         # a Grafana server admin: datasources in any organization below...
+password_file = "/run/secrets/grafana"
+# token_file = "/run/secrets/grafana_sa"  # ...or, without user, a service account: its own organization only
+[grafana.orgs.lab]                        # name (in Grafana; default: the key) or id, label, roles
+name = "Lab"
+roles = ["lab-data"]
+```
 
 **Picking files**: the folder picker of Plot, Extract and Exploit finds the files of a name pattern (`*toto.h5`, case
 ignored) in the folders picked and all their subfolders, local or of an S3 or Nextcloud source, and adds them all
@@ -351,7 +406,7 @@ to the exploit mode or to tsqd, is checked on the server by the user's **app rol
 | App role | What it may do (each role may do what the ones above it may) |
 |---|---|
 | `guest` | see the runs, campaigns, the lab and the workspaces (read only); plot data, inspect it and check criteria (exploit_runner); read run files and reports in the browser. No data file (HDF5, CSV, TDMS, MDF..., archives), no download, no export, no extraction, no change |
-| `editor` | edit the workspaces' files, commit and push, pull, revert; add and remove their own personal workspaces (see Workspaces); generate and post datapacks and campaigns, cancel, kill, retry; reviews and issues; extract, download data, reports and exports; delete parameters of a destination (with its `roles_delete`); probe the lab, put components on hold or in maintenance, run their commands by hand, self-test |
+| `editor` | edit the workspaces' files, commit and push, pull, revert; add and remove their own personal workspaces (see Workspaces); generate and post datapacks and campaigns, cancel, kill, retry; reviews and issues; extract, download data, reports and exports; delete parameters of a destination (with its `roles_delete`); create Grafana datasources (in the organizations of `[grafana.orgs]` open to them); probe the lab, put components on hold or in maintenance, run their commands by hand, self-test |
 | `admin` | drop a database or a table (Delete DB data); add and remove shared workspaces (tests repositories, folders of the exploit mode), download their files, see every personal one; edit the lab (its Editor session, its layout), reload it; the Configuration tab's tsqd log and restart, stop testsuit, change the default exploit workspace |
 
 ```toml
@@ -553,7 +608,7 @@ The checks run on test results are mexploit scenarios: YAML files of entries, ea
 | `mxp describe` | every criterion a scenario can use, with its help and the JSON Schema of its fields; the helpers of expressions |
 | `mxp lint` | checks a scenario without running it: fields, expressions, computed parameters, parameter names against data (`--auto`: with the keys of its test definition) |
 | `mxp utest` | unit tests of a scenario: small data cases (`criteria_utests/<scenario>/utests.yml`), each with the status every check must give, and the coverage of each check |
-| `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode (on a folder: `--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one): the criteria editor in the browser: completion of the criteria, fields, helpers, parameters and keys, problems as you type, the unit tests with their matrix and coverage, the data of the cases as tables and plots; **Exploit**, which runs exploit_runner on scenarios, dictionaries, keys set by hand and data picked in the page; and **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV); and **Tools**: Extract, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), through a chain of offsets, downsampling and filters, with derived parameters; Inspect, their statistics; Delete DB data. Also in its sequencer mode (criteria on the Datapacks tab, and, with the exploit mode off, an Exploit tab with its subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs). |
+| `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode (on a folder: `--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one): the criteria editor in the browser: completion of the criteria, fields, helpers, parameters and keys, problems as you type, the unit tests with their matrix and coverage, the data of the cases as tables and plots; **Exploit**, which runs exploit_runner on scenarios, dictionaries, keys set by hand and data picked in the page; and **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV); and **Tools**: Extract, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), through a chain of offsets, downsampling and filters, with derived parameters; Inspect, their statistics; Delete DB data; Grafana datasource, a datasource of a database in Grafana. Also in its sequencer mode (criteria on the Datapacks tab, and, with the exploit mode off, an Exploit tab with its subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs). |
 | `mxp vscode` | sets up VSCode with no extension of its own: schemas for completion and validation, unit tests in the Testing view, tasks for lint (Problems view), utest and edit |
 
 Scenarios are Jinja templates rendered before they run: a value can be a key of the test's dictionaries (`max: "{{ train.speed_limit_mps }}"`), a shared part can be included (`{% include "limits.inc.yml" %}`), and a loop can apply the same checks to several parameters (`{% for p in train.monitored %}`). The tools above render them too, and report each problem on the line where it is written ([examples](src/testsuit/exploit/README.md#templating-with-jinja-keys-includes-and-loops)).

@@ -98,6 +98,11 @@ GET     /tools                                      guest
 GET     /tools/delete/destinations                  editor
 POST    /tools/delete/list                          editor
 POST    /tools/delete                               editor
+GET     /tools/grafana                              editor
+POST    /tools/grafana/projects                     editor
+POST    /tools/grafana/databases                    editor
+POST    /tools/grafana/lookup                       editor
+POST    /tools/grafana                              editor
 GET     /extract/{job_id}/download                  editor
 GET     /sources                                    guest
 GET     /sources/{name}/browse                      guest
@@ -269,6 +274,7 @@ GET     /ui/{path}                                  open
 GET     /ui                                         open
 GET     /app/logo{suffix}                           open
 GET     /app/splash{suffix}                         open
+GET     /app/home/{name}                            login
 GET     /app/auth/login                             open
 GET     /app/auth/callback                          open
 GET,POST /app/auth/logout                           open
