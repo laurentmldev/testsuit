@@ -69,6 +69,52 @@ cp LICENSE conda/installer/LICENSE.txt
 TESTSUIT_VERSION=<version> TESTSUIT_CHANNEL=file:///C:/conda-channels/testsuit-conda-channel constructor conda/installer
 ```
 
+### tsdata and its small Windows installer
+
+`tsdata` is the Inspect and Extract tools of [the Tools tab](#the-tools-tab) on the command line, without the web
+server or a `testsuit.toml`. It is part of every install of testsuit (`pip install testsuit`, the conda package, the
+[Windows installer](#windows-installer)), and also has an installer of its own, much smaller. It runs the jobs of the
+app: same loaders (CSV, HDF5, TDMS, MDF, Dewesoft, InfluxDB 3 and ClickHouse description files, and those of the
+[plugins](#the-testsuit-app) found as the other commands do), same steps, same outputs.
+
+```bat
+tsdata fields  run12.csv lab\recordings                 REM the parameters: <input>::<parameter>, one per line
+tsdata inspect run12.csv --match "Temp*"               REM a table: rows, gaps, rate, min, max, mean, std
+tsdata inspect lab.influxdbV3.yml -p Speed --csv stats.csv
+tsdata extract run12.csv lab\recordings -o out.h5      REM or out.csv; all the parameters unless -p / --match
+tsdata extract run12.csv -o out.csv --from "2026-11-12 08:00" --to "2026-11-12 09:30" --step scale:1e-3 --step "downsample:method=bucket,period=1s"
+```
+
+`--from`, `--to` and `--date-unit` give the time range, `--rename MATCH REPLACE` renames parameters with a regex, and
+`--step` repeats the steps of the app in the order given: `toffset`, `voffset`, `scale`, `downsample` and
+`lowpass` / `highpass` (Butterworth and Bessel need scipy, which the small installer leaves out; `moving-average` does
+not). `tsdata --help` explains the files it reads, among them the **description files of the databases**
+(`*.influxdbV3.yml` with `host`, `token`, `org`, `database`, `table`, `paramNamesKey`... and `*.clickhouse.yml` with
+`host`, `database`, `table`, `user`, `password`...: a secret can be `env:<VARIABLE>` or `file:<path>`), and the CSV and HDF5
+it accepts. The CSV it writes is the generic one the loaders read back: comma separated, a `Timestamps` column in
+seconds since 1970, then a column per parameter, merged in time.
+
+While it runs, `tsdata` draws two lines on the console, in plain ASCII, rewritten in place (a line per parameter done
+when the output is redirected; `-q` and `--no-progress` turn it off):
+
+```
+[===================>------------------------------]  38%  12/31 params  00:01:12  ETA 00:01:58
+ writing lab.influxdbV3.yml::Speed_axle3  step 63%  out 48.2 MB  1 error
+```
+
+Exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters failed (listed at the end), 130 stopped
+(Ctrl+C: the parameters already written stay in an HDF5 file, a CSV file is not written).
+
+**The small Windows installer**, `testsuit-data-<version>-Windows-x86_64.exe` (about 45 MB to download, 220 MB installed: the
+`tsdata` command with its own Python and no web app, scipy or other database than InfluxDB 3 and ClickHouse). Get it from
+the `lite-installer` workflow (artifact of a run, on each `v*` tag or by hand from the Actions tab). It installs per user in
+`%LOCALAPPDATA%\Programs\testsuit-data` (no admin rights), can add the folder to the user's `PATH`, and is removed
+from Windows' *Installed apps*. It leaves the full installer and any Python of the machine alone. Plugins are installed
+with its own Python: `"%LOCALAPPDATA%\Programs\testsuit-data\python.exe" -m pip install <plugin>`. It is built by
+[installer/lite/build.sh](installer/lite/build.sh) (the embeddable Python of python.org, the libraries of
+[requirements.txt](installer/lite/requirements.txt), Inno Setup), and the workflow installs it and runs every command
+of `tsdata` on samples before keeping it.
+
 ### From Anaconda Navigator
 
 Installed with conda, testsuit shows in Anaconda Navigator as the **testsuit** app (its tile runs [the testsuit app](#the-testsuit-app)). The package is not published to
@@ -688,6 +734,7 @@ Installing the package puts these commands on your `PATH`. Each prints its full 
 | `testsuit`               | [the testsuit app](#the-testsuit-app): the web UI, with its exploit and sequencer modes (`testsuit status`, `testsuit stop`) |
 | `mxp`                    | run a mexploit scenario folder against data folders; `mxp describe`, `mxp lint`, `mxp utest`, `mxp vscode` help to write and test scenarios ([Writing criteria](#writing-criteria)) |
 | `exploit_runner`         | run mexploit over whole test sessions from a YAML config          |
+| `tsdata`                 | [Inspect and Extract](#tsdata-and-its-small-windows-installer) of the app, from the command line: parameters of files and databases, statistics, HDF5 or CSV output |
 | `datapack`               | generate a datapack from a test definition file                   |
 | `reqs`                   | requirements coverage: browse the requirements sources, coverage matrices of tests, results and campaigns, uncovered requirements |
 | `tsq`                    | test sequencer client: submit datapacks, follow runs, manage the lab (`pip install "testsuit[sequencer]"`) |

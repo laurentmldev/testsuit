@@ -52,6 +52,7 @@ build:
     - datapack = testsuit.cli.datapack:main
     - evalfile = testsuit.cli.evalfile:main
     - tsq = testsuit.cli.tsq:main
+    - tsdata = testsuit.cli.tsdata:main
     - tsqd = testsuit.sequencer.daemon:main
     - testsuit = testsuit.app.cli:main
 

@@ -123,8 +123,8 @@ class FolderParamMgr(AFileMgr):
                 self.__fileMgrs.append(fileMgr)
                 
             except Exception as e:
-                import traceback
-                traceback.print_stack()
+                import traceback    # the stack goes to the debug log, not to the console of the tools (tsdata draws a progress bar there)
+                get_logger().debug("cannot load '%s':\n%s", filename, "".join(traceback.format_stack()))
                 corruptedFileErrors[filename]=str(e)
                         
         if len(corruptedFileErrors)>0:

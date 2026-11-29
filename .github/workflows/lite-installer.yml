@@ -1,0 +1,73 @@
+# Copyright (C) 2026 Laurent Millet-Lacombe
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of testsuit.
+# testsuit is free software: you can redistribute it and/or modify it under the terms of the GNU Affero
+# General Public License as published by the Free Software Foundation, either version 3 of the License,
+# or (at your option) any later version.
+# testsuit is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+# implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General
+# Public License for more details.
+# You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
+# see <https://www.gnu.org/licenses/>.
+
+# The small Windows installer of testsuit: the tsdata command alone (Inspect and Extract of the testsuit app, from the
+# command line), about 45 MB, with its own Python (installer/lite). Built on Windows with Inno Setup, checked by installing
+# it silently and running every command of tsdata (installer/lite/smoke.ps1), and kept as the artifact
+# "testsuit-data-<version>-Windows-x86_64.exe" of the run (the .exe itself, not zipped): on a v* tag, a pull request
+# touching what it is made of, or by hand from the Actions tab. README.md, "tsdata and its small Windows installer".
+name: lite-installer
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "installer/lite/**"
+      - ".github/workflows/lite-installer.yml"
+      - "src/testsuit/cli/tsdata.py"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # setuptools-scm needs history/tags for the version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Inno Setup
+        run: |
+          if ! command -v iscc >/dev/null 2>&1 && [ ! -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+            choco install innosetup --no-progress -y
+          fi
+          echo "C:\Program Files (x86)\Inno Setup 6" >> "$GITHUB_PATH"
+
+      - name: Build the installer
+        run: bash installer/lite/build.sh
+
+      - name: Check it, installed and run
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem installer-out\testsuit-data-*.exe | Select-Object -First 1).FullName
+          ./installer/lite/smoke.ps1 -Installer $exe
+
+      # the .exe as is, not zipped (archive: false): the artifact is named after it
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          path: installer-out/*.exe
+          archive: false
+          retention-days: 90
