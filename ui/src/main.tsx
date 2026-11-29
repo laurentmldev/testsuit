@@ -22,6 +22,7 @@ import { NavIcon } from "./navicons";
 import { KindLegend } from "./kinds";
 import { setAppName, useTabTitle } from "./title";
 import { Splash } from "./splash";
+import { HomePage } from "./home";
 import { ACTIVE, QueuePage } from "./pages/Queue";
 import { RunsPage } from "./pages/Runs";
 import { RunPage } from "./pages/Run";
@@ -111,7 +112,7 @@ function ExploitSubtabs({ sub }: { sub: string }) {
   );
 }
 
-// The Runs tab itself (#/, the home page): opens the Queue subtab while some run waits or runs, and the
+// The Runs tab itself (#/, the home page, or #/runs-home with a Home page, ui.home): opens the Queue subtab while some run waits or runs, and the
 // All runs subtab when the queue is empty. #/queue and #/runs still open their subtab whatever the queue.
 function RunsHome() {
   const pending = useResource<any[]>("runs?limit=1&state=" + ["queued", "waiting_resources", ...ACTIVE].join(","));
@@ -182,8 +183,10 @@ function App({ initial }: { initial: AppInfo }) {
   }, [xOn]);
   const title = info.title;
   const logo = info.logo ? (/^https?:/.test(info.logo) ? info.logo : url(info.logo)) : null;
-  // without the sequencer, the home page is the criteria editor
-  useEffect(() => { if (page === "" && !seqOn) window.location.replace("#/criteria"); }, [page, seqOn]);
+  // the Home page (ui.home of testsuit.toml) at #/ (and #/home); without it nor the sequencer, #/ is the criteria editor
+  const homeOn = !!info.home;
+  const isHome = homeOn && (page === "" || page === "home");
+  useEffect(() => { if (page === "" && !seqOn && !homeOn) window.location.replace("#/criteria"); }, [page, seqOn, homeOn]);
   // the Extract tab of before is a tool of the Tools tab
   useEffect(() => {
     if (page === "extract") window.location.replace("#/tools/extract");
@@ -204,11 +207,12 @@ function App({ initial }: { initial: AppInfo }) {
   const xNav = xOn ? EXPLOIT_TABS.filter(([key]) => key !== "criteria" || xCriteria) : [];
   const nav = [...seqNav, ...xNav, ["config", "Configuration", "What this testsuit app runs: its modes, their settings, the plugins"]];
   // the Runs tab groups the queue and the list of all runs as its subtabs
-  const tabOf = (key: string) => (key === "queue" || key === "" || key === "campaigns" ? "runs"
+  const tabOf = (key: string) => (key === "queue" || key === "" || key === "campaigns" || key === "runs-home" ? "runs"
     : xOn && key === "exploit" && route.parts[1] ? route.parts[1] : key);
   const tabLabel = page === "edit" ? "Editor" : nav.find(([key]) => key === tabOf(page))?.[1] ?? "Runs";
-  useTabTitle(editing ? undefined : tabLabel);
+  useTabTitle(editing ? undefined : isHome ? "Home" : tabLabel);
   if (stopped) return <div className="app"><main><AppStopped /></main></div>;
+  if (isHome) return <><HomePage home={info.home!} ctx={{ tabs: nav, seqOn, xOn, tools: info.tools || [] }} /><Toasts /></>;
   let content;
   const needsFolder = xPage && (page === "criteria" || page === "exploit") && xMode && !currentWorkspace(xMode);
   // the workspace of this browser first (x/mode): the pages of the exploit mode call its API
@@ -237,13 +241,13 @@ function App({ initial }: { initial: AppInfo }) {
   return (
     <div className={classes("app", (editing || plotting) && !needsFolder && "full")}>
       <header className="topbar">
-        <a className="brand" href="#/" title={info.title}>
+        <a className="brand" href="#/" title={homeOn ? `${info.title}: Home` : info.title}>
           {logo && <img src={logo} alt="" />}
           {title}
         </a>
         <nav>
           {nav.map(([key, label, hint], i) => (
-            <a key={key} href={key === "runs" ? "#/" : `#/${key}`} title={hint}
+            <a key={key} href={key === "runs" ? (homeOn ? "#/runs-home" : "#/") : `#/${key}`} title={hint}
                className={classes(tabOf(page) === key && "active", seqNav.length > 0 && xNav.length > 0 && (i === seqNav.length || i === seqNav.length + xNav.length) && "group-start")}>
               <NavIcon name={key} />{label}</a>
           ))}

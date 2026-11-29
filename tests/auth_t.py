@@ -285,6 +285,24 @@ def test_guest_sees_only_the_sources_of_its_roles(app_client, fake):
     assert app_client.get("/x/extract/sources").status_code == 200
 
 
+def test_home_buttons_of_the_users_roles(tmp_path, monkeypatch, fake, settings):
+    from fastapi.testclient import TestClient
+    import testsuit.auth.oidc as oidc
+    from testsuit.app.config import AppConfig
+    from testsuit.app.server import create_app
+    real = oidc.provider_for
+    monkeypatch.setattr(oidc, "provider_for", lambda s, base=None: real(s, base, transport=fake.transport()))
+    bullets = [{"title": "All", "url": "Plot"}, {"title": "Data", "url": "Tools", "roles": ["zoneL-data"]},
+               {"title": "Admins", "url": "https://grafana.example.org", "roles": ["admin"]}]
+    config = AppConfig(modes=["exploit"], auth=settings.model_dump(), ui={"home": {"bullets": bullets}})
+    with TestClient(create_app(config, folder=tmp_path, plugins=False), base_url="http://127.0.0.1:8650") as c:
+        assert c.get("/app/home/light.png").status_code == 401            # behind the login
+        log_in(c, fake, "ada")                                             # admin, no zoneL-data role
+        assert [b["title"] for b in c.get("/app/info").json()["home"]["bullets"]] == ["All", "Admins"]
+        gina = c.get("/app/info", headers=bearer(fake, "gina")).json()["home"]["bullets"]     # a guest with zoneL-data
+        assert [b["title"] for b in gina] == ["All", "Data"]
+
+
 def test_scripts_use_a_bearer_token(app_client, fake):
     r = app_client.get("/app/auth/me", headers=bearer(fake, "gina"))
     assert r.json()["user"]["role"] == "guest"

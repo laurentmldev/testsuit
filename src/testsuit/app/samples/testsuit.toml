@@ -69,6 +69,34 @@ modes = ["exploit"]
 # An image instead of the logo and title: a file (png, svg...) or an http(s) URL (default: none).
 #image = "splash.png"
 
+# ── [ui.home]: the Home page ─────────────────────────────────────────────────────────────────────────────────
+# The page at the opening of the UI (and a click on the title): a background image, the user menu at the top
+# right, and big round buttons to the tabs of the app, its tools, or other apps (Grafana...).
+#[ui.home]
+# Default: on in the exploit mode alone, off with the sequencer (its Runs tab opens then).
+#enabled = true
+# The background image: a file (png, svg, jpg...) or an http(s) URL, and the one of the dark theme (default:
+# none, the plain background; background_dark: background).
+#background = "home.svg"
+#background_dark = "home-dark.svg"
+# A text written vertically along the left edge, to tell the instances apart ("Production", "Dev"), and its
+# color (any CSS color; default: none, and the muted text color).
+#label = "Production"
+#label_color = "#c8372d"
+# One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab and each tool).
+# url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",
+# "Tools/Extract", "Exploit/Plot". color: any CSS color (default: a palette). icon: one of home, runs,
+# datapacks, lab, exploit, config, criteria, plot, tools, extract, inspect, delete, chart, database, file, eye,
+# link, book, terminal, gauge, or an http(s) URL of an image (default: the icon of the tab). roles: with
+# [auth], the OIDC roles or app roles (guest, editor, admin: that role or a higher one) that see it (default:
+# everybody).
+#[[ui.home.bullets]]
+#title = "Grafana"
+#url = "https://grafana.example.org"
+#color = "#a855f7"
+#icon = "chart"
+#roles = ["lab-viewer", "editor"]
+
 # ── [exploit]: the exploit mode ──────────────────────────────────────────────────────────────────────────────
 # Its workspaces are folders of this machine holding scenarios, dictionaries and data. Without folder, the
 # default workspace is the one of the last launch (a folder picker the first time); --folder overrides it.

@@ -198,6 +198,84 @@ def test_splash_screen(tmp_path, home):
         load_config(file)
 
 
+def test_home_page(tmp_path, home):
+    from fastapi.testclient import TestClient
+
+    from testsuit.app.server import create_app
+    # on by default in the exploit mode alone: a button for each top-level tab and each tool
+    with TestClient(create_app(AppConfig(tools={"enabled": ["extract", "delete"]}), plugins=False)) as client:
+        info = client.get("/app/info").json()["home"]
+        assert info["default"] and info["background"] is None and info["label"] is None
+        assert [(b["title"], b["url"]) for b in info["bullets"]] == [
+            ("Criteria", "Criteria"), ("Exploit", "Exploit"), ("Plot", "Plot"), ("Tools", "Tools"),
+            ("Extract", "Tools/extract"), ("Delete DB data", "Tools/delete"), ("Configuration", "Configuration")]
+        assert all(b["color"] for b in info["bullets"])
+    # off by default with the sequencer; its tabs when turned on
+    assert AppConfig(modes=["sequencer", "exploit"]).home_on is False
+    seq = AppConfig(modes=["sequencer"], ui={"home": {"enabled": True}})
+    assert seq.home_on and [b.url for b in seq.home_bullets()][:5] == ["Runs", "Datapacks", "Infra", "Exploit", "Exploit/Plot"]
+    # configured: backgrounds (a file, a URL), the side label, buttons for everybody or for some roles
+    (tmp_path / "home.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    file = tmp_path / "testsuit.toml"
+    file.write_text(textwrap.dedent('''\
+        [ui.home]
+        background = "home.png"
+        background_dark = "https://lab.example.org/home-dark.svg"
+        label = "Production"
+        label_color = "#c8372d"
+        [[ui.home.bullets]]
+        title = "Grafana"
+        url = "https://grafana.example.org"
+        color = "#a855f7"
+        icon = "chart"
+        [[ui.home.bullets]]
+        title = "Extract"
+        url = "Tools/Extract"
+        roles = ["lab-data", "editor"]
+        '''))
+    config = load_config(file)
+    assert config.home_file() == tmp_path / "home.png" and config.home_file(dark=True) is None
+    assert {k: v for k, v, _ in config.describe()}["ui.home.bullets"] == "Grafana, Extract"
+    with TestClient(create_app(config, plugins=False)) as client:
+        info = client.get("/app/info").json()["home"]
+        assert info["background"] == "app/home/light.png" and info["background_dark"] == "https://lab.example.org/home-dark.svg"
+        assert info["label"] == "Production" and not info["default"]
+        assert info["bullets"][0] == {"title": "Grafana", "url": "https://grafana.example.org", "color": "#a855f7", "icon": "chart"}
+        assert len(info["bullets"]) == 2            # no login: every button
+        assert client.get("/app/home/light.png").status_code == 200
+        assert client.get("/app/home/light.svg").status_code == 404 and client.get("/app/home/dark.svg").status_code == 404
+        assert client.get("/app/home/other.png").status_code == 404
+    # the dark background a file too
+    (tmp_path / "home-dark.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    file.write_text('[ui.home]\nbackground = "home.png"\nbackground_dark = "home-dark.svg"\n')
+    with TestClient(create_app(load_config(file), plugins=False)) as client:
+        assert client.get("/app/info").json()["home"]["background_dark"] == "app/home/dark.svg"
+        assert client.get("/app/home/dark.svg").status_code == 200
+    # off; invalid buttons
+    file.write_text('[ui.home]\nenabled = false')
+    with TestClient(create_app(load_config(file), plugins=False)) as client:
+        assert client.get("/app/info").json()["home"] is None
+    for text, message in (('[[ui.home.bullets]]\ntitle = "x"\nurl = "Plot"\nicon = "rocket"', "unknown icon"),
+                          ('[[ui.home.bullets]]\ntitle = " "\nurl = "Plot"', "title is empty"),
+                          ('[[ui.home.bullets]]\ntitle = "x"', "url")):
+        file.write_text(text)
+        with pytest.raises(ConfigError, match=message):
+            load_config(file)
+
+
+def test_home_buttons_by_role():
+    from testsuit.app.config import HomeBullet
+    from testsuit.auth import User
+    guest = User("gina", "Gina", ["lab-viewer"], "guest")
+    editor = User("eddy", "Eddy", ["lab-editor", "lab-data"], "editor")
+    assert HomeBullet(title="a", url="Plot").visible_to(guest)                       # no roles: everybody
+    data = HomeBullet(title="a", url="Plot", roles=["lab-data"])                     # an OIDC role
+    assert data.visible_to(editor) and not data.visible_to(guest) and data.visible_to(None)
+    editors = HomeBullet(title="a", url="Plot", roles=["editor"])                    # an app role, or a higher one
+    admin = User("ada", "Ada", ["lab-admin"], "admin")
+    assert editors.visible_to(editor) and editors.visible_to(admin) and not editors.visible_to(guest)
+
+
 # ── the tsqd of the sequencer mode ───────────────────────────────────────
 
 def test_tsqd_started_restarted_and_stopped(tmp_path, fake_tsqd, monkeypatch):

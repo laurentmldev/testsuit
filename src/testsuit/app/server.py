@@ -14,7 +14,7 @@
 """The web server of the ``testsuit`` app: one port, one web UI, the modes of testsuit.toml behind it.
 
 - ``/ui/``: the web UI (built from the repository's ui/ folder), which shows the tabs of the modes on;
-- ``/app/...``: the app itself: its modes and their state (``/app/info``), its settings, its logo and splash image, stop;
+- ``/app/...``: the app itself: its modes and their state (``/app/info``), its settings, its logo, splash and Home images, stop;
 - ``/x/...``: the exploit mode (testsuit.exploit.editor.standalone), in this process;
 - ``/seq/...``: the sequencer mode: the REST API of tsqd, passed through to the tsqd testsuit started
   (testsuit.app.supervisor), or to the one of ``sequencer.url``.
@@ -235,6 +235,25 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
             session = hashlib.sha256(sid.encode()).hexdigest()[:16] if sid else None
         return {"duration": settings.duration, "image": image, "session": session}
 
+    def home(request) -> dict | None:
+        """The Home page of the UI: its background images, its side label, and the buttons this user sees (those
+        of their roles)."""
+        if not config.home_on:
+            return None
+        settings = config.ui.home
+
+        def image(value: str | None, dark: bool) -> str | None:
+            if not value or value.startswith(("http://", "https://")):
+                return value
+            file = config.home_file(dark)
+            return f"app/home/{'dark' if dark else 'light'}{file.suffix}" if file and file.is_file() else None
+        user = user_of_request(request) if login is not None else None
+        return {"background": image(settings.background, False),
+                "background_dark": image(settings.background_dark, True) if settings.background_dark else None,
+                "label": settings.label, "label_color": settings.label_color,
+                "default": settings.bullets is None,
+                "bullets": [b.model_dump(exclude={"roles"}) for b in config.home_bullets() if b.visible_to(user)]}
+
     @app.get("/app/info")
     async def info(request: Request):
         """What the UI shows: the title and logo, the modes on (those this viewer can use: the exploit mode
@@ -247,7 +266,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
                 "local": local, "stoppable": stop is not None and local, "config": str(config.file) if config.file else None,
                 "url": config.public_url, "sequencer": sequencer, "auth": me(request),
                 "tools": [{"name": t, "label": TOOLS[t]} for t in config.tools.enabled],
-                "splash": splash(request)}
+                "splash": splash(request), "home": home(request)}
 
     @app.get("/app/config")
     async def settings():
@@ -283,6 +302,17 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = config.splash_file
         if file is None or not file.is_file() or file.suffix != suffix:
             raise HTTPException(404, "no splash image file (ui.splash.image in testsuit.toml)")
+        return FileResponse(file)
+
+    @app.get("/app/home/{name}", include_in_schema=False)
+    async def home_image(name: str):
+        """A background image of the Home page (ui.home.background: light.<suffix>, background_dark: dark.<suffix>),
+        when it is a file."""
+        variant, dot, suffix = name.partition(".")
+        suffix = dot + suffix
+        file = config.home_file(variant == "dark") if variant in ("light", "dark") else None
+        if file is None or not file.is_file() or file.suffix != suffix:
+            raise HTTPException(404, "no such background image (ui.home in testsuit.toml)")
         return FileResponse(file)
 
     @app.post("/app/stop")

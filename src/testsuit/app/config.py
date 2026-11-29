@@ -31,6 +31,19 @@ One file names the modes to turn on and has one section per mode::
     duration = 1.0                     # seconds it stays (faded in and out in 0.1 s)
     image = "splash.png"               # instead of the logo and title: a file, or an http(s) URL (default: none)
 
+    [ui.home]                          # the Home page: big round buttons to the tabs, the tools, other apps
+    enabled = true                     # default: on in the exploit mode alone, off with the sequencer
+    background = "home.svg"            # its background image: a file, or an http(s) URL (default: none)
+    background_dark = "home-dark.svg"  # the one of the dark theme (default: background)
+    label = "Production"               # a vertical text along the left edge (default: none)
+    label_color = "#c8372d"
+    [[ui.home.bullets]]                # default: one for each top-level tab and each tool
+    title = "Grafana"
+    url = "https://grafana.example.org"   # an http(s) URL (a new browser tab), or a tab of the app: "Plot", "Tools/Extract"
+    color = "#a855f7"
+    icon = "chart"                     # a built-in icon, or an http(s) URL of an image (default: the tab's)
+    roles = ["lab-viewer", "editor"]   # OIDC roles or app roles that see it (default: everybody)
+
     [exploit]                          # criteria editor, exploit_runner, Plot and Extract on workspaces (folders)
     folder = "~/tests"                 # the default workspace (default: the folder opened last; a picker the first time)
     folders = ["~/bench-a", "~/bench-b"]   # more shared workspaces (admins add others from the UI, editors personal ones)
@@ -125,6 +138,55 @@ class SplashSettings(_Model):
         return v
 
 
+# the built-in icons of the buttons of the Home page (ui/src/navicons.tsx): the tabs, the tools, a few more
+HOME_ICONS = ("home", "runs", "datapacks", "lab", "exploit", "config", "criteria", "plot", "tools", "extract",
+              "inspect", "delete", "chart", "database", "file", "eye", "link", "book", "terminal", "gauge")
+APP_ROLES = ("guest", "editor", "admin")
+
+
+class HomeBullet(_Model):
+    """A button of the Home page ([[ui.home.bullets]]): to a tab of the app, or to another app (Grafana...)."""
+    title: str
+    url: str                                  # http(s) URL, or a tab of the app by its path: "Plot", "Tools/Extract"
+    color: str | None = None                  # a CSS color (default: one of a palette, by position)
+    icon: str | None = None                   # one of HOME_ICONS, or an http(s) URL (default: the tab's, or "link")
+    roles: list[str] = Field(default_factory=list)   # OIDC roles, or app roles (that role or a higher one); none: all
+
+    @field_validator("title", "url")
+    @classmethod
+    def _not_blank(cls, v, info):
+        if not str(v).strip():
+            raise ValueError(f"ui.home.bullets: {info.field_name} is empty")
+        return str(v).strip()
+
+    @field_validator("icon")
+    @classmethod
+    def _icon(cls, v):
+        if v is not None and v not in HOME_ICONS and not v.startswith(("http://", "https://")):
+            raise ValueError(f"ui.home.bullets: unknown icon '{v}' (an http(s) URL, or one of {', '.join(HOME_ICONS)})")
+        return v
+
+    def visible_to(self, user) -> bool:
+        """Whether a user sees it: no roles, no login (user None), one of its OIDC roles, or an app role of it
+        (theirs or a lower one)."""
+        if not self.roles or user is None:
+            return True
+        from testsuit.auth import rank
+        return user.has_any(self.roles) or any(r in APP_ROLES and user.role and rank(user.role) >= rank(r)
+                                                for r in self.roles)
+
+
+class HomeSettings(_Model):
+    """The Home page of the UI ([ui.home]): a background image, a vertical label on the left, and big round buttons
+    to the tabs of the app, its tools, or other apps, each one for everybody or for some roles."""
+    enabled: bool | None = None               # None: on in the exploit mode alone, off with the sequencer
+    background: str | None = None             # a file or an http(s) URL
+    background_dark: str | None = None        # the one of the dark theme (None: background)
+    label: str | None = None                  # a vertical text along the left edge: "Production", "Dev"
+    label_color: str | None = None            # its color (default: the muted text color)
+    bullets: list[HomeBullet] | None = None   # None: one for each top-level tab and each tool
+
+
 class UiSettings(_Model):
     listen: str = "127.0.0.1:8650"
     browser: bool = True
@@ -132,6 +194,7 @@ class UiSettings(_Model):
     public_url: str | None = None             # the URL users open (behind a reverse proxy), printed and shown
     trusted_proxies: list[str] = Field(default_factory=list)   # their X-Forwarded-For/-Proto are believed
     splash: SplashSettings = Field(default_factory=SplashSettings)
+    home: HomeSettings = Field(default_factory=HomeSettings)
 
     @field_validator("listen")
     @classmethod
@@ -298,6 +361,38 @@ class AppConfig(_Model):
             return None
         return self.path(image)
 
+    @property
+    def home_on(self) -> bool:
+        """Whether the UI has a Home page: ui.home.enabled, else only in the exploit mode alone."""
+        enabled = self.ui.home.enabled
+        return enabled if enabled is not None else not self.on("sequencer")
+
+    def home_file(self, dark: bool = False) -> Path | None:
+        """The background image file of the Home page (None when there is none, or when it is a URL)."""
+        home = self.ui.home
+        image = (home.background_dark or home.background) if dark else home.background
+        if not image or image.startswith(("http://", "https://")):
+            return None
+        return self.path(image)
+
+    def home_bullets(self) -> list[HomeBullet]:
+        """The buttons of the Home page: ui.home.bullets, else one for each top-level tab and each tool."""
+        if self.ui.home.bullets is not None:
+            return self.ui.home.bullets
+        seq, x = self.on("sequencer"), self.on("exploit")
+        tabs = [("Runs", "Runs", "runs"), ("Datapacks", "Datapacks", "datapacks"), ("Infra", "Infra", "lab")] if seq else []
+        if x:
+            tabs += ([] if seq else [("Criteria", "Criteria", "criteria")]) + [
+                ("Exploit", "Exploit", "exploit"), ("Plot", "Plot", "plot"), ("Tools", "Tools", "tools")]
+        else:
+            tabs += [("Exploit", "Exploit", "exploit"), ("Plot", "Exploit/Plot", "plot"), ("Tools", "Exploit/Tools", "tools")]
+        tools_path = "Tools" if x else "Exploit/Tools"
+        tabs += [(TOOLS[t], f"{tools_path}/{t}", t) for t in self.tools.enabled]
+        tabs += [("Configuration", "Configuration", "config")]
+        palette = ["#2f6fde", "#22c55e", "#3fb3b3", "#a855f7", "#f97316", "#0ea5e9", "#e11d48", "#ca8a04", "#64748b"]
+        return [HomeBullet(title=title, url=url, icon=icon, color=palette[i % len(palette)])
+                for i, (title, url, icon) in enumerate(tabs)]
+
     def describe(self) -> list[tuple[str, Any, str]]:
         """Every setting with its value and where it comes from (the Configuration tab, testsuit status)."""
         rows = []
@@ -315,6 +410,8 @@ class AppConfig(_Model):
                 value = getattr(model, name)
                 if name == "client_secret" and value and not str(value).startswith(("env:", "file:")):
                     value = "(set)"                         # a secret given as it is: never shown
+                if isinstance(value, list) and value and isinstance(value[0], HomeBullet):
+                    value = ", ".join(b.title for b in value)     # the buttons of the Home page, by title
                 if isinstance(value, BaseModel):
                     walk(f"{prefix}{name}.", value, given.get(name) if isinstance(given, dict) else None)
                 else:

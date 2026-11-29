@@ -181,6 +181,19 @@ duration = 1.0                     # seconds it stays; 0 turns it off
 image = "splash.png"               # instead of the logo and title (40% of the width, Playfair Display): an image
                                    # file (png, svg...) or an http(s) URL
 
+[ui.home]                          # the Home page: see "The Home page" below
+enabled = true                     # default: on in the exploit mode alone, off with the sequencer
+background = "home.svg"            # its background image (a file, or an http(s) URL), and the dark theme's
+background_dark = "home-dark.svg"
+label = "Production"               # a vertical text along the left edge, to tell the instances apart
+
+[[ui.home.bullets]]                # its buttons (default: one for each top-level tab and each tool)
+title = "Grafana"
+url = "https://grafana.example.org"   # another app (a new browser tab), or a tab of the app: "Plot", "Tools/Extract"
+color = "#a855f7"
+icon = "chart"
+roles = ["lab-viewer", "editor"]   # with [auth]: who sees it (OIDC roles or app roles); default everybody
+
 [exploit]
 folder = "~/tests"                 # the default workspace (default: the one of the last launch)
 folders = ["~/bench-a", "~/bench-b"]   # more shared workspaces; others are added from the top bar (see Workspaces)
@@ -197,6 +210,22 @@ listen = "127.0.0.1:8640"          # where the tsqd testsuit starts listens (kee
 restart = true                     # start tsqd again when it ends by itself
 # url = "http://lab:8640"          # instead: a tsqd running elsewhere, used as it is (not started)
 ```
+
+**The Home page.** With `[ui.home]` on (by default in the exploit mode alone, not with the sequencer), the UI
+opens on a Home page, also reached by a click on the title of the top bar: the whole window, its background image
+(`background`, and `background_dark` for the dark theme), the user menu at the top right (with `[auth]`: a click on
+the name lists the app role, the OIDC roles, the sources and destinations, as in the top bar), an optional `label`
+written vertically along the left edge ("Production", "Dev", in `label_color`), and big round buttons. Each
+`[[ui.home.bullets]]` has a `title`, a `url`, a `color` (any CSS color; the text on it is black or white, whichever
+reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria plot tools extract inspect
+delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.
+`url` is an http(s) URL, opened in a new browser tab, or a tab of the app by its path, by its label or key, in any
+case: `Criteria`, `Plot`, `Infra`, `Configuration`, `Tools/Extract`, `Tools/Delete DB data`, `Exploit/Plot` (Plot and
+Tools are subtabs of Exploit with the sequencer alone, top-level tabs with the exploit mode: either path works). A
+button to a tab this app does not show is greyed out. `roles`: with login on, the OIDC roles, or the app roles
+(`guest`, `editor`, `admin`: that role or a higher one), that see the button; the server sends only those of the
+user's roles. Without buttons, one for each top-level tab and each tool of the app. With the Home page and the
+sequencer, the Runs tab is `#/runs-home` (its Queue or All runs subtab, as before).
 
 **Data sources and destinations.** The databases the **Extract** tool reads (*Database…*) and writes (*Output*) are
 the ones declared here, by a stable name; there is no ad-hoc database form any more. A field given a value is fixed:

@@ -1607,3 +1607,36 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
   background: linear-gradient(120deg, var(--text) 10%, var(--accent) 90%); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .splash-image { max-width: min(80vw, 900px); max-height: 80vh; object-fit: contain; }
+
+/* the Home page (ui.home of testsuit.toml): the whole window, its background image (a dark one in the dark theme),
+   the user menu at the top right, a vertical label on the left, big round buttons in the middle */
+.home {
+  position: fixed; inset: 0; overflow: auto; display: flex; align-items: center; justify-content: center;
+  padding: 72px 48px 48px 88px; background-color: var(--bg);
+  background-image: var(--home-bg, none); background-size: cover; background-position: center; background-repeat: no-repeat;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .home { background-image: var(--home-bg-dark, var(--home-bg, none)); } }
+:root[data-theme="dark"] .home { background-image: var(--home-bg-dark, var(--home-bg, none)); }
+.home-user { position: fixed; top: 12px; right: 16px; z-index: 5; }
+.home-user .user-button { background: var(--panel); border-color: var(--border); }
+.home-label {
+  position: fixed; left: 0; top: 0; bottom: 0; width: 64px; display: flex; align-items: center; justify-content: center;
+  writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden;
+  font-size: clamp(28px, 6vh, 56px); font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--muted); opacity: 0.85; pointer-events: none; user-select: none;
+}
+.home-bullets { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; max-width: 1400px; }
+.home-bullet {
+  --size: clamp(130px, 13vw, 210px);
+  width: var(--size); height: var(--size); border-radius: 50%; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; padding: 14px; text-align: center; text-decoration: none;
+  border: 1px solid rgba(0, 0, 0, 0.12); box-shadow: var(--shadow); transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.home-bullet:hover { text-decoration: none; transform: scale(1.05); box-shadow: 0 10px 30px rgba(20, 30, 50, 0.28); }
+.home-bullet:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.home-bullet.disabled { opacity: 0.4; filter: grayscale(0.8); cursor: not-allowed; }
+.home-bullet.disabled:hover { transform: none; }
+.home-bullet-icon { display: flex; width: 40%; height: 40%; align-items: center; justify-content: center; }
+.home-bullet-icon svg { width: 100%; height: 100%; }
+img.home-bullet-icon { object-fit: contain; }
+.home-bullet-title { font-size: clamp(15px, 1.4vw, 22px); font-weight: 650; line-height: 1.15; overflow-wrap: anywhere; }

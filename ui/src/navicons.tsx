@@ -28,15 +28,31 @@ const PATHS: Record<string, string> = {
   campaigns: "M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M5 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM7 14.5l2 2l3.5-4",   // a stack of documents, run together
   requirements: "M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5l3-3M3.5 12l1.5 1.5l3-3M3.5 18l1.5 1.5l3-3",   // a checklist
   issues: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11.5a.5 .5 0 1 0 0 1a.5 .5 0 1 0 0-1z",   // an issue: a circle, a small dot
+  // the tools of the Tools tab
+  extract: "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v6c0 1.66 3.58 3 8 3M20 6v4M16 17h6M19 14l3 3l-3 3",   // a database, an arrow out
+  inspect: "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM15.5 15.5L21 21M7.5 12l2-2.5l2 1.5l2-3",   // a magnifier on a curve
+  delete: "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",   // a bin
+  // the buttons of the Home page (ui.home.bullets icon)
+  home: "M3 11l9-8l9 8M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5",
+  chart: "M4 3v17h17M7.5 14l4-4l3 3l5.5-6M15.5 7h4v4",   // a rising curve
+  database: "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3",
+  file: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5",
+  eye: "M2 12s3.5-7 10-7s10 7 10 7s-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z",
+  link: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",   // another app (a new tab)
+  book: "M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5zM4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3M8 7h8",
+  terminal: "M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM6 9l3 3l-3 3M12 15h5",
+  gauge: "M3.5 17a9 9 0 1 1 17 0M12 14l4-5M12 13a1 1 0 1 0 0 2a1 1 0 1 0 0-2z",
   // in buttons
   edit: "M4 20h4l10.5-10.5a2.83 2.83 0 0 0-4-4L4 16zM13.5 6.5l4 4",   // a pencil
 };
 
-export function NavIcon({ name, size = 17 }: { name: string; size?: number }) {
+export function hasNavIcon(name: string): boolean { return name in PATHS; }
+
+export function NavIcon({ name, size = 17, strokeWidth = 1.9 }: { name: string; size?: number; strokeWidth?: number }) {
   const d = PATHS[name];
   if (!d) return null;
   return (
-    <svg className="nav-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.9"
+    <svg className="nav-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
   );
 }
