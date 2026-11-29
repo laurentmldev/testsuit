@@ -88,6 +88,7 @@ datapack = "testsuit.cli.datapack:main"
 evalfile = "testsuit.cli.evalfile:main"
 tsq = "testsuit.cli.tsq:main"
 reqs = "testsuit.cli.reqs:main"
+tsdata = "testsuit.cli.tsdata:main"
 testsuit = "testsuit.app.cli:main"
 tsqd = "testsuit.sequencer.daemon:main"
 
