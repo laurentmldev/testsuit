@@ -41,8 +41,10 @@ The entry point target, or ``function``, is called without argument; a module gi
 imported and its ``register()`` function, if any, is called.
 
 What each plugin registered while it loaded is recorded (the registration functions call
-``note_registration()``): ``plugins_report()`` lists the plugins found, whether they loaded, and what they
-include. The Configuration tab of the testsuit app shows it.
+``note_registration()``): ``plugins_report()`` lists the plugins found, their version, whether they loaded, and
+what they include. The Configuration tab of the testsuit app shows it. A plugin's version is the one of the
+distribution installing it; a plugin that is not installed (a module on PYTHONPATH named in TESTSUIT_PLUGINS) says
+its own with ``__version__`` in its module, or in its top package.
 """
 from __future__ import annotations
 
@@ -118,6 +120,43 @@ def _dist(ep: Any) -> tuple[str | None, str | None]:
         return None, None
 
 
+def _module_dist(module_name: str) -> tuple[str | None, str | None]:
+    """The distribution (package name, version) installing a module, without importing it; (None, None) for a module
+    that is not installed (on PYTHONPATH, a folder of the user's)."""
+    from importlib.metadata import PackageNotFoundError, packages_distributions, version
+    top = module_name.split(".", 1)[0]
+    try:
+        names = packages_distributions().get(top) or []
+    except Exception:
+        names = []
+    for name in names:
+        try:
+            return name, version(name)
+        except PackageNotFoundError:
+            continue
+    return None, None
+
+
+def _module_version(module_name: str) -> str | None:
+    """The version a module says it is (``__version__`` of the module, else of its top package), once imported."""
+    parts = module_name.split(".")
+    for name in (module_name, parts[0]):
+        mdl = sys.modules.get(name)
+        v = getattr(mdl, "__version__", None) if mdl is not None else None
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return None
+
+
+def _env_plugin_version(spec: str, imported: bool) -> tuple[str | None, str | None]:
+    """(package, version) of a TESTSUIT_PLUGINS plugin: its distribution's, else the module's own __version__."""
+    module = spec.partition(":")[0]
+    package, ver = _module_dist(module)
+    if ver is None and imported:
+        ver = _module_version(module)
+    return package, ver
+
+
 def load_plugins() -> list[str]:
     """Load the plugins declared by entry points and in TESTSUIT_PLUGINS, once each.
 
@@ -134,7 +173,10 @@ def load_plugins() -> list[str]:
         package, version = _dist(ep)
         record = {"name": ep.name, "source": "entry point", "target": ep.value, "package": package,
                   "version": version, "includes": {}}
-        if _load(record, lambda ep=ep: _call(ep.load())):
+        ok = _load(record, lambda ep=ep: _call(ep.load()))
+        if record["version"] is None and ok:
+            record["version"] = _module_version(ep.value.partition(":")[0])
+        if ok:
             loaded.append(ep.name)
             logging.getLogger("testsuit").debug(f"testsuit plugin '{ep.name}' ({ep.value}) loaded")
         else:
@@ -151,7 +193,9 @@ def load_plugins() -> list[str]:
             mdl = importlib.import_module(mdlName)
             _call(getattr(mdl, funcName) if funcName else getattr(mdl, "register", None))
         record = {"name": spec, "source": ENV_VAR, "target": spec, "package": None, "version": None, "includes": {}}
-        if _load(record, load):
+        ok = _load(record, load)
+        record["package"], record["version"] = _env_plugin_version(spec, ok)
+        if ok:
             loaded.append(spec)
             logging.getLogger("testsuit").debug(f"testsuit plugin '{spec}' ({ENV_VAR}) loaded")
         else:
@@ -165,7 +209,8 @@ def plugins_report() -> list[dict[str, Any]]:
     (installed or named in TESTSUIT_PLUGINS since).
 
     Each one: ``name``, ``source`` ("entry point" or "TESTSUIT_PLUGINS"), ``target`` (``module:function``),
-    ``package`` and ``version`` (of an entry point's distribution), ``status`` ("loaded", "failed" or
+    ``package`` and ``version`` (of the distribution installing it, else the ``__version__`` of its module or of the
+    module's top package; None when neither says), ``status`` ("loaded", "failed" or
     "not loaded"), ``error`` (when failed) and ``includes``: what it registered while it loaded, by kind
     ({"data file formats": ["myformat"], ...}).
     """
@@ -182,6 +227,7 @@ def plugins_report() -> list[dict[str, Any]]:
     for spec in os.environ.get(ENV_VAR, "").split(","):
         spec = spec.strip()
         if spec and spec not in _loaded:
-            out.append({"name": spec, "source": ENV_VAR, "target": spec, "package": None, "version": None,
+            package, version = _env_plugin_version(spec, False)
+            out.append({"name": spec, "source": ENV_VAR, "target": spec, "package": package, "version": version,
                         "status": "not loaded", "includes": {}})
     return out

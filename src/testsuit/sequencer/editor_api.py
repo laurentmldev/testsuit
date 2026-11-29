@@ -56,27 +56,45 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
 
     @app.get("/edit")
     async def edit_home():
+        from testsuit.auth import current_user
+        user = current_user()
         return {"enabled": True, "repositories": await run(editor.repositories),
-                "sessions": [editor.describe(s) for s in editor.sessions.values()],
-                "published": editor.published}
+                "sessions": [editor.describe(s) for s in editor.sessions.values() if editor.sees(s)],
+                "published": {k: v for k, v in editor.published.items() if k == "lab" or editor.sees_repo(k)},
+                # personal workspaces: with login on, an editor adds their own (README, "Workspaces")
+                "personal": user is not None,
+                "user": user.username if user else None}
 
     def credentials(body: dict) -> dict:
         return {k: body.get(k) for k in ("username", "password", "passphrase") if body.get(k)}
 
     @app.post("/edit/repositories", status_code=201)
     async def add_repository(body: dict):
-        """Add a tests repository by its git URL ({url, branch, name?, path?, by?}: only that branch is cloned and the user's credentials, used
-        for this clone only): cloned into <storage.root>/workspaces, listed with server.workspaces."""
+        """Add a tests repository by its git URL ({url, branch, name?, path?, by?, personal?}: only that branch is cloned
+        and the user's credentials, used for this clone only): cloned into <storage.root>/workspaces, listed with
+        server.workspaces. A shared one needs the admin role; a personal one (login on) the editor role: only its
+        owner and the admins see it."""
+        from testsuit.auth import current_user, owner_for
+        try:
+            owner = owner_for(bool(body.get("personal")))
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+        user = current_user()
+        by = user.username if user else body.get("by")
         repo = await run(editor.add_workspace, str(body.get("url") or ""), str(body.get("branch") or ""),
-                         body.get("name"), body.get("path"), credentials(body), body.get("by"))
-        log.info(f"editor: tests repository '{repo['id']}' added from {repo['url']}"
-                 + (f" by {body.get('by')}" if body.get("by") else ""))
+                         body.get("name"), body.get("path"), credentials(body), by, owner)
+        log.info(f"editor: {'personal' if owner else 'shared'} tests repository '{repo['id']}' added from {repo['url']}"
+                 + (f" by {by}" if by else ""))
         return repo
 
     @app.delete("/edit/repositories/{repo_id}")
     async def remove_repository(repo_id: str):
-        """Only a clean repository (nothing not committed or not pushed) is removed."""
-        await run(editor.remove_workspace, repo_id)
+        """Only a clean repository (nothing not committed or not pushed) is removed: a shared one by an admin, a
+        personal one by its owner or an admin."""
+        try:
+            await run(editor.remove_workspace, repo_id)
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
         log.info(f"editor: tests repository '{repo_id}' removed")
         return {"removed": repo_id}
 
@@ -105,7 +123,14 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
 
     @app.get("/edit/repositories/{repo_id}/archive")
     async def repository_archive(repo_id: str):
-        """The folder as it is now, local changes included, as a zip (without .git)."""
+        """The folder as it is now, local changes included, as a zip (without .git): a shared one for the admins, a
+        personal one for its owner and the admins."""
+        from testsuit.auth import check_manages_workspace
+        if editor.sees_repo(repo_id):
+            try:
+                check_manages_workspace(editor.owner_of(repo_id), "downloading the files")
+            except PermissionError as e:
+                raise HTTPException(403, str(e)) from e
         tmp = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
         tmp.close()
         try:
@@ -454,8 +479,9 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
     from testsuit.exploit.editor.runs import ExploitRuns, Root
     def workspace_roots() -> list[Root]:
         # named as on the Datapacks tab: workspace<i> (server.workspaces), the id of those added from the UI
+        from testsuit.auth import sees_workspace     # the personal workspaces of others left out
         named = [*((f"workspace{i}", f) for i, f in enumerate(seq.config.workspaces)),
-                 *((e["id"], editor._added_folder(e)) for e in editor._added())]
+                 *((e["id"], editor._added_folder(e)) for e in editor._added() if sees_workspace(e.get("owner")))]
         return [Root(f"{wid}: {folder.name}", Path(folder).resolve(), "tests") for wid, folder in named]
 
     # the file sources of testsuit.toml (S3, Nextcloud): what the pickers sync of them into its [cache] folder

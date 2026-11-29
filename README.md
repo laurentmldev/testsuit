@@ -123,22 +123,30 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 
 | Mode | Tabs | What runs |
 |---|---|---|
-| `exploit` (default) | **Criteria** (only with the sequencer mode off: on, the criteria are edited on its **Datapacks** tab), **Exploit**, **Plot**, **Extract** | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on a folder of this machine (in the testsuit process) |
+| `exploit` (default) | **Criteria** (only with the sequencer mode off: on, the criteria are edited on its **Datapacks** tab), **Exploit**, **Plot**, **Extract** | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
-**Configuration** shows every setting of `testsuit.toml` with where it comes from, the state and log of tsqd (with
-*Restart tsqd*), its own settings (`tsq.yml`), the plugins of each process, and *Stop testsuit…*.
+**Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the
+state and log of tsqd (with *Restart tsqd*), its own settings (`tsq.yml`), the plugins of each process with their
+version, and *Stop testsuit…*.
+
+**Versions.** They are on the Configuration tab, not in the top bar: the version of the app deployed with testsuit
+(the `TESTSUIT_APP_VERSION` environment variable of the testsuit process, such as your lab's or product's release or
+a container image tag; not set, the row says so), testsuit's own, the testsuit of tsqd when it differs (a tsqd
+running elsewhere), the lab configuration in use (its tag or commit), and Python. `testsuit status` prints the app
+version too. Each plugin shows its version: the one of the package installing it, else the `__version__` of its
+module (or of its top package), for a module named in `TESTSUIT_PLUGINS` that is not installed.
 
 ```bash
 testsuit                         # start (opens the browser); launched again, it opens the running one
-testsuit --folder ~/tests        # the exploit mode on this folder
+testsuit --folder ~/tests        # the exploit mode on this folder (its default workspace)
 testsuit status                  # running or not, its modes, the state of its tsqd (--json: all of it)
 testsuit stop                    # stop it, and the tsqd it started
 ```
 
 `testsuit.toml` is read from `--config`, else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else `testsuit.toml` in the
 user's configuration folder (`%APPDATA%\testsuit` on Windows, `~/.config/testsuit` elsewhere). Without any: the exploit
-mode alone, on the folder opened last (a folder picker the first time). Relative paths are relative to the file.
+mode alone, on the workspaces of the last launch (a folder picker the first time). Relative paths are relative to the file.
 
 ```toml
 modes = ["sequencer", "exploit"]   # default ["exploit"]
@@ -151,8 +159,9 @@ browser = true                     # open the browser at the start
 # base_path, public_url, trusted_proxies: behind a reverse proxy, see below
 
 [exploit]
-folder = "~/tests"                 # default: the folder opened last; "Change folder…" in the top bar opens another
-results = "~/exploit_results"      # where the exploit_runner runs are kept (default <folder>/exploit_results)
+folder = "~/tests"                 # the default workspace (default: the one of the last launch)
+folders = ["~/bench-a", "~/bench-b"]   # more shared workspaces; others are added from the top bar (see Workspaces)
+results = "~/exploit_results"      # where the exploit_runner runs of shared workspaces are kept (default <folder>/exploit_results)
 remote = false                     # true: also for other machines, through a reverse proxy (see below)
 
 [cache]                            # the file sources (S3, Nextcloud) downloaded: see "File sources" below
@@ -204,6 +213,32 @@ roles that may use the source or destination (see it, browse an S3 or Nextcloud 
 extracting also needs the editor app role); absent, everybody may. A plugin adds
 a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database` or `files`).
 
+### Workspaces
+
+Both modes work on a list of workspaces, picked in the UI, each browser on its own:
+
+- the **sequencer mode** (the **Datapacks** tab): tests repositories, those of `server.workspaces` in `tsq.yml`, and
+  those added with *Add repository…* (cloned by git URL into `<storage.root>/workspaces`, listed in
+  `<storage.root>/workspaces.yml`);
+- the **exploit mode** (the folder button of the top bar, *Change workspace…* in the Criteria bar): folders of this
+  machine, those of `exploit.folder` and `exploit.folders` in `testsuit.toml`, and those added from the UI (remembered
+  in `exploit_workspaces.json` of the user's configuration folder). Each browser keeps the one it picked; the routes
+  `/x/w/<id>/criteria/...` and `/x/w/<id>/exploit/...` are those of workspace `<id>`, `/x/criteria` and `/x/exploit`
+  those of the default one (the shared workspace opened last, `--folder`, or `exploit.folder`).
+
+A workspace is **shared** or **personal**:
+
+| | Shared | Personal (login on only) |
+|---|---|---|
+| added by | an admin (anyone with login off), or the configuration files | an editor, for themselves |
+| seen by | everybody | its owner and the admins (marked *personal · owner*); the editing sessions on it too |
+| removed (and its files downloaded) by | an admin; not those of the configuration files | its owner or an admin |
+| exploit_runner runs kept in | `exploit.results`, else `<folder>/exploit_results` | `<folder>/exploit_results` |
+
+Without login there are no users, so every workspace is shared, as before. A personal workspace keeps its name
+for itself: two workspaces never share a name, whoever owns them. Removing one takes it off the list: in the
+exploit mode its folder is not touched; a tests repository added by URL is removed only once clean, with its clone.
+
 ### Login and app roles
 
 Off by default: without an `[auth]` section, nobody logs in and everything is open, as on a lab machine. With one,
@@ -213,8 +248,8 @@ to the exploit mode or to tsqd, is checked on the server by the user's **app rol
 | App role | What it may do (each role may do what the ones above it may) |
 |---|---|
 | `guest` | see the runs, campaigns, the lab and the workspaces (read only); plot data and check criteria (exploit_runner); read run files and reports in the browser. No data file (HDF5, CSV, TDMS, MDF..., archives), no download, no export, no extraction, no change |
-| `editor` | edit the workspaces' files, commit and push, pull, revert; generate and post datapacks and campaigns, cancel, kill, retry; reviews and issues; extract, download data, reports and exports; probe the lab, put components on hold or in maintenance, run their commands by hand, self-test |
-| `admin` | add and remove workspaces (tests repositories), edit the lab (its Editor session, its layout), reload it; the Configuration tab's tsqd log and restart, stop testsuit, change the exploit folder |
+| `editor` | edit the workspaces' files, commit and push, pull, revert; add and remove their own personal workspaces (see Workspaces); generate and post datapacks and campaigns, cancel, kill, retry; reviews and issues; extract, download data, reports and exports; probe the lab, put components on hold or in maintenance, run their commands by hand, self-test |
+| `admin` | add and remove shared workspaces (tests repositories, folders of the exploit mode), download their files, see every personal one; edit the lab (its Editor session, its layout), reload it; the Configuration tab's tsqd log and restart, stop testsuit, change the default exploit workspace |
 
 ```toml
 [auth]

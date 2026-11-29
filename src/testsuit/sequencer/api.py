@@ -754,7 +754,8 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
 
     @app.get("/health")
     async def health():
-        return {"ok": True, "started_at": seq.started_at, "lab": seq.lab.git}
+        from testsuit import __version__
+        return {"ok": True, "started_at": seq.started_at, "lab": seq.lab.git, "testsuit": __version__}
 
     # ── events ───────────────────────────────────────────────────────────
     @app.get("/events")

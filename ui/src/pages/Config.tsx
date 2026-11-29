@@ -54,6 +54,41 @@ function SettingsTable({ path, hide = [] }: { path: string; hide?: string[] }) {
   );
 }
 
+/** The versions in one place (out of the top bar): the app's own ($TESTSUIT_APP_VERSION), testsuit's, the tsqd's and
+ *  the lab configuration's of the sequencer mode, Python's. The plugins' are in their tables below. */
+function VersionsSection({ info, about }: { info: AppInfo; about: Record<string, string | null> | undefined }) {
+  const seqUp = info.available.includes("sequencer") && info.sequencer?.state === "running";
+  const health = useResource<any>(seqUp ? "seq/health" : null, ["lab"]);
+  const lab = health.data?.lab;
+  const env = about?.app_version_env || "TESTSUIT_APP_VERSION";
+  const rows: [string, React.ReactNode][] = [
+    [info.title !== "testsuit" ? info.title : "app", about?.app_version || info.app_version
+      ? <strong>{about?.app_version || info.app_version}</strong>
+      : <span className="muted">not set (the <code>{env}</code> environment variable of testsuit)</span>],
+    ["testsuit", about?.testsuit || info.testsuit],
+  ];
+  if (seqUp && health.data?.testsuit && health.data.testsuit !== (about?.testsuit || info.testsuit)) {
+    rows.push(["testsuit of tsqd", health.data.testsuit]);
+  }
+  if (lab) {
+    rows.push(["lab configuration", <span title={lab.commit ? `commit ${lab.commit}` : undefined}>
+      {lab.tag || lab.commit?.slice(0, 10) || "not in git"}{lab.branch ? <span className="muted"> on {lab.branch}</span> : null}
+      {lab.clean === false ? <span className="muted"> (local changes)</span> : null}</span>]);
+  }
+  rows.push(["Python", about?.python]);
+  return (
+    <section className="config-section versions-section">
+      <div className="page-head"><h3><NavIcon name="config" /> Versions</h3>
+        <span className="muted">of what this page runs on (the plugins' are in their tables)</span>
+        <span className="spacer" />
+        <a href="https://github.com/laurentmldev/testsuit" target="_blank" rel="noreferrer"
+           title="testsuit is free software under the GNU AGPL, version 3 or later">source code of testsuit</a>
+      </div>
+      <Rows rows={rows} />
+    </section>
+  );
+}
+
 function SequencerSection({ info, editor, refresh }: { info: AppInfo; editor: boolean; refresh: () => void }) {
   const s = info.sequencer;
   const [log, setLog] = useState<string | null>(null);
@@ -103,13 +138,18 @@ function ExploitSection({ seq }: { seq: boolean }) {
   return (
     <section className="config-section">
       <div className="page-head"><h3><NavIcon name="criteria" /> Exploit mode</h3>
-        <span className="muted">{seq ? "exploit_runner, Plot and Extract, on a folder of this machine (criteria are edited on the Datapacks tab)"
-          : "the criteria editor, exploit_runner, Plot and Extract, on a folder of this machine"}</span></div>
+        <span className="muted">{seq ? "exploit_runner, Plot and Extract, on workspaces (folders) of this machine (criteria are edited on the Datapacks tab)"
+          : "the criteria editor, exploit_runner, Plot and Extract, on workspaces (folders) of this machine"}</span></div>
       {config.error && <div className="error-box">{config.error}</div>}
       {d && <Rows rows={[
-        ["folder open", d.folder || "none yet"],
-        ["exploit_runner runs kept in", d.results],
+        ["workspaces", (d.workspaces || []).length ? <ul className="plain-list">{(d.workspaces || []).map((w: any) => (
+          <li key={w.id}><strong>{w.id}</strong> {w.folder}
+            {w.personal && <span className="muted"> (personal, {w.owner})</span>}
+            {w.config && <span className="muted"> (testsuit.toml)</span>}
+            {w.default && <span className="muted"> (default)</span>}</li>))}</ul> : "none yet"],
+        ["exploit_runner runs kept in", <>{d.results} <span className="muted">(personal workspaces: in their own folder)</span></>],
         ...((d.data || []).length ? [["data offered too", (d.data || []).join(", ")]] as [string, string][] : []),
+        ...(d.remembered ? [["workspaces added, remembered in", d.remembered]] as [string, string][] : []),
         ["folders opened, remembered in", d.recent],
       ]} />}
     </section>
@@ -127,6 +167,7 @@ export function ConfigPage({ info, editor, refresh, onStopped }: {
         <span className="spacer" />
         {info.stoppable && <StopApp onStopped={onStopped} />}
       </div>
+      <VersionsSection info={info} about={about.data ?? undefined} />
       <section className="config-section">
         <div className="page-head"><h3><NavIcon name="config" /> testsuit</h3>
           <span className="muted">the app: one web UI, the modes of <code>testsuit.toml</code> behind it</span></div>
@@ -134,8 +175,6 @@ export function ConfigPage({ info, editor, refresh, onStopped }: {
           ["modes on", info.modes.join(", ") + (info.modes.length !== info.available.length ? ` (here: ${info.available.join(", ") || "none"}; the exploit mode only from the machine testsuit runs on)` : "")],
           ["address", `${info.url}/ui/`],
           ["configuration file", info.config || "none: the defaults (the exploit mode alone)"],
-          ["testsuit version", about.data?.testsuit],
-          ["Python", about.data?.python],
           ["launch log", about.data?.log],
         ]} />
         <h4>testsuit.toml settings</h4>

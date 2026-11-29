@@ -13,9 +13,19 @@
 
 // Which tests repository (workspace) a page, an editing session or a generation works on: shown the same way
 // everywhere, and picked among the others when there are several (sequencer README, section 13.2).
+import { can } from "../auth";
 import { classes } from "../util";
 
-export type Repository = { id: string; label?: string; url?: string | null; branch?: string | null; git?: any; added?: any };
+export type Repository = {
+  id: string; label?: string; url?: string | null; branch?: string | null; git?: any; added?: any;
+  personal?: boolean; owner?: string | null;       // a personal workspace: its owner's (and the admins') only
+};
+
+/** "personal" beside a personal workspace's name: whose it is, who sees it. */
+export function PersonalBadge({ repository }: { repository?: Repository | null }) {
+  if (!repository?.personal) return null;
+  return <span className="badge info" title={`Personal workspace of ${repository.owner}: only they and the admins see it`}>personal{repository.owner ? ` · ${repository.owner}` : ""}</span>;
+}
 
 const branchOf = (r: Repository) => r.branch ?? r.git?.branch ?? null;
 
@@ -27,6 +37,7 @@ export function WorkspaceTag({ repository, className }: { repository?: Repositor
     <span className={classes("workspace-tag", className)} title={`Tests repository (workspace) '${repository.id}'${repository.url ? `\n${repository.url}` : ""}${branch ? `\nbranch ${branch}` : ""}`}>
       <span className="workspace-kicker">Workspace</span>
       <strong>{repository.id}</strong>
+      <PersonalBadge repository={repository} />
       {branch && <code>{branch}</code>}
       {repository.url && <span className="muted small mono workspace-url">{repository.url}</span>}
     </span>
@@ -47,12 +58,30 @@ export function WorkspacePicker({ repositories, value, onChange }: {
           <button key={r.id} type="button" role="radio" aria-checked={r.id === value}
                   className={classes("workspace-choice", r.id === value && "selected")} onClick={() => onChange(r.id)}
                   title={r.url || r.label || r.id}>
-            <strong>{r.id}</strong>
+            <span><strong>{r.id}</strong> <PersonalBadge repository={r} /></span>
             {branch && <code>{branch}</code>}
             {r.url && <span className="muted small mono workspace-url">{"\u200E" + r.url}</span>}
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Shared or personal, for a workspace being added: shared ones are the admins' (everybody sees them); a personal one
+ *  (login on) is seen by its owner and the admins only. Nothing to choose with login off: every workspace is shared. */
+export function WorkspaceScope({ personal, onChange }: { personal: boolean; onChange: (personal: boolean) => void }) {
+  const admin = can("admin");
+  return (
+    <div className="workspace-scope" role="radiogroup" aria-label="Who sees it">
+      <label title={admin ? "Seen by everybody; removed by the admins" : "Shared workspaces are added by the admins"}>
+        <input type="radio" checked={!personal} disabled={!admin} onChange={() => onChange(false)} /> Shared
+        <span className="muted small"> everybody sees it, the admins manage it</span>
+      </label>
+      <label title="Seen by you and the admins only; you remove it when you like">
+        <input type="radio" checked={personal} onChange={() => onChange(true)} /> Personal
+        <span className="muted small"> only you and the admins see it</span>
+      </label>
     </div>
   );
 }
