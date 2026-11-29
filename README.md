@@ -105,7 +105,7 @@ when the output is redirected; `-q` and `--no-progress` turn it off):
 Exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters failed (listed at the end), 130 stopped
 (Ctrl+C: the parameters already written stay in an HDF5 file, a CSV file is not written).
 
-**The small Windows installer**, `testsuit-data-<version>-Windows-x86_64.exe` (about 70 MB to download, the
+**The small Windows installer**, `testsuit-data-<version>-Windows-x86_64.exe` (about 45 MB to download, 220 MB installed: the
 `tsdata` command with its own Python and no web app, scipy or other database than InfluxDB 3 and ClickHouse). Get it from
 the `lite-installer` workflow (artifact of a run, on each `v*` tag or by hand from the Actions tab). It installs per user in
 `%LOCALAPPDATA%\Programs\testsuit-data` (no admin rights), can add the folder to the user's `PATH`, and is removed
