@@ -16,6 +16,7 @@
 // it again; each one's state is remembered in this browser.
 import { useState, type ReactNode } from "react";
 import { classes } from "../util";
+import { tr } from "../i18n";
 
 const STORE = "tsq.editor.panels";
 
@@ -42,7 +43,7 @@ export function usePanel(key: string, narrow?: number): [boolean, () => void] {
 /** The rail a collapsed panel leaves: its name written down the side, a click opens it again. */
 export function PanelRail({ label, side, onExpand }: { label: string; side: "left" | "right"; onExpand: () => void }) {
   return (
-    <button type="button" className={classes("panel-rail", side)} onClick={onExpand} title={`Show the ${label.toLowerCase()} panel`}>
+    <button type="button" className={classes("panel-rail", side)} onClick={onExpand} title={tr("Show the {0} panel", label.toLowerCase())}>
       <span aria-hidden="true">{side === "left" ? "»" : "«"}</span>
       <span className="panel-rail-label">{label}</span>
     </button>
@@ -52,8 +53,8 @@ export function PanelRail({ label, side, onExpand }: { label: string; side: "lef
 /** The small button in a panel's corner that collapses it. */
 export function CollapseButton({ label, side, onCollapse }: { label: string; side: "left" | "right"; onCollapse: () => void }) {
   return (
-    <button type="button" className="panel-collapse" onClick={onCollapse} title={`Hide the ${label.toLowerCase()} panel (more room for the form)`}
-      aria-label={`Hide the ${label.toLowerCase()} panel`}>{side === "left" ? "«" : "»"}</button>
+    <button type="button" className="panel-collapse" onClick={onCollapse} title={tr("Hide the {0} panel (more room for the form)", label.toLowerCase())}
+      aria-label={tr("Hide the {0} panel", label.toLowerCase())}>{side === "left" ? "«" : "»"}</button>
   );
 }
 

@@ -28,6 +28,7 @@ import { Dialog } from "../fields";
 import { classes, notify } from "../util";
 import { choiceBody, grafanaInfo, GrafanaFields, GrafanaOutcome, newChoice, type GrafanaChoice, type GrafanaInfo, type GrafanaResult } from "./GrafanaPage";
 import { DerivedEditor, RenamePreview, StepsCheck, StepsEditor, type Derived, type Step, type StepSpec } from "./Modifiers";
+import { tr, trx } from "../i18n";
 
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
 interface Stat { field: string; column: string; dtype: string; rows: number; missing: number; first: number | null; last: number | null; period: number | null; rate: number | null; gaps: number; largestGap: number | null; min: number | null; max: number | null; mean: number | null; std: number | null }
@@ -52,7 +53,7 @@ export interface Declared { name: string; label: string; type: string; typeLabel
 /** The values of the blank fields of a declared entry, their defaults to start with. */
 const blanksOf = (d: Declared | undefined): Record<string, string> =>
   Object.fromEntries((d?.fields || []).filter((f) => !f.fixed).map((f) => [f.key, f.default ?? ""]));
-const CONFIG_HINT = "Declare it in testsuit.toml: [sources.<name>] (or [destinations.<name>]) with its type and the fields to fix; blank fields are filled here.";
+const CONFIG_HINT = tr("Declare it in testsuit.toml: [sources.<name>] (or [destinations.<name>]) with its type and the fields to fix; blank fields are filled here.");
 
 /** The fields of a declared source or destination: those testsuit.toml fixes, read-only (a secret only as set),
  * then those it leaves blank, to fill (* when needed). `extra` adds to a field (the List button of a source). */
@@ -64,14 +65,14 @@ export function DeclaredFields({ entry, values, onChange, disabled, extra }: {
     <div className="extract-grid">
       {entry.fields.map((f) => {
         const input = f.fixed
-          ? <input className="mono" style={{ flex: 1 }} disabled value={f.secret ? "" : f.value ?? ""} title="set in testsuit.toml"
-              placeholder={f.secret ? "•••••• set in testsuit.toml" : ""} />
+          ? <input className="mono" style={{ flex: 1 }} disabled value={f.secret ? "" : f.value ?? ""} title={tr("set in testsuit.toml")}
+              placeholder={f.secret ? tr("•••••• set in testsuit.toml") : ""} />
           : <input className="mono" style={{ flex: 1 }} type={f.secret ? "password" : "text"} list={f.list ? `extract-${f.list}` : undefined}
               value={values[f.key] ?? ""} disabled={disabled} autoComplete="off" placeholder={f.hint || ""}
               onChange={(e) => onChange(f.key, e.target.value)} />;
         return (
           <label key={f.key} className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span>{f.label}{entry.needs.includes(f.key) ? " *" : ""}{f.fixed && <span className="muted"> · fixed</span>}</span>
+            <span>{f.label}{entry.needs.includes(f.key) ? " *" : ""}{f.fixed && <span className="muted">{" "}{tr("· fixed")}</span>}</span>
             {extra && !f.fixed ? extra(f, input) : input}
           </label>);
       })}
@@ -85,7 +86,7 @@ const withSuffix = (path: string, fmt: string) => (SUFFIX[fmt] ? path.replace(/\
 const MAX_LISTED = 500;
 const paramOf = (f: string) => (f.includes("::") ? f.slice(f.indexOf("::") + 2) : f);
 const count = (n: number) => n.toLocaleString("en-US");
-const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1 << 20 ? `${(n / 1024).toFixed(1)} KB` : n < 1 << 30 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${(n / (1 << 30)).toFixed(2)} GB`);
+const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1 << 20 ? tr("{0} KB", (n / 1024).toFixed(1)) : n < 1 << 30 ? tr("{0} MB", (n / (1 << 20)).toFixed(1)) : tr("{0} GB", (n / (1 << 30)).toFixed(2)));
 
 function matcher(filter: string): (field: string) => boolean {
   const f = filter.trim();
@@ -207,127 +208,127 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
     <div className="plot-page">
       <aside className="plot-side">
         <section className="card plot-section">
-          <div className="card-head"><strong>1. Input</strong><span className="muted small">files or folders, any format</span>
-            <span style={{ flex: 1 }} /><button className="small" disabled={running} onClick={() => setPicker(true)}>File…</button>
-            <button className="small" disabled={running} onClick={() => setDatabase(true)} title="Read a database: its connection is written to a temporary file the data loaders read" {...needs("editor")}>Database…</button></div>
+          <div className="card-head"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
+            <span style={{ flex: 1 }} /><button className="small" disabled={running} onClick={() => setPicker(true)}>{tr("File…")}</button>
+            <button className="small" disabled={running} onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button></div>
           <PathList paths={sources} roots={roots} onRemove={(p) => setSources((s) => s.filter((x) => x !== p))}
-            empty="Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them." />
-          {opening && <p className="muted small">Opening…</p>}
+            empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them.")} />
+          {opening && <p className="muted small">{tr("Opening…")}</p>}
           {error && <div className="banner error">{error}</div>}
         </section>
         <section className="card plot-section plot-fields">
-          <div className="card-head"><strong>2. Parameters</strong>
-            <span className="muted small">{found ? `${count(ticked.size)} picked of ${count(found.total)}` : "of the input"}</span></div>
+          <div className="card-head"><strong>{tr("2. Parameters")}</strong>
+            <span className="muted small">{found ? tr("{0} picked of {1}", count(ticked.size), count(found.total)) : tr("of the input")}</span></div>
           <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} disabled={!found}
-            placeholder="search: words or regex" />
+            placeholder={tr("search: words or regex")} />
           <div className="plot-field-list">
-            {!found && <p className="muted small">Pick the input first.</p>}
-            {found && !matching.length && <p className="muted small">No parameter matches.</p>}
+            {!found && <p className="muted small">{tr("Pick the input first.")}</p>}
+            {found && !matching.length && <p className="muted small">{tr("No parameter matches.")}</p>}
             {matching.slice(0, MAX_LISTED).map((f) => (
               <label key={f} className={classes("plot-field", ticked.has(f) && "selected")} title={f}>
                 <input type="checkbox" checked={ticked.has(f)} disabled={running} onChange={() => toggle(f)} />
                 <span className="mono cut-start"><bdi>{found!.sources.length > 1 ? f : paramOf(f)}</bdi></span>
               </label>
             ))}
-            {matching.length > MAX_LISTED && <p className="muted small">{count(matching.length - MAX_LISTED)} more: refine the search.</p>}
+            {matching.length > MAX_LISTED && <p className="muted small">{trx("{0} more: refine the search.", count(matching.length - MAX_LISTED))}</p>}
           </div>
           <div className="plot-field-actions">
             <button className="small" disabled={!matching.length || running} onClick={() => tickAll(!allTicked)}
-              title="Tick (or untick) every parameter the search shows, the ones listed and beyond">{allTicked ? "Untick" : "Select all"} {count(matching.length)}</button>
-            {ticked.size > 0 && <button className="small" disabled={running} onClick={() => setTicked(new Set())}>Clear</button>}
+              title={tr("Tick (or untick) every parameter the search shows, the ones listed and beyond")}>{allTicked ? tr("Untick") : tr("Select all")} {count(matching.length)}</button>
+            {ticked.size > 0 && <button className="small" disabled={running} onClick={() => setTicked(new Set())}>{tr("Clear")}</button>}
           </div>
         </section>
         <section className="card plot-section">
-          <div className="card-head"><strong>Derived parameters</strong><span className="muted small">computed from those of the input</span></div>
+          <div className="card-head"><strong>{tr("Derived parameters")}</strong><span className="muted small">{tr("computed from those of the input")}</span></div>
           <DerivedEditor derived={derived} onChange={setDerived} disabled={running || !found} />
         </section>
       </aside>
       {inspecting ? <section className="plot-main">
         <div className="card plot-section">
-          <div className="card-head"><strong>3. Inspect</strong><span className="muted small">rows, times, sample rate, gaps and values of each parameter</span></div>
+          <div className="card-head"><strong>{tr("3. Inspect")}</strong><span className="muted small">{tr("rows, times, sample rate, gaps and values of each parameter")}</span></div>
           <div className="extract-grid">
             {shownMods.map((m) => (
               <label key={m.key} className="small field-col" title={m.hint}>{m.label}
                 {m.options ? <select value={mods[m.key] || ""} disabled={running} onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))}>
-                  <option value="">{m.default ? `${m.default} (default)` : "none"}</option>
+                  <option value="">{m.default ? tr("{0} (default)", m.default) : "none"}</option>
                   {m.options.filter((o) => o !== m.default).map((o) => <option key={o} value={o}>{o}</option>)}</select>
                   : <input className="mono" value={mods[m.key] || ""} disabled={running} placeholder={m.hint || ""}
                     onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))} />}
               </label>))}
           </div>
           <div className="plot-field-actions">
-            <button className="primary" disabled={running || !picked} onClick={start}>Inspect {picked || ""} parameter{picked === 1 ? "" : "s"}</button>
-            {extractAt && <button disabled={!picked} title="Open the Extract tool with these inputs, parameters, derived parameters and dates" onClick={() => {
+            <button className="primary" disabled={running || !picked} onClick={start}>{trx("Inspect {0} parameter{1}", picked || "", picked === 1 ? "" : "s")}</button>
+            {extractAt && <button disabled={!picked} title={tr("Open the Extract tool with these inputs, parameters, derived parameters and dates")} onClick={() => {
               handoff = { sources, ticked: [...ticked], derived, mods: Object.fromEntries(RANGE_KEYS.map((k) => [k, mods[k] || ""]).filter(([, v]) => v)) };
               window.location.hash = extractAt;
-            }} {...needs("editor")}>Extract these…</button>}
-            {running && <button onClick={stop} disabled={job?.stopping}>{job?.stopping ? "Stopping…" : "Stop"}</button>}
-            {!!job?.stats?.length && <button onClick={() => copyStats(job.stats!)} title="Copy the table as CSV">Copy as CSV</button>}
+            }} {...needs("editor")}>{tr("Extract these…")}</button>}
+            {running && <button onClick={stop} disabled={job?.stopping}>{job?.stopping ? tr("Stopping…") : tr("Stop")}</button>}
+            {!!job?.stats?.length && <button onClick={() => copyStats(job.stats!)} title={tr("Copy the table as CSV")}>{tr("Copy as CSV")}</button>}
           </div>
           {job && <JobProgress job={job} verb="inspected" dated={modsGiven > 0} />}
         </div>
         {!!job?.stats?.length && <div className="card plot-section inspect-table-wrap"><StatsTable stats={job.stats} /></div>}
       </section> :       <section className="plot-main">
         <div className="card plot-section">
-          <div className="card-head"><strong>3. Output</strong>
-            <span className="muted small">{isFile ? "a new file" : "written into the database (created when missing)"}</span></div>
-          <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>Format
+          <div className="card-head"><strong>{tr("3. Output")}</strong>
+            <span className="muted small">{isFile ? tr("a new file") : tr("written into the database (created when missing)")}</span></div>
+          <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Format")}
             <select value={format} disabled={running} onChange={(e) => pickFormat(e.target.value)}>
-              <optgroup label="File">{outputs.formats.filter((f) => f.kind === "file").map((f) => <option key={f.type} value={f.type}>{f.label}</option>)}</optgroup>
-              <optgroup label={outputs.destinations.length ? "Database (testsuit.toml)" : "Database: none declared in testsuit.toml"}>
+              <optgroup label={tr("File")}>{outputs.formats.filter((f) => f.kind === "file").map((f) => <option key={f.type} value={f.type}>{f.label}</option>)}</optgroup>
+              <optgroup label={outputs.destinations.length ? tr("Database (testsuit.toml)") : tr("Database: none declared in testsuit.toml")}>
                 {outputs.destinations.map((d) => <option key={d.name} value={`db:${d.name}`} disabled={!!d.error}>{d.label} ({d.typeLabel})</option>)}</optgroup>
             </select></label>
           {isFile ? <>
-            <label className="small muted">{folder ? `Output file name (kept on the server in ${folder}; download it once done)` : "Output file"}</label>
+            <label className="small muted">{folder ? tr("Output file name (kept on the server in {0}; download it once done)", folder) : tr("Output file")}</label>
             <input className="mono" value={output} onChange={(e) => setOutput(e.target.value)} disabled={running} placeholder={`/path/to/params${SUFFIX[format] || ""}`} />
-            <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => setOverwrite(e.target.checked)} /> Overwrite if it exists</label>
-            {format === "csv" && <p className="muted small">One file: a Timestamps column (seconds since 1970), then a column per parameter, merged in time.</p>}
-            {format === "hdf5" && <p className="muted small">A group per source, a dataset per parameter; the dates, steps, renaming and derived expressions applied are written as attributes (ExtractSteps, ExtractSource…).</p>}
+            <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => setOverwrite(e.target.checked)} />{" "}{tr("Overwrite if it exists")}</label>
+            {format === "csv" && <p className="muted small">{tr("One file: a Timestamps column (seconds since 1970), then a column per parameter, merged in time.")}</p>}
+            {format === "hdf5" && <p className="muted small">{tr("A group per source, a dataset per parameter; the dates, steps, renaming and derived expressions applied are written as attributes (ExtractSteps, ExtractSource…).")}</p>}
           </> : dest && <>
             {dest.error ? <div className="banner error">{dest.error}</div>
               : <DeclaredFields entry={dest} values={db} disabled={running} onChange={(k, v) => setDb((d) => ({ ...d, [k]: v }))} />}
-            {folder && <p className="muted small">A token or password typed here is given as it is, kept in memory for this extraction only.</p>}
+            {folder && <p className="muted small">{tr("A token or password typed here is given as it is, kept in memory for this extraction only.")}</p>}
             {grafanaDest && <div className="extract-grafana">
               <label className="small" title={grafanaDest.grafana.why}><input type="checkbox" checked={grafanaOn} disabled={running || !grafanaDest.grafana.ok}
-                onChange={(e) => setWithGrafana(e.target.checked)} /> <strong>Create a Grafana datasource</strong> <span className="muted">of the database, once written{grafanaDest.grafana.ok ? "" : `: ${grafanaDest.grafana.why}`}</span></label>
+                onChange={(e) => setWithGrafana(e.target.checked)} /> <strong>{tr("Create a Grafana datasource")}</strong> <span className="muted">{trx("of the database, once written{0}", grafanaDest.grafana.ok ? "" : `: ${grafanaDest.grafana.why}`)}</span></label>
               {grafanaOn && <GrafanaFields info={grafana!} value={choice} onChange={setChoice} disabled={running} onReady={(r, e) => { setChoiceOk(r); setChoiceFound(e); }}
                 target={{ destination: dest!.name, db: Object.fromEntries(Object.entries(db).filter(([k]) => k !== "table")), database: dbDatabase }} />}
             </div>}
           </>}
           {!outputs.destinations.length && <p className="muted small">{CONFIG_HINT}</p>}
           <details className="extract-modifiers" open={modsGiven > 0 || undefined}>
-            <summary className="small"><strong>Range and names</strong> <span className="muted">{modsGiven ? `${modsGiven} set` : "min/max date on the source times, renaming"}</span></summary>
+            <summary className="small"><strong>{tr("Range and names")}</strong> <span className="muted">{modsGiven ? tr("{0} set", modsGiven) : tr("min/max date on the source times, renaming")}</span></summary>
             <div className="extract-grid">
               {shownMods.map((m) => (
                 <label key={m.key} className="small field-col" title={m.hint}>{m.label}
                   {m.options ? <select value={mods[m.key] || ""} disabled={running} onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))}>
-                    <option value="">{m.default ? `${m.default} (default)` : "none"}</option>
+                    <option value="">{m.default ? tr("{0} (default)", m.default) : "none"}</option>
                     {m.options.filter((o) => o !== m.default).map((o) => <option key={o} value={o}>{o}</option>)}</select>
                     : <input className="mono" value={mods[m.key] || ""} disabled={running} placeholder={m.hint || ""}
                       onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))} />}
                 </label>))}
             </div>
-            <p className="muted small">Min and max date apply to the times as read, before the steps, to the microsecond: they go into the query of a database input (InfluxDB, ClickHouse).</p>
+            <p className="muted small">{tr("Min and max date apply to the times as read, before the steps, to the microsecond: they go into the query of a database input (InfluxDB, ClickHouse).")}</p>
             <RenamePreview fields={[...ticked]} derived={named} modifiers={mods} format={isFile ? format : "database"} />
           </details>
           <details className="extract-modifiers" open={steps.length > 0 || undefined}>
-            <summary className="small"><strong>Steps</strong> <span className="muted">{steps.length ? `${steps.length} in the chain, applied in order` : "offsets, scale, downsampling, low-pass and high-pass filters"}</span></summary>
+            <summary className="small"><strong>{tr("Steps")}</strong> <span className="muted">{steps.length ? tr("{0} in the chain, applied in order", steps.length) : tr("offsets, scale, downsampling, low-pass and high-pass filters")}</span></summary>
             <StepsEditor specs={outputs.steps} steps={steps} onChange={setSteps} disabled={running} fields={found?.fields || []} />
             <StepsCheck steps={steps} modifiers={mods} />
           </details>
           <div className="plot-field-actions">
-            <button className="primary" disabled={running || !picked || (isFile && !output.trim()) || !dbReady || !grafanaReady} onClick={start} {...needs("editor")}>Extract {picked || ""} parameter{picked === 1 ? "" : "s"}</button>
-            {running && <button onClick={stop} disabled={job?.stopping} title="Stops after the parameter being written (a database: after its current chunk)">{job?.stopping ? "Stopping…" : "Stop"}</button>}
+            <button className="primary" disabled={running || !picked || (isFile && !output.trim()) || !dbReady || !grafanaReady} onClick={start} {...needs("editor")}>{trx("Extract {0} parameter{1}", picked || "", picked === 1 ? "" : "s")}</button>
+            {running && <button onClick={stop} disabled={job?.stopping} title={tr("Stops after the parameter being written (a database: after its current chunk)")}>{job?.stopping ? tr("Stopping…") : tr("Stop")}</button>}
           </div>
           {job && <JobProgress job={job} verb="written to" dated={modsGiven > 0}>
             {(job.state === "done" || job.state === "stopped") && <> <code>{job.output}</code>{job.size != null && <> ({bytes(job.size)})</>}</>}
-            {downloadable && <> · <a href={url(`extract/${job.id}/download`)} download>Download</a></>}</JobProgress>}
+            {downloadable && <> · <a href={url(`extract/${job.id}/download`)} download>{tr("Download")}</a></>}</JobProgress>}
           {job?.grafana && <GrafanaOutcome result={job.grafana} />}
         </div>
       </section>}
       {database && <DatabaseDialog onClose={() => setDatabase(false)}
         onAdd={(p) => setSources((s) => (s.includes(p) ? s : [...s, p]))} />}
-      {picker && <PathPicker remote="extract" title="Pick the input (files or folders)" pick="any" roots={roots}
+      {picker && <PathPicker remote="extract" title={tr("Pick the input (files or folders)")} pick="any" roots={roots}
         start={roots.find((r) => r.kind === "data")?.path || null}
         onPick={(p) => setSources((s) => [...s, ...p.filter((x) => !s.includes(x))])} onClose={() => setPicker(false)} />}
     </div>
@@ -338,8 +339,8 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
 export function duration(sec: number): string {
   const s = Math.max(0, Math.round(sec));
   if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min${s % 60 ? ` ${String(s % 60).padStart(2, "0")} s` : ""}`;
-  return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} min`;
+  if (s < 3600) return tr("{0} min{1}", Math.floor(s / 60), s % 60 ? ` ${String(s % 60).padStart(2, "0")} s` : "");
+  return tr("{0} h {1} min", Math.floor(s / 3600), String(Math.floor((s % 3600) / 60)).padStart(2, "0"));
 }
 
 const MAX_SKIPPED_SHOWN = 30;
@@ -364,18 +365,18 @@ function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; d
         : long || job.waiting || job.queued != null ? <progress className="step-progress" /> : null)}
       <div className="small muted">
         {running ? <>
-          {job.queued != null ? "Queued" : merging ? `merging in time: ${Math.round(100 * ratio)}% of the time span` : `${count(job.done)} of ${count(job.total)} parameters`}
-          {` · ${duration(elapsed)}`}{left != null && ` · about ${duration(left)} left`}
-          {job.stopping ? " · stopping after the current step…" : job.waiting ? <> · <strong>{job.waiting}</strong></>
+          {job.queued != null ? tr("Queued") : merging ? tr("merging in time: {0}% of the time span", Math.round(100 * ratio)) : tr("{0} of {1} parameters", count(job.done), count(job.total))}
+          {` · ${duration(elapsed)}`}{left != null && tr(" · about {0} left", duration(left))}
+          {job.stopping ? tr(" · stopping after the current step…") : job.waiting ? <> · <strong>{job.waiting}</strong></>
             : <> · {job.phase}{long && job.queued == null && ` (${duration(job.phaseElapsed!)})`}</>}
-        </> : job.state === "failed" ? "Failed" : <>{job.state === "stopped" ? "Stopped: " : "Done: "}{count(job.done)} parameter{job.done === 1 ? "" : "s"} {verb}</>}
-        {children}{!running && elapsed > 0 && ` · in ${duration(elapsed)}`}</div>
-      {!!skipped.length && <div className="small muted">No data{dated ? " within the dates" : ""}, left out ({count(skipped.length)}): <span className="mono">
-        {skipped.slice(0, MAX_SKIPPED_SHOWN).join(", ")}{skipped.length > MAX_SKIPPED_SHOWN && `, and ${count(skipped.length - MAX_SKIPPED_SHOWN)} more`}</span></div>}
+        </> : job.state === "failed" ? tr("Failed") : <>{job.state === "stopped" ? tr("Stopped: ") : tr("Done: ")}{count(job.done)}{" "}{tr("parameter")}{job.done === 1 ? "" : "s"} {verb}</>}
+        {children}{!running && elapsed > 0 && tr(" · in {0}", duration(elapsed))}</div>
+      {!!skipped.length && <div className="small muted">{trx("No data{0}, left out ({1}): {2}", dated ? tr(" within the dates") : "", count(skipped.length), <span className="mono">
+        {skipped.slice(0, MAX_SKIPPED_SHOWN).join(", ")}{skipped.length > MAX_SKIPPED_SHOWN && tr(", and {0} more", count(skipped.length - MAX_SKIPPED_SHOWN))}</span>)}</div>}
       {!!job.errors?.length && <details className="small job-errors">
-        <summary className="banner warn small">{count(job.errors.length)} parameter{job.errors.length === 1 ? "" : "s"} failed{job.state === "failed" ? "" : ", the others went on"}{running || job.state === "failed" ? "" : ` (${job.errors[0].error})`}</summary>
+        <summary className="banner warn small">{count(job.errors.length)}{" "}{tr("parameter")}{job.errors.length === 1 ? "" : "s"}{" "}{tr("failed")}{job.state === "failed" ? "" : tr(", the others went on")}{running || job.state === "failed" ? "" : ` (${job.errors[0].error})`}</summary>
         <ul className="mono">{job.errors.slice(0, 200).map((e) => <li key={e.field}>{e.error}</li>)}</ul>
-        {job.errors.length > 200 && <p className="muted">and {count(job.errors.length - 200)} more</p>}
+        {job.errors.length > 200 && <p className="muted">{trx("and {0} more", count(job.errors.length - 200))}</p>}
       </details>}
       {job.error && <div className="banner error">{job.error}</div>}
     </div>
@@ -384,13 +385,13 @@ function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; d
 
 const when = (sec: number | null) => (sec == null ? "" : Math.abs(sec) > 1e8 ? new Date(sec * 1000).toISOString().replace("T", " ").replace("Z", "") : `${sec.toFixed(3)} s`);
 const num = (x: number | null, digits = 6) => (x == null ? "" : Number.isInteger(x) ? String(x) : x.toPrecision(digits));
-const span = (s: number | null) => (s == null ? "" : s < 1e-3 ? `${(s * 1e6).toPrecision(3)} µs` : s < 1 ? `${(s * 1e3).toPrecision(3)} ms` : s < 120 ? `${s.toPrecision(3)} s` : s < 7200 ? `${(s / 60).toPrecision(3)} min` : `${(s / 3600).toPrecision(3)} h`);
+const span = (s: number | null) => (s == null ? "" : s < 1e-3 ? `${(s * 1e6).toPrecision(3)} µs` : s < 1 ? tr("{0} ms", (s * 1e3).toPrecision(3)) : s < 120 ? `${s.toPrecision(3)} s` : s < 7200 ? tr("{0} min", (s / 60).toPrecision(3)) : `${(s / 3600).toPrecision(3)} h`);
 const STAT_COLUMNS: [keyof Stat, string, (s: Stat) => string][] = [
-  ["rows", "Rows", (s) => count(s.rows)], ["missing", "Missing", (s) => (s.missing ? count(s.missing) : "")],
-  ["first", "First (UTC)", (s) => when(s.first)], ["last", "Last (UTC)", (s) => when(s.last)],
-  ["rate", "Rate", (s) => (s.rate == null ? "" : `${num(s.rate, 4)} Hz`)], ["gaps", "Gaps", (s) => (s.gaps ? count(s.gaps) : "")],
-  ["largestGap", "Largest gap", (s) => span(s.largestGap)], ["min", "Min", (s) => num(s.min)], ["max", "Max", (s) => num(s.max)],
-  ["mean", "Mean", (s) => num(s.mean)], ["std", "Std", (s) => num(s.std)],
+  ["rows", tr("Rows"), (s) => count(s.rows)], ["missing", tr("Missing"), (s) => (s.missing ? count(s.missing) : "")],
+  ["first", tr("First (UTC)"), (s) => when(s.first)], ["last", tr("Last (UTC)"), (s) => when(s.last)],
+  ["rate", tr("Rate"), (s) => (s.rate == null ? "" : tr("{0} Hz", num(s.rate, 4)))], ["gaps", tr("Gaps"), (s) => (s.gaps ? count(s.gaps) : "")],
+  ["largestGap", tr("Largest gap"), (s) => span(s.largestGap)], ["min", tr("Min"), (s) => num(s.min)], ["max", tr("Max"), (s) => num(s.max)],
+  ["mean", tr("Mean"), (s) => num(s.mean)], ["std", tr("Std"), (s) => num(s.std)],
 ];
 
 const MAX_STATS_SHOWN = 2000;
@@ -401,14 +402,14 @@ function StatsTable({ stats }: { stats: Stat[] }) {
   return (
     <>
     <table className="inspect-table small">
-      <thead><tr><th>Parameter</th>{STAT_COLUMNS.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
+      <thead><tr><th>{tr("Parameter")}</th>{STAT_COLUMNS.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
       <tbody>{stats.slice(0, MAX_STATS_SHOWN).map((s) => (
         <tr key={s.field + s.column} className={classes(s.gaps > 0 && "has-gaps")}>
           <td className="mono cut-start" title={`${s.field} (${s.dtype})`}><bdi>{several && s.field.includes("::") ? `${s.field.slice(0, s.field.indexOf("::"))}::${s.column}` : s.column}</bdi></td>
           {STAT_COLUMNS.map(([k, , f]) => <td key={k} className="mono">{f(s)}</td>)}</tr>))}
       </tbody>
     </table>
-    {stats.length > MAX_STATS_SHOWN && <p className="muted small">The first {count(MAX_STATS_SHOWN)} rows of {count(stats.length)}: Copy as CSV has them all.</p>}
+    {stats.length > MAX_STATS_SHOWN && <p className="muted small">{trx("The first {0} rows of {1}: Copy as CSV has them all.", count(MAX_STATS_SHOWN), count(stats.length))}</p>}
     </>
   );
 }
@@ -416,7 +417,7 @@ function StatsTable({ stats }: { stats: Stat[] }) {
 function copyStats(stats: Stat[]) {
   const keys: (keyof Stat)[] = ["field", "column", "dtype", "rows", "missing", "first", "last", "period", "rate", "gaps", "largestGap", "min", "max", "mean", "std"];
   const csv = [keys.join(","), ...stats.map((s) => keys.map((k) => { const v = s[k]; return typeof v === "string" && /[,"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v ?? ""; }).join(","))].join("\n");
-  navigator.clipboard.writeText(csv).then(() => notify(`${stats.length} rows copied`), () => notify("cannot copy to the clipboard", "error"));
+  navigator.clipboard.writeText(csv).then(() => notify(tr("{0} rows copied", stats.length)), () => notify(tr("cannot copy to the clipboard"), "error"));
 }
 
 /** A database source declared in testsuit.toml (route /extract/sources), its blank fields filled here, written to a
@@ -458,24 +459,24 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onC
     return <>
       <span style={{ display: "flex", gap: 6 }}>{input}
         <button type="button" className="small" disabled={listing !== null} onClick={() => load(what)}
-          title={`List the ${f.label.toLowerCase()}s of the server, then type to search`}>
-          {listing === what ? "…" : `List (${lists[what].length || "?"})`}</button>
+          title={tr("List the {0}s of the server, then type to search", f.label.toLowerCase())}>
+          {listing === what ? "…" : tr("List ({0})", lists[what].length || "?")}</button>
       </span>
       <datalist id={`extract-${what}`}>{lists[what].map((n) => <option key={n} value={n} />)}</datalist>
     </>;
   };
   return (
-    <Dialog title="Database" onClose={onClose} footer={<>
+    <Dialog title={tr("Database")} onClose={onClose} footer={<>
       <span style={{ flex: 1 }} />
-      <button className="primary" disabled={busy || !ready} onClick={add} {...needs("editor")}>Add</button>
+      <button className="primary" disabled={busy || !ready} onClick={add} {...needs("editor")}>{tr("Add")}</button>
     </>}>
-      {sources && !sources.length && <p className="muted small">No database source is declared. {CONFIG_HINT}</p>}
-      {!!sources?.length && <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>Source
+      {sources && !sources.length && <p className="muted small">{trx("No database source is declared. {0}", CONFIG_HINT)}</p>}
+      {!!sources?.length && <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Source")}
         <select value={name} onChange={(e) => pick(e.target.value)}>
           {sources.map((t) => <option key={t.name} value={t.name} disabled={!!t.error}>{t.label} ({t.typeLabel})</option>)}</select></label>}
       {spec && (spec.error ? <div className="banner error">{spec.error}</div>
         : <DeclaredFields entry={spec} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} extra={withList} />)}
-      {!!sources?.length && <p className="muted small">Written to a temporary file (readable by you only) that the data loader reads, removed when the server stops.</p>}
+      {!!sources?.length && <p className="muted small">{tr("Written to a temporary file (readable by you only) that the data loader reads, removed when the server stops.")}</p>}
       {error && <div className="banner error">{error}</div>}
     </Dialog>
   );

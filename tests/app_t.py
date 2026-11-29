@@ -276,6 +276,26 @@ def test_home_buttons_by_role():
     assert editors.visible_to(editor) and editors.visible_to(admin) and not editors.visible_to(guest)
 
 
+def test_ui_theme(tmp_path, home):
+    from fastapi.testclient import TestClient
+
+    from testsuit.app.config import THEMES
+    from testsuit.app.server import create_app
+    # blue by default, any of the themes in ui.theme, the same in /app/info for every user
+    with TestClient(create_app(AppConfig(), plugins=False)) as client:
+        assert client.get("/app/info").json()["theme"] == "blue"
+    file = tmp_path / "testsuit.toml"
+    for theme in THEMES:
+        file.write_text(f'[ui]\ntheme = "{theme}"\n')
+        config = load_config(file)
+        assert config.ui.theme == theme and {k: v for k, v, _ in config.describe()}["ui.theme"] == theme
+    with TestClient(create_app(config, plugins=False)) as client:
+        assert client.get("/app/info").json()["theme"] == THEMES[-1]
+    file.write_text('[ui]\ntheme = "pink"\n')
+    with pytest.raises(ConfigError, match="ui.theme"):
+        load_config(file)
+
+
 # ── the tsqd of the sequencer mode ───────────────────────────────────────
 
 def test_tsqd_started_restarted_and_stopped(tmp_path, fake_tsqd, monkeypatch):

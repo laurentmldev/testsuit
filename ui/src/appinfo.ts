@@ -30,6 +30,7 @@ export type AppInfo = {
   local: boolean; stoppable: boolean; config: string | null; url: string; sequencer: SequencerStatus | null;
   auth?: AuthInfo;          // login on ([auth] of testsuit.toml): who is logged in
   tools?: { name: string; label: string }[];   // the tools of the Tools tab turned on ([tools] enabled)
+  theme?: string;               // the color theme (ui.theme of testsuit.toml): blue, teal, forest, violet, copper, graphite
   splash?: SplashInfo | null;   // the splash screen (ui.splash of testsuit.toml); null: off
   home?: HomeInfo | null;       // the Home page (ui.home of testsuit.toml), the buttons of this user; null: none
 };

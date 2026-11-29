@@ -26,6 +26,7 @@ import { Named } from "../kinds";
 import { attempt, classes, freeName, idInput, idProblem, Markdown, notify, relPath, slug } from "../util";
 import { ExpectEditor, HttpEditor, httpSummary, PythonEditor, pythonSummary, summary, WaitForEditor } from "./commands";
 import { clone, hostLabel, useSession, useTestKeys, type Doc } from "./state";
+import { tr, trx } from "../i18n";
 
 type Scope = { kind: "phase"; index: number } | { kind: "sub"; name: string } | { kind: "settings" } | { kind: "flat" };
 const ACTIONS = ["do", "run", "python", "http", "exploit", "manual", "push", "pull", "delay", "wait_for", "uses"];
@@ -71,11 +72,11 @@ function LaneNode({ data }: NodeProps) {
   const d = data as any;
   return (
     <div className={classes("frame-node lane", d.kind, d.target && "target", d.pickable && "pickable")}
-      title={d.pickable && !d.target ? "Click to add the next steps here" : undefined}>
+      title={d.pickable && !d.target ? tr("Click to add the next steps here") : undefined}>
       <div className="frame-title">{d.label}
-        {d.pickable && (d.target ? <span className="badge info">new steps go here</span> : <span className="lane-pick">+ add steps here</span>)}
+        {d.pickable && (d.target ? <span className="badge info">{tr("new steps go here")}</span> : <span className="lane-pick">{tr("+ add steps here")}</span>)}
       </div>
-      {d.empty && <div className="lane-empty muted small">{d.target ? "empty: pick a command in the palette on the left" : "empty: click here, then pick a command in the palette"}</div>}
+      {d.empty && <div className="lane-empty muted small">{d.target ? tr("empty: pick a command in the palette on the left") : tr("empty: click here, then pick a command in the palette")}</div>}
     </div>
   );
 }
@@ -102,10 +103,10 @@ const PIN_OFFSET = { x: 0, y: -70 };
 function label(step: any, plugins: string[]): string {
   const a = stepAction(step, plugins);
   const target = step.slot || (Array.isArray(step.for_each) ? step.for_each.join(", ") : step.for_each) || "";
-  const what = a === "do" ? step.do + withLabel(step.with) : a === "run" ? `run ${String(step.run).slice(0, 30)}` : a === "python" ? `python ${pythonSummary(step.python)}` : a === "http" ? httpSummary(step.http).slice(0, 40) : a === "delay" ? `delay ${step.delay}`
-    : a === "wait_for" ? summary({ wait_for: step.wait_for }) : a === "uses" ? `uses ${step.uses}`
-    : a === "manual" ? `manual: ${step.manual?.title || step.id}`
-    : a === "exploit" ? `criteria ${asList(step.exploit?.criteria).map((c: string) => c.replace(/\/$/, "").split("/").pop()).join(", ") || "?"}` : a || "no action";
+  const what = a === "do" ? step.do + withLabel(step.with) : a === "run" ? tr("run {0}", String(step.run).slice(0, 30)) : a === "python" ? tr("python {0}", pythonSummary(step.python)) : a === "http" ? httpSummary(step.http).slice(0, 40) : a === "delay" ? tr("delay {0}", step.delay)
+    : a === "wait_for" ? summary({ wait_for: step.wait_for }) : a === "uses" ? tr("uses {0}", step.uses)
+    : a === "manual" ? tr("manual: {0}", step.manual?.title || step.id)
+    : a === "exploit" ? tr("criteria {0}", asList(step.exploit?.criteria).map((c: string) => c.replace(/\/$/, "").split("/").pop()).join(", ") || "?") : a || tr("no action");
   return `${what}${target ? ` · ${target}` : ""}${step.if ? " · if…" : ""}`;
 }
 
@@ -274,7 +275,7 @@ function StepGraph({ lanes, selected, onSelect, onConnect, onDisconnect, onDelet
         onConnect={(c: Connection) => {
           const [ps, ...s] = (c.source || "").split(":");
           const [pt, ...t] = (c.target || "").split(":");
-          if (ps !== pt) return notify("needs link steps of the same part (steps, or finally)", "error");
+          if (ps !== pt) return notify(tr("needs link steps of the same part (steps, or finally)"), "error");
           onConnect(ps, s.join(":"), t.join(":"));
         }}
         onEdgesDelete={(list) => list.forEach((e) => {
@@ -294,7 +295,7 @@ function StepGraph({ lanes, selected, onSelect, onConnect, onDisconnect, onDelet
         <Controls showInteractive={false} />
       </ReactFlow>
       </div>
-      <div className="graph-hint">Drag from the right dot of a step to another step: it then <em>needs</em> it. Select an arrow or a step and press Delete to remove it. Shift-click to select several steps. Drag a comment card to move it.</div>
+      <div className="graph-hint">{trx("Drag from the right dot of a step to another step: it then {0} it. Select an arrow or a step and press Delete to remove it. Shift-click to select several steps. Drag a comment card to move it.", <em>{tr("needs")}</em>)}</div>
     </>
   );
 }
@@ -363,7 +364,7 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
       const inc: string[] = d.pipeline.include || [];
       if (!inc.includes(rel)) d.pipeline.include = [...inc, rel];
     });
-    notify(`${sub.file} added to the shared sub-pipelines this test definition includes`);
+    notify(tr("{0} added to the shared sub-pipelines this test definition includes", sub.file));
   };
 
   // read and write the step lists of the current scope
@@ -492,11 +493,11 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
 
   const scopes = (
     <div className="scope-bar">
-      {isTestdef && <button className={classes("scope", scope.kind === "settings" && "selected")} onClick={() => setScope({ kind: "settings" })}>Pipeline</button>}
+      {isTestdef && <button className={classes("scope", scope.kind === "settings" && "selected")} onClick={() => setScope({ kind: "settings" })}>{tr("Pipeline")}</button>}
       {isTestdef && phaseOrder(phases).map((i, k) => {
         const ph = phases[i];
         return (
-          <button key={ph?.id ?? i} draggable title="Drag to change the order the phases run in"
+          <button key={ph?.id ?? i} draggable title={tr("Drag to change the order the phases run in")}
             className={classes("scope", scope.kind === "phase" && scope.index === i && "selected", dragPhase === k && "dragging", dropPhase === k && dragPhase !== null && dragPhase !== k && (k < dragPhase ? "drop-before" : "drop-after"))}
             onClick={() => {
               setScope({ kind: "phase", index: i });
@@ -512,7 +513,7 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
               setDragPhase(null);
               setDropPhase(null);
             }}>
-            <span className="drag-handle">⠿</span> phase <strong>{ph.id}</strong>{ph.needs?.length ? <span className="muted"> after {ph.needs.join(", ")}</span> : null}
+            <span className="drag-handle">⠿</span>{" "}{tr("phase")}{" "}<strong>{ph.id}</strong>{ph.needs?.length ? <span className="muted">{" "}{trx("after {0}", ph.needs.join(", "))}</span> : null}
           </button>
         );
       })}
@@ -522,8 +523,8 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
         const last = d.pipeline.phases[d.pipeline.phases.length - 1];
         d.pipeline.phases.push({ id, ...(last ? { needs: [last.id] } : {}), steps: [] });
         setScope({ kind: "phase", index: d.pipeline.phases.length - 1 });
-      })}>+ phase</button>}
-      <span className="scope-sep">sub-pipelines</span>
+      })}>{tr("+ phase")}</button>}
+      <span className="scope-sep">{tr("sub-pipelines")}</span>
       {Object.keys(subsOwn).map((n) => (
         <button key={n} className={classes("scope", scope.kind === "sub" && scope.name === n && "selected")} onClick={() => {
           setScope({ kind: "sub", name: n });
@@ -532,21 +533,21 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
         }}>{n}</button>
       ))}
       <button className="scope add" onClick={() => {
-        const name = window.prompt("Name of the new sub-pipeline:", freeName("group", Object.keys(subs)));
+        const name = window.prompt(tr("Name of the new sub-pipeline:"), freeName("group", Object.keys(subs)));
         if (!name) return;
         write((d) => {
           const holder = isTestdef ? (d.pipeline.subpipelines ||= {}) : (d.subpipelines ||= {});
           holder[slug(name)] = { steps: [] };
         });
         setScope({ kind: "sub", name: slug(name) });
-      }}>+ sub-pipeline</button>
+      }}>{tr("+ sub-pipeline")}</button>
       <span className="spacer" />
       {palette?.configurations?.length > 1 && (
-        <label className="small">slots of <select value={config || palette.configuration} onChange={(e) => setConfig(e.target.value)}>
+        <label className="small">{tr("slots of")}{" "}<select value={config || palette.configuration} onChange={(e) => setConfig(e.target.value)}>
           {palette.configurations.map((c: string) => <option key={c}>{c}</option>)}
         </select></label>
       )}
-      {isTestdef && <button className={classes("scope", scope.kind === "flat" && "selected")} onClick={() => setScope({ kind: "flat" })} title="Sub-pipelines expanded, every command resolved for the configuration, as tsq validate shows it">Flattened view</button>}
+      {isTestdef && <button className={classes("scope", scope.kind === "flat" && "selected")} onClick={() => setScope({ kind: "flat" })} title={tr("Sub-pipelines expanded, every command resolved for the configuration, as tsq validate shows it")}>{tr("Flattened view")}</button>}
     </div>
   );
 
@@ -554,14 +555,14 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
   if (scope.kind === "flat") return <div className="pipeline-editor">{scopes}<Flattened testdef={doc.path} config={config} /></div>;
 
   const lanes = scope.kind === "phase"
-    ? [{ part: "steps", title: `steps of ${phase?.id}`, steps: phase?.steps || [] }, { part: "finally", title: "finally · always runs", steps: phase?.finally || [] }]
-    : [{ part: "steps", title: `sub-pipeline ${scope.kind === "sub" ? scope.name : ""}`, steps: current("steps") }];
+    ? [{ part: "steps", title: tr("steps of {0}", phase?.id), steps: phase?.steps || [] }, { part: "finally", title: tr("finally · always runs"), steps: phase?.finally || [] }]
+    : [{ part: "steps", title: tr("sub-pipeline {0}", scope.kind === "sub" ? scope.name : ""), steps: current("steps") }];
 
   return (
     <KeysProvider keys={keyItems}>
     <div className="pipeline-editor">
       {scopes}
-      {paletteError && <div className="banner warn">{paletteError}: the palette has the generic steps only.</div>}
+      {paletteError && <div className="banner warn">{trx("{0}: the palette has the generic steps only.", paletteError)}</div>}
       {phase && <PhaseForm phase={phase} index={scope.kind === "phase" ? scope.index : 0} phases={phases} palette={palette} write={write}
         onMove={(delta) => {
           const at = phaseOrder(phases).indexOf(scope.kind === "phase" ? scope.index : 0);
@@ -578,7 +579,7 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
             onMoveComment={(i, x, y) => setComment(i, { x, y })} onDeleteComments={deleteComments} graph={graph}
             onConnect={(p, from, to) => {
               if (from === to) return;
-              if (hasCycle(current(p), from, to)) return notify(`${from} already waits for ${to}: that would be a cycle`, "error");
+              if (hasCycle(current(p), from, to)) return notify(tr("{0} already waits for {1}: that would be a cycle", from, to), "error");
               editSteps(p, (list) => {
                 const s = list.find((x: any) => x.id === to);
                 s.needs = [...new Set([...(s.needs || []), from])];
@@ -606,8 +607,8 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
             }} />
           {selected.length > 1 && (
             <div className="selection-bar">
-              {selected.length} steps selected
-              <button className="small" onClick={() => setGrouping(true)}>Group into a sub-pipeline</button>
+              {trx("{0} steps selected", selected.length)}
+              <button className="small" onClick={() => setGrouping(true)}>{tr("Group into a sub-pipeline")}</button>
             </div>
           )}
         </div>
@@ -629,11 +630,11 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
               }, next.id !== selectedStep.step.id ? [selectedStep.step.id, next.id] : undefined)}
               onOpenSub={(n) => {
                 if (subsOwn[n]) setScope({ kind: "sub", name: n });
-                else notify(`${n} is in ${subs[n]?.file}: open that file to edit it`, "info");
+                else notify(tr("{0} is in {1}: open that file to edit it", n, subs[n]?.file), "info");
               }} />
           ) : (
             <div className="muted pad">
-              <Markdown text={"Pick a step to edit it, or add one from the palette: it is linked after the selected steps. A **comment** card (palette, *anywhere*) is a note on the graph: it is never run.\n\nA phase locks its **stage slots** (each with the lab stage it is bound to) and ad hoc **slots**, then runs its steps as their `needs` allow, in parallel otherwise. The **finally** steps run in the end whatever happened: stop leftovers, collect the outputs."} />
+              <Markdown text={tr("Pick a step to edit it, or add one from the palette: it is linked after the selected steps. A **comment** card (palette, *anywhere*) is a note on the graph: it is never run.\n\nA phase locks its **stage slots** (each with the lab stage it is bound to) and ad hoc **slots**, then runs its steps as their `needs` allow, in parallel otherwise. The **finally** steps run in the end whatever happened: stop leftovers, collect the outputs.")} />
             </div>
           )}
         </div>
@@ -678,37 +679,37 @@ function CommentForm({ card, steps, onChange, onPin, onDelete }: {
   const lost = !!card.step && !steps.some((s) => s.id === card.step);
   return (
     <div className="step-form">
-      <div className="form-title"><strong>Comment</strong><span className="spacer" /><button className="small danger" onClick={onDelete}>Delete</button></div>
-      <Field label="Pinned to" help="A free card stays where it is put on the graph; a card pinned to a step follows that step when the graph is laid out again. When its step is deleted, it stays, free." >
+      <div className="form-title"><strong>{tr("Comment")}</strong><span className="spacer" /><button className="small danger" onClick={onDelete}>{tr("Delete")}</button></div>
+      <Field label={tr("Pinned to")} help={tr("A free card stays where it is put on the graph; a card pinned to a step follows that step when the graph is laid out again. When its step is deleted, it stays, free.")} >
         <select value={card.step || ""} onChange={(e) => onPin(e.target.value || null)}>
-          <option value="">nothing: a free card</option>
-          {lost && <option value={card.step}>{card.step} (no such step)</option>}
-          {steps.map((s) => <option key={s.part + s.id} value={s.id}>{s.part === "finally" ? `${s.id} (finally)` : s.id}</option>)}
+          <option value="">{tr("nothing: a free card")}</option>
+          {lost && <option value={card.step}>{card.step}{" "}{tr("(no such step)")}</option>}
+          {steps.map((s) => <option key={s.part + s.id} value={s.id}>{s.part === "finally" ? tr("{0} (finally)", s.id) : s.id}</option>)}
         </select>
       </Field>
-      <Field label="Text" help="Markdown: **bold**, `code`, lists, links. Never run nor rendered: a `{{ key }}` in it stays as written." wide>
-        <Text multiline value={card.text} onChange={(v) => onChange({ text: v })} placeholder="Why these steps are this way, what to beware of…" />
+      <Field label={tr("Text")} help={tr("Markdown: **bold**, `code`, lists, links. Never run nor rendered: a `{{ key }}` in it stays as written.")} wide>
+        <Text multiline value={card.text} onChange={(v) => onChange({ text: v })} placeholder={tr("Why these steps are this way, what to beware of…")} />
       </Field>
-      <Field label="Width" help="Of the card on the graph, in pixels (any other width can be written in the file).">
-        <Choices value={card.width ? String(card.width) : null} onChange={(v) => onChange({ width: v ? Number(v) : undefined })} allowNone={`${COMMENT_WIDTH} (default)`}
+      <Field label={tr("Width")} help={tr("Of the card on the graph, in pixels (any other width can be written in the file).")}>
+        <Choices value={card.width ? String(card.width) : null} onChange={(v) => onChange({ width: v ? Number(v) : undefined })} allowNone={tr("{0} (default)", COMMENT_WIDTH)}
           choices={[...new Set([160, 320, 440, ...(card.width ? [card.width] : [])])].filter((w) => w !== COMMENT_WIDTH).sort((x, y) => x - y).map((w) => ({ value: String(w), label: String(w) }))} />
       </Field>
-      <Field label="Color" help="Of the card, on the graph and on the run page: a color by name (it has a light and a dark shade), or any other one.">
+      <Field label={tr("Color")} help={tr("Of the card, on the graph and on the run page: a color by name (it has a light and a dark shade), or any other one.")}>
         <div className="comment-colors">
           {COMMENT_COLORS.map((c) => {
             const tint = commentColor(c);
             const on = (card.color || "yellow") === c;
-            return <button key={c} type="button" title={c === "yellow" ? "yellow (default)" : c} aria-label={c} aria-pressed={on}
+            return <button key={c} type="button" title={c === "yellow" ? tr("yellow (default)") : c} aria-label={c} aria-pressed={on}
               className={classes("comment-swatch", tint.className, on && "on")} onClick={() => onChange({ color: c === "yellow" ? undefined : c })} />;
           })}
-          <label className={classes("comment-swatch custom", !!card.color?.startsWith("#") && "on")} title="another color"
+          <label className={classes("comment-swatch custom", !!card.color?.startsWith("#") && "on")} title={tr("another color")}
             style={card.color?.startsWith("#") ? { background: card.color } : undefined}>
             <input type="color" value={card.color?.startsWith("#") ? fullHex(card.color) : "#ffffff"} onChange={(e) => onChange({ color: e.target.value })} />
           </label>
           <span className="muted small mono">{card.color || "yellow"}</span>
         </div>
       </Field>
-      <p className="muted small">Drag the card on the graph to move it (a pinned card keeps that place next to its step); Delete removes it when it is selected. A comment is a note for the people who read the pipeline: the sequencer never runs it, and the run page shows it under its phase, or at the bottom of its sub-pipeline.</p>
+      <p className="muted small">{tr("Drag the card on the graph to move it (a pinned card keeps that place next to its step); Delete removes it when it is selected. A comment is a note for the people who read the pipeline: the sequencer never runs it, and the run page shows it under its phase, or at the bottom of its sub-pipeline.")}</p>
     </div>
   );
 }
@@ -721,9 +722,9 @@ function fullHex(color: string): string {
 function GroupDialog({ subs, onClose, onGroup }: { subs: Record<string, any>; onClose: () => void; onGroup: (name: string) => void }) {
   const [name, setName] = useState(freeName("group", Object.keys(subs)));
   return (
-    <Dialog title="Group into a sub-pipeline" onClose={onClose} footer={<button className="primary" disabled={!name || name in subs} onClick={() => onGroup(name)}>Group</button>}>
-      <Markdown text="The selected steps become a sub-pipeline, and a `uses` step takes their place: it needs what they needed from outside, and the steps that needed them now need it. Their own `needs` between them stay." />
-      <Field label="Name" error={idProblem(name, Object.keys(subs))}><Text value={name} onChange={(v) => setName(idInput(v))} /></Field>
+    <Dialog title={tr("Group into a sub-pipeline")} onClose={onClose} footer={<button className="primary" disabled={!name || name in subs} onClick={() => onGroup(name)}>{tr("Group")}</button>}>
+      <Markdown text={tr("The selected steps become a sub-pipeline, and a `uses` step takes their place: it needs what they needed from outside, and the steps that needed them now need it. Their own `needs` between them stay.")} />
+      <Field label={tr("Name")} error={idProblem(name, Object.keys(subs))}><Text value={name} onChange={(v) => setName(idInput(v))} /></Field>
     </Dialog>
   );
 }
@@ -743,14 +744,14 @@ function Palette({ palette, held, subs, part, setPart, onAdd, selected, onCommen
     <div className="palette">
       {setPart && (
         <div className="segmented small">
-          <button className={part === "steps" ? "selected" : ""} onClick={() => setPart("steps")}>add to steps</button>
-          <button className={part === "finally" ? "selected" : ""} onClick={() => setPart("finally")}>add to finally</button>
+          <button className={part === "steps" ? "selected" : ""} onClick={() => setPart("steps")}>{tr("add to steps")}</button>
+          <button className={part === "finally" ? "selected" : ""} onClick={() => setPart("finally")}>{tr("add to finally")}</button>
         </div>
       )}
-      <div className="muted small">{setPart && <>new steps go to <strong>{part === "finally" ? "finally" : "steps"}</strong> (or click a lane of the graph), </>}{selected ? `after the ${selected} selected` : "first in it"}</div>
+      <div className="muted small">{setPart && <>{trx("new steps go to {0} (or click a lane of the graph),", <strong>{part === "finally" ? "finally" : "steps"}</strong>)}{" "}</>}{selected ? tr("after the {0} selected", selected) : tr("first in it")}</div>
       {comps.length > 1 && (
         <div className="palette-group">
-          <div className="palette-title" onMouseEnter={() => setHelp({ title: "for_each: slots", text: "One step that runs on every slot of the phase, in parallel." })}>every slot</div>
+          <div className="palette-title" onMouseEnter={() => setHelp({ title: tr("for_each: slots"), text: tr("One step that runs on every slot of the phase, in parallel.") })}>{tr("every slot")}</div>
           {allCommands.filter(common).map((cmd) => (
             <button key={cmd} className="palette-item" onClick={() => onAdd({ id: cmd, for_each: "slots", do: cmd })}>{cmd}</button>
           ))}
@@ -758,33 +759,33 @@ function Palette({ palette, held, subs, part, setPart, onAdd, selected, onCommen
       )}
       {comps.map(([id, c]) => (
         <details key={id} className="palette-group" open={comps.length <= 2}>
-          <summary className="palette-title" title={`slot ${id}: role ${c.role} (its lab role gives the commands), inputs of slot class ${c.slot_class}${c.stage_slot ? `, in stage slot ${c.stage_slot}` : ", ad hoc"}`}><Named kind="slot" name={id} /> <Named kind="role" name={c.role} className="muted small" /></summary>
+          <summary className="palette-title" title={tr("slot {0}: role {1} (its lab role gives the commands), inputs of slot class {2}{3}", id, c.role, c.slot_class, c.stage_slot ? `, in stage slot ${c.stage_slot}` : ", ad hoc")}><Named kind="slot" name={id} /> <Named kind="role" name={c.role} className="muted small" /></summary>
           {Object.entries<any>(c.commands).map(([cmd, info]) => (
             <button key={cmd} className="palette-item" onClick={() => onAdd({ id: `${cmd}_${id}`, slot: id, do: cmd })}
-              onMouseEnter={() => setHelp({ title: `${cmd} on ${id}`, text: `${info.description || info.help || ""}\n\noffered by ${info.from}${Object.entries<any>(info.implementations || {}).map(([h, i]) => `\n\n- on **${h}**: \`${summary(i.spec)}\` (${i.from})${typeof i.spec?.comments === "string" && i.spec.comments.trim() ? `: ${i.spec.comments.trim().replace(/\s*\n\s*/g, " ")}` : ""}`).join("")}` })}>
+              onMouseEnter={() => setHelp({ title: tr("{0} on {1}", cmd, id), text: tr("{0}\n\noffered by {1}{2}", info.description || info.help || "", info.from, Object.entries<any>(info.implementations || {}).map(([h, i]) => tr("\n\n- on **{0}**: `{1}` ({2}){3}", h, summary(i.spec), i.from, typeof i.spec?.comments === "string" && i.spec.comments.trim() ? `: ${i.spec.comments.trim().replace(/\s*\n\s*/g, " ")}` : "")).join("")) })}>
               {cmd}
             </button>
           ))}
         </details>
       ))}
-      {!palette && <p className="muted small">The slots come from the setup configuration of the test definition.</p>}
+      {!palette && <p className="muted small">{tr("The slots come from the setup configuration of the test definition.")}</p>}
       <div className="palette-group">
-        <div className="palette-title">anywhere</div>
-        <button className="palette-item" onClick={() => onAdd({ id: "run", delay: "30s" })} onMouseEnter={() => setHelp({ title: "delay", text: "Wait for a duration: a test with no objective end, such as a scenario that runs by itself." })}>delay</button>
+        <div className="palette-title">{tr("anywhere")}</div>
+        <button className="palette-item" onClick={() => onAdd({ id: "run", delay: "30s" })} onMouseEnter={() => setHelp({ title: "delay", text: tr("Wait for a duration: a test with no objective end, such as a scenario that runs by itself.") })}>{tr("delay")}</button>
         <button className="palette-item" onClick={() => onAdd({ id: "wait", wait_for: { state: "running", slot: held[0] || "", timeout: "30s" } })}
-          onMouseEnter={() => setHelp({ title: "wait_for", text: "Wait until a check passes: state, log line, port, URL, file, command." })}>wait for</button>
-        <button className="palette-item" onClick={() => onAdd({ id: "check", run: "echo ok" })} onMouseEnter={() => setHelp({ title: "run", text: "An inline shell command, on a slot's lab component or in the run folder on the sequencer host." })}>shell command</button>
+          onMouseEnter={() => setHelp({ title: "wait_for", text: tr("Wait until a check passes: state, log line, port, URL, file, command.") })}>{tr("wait for")}</button>
+        <button className="palette-item" onClick={() => onAdd({ id: "check", run: "echo ok" })} onMouseEnter={() => setHelp({ title: "run", text: tr("An inline shell command, on a slot's lab component or in the run folder on the sequencer host.") })}>{tr("shell command")}</button>
         <button className="palette-item" onClick={() => onAdd({ id: "check", python: { code: "import sys\n\nprint(keys['run']['id'])\nsys.exit(0)\n" } })}
-          onMouseEnter={() => setHelp({ title: "python", text: "A Python script or inline code, on a slot's lab component or on the sequencer host, with the run's keys as `keys`. Exit 0 succeeds; an exception makes the step an error." })}>Python script</button>
+          onMouseEnter={() => setHelp({ title: "python", text: tr("A Python script or inline code, on a slot's lab component or on the sequencer host, with the run's keys as `keys`. Exit 0 succeeds; an exception makes the step an error.") })}>{tr("Python script")}</button>
         <button className="palette-item" onClick={() => onAdd({ id: "api", http: { url: "http://localhost:8080/api/status" } })}
-          onMouseEnter={() => setHelp({ title: "http", text: "An HTTP request (a REST API call) from the sequencer host: URL, method, headers, body; it succeeds when the answer is the expected one." })}>REST API call</button>
+          onMouseEnter={() => setHelp({ title: "http", text: tr("An HTTP request (a REST API call) from the sequencer host: URL, method, headers, body; it succeeds when the answer is the expected one.") })}>{tr("REST API call")}</button>
         <button className="palette-item" onClick={() => onAdd({ id: "criteria", exploit: { criteria: [], data: [] } })}
-          onMouseEnter={() => setHelp({ title: "exploit", text: "Check criteria (mexploit scenarios of the test definition) on outputs of the run, with exploit_runner on the sequencer host. The datapack holds only the criteria such steps name; the run page shows each check and the report." })}>check criteria</button>
-        <button className="palette-item" onClick={() => onAdd({ id: "plug_cable", manual: { title: "Plug cable A", text: "Plug **cable A** on pin F.", checks: ["Cable A plugged on pin F"] } })}
-          onMouseEnter={() => setHelp({ title: "manual", text: "An operation a person does on the bench (plug a cable, press a button): the run waits. The run page opens a dialog with its text (Markdown, pictures of the test definition's folder) and its checks; the operator ticks each, then answers Done or Failed." })}>manual operation</button>
+          onMouseEnter={() => setHelp({ title: "exploit", text: tr("Check criteria (mexploit scenarios of the test definition) on outputs of the run, with exploit_runner on the sequencer host. The datapack holds only the criteria such steps name; the run page shows each check and the report.") })}>{tr("check criteria")}</button>
+        <button className="palette-item" onClick={() => onAdd({ id: "plug_cable", manual: { title: tr("Plug cable A"), text: tr("Plug **cable A** on pin F."), checks: [tr("Cable A plugged on pin F")] } })}
+          onMouseEnter={() => setHelp({ title: "manual", text: tr("An operation a person does on the bench (plug a cable, press a button): the run waits. The run page opens a dialog with its text (Markdown, pictures of the test definition's folder) and its checks; the operator ticks each, then answers Done or Failed.") })}>{tr("manual operation")}</button>
         {(ctx.step_types || []).map((t: string) => <button key={t} className="palette-item" onClick={() => onAdd({ id: t, [t]: {} })}>{t}</button>)}
         <button className="palette-item comment-item" onClick={onComment}
-          onMouseEnter={() => setHelp({ title: "comment", text: "A note on the graph, like a sticky note (Markdown): why the steps are this way, what to beware of. It is kept in the file with its place on the graph and its color, never run, and shown on the run page under its phase, or at the bottom of its sub-pipeline." })}>comment</button>
+          onMouseEnter={() => setHelp({ title: "comment", text: tr("A note on the graph, like a sticky note (Markdown): why the steps are this way, what to beware of. It is kept in the file with its place on the graph and its color, never run, and shown on the run page under its phase, or at the bottom of its sub-pipeline.") })}>{tr("comment")}</button>
       </div>
       <SubPalette subs={subs} onAdd={onAdd} />
     </div>
@@ -792,9 +793,9 @@ function Palette({ palette, held, subs, part, setPart, onAdd, selected, onCommen
 }
 
 const ORIGIN_HELP: Record<string, string> = {
-  here: "Defined in this file (pipeline.subpipelines): only this file can use them.",
-  included: "From a shared sub-pipelines file this test definition includes (pipeline.include).",
-  library: "From a shared sub-pipelines file of the workspace that this test definition does not include yet: using one adds the file to pipeline.include.",
+  here: tr("Defined in this file (pipeline.subpipelines): only this file can use them."),
+  included: tr("From a shared sub-pipelines file this test definition includes (pipeline.include)."),
+  library: tr("From a shared sub-pipelines file of the workspace that this test definition does not include yet: using one adds the file to pipeline.include."),
 };
 
 /** The sub-pipelines a step can use: those of this file on one line, then those of each shared file. */
@@ -811,15 +812,15 @@ function SubPalette({ subs, onAdd }: { subs: Record<string, any>; onAdd: (step: 
   }
   const item = (n: string) => (
     <button key={n} className="palette-item" onClick={() => onAdd({ id: n, uses: n, ...(Object.keys(subs[n].params || {}).length ? { with: clone(subs[n].params) } : {}) })}
-      onMouseEnter={() => setHelp({ title: `uses ${n}`, text: `Runs the sub-pipeline as one step: ${(subs[n].steps || []).join(", ")}\n\n${subs[n].file ? `From \`${subs[n].file}\`. ` : ""}${ORIGIN_HELP[subs[n].origin] || ""}` })}>{n}</button>
+      onMouseEnter={() => setHelp({ title: tr("uses {0}", n), text: tr("Runs the sub-pipeline as one step: {0}\n\n{1}{2}", (subs[n].steps || []).join(", "), subs[n].file ? `From \`${subs[n].file}\`. ` : "", ORIGIN_HELP[subs[n].origin] || "") })}>{n}</button>
   );
   return (
     <div className="palette-group">
-      <div className="palette-title">sub-pipelines</div>
+      <div className="palette-title">{tr("sub-pipelines")}</div>
       {groups.map(([origin, file, ns]) => (
         <div key={origin + file} className={classes("palette-subs", origin)}>
           <div className="palette-from" title={ORIGIN_HELP[origin]}>
-            {origin === "here" ? "in this file" : <><code>{file.split("/").pop()}</code>{origin === "library" && <span className="muted"> · not included</span>}</>}
+            {origin === "here" ? tr("in this file") : <><code>{file.split("/").pop()}</code>{origin === "library" && <span className="muted">{" "}{tr("· not included")}</span>}</>}
           </div>
           {ns.map(item)}
         </div>
@@ -848,7 +849,7 @@ function ExploitEditor({ value, onChange, testdef, phaseIds, phaseSlots, slotRol
     onChange(next);
   };
   // the scenario folders of the workspace, as paths relative to the test definition: its own first
-  const criteriaChoices: Choice[] = (scenarios || []).map((s: any) => ({ value: relPath(testdef || "", s.path), description: `${s.files.length} file(s)${s.testdef === testdef ? ", of this test definition" : s.testdef ? `, of ${s.testdef}` : ""}` }))
+  const criteriaChoices: Choice[] = (scenarios || []).map((s: any) => ({ value: relPath(testdef || "", s.path), description: tr("{0} file(s){1}", s.files.length, s.testdef === testdef ? ", of this test definition" : s.testdef ? `, of ${s.testdef}` : "") }))
     .sort((a, b) => Number(a.value.startsWith("..")) - Number(b.value.startsWith("..")) || a.value.localeCompare(b.value));
   // what each phase collects: the outputs the role of each of its slots foresees (lab role `outputs`), then its whole
   // output folder; any sub-folder, file or pattern can be typed too
@@ -857,24 +858,24 @@ function ExploitEditor({ value, onChange, testdef, phaseIds, phaseSlots, slotRol
       const role = slotRoles[sl];
       const outputs: any[] = ctx.lab?.roles?.[role]?.outputs || [];
       return [
-        ...outputs.map((o) => ({ value: `${ph}:${sl}/output/${o.name}`, description: `${o.optional ? "optional output" : "output"} of slot ${sl}, foreseen by its role ${role}${o.description ? `: ${o.description}` : ""}` })),
-        { value: `${ph}:${sl}/output/`, description: `everything phase ${ph} collected from slot ${sl}${outputs.length ? "" : ` (its role ${role} lists no outputs)`}` },
+        ...outputs.map((o) => ({ value: `${ph}:${sl}/output/${o.name}`, description: tr("{0} of slot {1}, foreseen by its role {2}{3}", o.optional ? "optional output" : "output", sl, role, o.description ? `: ${o.description}` : "") })),
+        { value: `${ph}:${sl}/output/`, description: tr("everything phase {0} collected from slot {1}{2}", ph, sl, outputs.length ? "" : ` (its role ${role} lists no outputs)`) },
       ];
     }),
-    { value: `${ph}:*/output/`, description: `the outputs of every slot, collected in phase ${ph}` },
+    { value: `${ph}:*/output/`, description: tr("the outputs of every slot, collected in phase {0}", ph) },
   ]);
   const unknown = asList(v.criteria).filter((c: string) => scenarios && !criteriaChoices.some((ch) => ch.value === c.replace(/\/$/, "") || ch.value.startsWith(c.replace(/\/$/, "") + "/")));
   return (
     <div className="sub-form">
-      <Field label="Criteria" help={help("criteria")} error={unknown.length ? `no scenario in ${unknown.join(", ")}` : null}
-        hint="scenario folders (of *.mexploit.yml files), relative to the test definition">
+      <Field label={tr("Criteria")} help={help("criteria")} error={unknown.length ? tr("no scenario in {0}", unknown.join(", ")) : null}
+        hint={tr("scenario folders (of *.mexploit.yml files), relative to the test definition")}>
         <Tags value={asList(v.criteria)} onChange={(x) => set("criteria", x)} choices={criteriaChoices} />
       </Field>
-      <Field label="Data" help={help("data")} hint="files of the run: [phase:]slot/output/<sub-folder, file or pattern such as aaa_*.csv>; the outputs the lab roles foresee are proposed">
+      <Field label={tr("Data")} help={help("data")} hint={tr("files of the run: [phase:]slot/output/<sub-folder, file or pattern such as aaa_*.csv>; the outputs the lab roles foresee are proposed")}>
         <Tags keys value={asList(v.data)} onChange={(x) => set("data", x)} choices={dataChoices} />
       </Field>
       <div className="inline-fields">
-        <Field label="Report title" help={help("name")}><Text keys value={v.name} onChange={(x) => set("name", x)} placeholder="the test name and the step id" /></Field>
+        <Field label={tr("Report title")} help={help("name")}><Text keys value={v.name} onChange={(x) => set("name", x)} placeholder={tr("the test name and the step id")} /></Field>
       </div>
     </div>
   );
@@ -894,7 +895,7 @@ function CommandParams({ declared, defaults, value, onChange, help }: {
     onChange(Object.keys(next).length ? next : undefined);
   };
   return (
-    <Field label="Parameters" help={help} wide hint="values for this step only: templates, run-time keys allowed (slot.*, component.vars.*, params.* of a sub-pipeline)">
+    <Field label={tr("Parameters")} help={help} wide hint={tr("values for this step only: templates, run-time keys allowed (slot.*, component.vars.*, params.* of a sub-pipeline)")}>
       <table className="grid compact">
         <tbody>
           {names.map((n) => {
@@ -904,9 +905,9 @@ function CommandParams({ declared, defaults, value, onChange, help }: {
               <tr key={n}>
                 <td><code>{n}</code></td>
                 <td><Text keys mono value={own[n] === undefined ? "" : String(own[n])} onChange={(x) => set(n, x)}
-                  placeholder={(defaults[n] || []).filter((d) => !d.endsWith(": no default")).map((d) => `default ${d}`).join(" · ") || "required: no default"} /></td>
+                  placeholder={(defaults[n] || []).filter((d) => !d.endsWith(": no default")).map((d) => tr("default {0}", d)).join(" · ") || tr("required: no default")} /></td>
                 <td className={classes("small", known ? (needed ? "error-text" : "muted") : "error-text")}>
-                  {!known ? "not a parameter of this command" : needed ? `needed: ${(defaults[n] || []).filter((d) => d.endsWith(": no default")).join(", ")}` : declared[n]}
+                  {!known ? tr("not a parameter of this command") : needed ? tr("needed: {0}", (defaults[n] || []).filter((d) => d.endsWith(": no default")).join(", ")) : declared[n]}
                 </td>
               </tr>
             );
@@ -940,11 +941,11 @@ function ExploitKeys({ testdef, criteria, value, onChange, help }: {
   const proposed = [...new Set(missing.map((m) => (m.key.startsWith("params.") ? m.key : `params.${m.key.split(".").pop()}`)))];
   const notes: string[] = [...(found?.problems || []), ...(found?.warnings || [])];
   return (
-    <Field label="Keys of the criteria" help={help} wide
-      error={missing.length ? `read by the criteria, defined nowhere: ${[...new Set(missing.map((m) => m.key))].join(", ")}` : null}
-      hint={<>give them as <code>params.&lt;name&gt;</code> and read them as <code>{"{{ params.<name> }}"}</code> in the scenarios: a key of the test is never overridden</>}>
+    <Field label={tr("Keys of the criteria")} help={help} wide
+      error={missing.length ? tr("read by the criteria, defined nowhere: {0}", [...new Set(missing.map((m) => m.key))].join(", ")) : null}
+      hint={<>{trx("give them as {0} and read them as {1} in the scenarios: a key of the test is never overridden", <code>params.&lt;name&gt;</code>, <code>{"{{ params.<name> }}"}</code>)}</>}>
       <KeyValues keys value={given} onChange={(v) => onChange(Object.keys(v).length ? v : undefined)}
-        known={proposed.filter((k) => !(k in given)).map((k) => ({ value: k, description: "read by the criteria, defined nowhere" }))} />
+        known={proposed.filter((k) => !(k in given)).map((k) => ({ value: k, description: tr("read by the criteria, defined nowhere") }))} />
       {notes.length > 0 && <ul className="warn-list small">{notes.map((n) => <li key={n}>{n.replace(/^its 'with': /, "")}</li>)}</ul>}
     </Field>
   );
@@ -970,7 +971,7 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
     onChange(next);
   };
   const comps: Choice[] = (palette ? Object.entries<any>(palette.slots) : []).filter(([id]) => isSub || held.includes(id))
-    .map(([id, c]) => ({ value: id, kind: "slot" as const, description: `${c.name || ""} · role ${c.role} · inputs of ${c.slot_class}${c.stage_slot ? ` · stage_slot ${c.stage_slot}` : " · ad hoc"}` }));
+    .map(([id, c]) => ({ value: id, kind: "slot" as const, description: tr("{0} · role {1} · inputs of {2}{3}", c.name || "", c.role, c.slot_class, c.stage_slot ? ` · stage_slot ${c.stage_slot}` : " · ad hoc") }));
   const roles = [...new Set(comps.map((c) => palette.slots[c.value].role))];
   const targetMode = step.slot ? "slot" : step.for_each === "slots" ? "all" : Array.isArray(step.for_each) ? "list"
     : typeof step.for_each === "string" && roles.includes(step.for_each) ? "role" : typeof step.for_each === "string" ? "expr" : "none";
@@ -1031,38 +1032,38 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
   };
   const others = siblings.filter((s) => s.id !== step.id).map((s) => ({ value: s.id, description: label(s, plugins) }));
   const ifChoices: Choice[] = others.flatMap((o) => [
-    { value: `not succeeded('${o.value}')`, description: `when ${o.value} did not succeed: cleanup after a failure` },
-    { value: `succeeded('${o.value}')`, description: `only when ${o.value} succeeded` },
+    { value: tr("not succeeded('{0}')", o.value), description: tr("when {0} did not succeed: cleanup after a failure", o.value) },
+    { value: `succeeded('${o.value}')`, description: tr("only when {0} succeeded", o.value) },
   ]);
   return (
     <div className="step-form">
-      <Field label="Id" help={help("id")}><IdText value={step.id} taken={siblings.map((s) => s.id)} onChange={(v) => set("id", v)} /></Field>
-      {action !== "exploit" && action !== "manual" && <Field label="On" help={help("for_each")}>
-        <Choices value={targetMode === "expr" ? null : targetMode} onChange={setTarget} allowNone="no slot" choices={[
-          { value: "slot", label: "a slot" }, { value: "all", label: "every slot", description: "of the phase, in parallel" },
-          { value: "list", label: "some slots", description: "in parallel" }, { value: "role", label: "a role" },
+      <Field label={tr("Id")} help={help("id")}><IdText value={step.id} taken={siblings.map((s) => s.id)} onChange={(v) => set("id", v)} /></Field>
+      {action !== "exploit" && action !== "manual" && <Field label={tr("On")} help={help("for_each")}>
+        <Choices value={targetMode === "expr" ? null : targetMode} onChange={setTarget} allowNone={tr("no slot")} choices={[
+          { value: "slot", label: tr("a slot") }, { value: "all", label: tr("every slot"), description: tr("of the phase, in parallel") },
+          { value: "list", label: tr("some slots"), description: tr("in parallel") }, { value: "role", label: tr("a role") },
         ]} />
       </Field>}
-      {targetMode === "slot" && <Field label="Slot" help={help("slot")}><Combo keys value={step.slot} onChange={(v) => set("slot", v)} choices={comps} strict={!isSub} /></Field>}
-      {targetMode === "list" && <Field label="Slots" help={help("for_each")}><Tags value={step.for_each} onChange={(v) => set("for_each", v)} choices={comps} /></Field>}
-      {targetMode === "role" && <Field label="Role"><Combo value={step.for_each} onChange={(v) => set("for_each", v)} choices={roles.map((r) => ({ value: r }))} /></Field>}
+      {targetMode === "slot" && <Field label={tr("Slot")} help={help("slot")}><Combo keys value={step.slot} onChange={(v) => set("slot", v)} choices={comps} strict={!isSub} /></Field>}
+      {targetMode === "list" && <Field label={tr("Slots")} help={help("for_each")}><Tags value={step.for_each} onChange={(v) => set("for_each", v)} choices={comps} /></Field>}
+      {targetMode === "role" && <Field label={tr("Role")}><Combo value={step.for_each} onChange={(v) => set("for_each", v)} choices={roles.map((r) => ({ value: r }))} /></Field>}
       {targetMode === "expr" && <Field label="for_each" help={help("for_each")}><Text keys mono value={step.for_each} onChange={(v) => set("for_each", v)} /></Field>}
-      <Field label="Does" help={help(action || "do")}>
+      <Field label={tr("Does")} help={help(action || "do")}>
         <Choices value={action} onChange={setAction} choices={[
-          { value: "do", label: "a command" }, { value: "run", label: "shell" }, { value: "python", label: "Python" }, { value: "http", label: "REST API" },
-          { value: "exploit", label: "check criteria", description: "mexploit scenarios on outputs of the run" },
-          { value: "manual", label: "manual operation", description: "a person on the bench: the run waits for Done" }, { value: "wait_for", label: "wait for" }, { value: "delay", label: "delay" },
-          { value: "uses", label: "sub-pipeline" }, { value: "push", label: "push files" }, { value: "pull", label: "pull files" },
-          ...plugins.map((p) => ({ value: p, label: p, description: "plugin step type" })),
+          { value: "do", label: tr("a command") }, { value: "run", label: "shell" }, { value: "python", label: tr("Python") }, { value: "http", label: tr("REST API") },
+          { value: "exploit", label: tr("check criteria"), description: tr("mexploit scenarios on outputs of the run") },
+          { value: "manual", label: tr("manual operation"), description: tr("a person on the bench: the run waits for Done") }, { value: "wait_for", label: tr("wait for") }, { value: "delay", label: "delay" },
+          { value: "uses", label: "sub-pipeline" }, { value: "push", label: tr("push files") }, { value: "pull", label: tr("pull files") },
+          ...plugins.map((p) => ({ value: p, label: p, description: tr("plugin step type") })),
         ]} />
       </Field>
       {action === "do" && (
-        <Field label="Command" help={help("do")} hint={!targets.length ? "pick the slot(s) first: their roles give the commands" : null}>
+        <Field label={tr("Command")} help={help("do")} hint={!targets.length ? tr("pick the slot(s) first: their roles give the commands") : null}>
           <Combo value={step.do} onChange={(v) => set("do", v)} choices={commandChoices} strict={commandChoices.length > 0} />
         </Field>
       )}
       {action === "do" && <CommandParams declared={paramInfo.declared} defaults={paramInfo.defaults} value={step.with} onChange={(v) => set("with", v)} help={help("with")} />}
-      {action === "run" && <Field label="Command" help={help("run")} wide><Text keys mono multiline value={step.run} onChange={(v) => set("run", v)} /></Field>}
+      {action === "run" && <Field label={tr("Command")} help={help("run")} wide><Text keys mono multiline value={step.run} onChange={(v) => set("run", v)} /></Field>}
       {action === "python" && <PythonEditor value={step.python} onChange={(v) => set("python", v)} uri={`inmemory:///step/${part}/${step.id}.py`}
         help={(f) => helpText(schemas.testdef, ["pipeline", "phases", 0, "steps", 0, "python", ...(f ? [f] : [])])} />}
       {action === "http" && <div className="sub-form"><HttpEditor value={step.http} onChange={(v) => set("http", v)} withSave
@@ -1072,54 +1073,54 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
       {action === "exploit" && <ExploitKeys testdef={testdef} criteria={asList(step.exploit?.criteria)} value={step.with} onChange={(v) => set("with", v)} help={help("with")} />}
       {action === "manual" && <ManualEditor value={step.manual} onChange={(v) => set("manual", v)} steps={others}
         help={(f) => helpText(schemas.testdef, ["pipeline", "phases", 0, "steps", 0, "manual", ...(f ? [f] : [])])} />}
-      {action === "delay" && <Field label="Duration" help={help("delay")}><Text keys value={step.delay} onChange={(v) => set("delay", v)} placeholder="30s, or {{ scenario.duration_s }}s" /></Field>}
+      {action === "delay" && <Field label={tr("Duration")} help={help("delay")}><Text keys value={step.delay} onChange={(v) => set("delay", v)} placeholder={tr("30s, or {{ scenario.duration_s }}s")} /></Field>}
       {action === "wait_for" && <WaitForEditor value={step.wait_for} onChange={(v) => set("wait_for", v)} withSlot={!step.slot} slots={comps} />}
       {(action === "push" || action === "pull") && (
         <div className="inline-fields">
-          <Field label="From" help={help(action)}><Text keys mono value={step[action]?.from} onChange={(v) => set(action, { ...step[action], from: v })} /></Field>
-          <Field label="To"><Text keys mono value={step[action]?.to} onChange={(v) => set(action, { ...step[action], to: v })} /></Field>
+          <Field label={tr("From")} help={help(action)}><Text keys mono value={step[action]?.from} onChange={(v) => set(action, { ...step[action], from: v })} /></Field>
+          <Field label={tr("To")}><Text keys mono value={step[action]?.to} onChange={(v) => set(action, { ...step[action], to: v })} /></Field>
         </div>
       )}
       {action === "uses" && (
         <>
-          <Field label="Sub-pipeline" help={help("uses")}>
+          <Field label={tr("Sub-pipeline")} help={help("uses")}>
             <Combo value={step.uses} onChange={(v) => set("uses", v)} choices={Object.entries(subs).map(([n, s]) => ({ value: n, description: `${s.origin === "here" ? "in this file" : `${s.file}${s.origin === "library" ? " (not included yet)" : ""}`}: ${(s.steps || []).join(", ")}` }))} strict
               onPick={(n) => { onChange({ ...step, uses: n, ...(Object.keys(subs[n]?.params || {}).length ? { with: { ...clone(subs[n].params), ...(step.with || {}) } } : {}) }); onUsed?.(n); }} />
-            {step.uses && <button className="link small" onClick={() => onOpenSub(step.uses)}>open {step.uses}</button>}
+            {step.uses && <button className="link small" onClick={() => onOpenSub(step.uses)}>{trx("open {0}", step.uses)}</button>}
           </Field>
-          {step.uses && subs[step.uses] && <div className="small muted">{subs[step.uses].origin === "here" ? "defined in this file" : <>from <code>{subs[step.uses].file}</code></>}, its steps: {(subs[step.uses].steps || []).join(" → ")}</div>}
+          {step.uses && subs[step.uses] && <div className="small muted">{trx("{0}, its steps: {1}", subs[step.uses].origin === "here" ? tr("defined in this file") : <>{trx("from {0}", <code>{subs[step.uses].file}</code>)}</>, (subs[step.uses].steps || []).join(" → "))}</div>}
           {Object.keys(subs[step.uses]?.params || {}).length > 0 && (
-            <Field label="Parameters" help={help("with")}>
-              <KeyValues value={step.with} onChange={(v) => set("with", v)} known={Object.entries<any>(subs[step.uses].params).map(([k, v]) => ({ value: k, description: `default: \`${JSON.stringify(v)}\`` }))} />
+            <Field label={tr("Parameters")} help={help("with")}>
+              <KeyValues value={step.with} onChange={(v) => set("with", v)} known={Object.entries<any>(subs[step.uses].params).map(([k, v]) => ({ value: k, description: tr("default: `{0}`", JSON.stringify(v)) }))} />
             </Field>
           )}
         </>
       )}
-      {plugins.includes(action) && <Field label="Options" help="Given to the plugin step type."><KeyValues value={step[action]} onChange={(v) => set(action, v)} /></Field>}
-      <Field label="Needs" help={help("needs")}><Tags value={step.needs} onChange={(v) => set("needs", v)} choices={others} /></Field>
-      <Section title="Options" collapsed={!(step.if || step.timeout || step.retries || step.expect || step.detach !== undefined || step.continue_on_error || step.env)}>
-        <Field label="Only if" help={help("if")}><Combo keys mono value={step.if} onChange={(v) => set("if", v)} choices={ifChoices} /></Field>
+      {plugins.includes(action) && <Field label={tr("Options")} help={tr("Given to the plugin step type.")}><KeyValues value={step[action]} onChange={(v) => set(action, v)} /></Field>}
+      <Field label={tr("Needs")} help={help("needs")}><Tags value={step.needs} onChange={(v) => set("needs", v)} choices={others} /></Field>
+      <Section title={tr("Options")} collapsed={!(step.if || step.timeout || step.retries || step.expect || step.detach !== undefined || step.continue_on_error || step.env)}>
+        <Field label={tr("Only if")} help={help("if")}><Combo keys mono value={step.if} onChange={(v) => set("if", v)} choices={ifChoices} /></Field>
         <div className="inline-fields">
-          <Field label="Timeout" help={help("timeout")}><Text keys value={step.timeout} onChange={(v) => set("timeout", v)} placeholder="none" /></Field>
-          <Field label="Retries" help={help("retries")}><Text value={step.retries} onChange={(v) => set("retries", v ? Number(v) : undefined)} placeholder="0" /></Field>
+          <Field label={tr("Timeout")} help={help("timeout")}><Text keys value={step.timeout} onChange={(v) => set("timeout", v)} placeholder="none" /></Field>
+          <Field label={tr("Retries")} help={help("retries")}><Text value={step.retries} onChange={(v) => set("retries", v ? Number(v) : undefined)} placeholder="0" /></Field>
         </div>
         {(action === "do" || action === "run" || action === "python") && (
           <>
             <ExpectEditor value={step.expect} onChange={(v) => set("expect", v)} />
-            <Field label="Detach" help={help("detach")}>
-              <Choices value={step.detach === undefined ? null : String(step.detach)} onChange={(v) => set("detach", v === null ? undefined : v === "true")} allowNone="as the command says"
-                choices={[{ value: "true", label: "start and go on" }, { value: "false", label: "wait for the end" }]} />
+            <Field label={tr("Detach")} help={help("detach")}>
+              <Choices value={step.detach === undefined ? null : String(step.detach)} onChange={(v) => set("detach", v === null ? undefined : v === "true")} allowNone={tr("as the command says")}
+                choices={[{ value: "true", label: tr("start and go on") }, { value: "false", label: tr("wait for the end") }]} />
             </Field>
           </>
         )}
         {action === "exploit"
           // an exploit step goes on by default and still counts: unchecked writes false, checked removes it
-          ? <Field label="Go on after a failure" help={help("continue_on_error")}><Toggle value={step.continue_on_error !== false} onChange={(v) => onChange(v ? (({ continue_on_error: _, ...rest }) => rest)(step) : { ...step, continue_on_error: false })}
-            label={step.continue_on_error === true ? "steps that need it still run, and it is left out of the verdict" : "steps that need it still run (its checks still count in the verdict)"} /></Field>
-          : <Field label="Go on after a failure" help={help("continue_on_error")}><Toggle value={step.continue_on_error} onChange={(v) => set("continue_on_error", v)} label="steps that need it still run" /></Field>}
-        <Field label="Environment" help={help("env")}><KeyValues keys value={step.env} onChange={(v) => set("env", Object.keys(v).length ? v : undefined)} /></Field>
+          ? <Field label={tr("Go on after a failure")} help={help("continue_on_error")}><Toggle value={step.continue_on_error !== false} onChange={(v) => onChange(v ? (({ continue_on_error: _, ...rest }) => rest)(step) : { ...step, continue_on_error: false })}
+            label={step.continue_on_error === true ? tr("steps that need it still run, and it is left out of the verdict") : tr("steps that need it still run (its checks still count in the verdict)")} /></Field>
+          : <Field label={tr("Go on after a failure")} help={help("continue_on_error")}><Toggle value={step.continue_on_error} onChange={(v) => set("continue_on_error", v)} label={tr("steps that need it still run")} /></Field>}
+        <Field label={tr("Environment")} help={help("env")}><KeyValues keys value={step.env} onChange={(v) => set("env", Object.keys(v).length ? v : undefined)} /></Field>
       </Section>
-      {part === "finally" && <p className="muted small">A finally step runs at the end of the phase in every case, cancel included.</p>}
+      {part === "finally" && <p className="muted small">{tr("A finally step runs at the end of the phase in every case, cancel included.")}</p>}
     </div>
   );
 }
@@ -1136,14 +1137,14 @@ function ManualEditor({ value, onChange, help, steps }: { value: any; onChange: 
   }, [JSON.stringify(v.checks || [])]);
   return (
     <div className="sub-form">
-      <Field label="Title" help={help("title")}><Text keys value={v.title} onChange={(x) => set("title", x || undefined)} placeholder="the step id" /></Field>
-      <Field label="What to do" help={help("text")} wide><Text keys multiline value={v.text} onChange={(x) => set("text", x)}
-        placeholder={"Plug **cable A** on pin F.\n\n![Pin F](images/pin_f.jpg)"} /></Field>
+      <Field label={tr("Title")} help={help("title")}><Text keys value={v.title} onChange={(x) => set("title", x || undefined)} placeholder={tr("the step id")} /></Field>
+      <Field label={tr("What to do")} help={help("text")} wide><Text keys multiline value={v.text} onChange={(x) => set("text", x)}
+        placeholder={tr("Plug **cable A** on pin F.\n\n![Pin F](images/pin_f.jpg)")} /></Field>
       {v.text && <div className="manual-preview small"><Markdown text={v.text} /></div>}
-      <Field label="Checks" help={help("checks")} hint="one per line: the operator ticks each before Done" wide>
+      <Field label={tr("Checks")} help={help("checks")} hint={tr("one per line: the operator ticks each before Done")} wide>
         <Text multiline value={checks} onChange={(x) => { setChecks(x); set("checks", x.split("\n").map((l) => l.trim()).filter(Boolean)); }}
-          placeholder={"Cable A plugged on pin F\nPower LED green"} /></Field>
-      <Field label="Redo from" help={help("redo_from")} hint="earlier steps the operator may run again from, when the bench is not right (each must come before this step)">
+          placeholder={tr("Cable A plugged on pin F\nPower LED green")} /></Field>
+      <Field label={tr("Redo from")} help={help("redo_from")} hint={tr("earlier steps the operator may run again from, when the bench is not right (each must come before this step)")}>
         <Tags value={v.redo_from} onChange={(x) => set("redo_from", x.length ? x : undefined)} choices={steps} /></Field>
     </div>
   );
@@ -1183,7 +1184,7 @@ export function movePhase(phases: any[], from: number, to: number): { phases: an
   for (let k = 0; k < order.length; k++) {
     const later = order.slice(k + 1).map((p) => p.id);
     const bad = (order[k].needs || []).find((n: string) => later.includes(n));
-    if (bad) return { error: `phase ${order[k].id} runs after ${bad} (After phases): change that first` };
+    if (bad) return { error: tr("phase {0} runs after {1} (After phases): change that first", order[k].id, bad) };
   }
   return { phases: order };
 }
@@ -1200,54 +1201,54 @@ function PhaseForm({ phase, index, phases, palette, write, onDeleted, onMove }: 
     if (v === undefined || v === "" || (Array.isArray(v) && !v.length)) delete ph[k];
     else ph[k] = v;
   });
-  const stageSlotChoices: Choice[] = Object.entries<any>(palette?.stage_slots || {}).map(([s, t]) => ({ value: s, kind: "stage_slot" as const, description: `stage type ${t}: ${Object.entries<any>(palette.slots).filter(([, c]) => c.stage_slot === s).map(([id]) => id).join(", ")}` }));
-  const adhocChoices: Choice[] = Object.entries<any>(palette?.slots || {}).filter(([, c]) => !c.stage_slot).map(([id, c]) => ({ value: id, kind: "slot" as const, description: `role ${c.role}` }));
+  const stageSlotChoices: Choice[] = Object.entries<any>(palette?.stage_slots || {}).map(([s, t]) => ({ value: s, kind: "stage_slot" as const, description: tr("stage type {0}: {1}", t, Object.entries<any>(palette.slots).filter(([, c]) => c.stage_slot === s).map(([id]) => id).join(", ")) }));
+  const adhocChoices: Choice[] = Object.entries<any>(palette?.slots || {}).filter(([, c]) => !c.stage_slot).map(([id, c]) => ({ value: id, kind: "slot" as const, description: tr("role {0}", c.role) }));
   const runOrder = phaseOrder(phases);
   const position = runOrder.indexOf(index);
   const earlier = runOrder.slice(0, position).map((i) => phases[i]);
   const fromChoices: Choice[] = earlier.flatMap((p: any) => {
     const comps = palette ? Object.entries<any>(palette.slots).filter(([id, c]) => (c.stage_slot && (p.stage_slots || []).includes(c.stage_slot)) || (p.slots || []).includes(id)).map(([id]) => id) : [];
-    return [...comps.map((c) => ({ value: `${p.id}:${c}/output/`, description: `outputs of ${c} in phase ${p.id}` })), { value: `${p.id}:*/output/`, description: `outputs of every slot of ${p.id}` }];
+    return [...comps.map((c) => ({ value: `${p.id}:${c}/output/`, description: tr("outputs of {0} in phase {1}", c, p.id) })), { value: `${p.id}:*/output/`, description: tr("outputs of every slot of {0}", p.id) }];
   });
   const [open, setOpen] = useState(true);
   return (
     <div className="phase-form">
       <div className="form-title">
         <button className="fold" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</button>
-        <strong>Phase</strong>
+        <strong>{tr("Phase")}</strong>
         <input className="inline-name" key={phase.id} defaultValue={phase.id} onBlur={(e) => e.target.value && set("id", slug(e.target.value))} />
-        <span className="muted small phase-locks">locks {[...(phase.stage_slots || []).map((n: string) => <Named key={"s" + n} kind="stage_slot" name={n} />), ...(phase.slots || []).map((n: string) => <Named key={n} kind="slot" name={n} />)]}
+        <span className="muted small phase-locks">{tr("locks")}{" "}{[...(phase.stage_slots || []).map((n: string) => <Named key={"s" + n} kind="stage_slot" name={n} />), ...(phase.slots || []).map((n: string) => <Named key={n} kind="slot" name={n} />)]}
           {!(phase.stage_slots || []).length && !(phase.slots || []).length && "nothing"}</span>
         <span className="spacer" />
-        <button className="small" disabled={position <= 0} onClick={() => onMove(-1)} title="Run it one phase earlier">◀ earlier</button>
-        <button className="small" disabled={position >= phases.length - 1} onClick={() => onMove(1)} title="Run it one phase later">later ▶</button>
+        <button className="small" disabled={position <= 0} onClick={() => onMove(-1)} title={tr("Run it one phase earlier")}>{tr("◀ earlier")}</button>
+        <button className="small" disabled={position >= phases.length - 1} onClick={() => onMove(1)} title={tr("Run it one phase later")}>{tr("later ▶")}</button>
         <button className="small danger" onClick={() => {
-          if (!window.confirm(`Delete phase ${phase.id} and its steps?`)) return;
+          if (!window.confirm(tr("Delete phase {0} and its steps?", phase.id))) return;
           write((d) => {
             d.pipeline.phases.splice(index, 1);
             for (const p of d.pipeline.phases) if (p.needs) p.needs = p.needs.filter((n: string) => n !== phase.id);
           });
           onDeleted();
-        }}>Delete</button>
+        }}>{tr("Delete")}</button>
       </div>
       {open && (
         <div className="phase-fields">
-          <Field label="After phases" help={help("needs")}><Tags value={phase.needs} onChange={(v) => set("needs", v)} choices={phases.filter((p) => p.id !== phase.id).map((p) => ({ value: p.id }))} /></Field>
-          <Field label="Stage slots" help={help("stage_slots")}><Tags kind="stage_slot" value={phase.stage_slots} onChange={(v) => set("stage_slots", v)} choices={stageSlotChoices} /></Field>
-          <Field label="Ad hoc slots" help={help("slots")}><Tags kind="slot" value={phase.slots} onChange={(v) => set("slots", v)} choices={adhocChoices} /></Field>
-          <Field label="Timeout" help={help("timeout")}><Text value={phase.timeout} onChange={(v) => set("timeout", v)} placeholder="none" /></Field>
+          <Field label={tr("After phases")} help={help("needs")}><Tags value={phase.needs} onChange={(v) => set("needs", v)} choices={phases.filter((p) => p.id !== phase.id).map((p) => ({ value: p.id }))} /></Field>
+          <Field label={tr("Stage slots")} help={help("stage_slots")}><Tags kind="stage_slot" value={phase.stage_slots} onChange={(v) => set("stage_slots", v)} choices={stageSlotChoices} /></Field>
+          <Field label={tr("Ad hoc slots")} help={help("slots")}><Tags kind="slot" value={phase.slots} onChange={(v) => set("slots", v)} choices={adhocChoices} /></Field>
+          <Field label={tr("Timeout")} help={help("timeout")}><Text value={phase.timeout} onChange={(v) => set("timeout", v)} placeholder="none" /></Field>
           {index > 0 && (
-            <Field label="Inputs from earlier phases" help={help("inputs")} wide>
+            <Field label={tr("Inputs from earlier phases")} help={help("inputs")} wide>
               {(phase.inputs || []).map((inp: any, i: number) => (
                 <div key={i} className="with-button">
                   <Combo mono value={inp.from} onChange={(v) => set("inputs", phase.inputs.map((x: any, j: number) => (j === i ? { ...x, from: v } : x)))} choices={fromChoices} placeholder="phase:slot/output/file" />
                   <span>→</span>
                   <Combo mono value={inp.to} onChange={(v) => set("inputs", phase.inputs.map((x: any, j: number) => (j === i ? { ...x, to: v } : x)))}
-                    choices={[...(phase.slots || []), ...Object.entries<any>(palette?.slots || {}).filter(([, c]) => (phase.stage_slots || []).includes(c.stage_slot)).map(([id]) => id)].map((c: string) => ({ value: `${c}/input/data/`, description: `into the inputs of ${c}` }))} placeholder="slot/input/..." />
+                    choices={[...(phase.slots || []), ...Object.entries<any>(palette?.slots || {}).filter(([, c]) => (phase.stage_slots || []).includes(c.stage_slot)).map(([id]) => id)].map((c: string) => ({ value: `${c}/input/data/`, description: tr("into the inputs of {0}", c) }))} placeholder="slot/input/..." />
                   <button className="icon" onClick={() => set("inputs", phase.inputs.filter((_: any, j: number) => j !== i))}>×</button>
                 </div>
               ))}
-              <button className="small" onClick={() => set("inputs", [...(phase.inputs || []), { from: fromChoices[0]?.value || "", to: "" }])}>+ Input</button>
+              <button className="small" onClick={() => set("inputs", [...(phase.inputs || []), { from: fromChoices[0]?.value || "", to: "" }])}>{tr("+ Input")}</button>
             </Field>
           )}
         </div>
@@ -1262,7 +1263,7 @@ function SubForm({ name, sub, isTestdef, write, onRenamed }: { name: string; sub
   return (
     <div className="phase-form">
       <div className="form-title">
-        <strong>Sub-pipeline</strong>
+        <strong>{tr("Sub-pipeline")}</strong>
         <input className="inline-name" key={name} defaultValue={name} onBlur={(e) => {
           const to = slug(e.target.value);
           if (!to || to === name) return;
@@ -1278,11 +1279,11 @@ function SubForm({ name, sub, isTestdef, write, onRenamed }: { name: string; sub
         }} />
         <span className="spacer" />
         <button className="small danger" onClick={() => {
-          if (!window.confirm(`Delete sub-pipeline ${name}? Steps using it will be invalid.`)) return;
+          if (!window.confirm(tr("Delete sub-pipeline {0}? Steps using it will be invalid.", name))) return;
           write((d) => delete holder(d)[name]);
-        }}>Delete</button>
+        }}>{tr("Delete")}</button>
       </div>
-      <Field label="Parameters" help={helpText(schemas.subpipelines, ["subpipelines", "_", "params"])}>
+      <Field label={tr("Parameters")} help={helpText(schemas.subpipelines, ["subpipelines", "_", "params"])}>
         <KeyValues value={sub.params} onChange={(v) => write((d) => {
           const s = holder(d)[name];
           if (Object.keys(v).length) s.params = v;
@@ -1302,19 +1303,19 @@ function PipelineSettings({ doc, pipeline, write, files }: { doc: Doc; pipeline:
   });
   return (
     <div className="pad">
-      <h3>Pipeline</h3>
-      <Field label="Timeout" help={help("timeout")}><Text value={pipeline.timeout} onChange={(v) => set("timeout", v)} placeholder="none" /></Field>
-      <Field label="Shared sub-pipelines" help={help("include")}>
+      <h3>{tr("Pipeline")}</h3>
+      <Field label={tr("Timeout")} help={help("timeout")}><Text value={pipeline.timeout} onChange={(v) => set("timeout", v)} placeholder="none" /></Field>
+      <Field label={tr("Shared sub-pipelines")} help={help("include")}>
         <Tags value={pipeline.include} onChange={(v) => set("include", v)} choices={files.filter((f) => f.kind === "subpipelines").map((f) => ({ value: relPath(doc.path, f.path), description: f.path }))} />
       </Field>
-      <Field label="Lock" help={help("reserve")}>
-        <Choices value={pipeline.reserve} onChange={(v) => set("reserve", v ?? undefined)} allowNone="per phase (default)" choices={[{ value: "all", label: "everything at once", description: "every phase's resources at activation" }]} />
+      <Field label={tr("Lock")} help={help("reserve")}>
+        <Choices value={pipeline.reserve} onChange={(v) => set("reserve", v ?? undefined)} allowNone={tr("per phase (default)")} choices={[{ value: "all", label: tr("everything at once"), description: tr("every phase's resources at activation") }]} />
       </Field>
-      <Field label="When a probed state is unexpected" help={help("on_state_mismatch")}>
-        <Choices value={pipeline.on_state_mismatch} onChange={(v) => set("on_state_mismatch", v ?? undefined)} allowNone="warn (default)" choices={[{ value: "fail", label: "fail the step" }]} />
+      <Field label={tr("When a probed state is unexpected")} help={help("on_state_mismatch")}>
+        <Choices value={pipeline.on_state_mismatch} onChange={(v) => set("on_state_mismatch", v ?? undefined)} allowNone={tr("warn (default)")} choices={[{ value: "fail", label: tr("fail the step") }]} />
       </Field>
-      <Field label="Expected baseline" help={help("baseline")}><Text mono value={pipeline.baseline} onChange={(v) => set("baseline", v)} /></Field>
-      <p className="muted">Phases ({(pipeline.phases || []).length}) and sub-pipelines are edited in their own tabs above.</p>
+      <Field label={tr("Expected baseline")} help={help("baseline")}><Text mono value={pipeline.baseline} onChange={(v) => set("baseline", v)} /></Field>
+      <p className="muted">{trx("Phases ({0}) and sub-pipelines are edited in their own tabs above.", (pipeline.phases || []).length)}</p>
     </div>
   );
 }
@@ -1327,29 +1328,28 @@ function Flattened({ testdef, config }: { testdef: string; config: string | null
     post(`edit/sessions/${sid}/flatten`, { testdef, setup_config: config }).then(setFlat).catch((e) => setError(e.message));
   }, [sid, testdef, config]);
   if (error) return <pre className="error-box">{error}</pre>;
-  if (!flat) return <p className="muted pad">Expanding…</p>;
+  if (!flat) return <p className="muted pad">{tr("Expanding…")}</p>;
   return (
     <div className="pad flattened">
       <p>
-        Setup <code>{flat.setup}</code>. Binding against the lab (locks ignored):{" "}
-        {flat.binding ? <>{Object.entries<any>(flat.binding.stage_slots || {}).map(([l, c]) => <code key={"s" + l}><Named kind="stage_slot" name={l} />=<Named kind="stage" name={c} /> </code>)}
-          {Object.entries<any>(flat.binding.slots || {}).map(([l, c]) => <code key={l}><Named kind="slot" name={l} />=<Named kind="component" name={c}>{hostLabel(ctx, c)}</Named> </code>)}</> : <span className="error-text">no binding</span>}
+        {trx("Setup {0}. Binding against the lab (locks ignored): {1}", <code>{flat.setup}</code>, flat.binding ? <>{Object.entries<any>(flat.binding.stage_slots || {}).map(([l, c]) => <code key={"s" + l}><Named kind="stage_slot" name={l} />=<Named kind="stage" name={c} /> </code>)}
+          {Object.entries<any>(flat.binding.slots || {}).map(([l, c]) => <code key={l}><Named kind="slot" name={l} />=<Named kind="component" name={c}>{hostLabel(ctx, c)}</Named> </code>)}</> : <span className="error-text">{tr("no binding")}</span>)}
       </p>
       {flat.problems.length > 0 && <ul className="warn-list">{flat.problems.map((p: string) => <li key={p}>{p}</li>)}</ul>}
       {(flat.key_problems || []).length > 0 && (
-        <ul className="warn-list" title="Keys that the commands of the steps read and that no dictionary nor run-time key defines: the step would fail on them">
+        <ul className="warn-list" title={tr("Keys that the commands of the steps read and that no dictionary nor run-time key defines: the step would fail on them")}>
           {flat.key_problems.map((p: string) => <li key={p}>{p}</li>)}
         </ul>
       )}
       {(flat.warnings || []).length > 0 && (
-        <ul className="warn-list" title="Warnings: the run is not stopped by them">
-          {flat.warnings.map((p: string) => <li key={p}>warning: {p}</li>)}
+        <ul className="warn-list" title={tr("Warnings: the run is not stopped by them")}>
+          {flat.warnings.map((p: string) => <li key={p}>{trx("warning: {0}", p)}</li>)}
         </ul>
       )}
       {flat.phases.map((ph: any) => (
-        <Section key={ph.id} title={`phase ${ph.id}${ph.needs.length ? ` (after ${ph.needs.join(", ")})` : ""}: ${ph.slots.join(", ")}`}>
+        <Section key={ph.id} title={tr("phase {0}{1}: {2}", ph.id, ph.needs.length ? ` (after ${ph.needs.join(", ")})` : "", ph.slots.join(", "))}>
           <table className="grid compact">
-            <thead><tr><th>Step</th><th>Needs</th><th>Action</th><th>On</th><th>Command, as it will run</th><th>From</th></tr></thead>
+            <thead><tr><th>{tr("Step")}</th><th>{tr("Needs")}</th><th>{tr("Action")}</th><th>{tr("On")}</th><th>{tr("Command, as it will run")}</th><th>{tr("From")}</th></tr></thead>
             <tbody>
               {ph.steps.flatMap((s: any) => s.targets.map((t: any, i: number) => (
                 <tr key={s.id + i} className={s.part === "finally" ? "finally-row" : ""}>
@@ -1366,7 +1366,7 @@ function Flattened({ testdef, config }: { testdef: string; config: string | null
           </table>
         </Section>
       ))}
-      <button className="small" onClick={() => attempt(() => post(`edit/sessions/${sid}/flatten`, { testdef, setup_config: config }).then(setFlat))}>Refresh</button>
+      <button className="small" onClick={() => attempt(() => post(`edit/sessions/${sid}/flatten`, { testdef, setup_config: config }).then(setFlat))}>{tr("Refresh")}</button>
     </div>
   );
 }

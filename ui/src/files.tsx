@@ -18,6 +18,7 @@ import { get, post, url } from "./api";
 import { CodeEditor, languageOf, type ValueHover } from "./monaco";
 import { classes, openInNewTab, size } from "./util";
 import { CONFIG, PALETTE, plotly, themed, TIME } from "./plot/PlotPage";
+import { tr, trx } from "./i18n";
 
 export interface Entry {
   name: string;
@@ -72,7 +73,7 @@ async function renderedFiles(base: string, q: string): Promise<Record<string, Re
         start, end,
         hover: [
           "```jinja\n{{ " + (expressions[expression] ?? "?") + " }}\n```",
-          ...(keys.length ? keys.map((k) => `- \`${k}\`` + (file.keys[k] ? ` from ${file.keys[k]}` : "")) : ["no key read here (a loop or set variable)"]),
+          ...(keys.length ? keys.map((k) => `- \`${k}\`` + (file.keys[k] ? tr(" from {0}", file.keys[k]) : "")) : [tr("no key read here (a loop or set variable)")]),
         ].join("\n"),
       }));
     }
@@ -143,7 +144,7 @@ export function FileBrowser({ base, query, initial, line, plot }: { base: string
           <span className="tree-icon">{e.dir ? (expanded.has(e.path) ? "▾" : "▸") : "·"}</span>
           {e.name}
           {!e.dir && <span className="muted small"> {size(e.size)}</span>}
-          {e.external && <> <span className="chip small" title="Not in the results zip (large_files.mode: external): it is kept next to it, in <datapack>_results.data/, and linked here">🔗 external</span></>}
+          {e.external && <> <span className="chip small" title={tr("Not in the results zip (large_files.mode: external): it is kept next to it, in <datapack>_results.data/, and linked here")}>{tr("🔗 external")}</span></>}
         </div>
         {e.dir && expanded.has(e.path) && render(e.path, depth + 1)}
       </div>
@@ -156,7 +157,7 @@ export function FileBrowser({ base, query, initial, line, plot }: { base: string
       </div>
       <div className="viewer">
         {selected ? <FileView href={url(`${base}/${selected.path}${q}`)} path={selected.path} rendered={rendered[selected.path]}
-          plot={plot && `${plot}/${selected.path}`} line={selected.path === initial ? line : null} /> : <p className="muted">Pick a file to see it.</p>}
+          plot={plot && `${plot}/${selected.path}`} line={selected.path === initial ? line : null} /> : <p className="muted">{tr("Pick a file to see it.")}</p>}
       </div>
     </div>
   );
@@ -173,12 +174,12 @@ const INLINE_BYTES = 20 << 20;      // a bigger file holds more values: not load
 
 /** Why a data file is not plotted where it is shown, known before loading it; null when it may be. */
 function quickPlotRefused(file: Readable): string | null {
-  if (file.fields == null) return "its loader takes too long to list its fields";
+  if (file.fields == null) return tr("its loader takes too long to list its fields");
   const fields = file.names?.filter((f) => !TIME.test(f));
   if (!fields || fields.length > INLINE_FIELDS)
-    return `${fields?.length ?? file.fields} fields besides its times, more than ${INLINE_FIELDS}`;
-  if (!fields.length) return "no field besides its times";
-  if (file.size > INLINE_BYTES) return `${size(file.size)}, too big to be loaded for a quick look`;
+    return tr("{0} fields besides its times, more than {1}", fields?.length ?? file.fields, INLINE_FIELDS);
+  if (!fields.length) return tr("no field besides its times");
+  if (file.size > INLINE_BYTES) return tr("{0}, too big to be loaded for a quick look", size(file.size));
   return null;
 }
 
@@ -200,8 +201,8 @@ function InlinePlot({ file, onSkip }: { file: Readable; onSkip: (why: string) =>
         if (!current || !box.current) return;
         const points = Math.max(0, ...answer.traces.map((t) => t.points || 0));
         const failed = answer.traces.find((t) => t.error)?.error;
-        if (points > INLINE_MAX) return onSkip(`${points.toLocaleString("en-US")} values, more than ${INLINE_MAX.toLocaleString("en-US")}`);
-        if (!answer.figure || points < INLINE_MIN) return onSkip(failed || `${points} value${points === 1 ? "" : "s"}, fewer than ${INLINE_MIN}`);
+        if (points > INLINE_MAX) return onSkip(tr("{0} values, more than {1}", points.toLocaleString("en-US"), INLINE_MAX.toLocaleString("en-US")));
+        if (!answer.figure || points < INLINE_MIN) return onSkip(failed || tr("{0} value{1}, fewer than {2}", points, points === 1 ? "" : "s", INLINE_MIN));
         setShown(true);
         const { data, layout } = themed(answer.figure, key);
         // a quick look: sized to its box, no toolbar (the Plot… button has the rest)
@@ -338,20 +339,19 @@ export function FileView({ href, path, rendered, plot, line }: { href: string; p
         <code>{path}</code>
         <span className="spacer" />
         {/\.(csv|tsv)$/i.test(path) && (
-          <button className="small" onClick={() => setMode(mode === "auto" ? "raw" : "auto")}>{mode === "auto" ? "raw text" : "table"}</button>
+          <button className="small" onClick={() => setMode(mode === "auto" ? "raw" : "auto")}>{mode === "auto" ? tr("raw text") : "table"}</button>
         )}
         {readable && (
           <button className="small" onClick={openPlot}
-            title={`Open it in the Plot subtab of the Exploit tab, in a new browser tab (read as ${readable.format}${readable.fields != null ? `, ${readable.fields} field${readable.fields === 1 ? "" : "s"}` : ""})`}>Plot…</button>
+            title={tr("Open it in the Plot subtab of the Exploit tab, in a new browser tab (read as {0}{1})", readable.format, readable.fields != null ? `, ${readable.fields} field${readable.fields === 1 ? "" : "s"}` : "")}>{tr("Plot…")}</button>
         )}
-        <a className="button small" href={href} download={path.split("/").pop()}>Download</a>
+        <a className="button small" href={href} download={path.split("/").pop()}>{tr("Download")}</a>
       </div>
       {error && <div className="error-box">{error}</div>}
       {keys.length > 0 && (
         <details className="file-keys">
           <summary>
-            {keys.length} key{keys.length > 1 ? "s" : ""} used to generate this file
-            {rendered?.values?.length ? <span className="muted">: hover an underlined value to see its expression and keys</span> : null}
+            {trx("{0} key{1} used to generate this file{2}", keys.length, keys.length > 1 ? "s" : "", rendered?.values?.length ? <span className="muted">{tr(": hover an underlined value to see its expression and keys")}</span> : null)}
           </summary>
           <table className="grid compact">
             <tbody>{keys.map(([k, origin]) => <tr key={k}><td><code>{k}</code></td><td className="muted">{origin}</td></tr>)}</tbody>
@@ -359,22 +359,20 @@ export function FileView({ href, path, rendered, plot, line }: { href: string; p
         </details>
       )}
       {readable && (noQuickPlot
-        ? <div className="file-plot-note muted small">No quick plot: {noQuickPlot}.{" "}
-            <button className="link" onClick={openPlot}>Open it in the Plot tab</button> (a new browser tab).</div>
+        ? <div className="file-plot-note muted small">{trx("No quick plot: {0}.", noQuickPlot)}{" "}
+            <button className="link" onClick={openPlot}>{tr("Open it in the Plot tab")}</button>{" "}{tr("(a new browser tab).")}</div>
         : <InlinePlot key={readable.path} file={readable} onSkip={setSkipped} />)}
       {text !== null && shown.more && (
         <div className="file-more muted small">
-          Showing the first {size(shown.next)}{shown.total !== null ? ` of ${size(shown.total)}` : ""}, the rest not downloaded.{" "}
-          {room > 0 ? <>
-            <button className="small" disabled={loading} onClick={loadMore}>Load {size(Math.min(VIEW_BYTES, room))} more</button>{" "}
-            {wholeFits && <button className="small" disabled={loading} onClick={loadWhole}>Load whole file</button>}
-            {!wholeFits && <> More than {size(VIEW_MAX)} is not shown here: Download it{readable ? ", or plot it" : ""}.</>}
-          </> : <>The viewer shows {size(VIEW_MAX)} at most: Download it{readable ? ", or plot it" : ""} for the rest.</>}
-          {loading && <span> Loading…</span>}
+          {trx("Showing the first {0}{1}, the rest not downloaded. {2}{3}", size(shown.next), shown.total !== null ? tr(" of {0}", size(shown.total)) : "", room > 0 ? <>
+            <button className="small" disabled={loading} onClick={loadMore}>{trx("Load {0} more", size(Math.min(VIEW_BYTES, room)))}</button>{" "}
+            {wholeFits && <button className="small" disabled={loading} onClick={loadWhole}>{tr("Load whole file")}</button>}
+            {!wholeFits && <>{" "}{trx("More than {0} is not shown here: Download it{1}.", size(VIEW_MAX), readable ? tr(", or plot it") : "")}</>}
+          </> : <>{trx("The viewer shows {0} at most: Download it{1} for the rest.", size(VIEW_MAX), readable ? tr(", or plot it") : "")}</>, loading && <span>{" "}{tr("Loading…")}</span>)}
         </div>
       )}
       {IMAGE.test(path) && <img className="file-image" src={href} alt={path} />}
-      {!IMAGE.test(path) && !isText && <p className="muted">Binary file: download it to open it.</p>}
+      {!IMAGE.test(path) && !isText && <p className="muted">{tr("Binary file: download it to open it.")}</p>}
       {text !== null && /\.(csv|tsv)$/i.test(path) && mode === "auto" && <CsvTable key={href} text={text} tab={/\.tsv$/i.test(path)} partial={shown.more}
         onMore={shown.more && room > 0 && !loading ? loadMore : undefined} />}
       {text !== null && !(/\.(csv|tsv)$/i.test(path) && mode === "auto") && (
@@ -402,7 +400,7 @@ function CsvTable({ text, tab, partial, onMore }: { text: string; tab?: boolean;
     return tab ? "\t" : first.includes(";") && !first.includes(",") ? ";" : ",";
   }, [lines, tab]);
   const rows = useMemo(() => lines.slice(0, limit + 1).map((line) => line.split(sep)), [lines, limit, sep]);
-  if (!rows.length) return <p className="muted">{partial ? "No complete line yet: load more of the file." : "Empty file."}</p>;
+  if (!rows.length) return <p className="muted">{partial ? tr("No complete line yet: load more of the file.") : tr("Empty file.")}</p>;
   const hidden = lines.length - rows.length;
   return (
     <div className="csv">
@@ -411,11 +409,11 @@ function CsvTable({ text, tab, partial, onMore }: { text: string; tab?: boolean;
         <tbody>{rows.slice(1).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
       </table>
       <p className="muted small">
-        {(rows.length - 1).toLocaleString("en-US")} rows shown{hidden > 0 ? `, ${hidden.toLocaleString("en-US")} more loaded` : ""}
-        {partial ? ", the file goes on" : ""}.{" "}
-        {hidden > 0 && <button className="small" onClick={() => setLimit(limit + CSV_ROWS)}>Show {Math.min(CSV_ROWS, hidden).toLocaleString("en-US")} more rows</button>}
-        {hidden === 0 && onMore && <button className="small" onClick={onMore}>Load more of the file</button>}
-        {hidden === 0 && partial && !onMore && " Download the file for the rest."}
+        {(rows.length - 1).toLocaleString("en-US")}{" "}{tr("rows shown")}{hidden > 0 ? tr(", {0} more loaded", hidden.toLocaleString("en-US")) : ""}
+        {partial ? tr(", the file goes on") : ""}.{" "}
+        {hidden > 0 && <button className="small" onClick={() => setLimit(limit + CSV_ROWS)}>{trx("Show {0} more rows", Math.min(CSV_ROWS, hidden).toLocaleString("en-US"))}</button>}
+        {hidden === 0 && onMore && <button className="small" onClick={onMore}>{tr("Load more of the file")}</button>}
+        {hidden === 0 && partial && !onMore && tr(" Download the file for the rest.")}
       </p>
     </div>
   );

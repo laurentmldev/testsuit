@@ -20,10 +20,11 @@ import { PausedFlag } from "./Operator";
 import { ManualFlag } from "./Manual";
 import { RunStateBadge } from "./Queue";
 import { ReviewedVerdict, ReviewStateBadge } from "./Review";
+import { tr, trc, trx } from "../i18n";
 
 const FILTERS: [string, string][] = [
-  ["", "all"], ["queued,waiting_resources", "waiting"], ["reserved,selftest,running,cleaning", "running"],
-  ["done", "done"], ["cancelled", "cancelled"],
+  ["", trc("runs", "all")], ["queued,waiting_resources", trc("runs", "waiting")], ["reserved,selftest,running,cleaning", trc("runs", "running")],
+  ["done", trc("runs", "done")], ["cancelled", trc("runs", "cancelled")],
 ];
 
 type Item = { run: any } | { campaign: any; runs: any[] };
@@ -55,8 +56,8 @@ function RunRow({ r, nested, replaced }: { r: any; nested?: boolean; replaced?: 
     <tr className={classes(nested && "campaign-child", replaced && "replaced")}>
       <td><a href={`#/runs/${r.id}`}>{r.id}</a></td>
       <td title={r.name}>{r.testdef}
-        {r.rerun_of && <span className="chip rerun-tag" title={`Runs the datapack of run ${r.rerun_of} again, unchanged`}>re-run</span>}
-        {replaced && <span className="chip muted" title={`An earlier attempt: run ${replaced} ran its datapack again, and counts for the campaign`}>earlier attempt</span>}</td>
+        {r.rerun_of && <span className="chip rerun-tag" title={tr("Runs the datapack of run {0} again, unchanged", r.rerun_of)}>{tr("re-run")}</span>}
+        {replaced && <span className="chip muted" title={tr("An earlier attempt: run {0} ran its datapack again, and counts for the campaign", replaced)}>{tr("earlier attempt")}</span>}</td>
       <td><RunStateBadge run={r} /> <ManualFlag run={r} /> <PausedFlag run={r} /></td>
       <td><ReviewedVerdict verdict={r.review?.verdict ?? r.verdict} raw={r.review?.raw_verdict} /> <ReviewStateBadge review={r.review} /></td>
       <td title={time(r.submitted_at)}>{ago(r.submitted_at)}</td>
@@ -96,12 +97,12 @@ export function RunsPage() {
             <button key={label} className={state === value ? "selected" : ""} onClick={() => setState(value)}>{label}</button>
           ))}
         </div>
-        <input className="search" placeholder="filter by test, campaign or id…" value={text} onChange={(e) => setText(e.target.value)} />
+        <input className="search" placeholder={tr("filter by test, campaign or id…")} value={text} onChange={(e) => setText(e.target.value)} />
       </div>
       {runs.error && <div className="error-box">{runs.error}</div>}
       <table className="grid runs-tree">
         <thead>
-          <tr><th>Run</th><th>Test</th><th>State</th><th>Verdict</th><th>Submitted</th><th>Duration</th><th>Conform</th><th>Reason</th></tr>
+          <tr><th>{tr("Run")}</th><th>{tr("Test")}</th><th>{tr("State")}</th><th>{tr("Verdict")}</th><th>{tr("Submitted")}</th><th>{tr("Duration")}</th><th>{tr("Conform")}</th><th>{tr("Reason")}</th></tr>
         </thead>
         <tbody>
           {items.map((item) => {
@@ -113,18 +114,18 @@ export function RunsPage() {
                 <tr className="campaign-row">
                   <td>
                     <button className="fold" onClick={() => setFolded({ ...folded, [c.id]: !closed })}
-                      title={closed ? "Show its runs" : "Hide its runs"}>{closed ? "▸" : "▾"}</button>{" "}
-                    <a href={`#/campaigns/${c.id}`} title="The campaign run: its runs at a glance, and its report">{c.id}</a>
+                      title={closed ? tr("Show its runs") : tr("Hide its runs")}>{closed ? "▸" : "▾"}</button>{" "}
+                    <a href={`#/campaigns/${c.id}`} title={tr("The campaign run: its runs at a glance, and its report")}>{c.id}</a>
                   </td>
-                  <td><span className="badge campaign">campaign</span> <strong title={c.file}>{c.title || c.campaign}</strong>
-                    {item.runs.length < c.counts.total && <span className="muted small"> · {item.runs.length} of {c.counts.total} shown</span>}</td>
+                  <td><span className="badge campaign">{tr("campaign")}</span> <strong title={c.file}>{c.title || c.campaign}</strong>
+                    {item.runs.length < c.counts.total && <span className="muted small">{" "}{trx("· {0} of {1} shown", item.runs.length, c.counts.total)}</span>}</td>
                   <td><CampaignProgress counts={c.counts} />{" "}
                     {item.runs.some((r) => r.awaiting_manual?.length) && <ManualFlag run={{ id: item.runs.find((r) => r.awaiting_manual?.length).id, awaiting_manual: item.runs.flatMap((r) => r.awaiting_manual || []) }} />}</td>
                   <td><CampaignBadge view={c} /></td>
                   <td title={time(c.submitted_at)}>{ago(c.submitted_at)}</td>
                   <td>{c.started_at ? <Elapsed from={c.started_at} to={c.last_ended_at} /> : ""}</td>
                   <td><Badge value={c.conform ? "conform" : "non-conform"} /></td>
-                  <td className="reason"><a href={`#/campaigns/${c.id}`}>report</a></td>
+                  <td className="reason"><a href={`#/campaigns/${c.id}`}>{tr("report")}</a></td>
                 </tr>
                 {!closed && item.runs.map((r) => <RunRow key={r.id} r={r} nested replaced={replacedBy.get(r.id)} />)}
               </Fragment>
@@ -132,7 +133,7 @@ export function RunsPage() {
           })}
         </tbody>
       </table>
-      {items.length === 0 && !runs.loading && <p className="muted">No run.</p>}
+      {items.length === 0 && !runs.loading && <p className="muted">{tr("No run.")}</p>}
     </div>
   );
 }

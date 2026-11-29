@@ -17,6 +17,7 @@
 import type React from "react";
 import { BaseEdge, Handle, Position, useInternalNode, type EdgeProps, type InternalNode, type NodeProps } from "@xyflow/react";
 import { classes, Markdown } from "./util";
+import { tr } from "./i18n";
 
 export const COMMENT_WIDTH = 220;
 
@@ -59,11 +60,11 @@ export function CommentNode({ data, selected }: NodeProps) {
   const tint = commentColor(d.color);
   return (
     <div className={classes("comment-node", tint.className, selected && "selected", d.editable && "editable", empty && "empty", d.pin && "pinned")} style={tint.style}
-      title={d.editable ? `Comment${d.pin ? ` pinned to ${d.pin}${d.lost ? " (no such step: shown free)" : ""}` : ""}: drag it to move it, click it to edit it` : "Comment (never run)"}>
+      title={d.editable ? tr("Comment{0}: drag it to move it, click it to edit it", d.pin ? ` pinned to ${d.pin}${d.lost ? " (no such step: shown free)" : ""}` : "") : tr("Comment (never run)")}>
       {/* where the line to its step ends (drawn by PinEdge, from border to border): never connectable */}
       <Handle type="target" position={Position.Top} isConnectable={false} className="comment-handle" />
       {d.pin && <div className={classes("comment-pin", d.lost && "lost")}>📌 {d.pin}</div>}
-      {empty ? <span className="muted small">empty comment: write it in the panel on the right</span> : <Markdown text={d.text} />}
+      {empty ? <span className="muted small">{tr("empty comment: write it in the panel on the right")}</span> : <Markdown text={d.text} />}
     </div>
   );
 }

@@ -21,6 +21,7 @@ import { get, post } from "../api";
 import { Dialog } from "../fields";
 import { classes, notify } from "../util";
 import { DeclaredFields } from "./ExtractPage";
+import { tr, trx } from "../i18n";
 
 interface Caps { database: boolean; table: boolean; params: boolean; paramsRange: boolean; range: boolean }
 interface Dest {
@@ -78,10 +79,10 @@ export function DeletePage() {
   const caps = dest?.caps;
   const admin = !!listing?.admin;
   // what the choice deletes, and why it cannot be done
-  const action = scope === "database" ? { ok: !!caps?.database && admin && !ranged, why: !caps?.database ? "not possible with this database" : !admin ? "needs the admin role" : ranged ? "a database is dropped whole: no time range" : "", text: database ? `Drop the database '${database}'` : "Drop the database" }
-    : scope === "table" ? (ranged ? { ok: !!caps?.range, why: caps?.range ? "" : "not possible with this database", text: `Delete every parameter of '${table}' ${rangeText(minDate, maxDate)}` }
-      : { ok: !!caps?.table && admin, why: !caps?.table ? "not possible with this database" : !admin ? "needs the admin role (or give a time range)" : "", text: table ? `Drop the table '${table}'` : "Drop the table" })
-      : { ok: !!(ranged ? caps?.paramsRange : caps?.params) && ticked.size > 0, why: !(ranged ? caps?.paramsRange : caps?.params) ? `single parameters${ranged ? " within a time range" : ""}: not possible with this database` : !ticked.size ? "tick the parameters" : "", text: `Delete ${ticked.size} parameter${ticked.size === 1 ? "" : "s"} of '${table}' ${rangeText(minDate, maxDate)}` };
+  const action = scope === "database" ? { ok: !!caps?.database && admin && !ranged, why: !caps?.database ? tr("not possible with this database") : !admin ? tr("needs the admin role") : ranged ? tr("a database is dropped whole: no time range") : "", text: database ? tr("Drop the database '{0}'", database) : tr("Drop the database") }
+    : scope === "table" ? (ranged ? { ok: !!caps?.range, why: caps?.range ? "" : tr("not possible with this database"), text: tr("Delete every parameter of '{0}' {1}", table, rangeText(minDate, maxDate)) }
+      : { ok: !!caps?.table && admin, why: !caps?.table ? tr("not possible with this database") : !admin ? tr("needs the admin role (or give a time range)") : "", text: table ? tr("Drop the table '{0}'", table) : tr("Drop the table") })
+      : { ok: !!(ranged ? caps?.paramsRange : caps?.params) && ticked.size > 0, why: !(ranged ? caps?.paramsRange : caps?.params) ? tr("single parameters{0}: not possible with this database", ranged ? " within a time range" : "") : !ticked.size ? tr("tick the parameters") : "", text: tr("Delete {0} parameter{1} of '{2}' {3}", ticked.size, ticked.size === 1 ? "" : "s", table, rangeText(minDate, maxDate)) };
   const dropping = scope === "database" || (scope === "table" && !ranged);
   const ready = !!dest && !!database && (scope === "database" || !!table) && action.ok;
   const run = async (confirm: string) => {
@@ -99,43 +100,42 @@ export function DeletePage() {
   const match = useMemo(() => { const f = filter.trim().toLowerCase(); return (x: string) => !f || x.toLowerCase().includes(f); }, [filter]);
   const shownParams = lists.params.filter(match);
   if (listing && !listing.destinations.length) return (
-    <div className="page"><h2>Delete DB data</h2>
-      <p className="muted">No destination of testsuit.toml lets you delete its data{listing.others ? ` (${listing.others} without the roles in their roles_delete)` : ""}.
-        A destination opens deletion with <code>roles_delete = ["&lt;OIDC role&gt;"]</code> in its <code>[destinations.&lt;name&gt;]</code> section.</p>
+    <div className="page"><h2>{tr("Delete DB data")}</h2>
+      <p className="muted">{trx("No destination of testsuit.toml lets you delete its data{0}. A destination opens deletion with {1} in its {2} section.", listing.others ? tr(" ({0} without the roles in their roles_delete)", listing.others) : "", <code>roles_delete = ["&lt;OIDC role&gt;"]</code>, <code>[destinations.&lt;name&gt;]</code>)}</p>
       {(listing.error || error) && <div className="banner error">{listing.error || error}</div>}
     </div>);
   return (
     <div className="plot-page">
       <aside className="plot-side">
         <section className="card plot-section">
-          <div className="card-head"><strong>1. Destination</strong><span className="muted small">declared in testsuit.toml, with roles_delete</span></div>
+          <div className="card-head"><strong>{tr("1. Destination")}</strong><span className="muted small">{tr("declared in testsuit.toml, with roles_delete")}</span></div>
           <select value={name} onChange={(e) => { const d = listing?.destinations.find((x) => x.name === e.target.value); if (d) pick(d); }}>
             {listing?.destinations.map((d) => <option key={d.name} value={d.name} disabled={!!d.error}>{d.label} ({d.typeLabel})</option>)}
           </select>
           {dest?.error && <div className="banner error">{dest.error}</div>}
           {connection && !dest?.error && <DeclaredFields entry={connection as any} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />}
           {dest && <div className="delete-caps small">{(["params", "paramsRange", "range", "table", "database"] as (keyof Caps)[]).map((k) => (
-            <span key={k} className={classes("badge", dest.caps[k] ? "ok" : "")} title={dest.caps[k] ? "possible" : "not possible with this database"}>
-              {{ params: "parameters", paramsRange: "parameters in a range", range: "table in a range", table: "drop table", database: "drop database" }[k]}</span>))}</div>}
+            <span key={k} className={classes("badge", dest.caps[k] ? "ok" : "")} title={dest.caps[k] ? "possible" : tr("not possible with this database")}>
+              {{ params: "parameters", paramsRange: tr("parameters in a range"), range: tr("table in a range"), table: tr("drop table"), database: tr("drop database") }[k]}</span>))}</div>}
           {dest?.note && <p className="muted small">{dest.note}</p>}
         </section>
         <section className="card plot-section">
-          <div className="card-head"><strong>2. Database and table</strong></div>
-          <label className="small field-col">Database{fixedDb && <span className="muted"> · fixed</span>}
+          <div className="card-head"><strong>{tr("2. Database and table")}</strong></div>
+          <label className="small field-col">{tr("Database")}{fixedDb && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
               <input className="mono" style={{ flex: 1 }} list="delete-databases" value={database} disabled={!!fixedDb} onChange={(e) => { setDatabase(e.target.value); setTable(fixedTable || ""); }} />
-              {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={() => load("databases")}>{busy === "databases" ? "…" : `List (${lists.databases.length || "?"})`}</button>}
+              {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={() => load("databases")}>{busy === "databases" ? "…" : tr("List ({0})", lists.databases.length || "?")}</button>}
             </span></label>
-          <label className="small field-col">Table{fixedTable && <span className="muted"> · fixed</span>}
+          <label className="small field-col">{tr("Table")}{fixedTable && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
               <input className="mono" style={{ flex: 1 }} list="delete-tables" value={table} disabled={!!fixedTable} onChange={(e) => setTable(e.target.value)} />
-              {!fixedTable && <button className="small" disabled={!!busy || !database} onClick={() => load("tables")}>{busy === "tables" ? "…" : `List (${lists.tables.length || "?"})`}</button>}
+              {!fixedTable && <button className="small" disabled={!!busy || !database} onClick={() => load("tables")}>{busy === "tables" ? "…" : tr("List ({0})", lists.tables.length || "?")}</button>}
             </span></label>
           <datalist id="delete-databases">{lists.databases.map((n) => <option key={n} value={n} />)}</datalist>
           <datalist id="delete-tables">{lists.tables.map((n) => <option key={n} value={n} />)}</datalist>
         </section>
         <section className="card plot-section plot-fields">
-          <div className="card-head"><strong>3. Parameters</strong><span className="muted small">{lists.params.length ? `${ticked.size} picked of ${lists.params.length}` : table ? (busy === "params" ? "listing…" : "none listed") : "of the table"}</span></div>
+          <div className="card-head"><strong>{tr("3. Parameters")}</strong><span className="muted small">{lists.params.length ? tr("{0} picked of {1}", ticked.size, lists.params.length) : table ? (busy === "params" ? "listing…" : tr("none listed")) : tr("of the table")}</span></div>
           <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="search" disabled={!lists.params.length} />
           <div className="plot-field-list">
             {shownParams.slice(0, 1000).map((p) => (
@@ -146,24 +146,24 @@ export function DeletePage() {
           </div>
           {shownParams.length > 0 && scope === "params" && <div className="plot-field-actions">
             <button className="small" onClick={() => setTicked((t) => { const all = shownParams.every((p) => t.has(p)); const n = new Set(t); shownParams.forEach((p) => (all ? n.delete(p) : n.add(p))); return n; })}>
-              {shownParams.every((p) => ticked.has(p)) ? "Untick" : "Select all"} {shownParams.length}</button></div>}
+              {shownParams.every((p) => ticked.has(p)) ? tr("Untick") : tr("Select all")} {shownParams.length}</button></div>}
         </section>
       </aside>
       <section className="plot-main">
         <div className="card plot-section">
-          <div className="card-head"><strong>4. Delete</strong><span className="muted small">cannot be undone</span></div>
+          <div className="card-head"><strong>{tr("4. Delete")}</strong><span className="muted small">{tr("cannot be undone")}</span></div>
           <div className="delete-scope small">
-            <label><input type="radio" checked={scope === "params"} onChange={() => setScope("params")} /> The parameters ticked <span className="muted">(editor)</span></label>
-            <label><input type="radio" checked={scope === "table"} onChange={() => setScope("table")} /> The whole table <span className="muted">(admin; with a time range: editor)</span></label>
-            <label><input type="radio" checked={scope === "database"} onChange={() => setScope("database")} /> The whole database <span className="muted">(admin)</span></label>
+            <label><input type="radio" checked={scope === "params"} onChange={() => setScope("params")} />{" "}{trx("The parameters ticked {0}", <span className="muted">{tr("(editor)")}</span>)}</label>
+            <label><input type="radio" checked={scope === "table"} onChange={() => setScope("table")} />{" "}{trx("The whole table {0}", <span className="muted">{tr("(admin; with a time range: editor)")}</span>)}</label>
+            <label><input type="radio" checked={scope === "database"} onChange={() => setScope("database")} />{" "}{trx("The whole database {0}", <span className="muted">{tr("(admin)")}</span>)}</label>
           </div>
           <div className="extract-grid">
-            <label className="small field-col" title="included; empty: from the start">Min date (optional)
-              <input className="mono" value={minDate} disabled={scope === "database"} onChange={(e) => setMinDate(e.target.value)} placeholder="2024-10-12 12:13:00.123456 (UTC) or 1728735180.123456" /></label>
-            <label className="small field-col" title="included; empty: to the end">Max date (optional)
-              <input className="mono" value={maxDate} disabled={scope === "database"} onChange={(e) => setMaxDate(e.target.value)} placeholder="2024-10-12 12:17:32 or 1728735452" /></label>
+            <label className="small field-col" title={tr("included; empty: from the start")}>{tr("Min date (optional)")}
+              <input className="mono" value={minDate} disabled={scope === "database"} onChange={(e) => setMinDate(e.target.value)} placeholder={tr("2024-10-12 12:13:00.123456 (UTC) or 1728735180.123456")} /></label>
+            <label className="small field-col" title={tr("included; empty: to the end")}>{tr("Max date (optional)")}
+              <input className="mono" value={maxDate} disabled={scope === "database"} onChange={(e) => setMaxDate(e.target.value)} placeholder={tr("2024-10-12 12:17:32 or 1728735452")} /></label>
           </div>
-          <p className="muted small">Dates are UTC unless they give their offset (+02:00), or seconds since 1970, to the microsecond (the nanosecond where the database stores it). Both bounds are included.</p>
+          <p className="muted small">{tr("Dates are UTC unless they give their offset (+02:00), or seconds since 1970, to the microsecond (the nanosecond where the database stores it). Both bounds are included.")}</p>
           <div className="plot-field-actions">
             <button className="danger" disabled={!ready || !!busy} title={action.why || action.text} onClick={() => setConfirming(true)} {...needs("editor")}>{action.text}…</button>
             {!action.ok && action.why && <span className="muted small">{action.why}</span>}
@@ -179,8 +179,8 @@ export function DeletePage() {
 }
 
 function rangeText(lo: string, hi: string): string {
-  if (!lo.trim() && !hi.trim()) return "(all their data)";
-  return `from ${lo.trim() || "the start"} to ${hi.trim() || "the end"}`;
+  if (!lo.trim() && !hi.trim()) return tr("(all their data)");
+  return tr("from {0} to {1}", lo.trim() || "the start", hi.trim() || "the end");
 }
 
 /** The last word before deleting: what goes, and (dropping) the name typed again. */
@@ -189,13 +189,13 @@ function ConfirmDelete({ text, what, detail, busy, onConfirm, onClose }: {
 }) {
   const [typed, setTyped] = useState("");
   return (
-    <Dialog title="Delete DB data" onClose={onClose} footer={<>
-      <span style={{ flex: 1 }} /><button onClick={onClose}>Cancel</button>
-      <button className="primary danger-fill" disabled={busy || (what !== null && typed !== what)} onClick={() => onConfirm(typed)}>{busy ? "Deleting…" : "Delete"}</button>
+    <Dialog title={tr("Delete DB data")} onClose={onClose} footer={<>
+      <span style={{ flex: 1 }} /><button onClick={onClose}>{tr("Cancel")}</button>
+      <button className="primary danger-fill" disabled={busy || (what !== null && typed !== what)} onClick={() => onConfirm(typed)}>{busy ? tr("Deleting…") : "Delete"}</button>
     </>}>
-      <p><strong>{text}.</strong> This cannot be undone.</p>
+      <p>{trx("{0} This cannot be undone.", <strong>{text}.</strong>)}</p>
       {detail.length > 0 && <p className="small mono" style={{ maxHeight: 160, overflow: "auto" }}>{detail.join(", ")}</p>}
-      {what !== null && <label className="small field-col">Type <code>{what}</code> to confirm
+      {what !== null && <label className="small field-col">{trx("Type {0} to confirm", <code>{what}</code>)}
         <input className="mono" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} /></label>}
     </Dialog>
   );

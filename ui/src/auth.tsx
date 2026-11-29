@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from "react";
 import { API } from "./api";
 import { classes } from "./util";
+import { tr, trx } from "./i18n";
 
 export type Role = "guest" | "editor" | "admin";
 export type AuthUser = { username: string; name: string; role: Role | null; oidc_roles: string[]; matched: string[]; service: boolean };
@@ -26,9 +27,9 @@ export type AuthInfo = { enabled: boolean; user: AuthUser | null; sources?: Allo
 
 const RANK: Record<string, number> = { guest: 1, editor: 2, admin: 3 };
 const WHAT: Record<Role, string> = {
-  guest: "sees runs, the lab and the workspaces, plots data and checks criteria; gets no data file and changes nothing",
-  editor: "edits the workspaces, adds and removes their own personal workspaces, generates and posts datapacks, extracts and downloads data, deletes parameters of databases (roles_delete), puts components on hold or in maintenance",
-  admin: "adds and removes shared workspaces, edits the lab, drops databases and tables (roles_delete), restarts the sequencer, stops testsuit",
+  guest: tr("sees runs, the lab and the workspaces, plots data and checks criteria; gets no data file and changes nothing"),
+  editor: tr("edits the workspaces, adds and removes their own personal workspaces, generates and posts datapacks, extracts and downloads data, deletes parameters of databases (roles_delete), puts components on hold or in maintenance"),
+  admin: tr("adds and removes shared workspaces, edits the lab, drops databases and tables (roles_delete), restarts the sequencer, stops testsuit"),
 };
 
 let auth: AuthInfo = { enabled: false, user: null };
@@ -48,7 +49,7 @@ export function can(role: Role): boolean {
 /** Props greying out a control the user's role does not allow: {disabled, title} (nothing with login off). */
 export function needs(role: Role, title?: string): { disabled?: boolean; title?: string } {
   if (can(role)) return title ? { title } : {};
-  return { disabled: true, title: `Needs the ${role} role (you are ${auth.user?.role || "without a testsuit role"})` };
+  return { disabled: true, title: tr("Needs the {0} role (you are {1})", role, auth.user?.role || "without a testsuit role") };
 }
 
 /** Whether the user may remove (or download) a workspace: a shared one (owner null), the admins; a personal one, its
@@ -61,8 +62,8 @@ export function managesWorkspace(owner: string | null | undefined): boolean {
 /** Props of a control acting on a workspace, greyed out unless managesWorkspace(owner). */
 export function needsWorkspace(owner: string | null | undefined, title?: string): { disabled?: boolean; title?: string } {
   if (managesWorkspace(owner)) return title ? { title } : {};
-  return { disabled: true, title: owner ? `Personal workspace of ${owner}: only they and the admins can do that`
-    : `A shared workspace: needs the admin role (you are ${auth.user?.role || "without a testsuit role"})` };
+  return { disabled: true, title: owner ? tr("Personal workspace of {0}: only they and the admins can do that", owner)
+    : tr("A shared workspace: needs the admin role (you are {0})", auth.user?.role || "without a testsuit role") };
 }
 
 /** Whether personal workspaces can be added: with login on, by editors. */
@@ -120,9 +121,8 @@ export function SessionEnded() {
   if (!shown) return null;
   return (
     <div className="banner warn session-ended">
-      Your session ended: log in again to go on. What you typed in this page is kept until you leave it.
-      <a className="button primary small" href={loginHref()} target="_blank" rel="noreferrer"
-         onClick={() => { window.setTimeout(() => { ended = false; setShown(false); }, 3000); }}>Log in again</a>
+      {trx("Your session ended: log in again to go on. What you typed in this page is kept until you leave it.{0}", <a className="button primary small" href={loginHref()} target="_blank" rel="noreferrer"
+         onClick={() => { window.setTimeout(() => { ended = false; setShown(false); }, 3000); }}>{tr("Log in again")}</a>)}
     </div>
   );
 }
@@ -132,11 +132,10 @@ export function NoRole({ info }: { info: AuthInfo }) {
   const u = info.user!;
   return (
     <div className="page">
-      <h2>No access to testsuit</h2>
-      <p>You are logged in as <strong>{u.name}</strong> ({u.username}), but none of your roles gives a testsuit role.</p>
-      <p className="muted">Your roles: {u.oidc_roles.length ? u.oidc_roles.join(", ") : "none"}. Ask an administrator for one of the
-        roles that testsuit.toml maps to guest, editor or admin.</p>
-      <p><a className="button" href={`${API}${info.logout || "app/auth/logout"}`}>Log out</a></p>
+      <h2>{tr("No access to testsuit")}</h2>
+      <p>{trx("You are logged in as {0} ({1}), but none of your roles gives a testsuit role.", <strong>{u.name}</strong>, u.username)}</p>
+      <p className="muted">{trx("Your roles: {0}. Ask an administrator for one of the roles that testsuit.toml maps to guest, editor or admin.", u.oidc_roles.length ? u.oidc_roles.join(", ") : "none")}</p>
+      <p><a className="button" href={`${API}${info.logout || "app/auth/logout"}`}>{tr("Log out")}</a></p>
     </div>
   );
 }
@@ -157,29 +156,29 @@ export function UserMenu() {
   const u = info.user;
   const list = (items: Allowed[] | undefined) => items && items.length
     ? <ul className="user-list">{items.map((s) => <li key={s.name}><strong>{s.label}</strong> <span className="muted">{s.name !== s.label ? `${s.name}, ` : ""}{s.type}</span></li>)}</ul>
-    : <p className="muted small">none</p>;
+    : <p className="muted small">{tr("none")}</p>;
   return (
     <div className="user-menu" ref={ref}>
       <button className={classes("user-button", open && "open")} onClick={() => setOpen(!open)} title={`${u.username}: ${u.role || "no testsuit role"}`}>
         <span className="user-avatar" aria-hidden>{(u.name || u.username).slice(0, 1).toUpperCase()}</span>
         {u.name || u.username}
-        <span className={classes("role-badge", `role-${u.role || "none"}`)}>{u.role || "no role"}</span>
+        <span className={classes("role-badge", `role-${u.role || "none"}`)}>{u.role || tr("no role")}</span>
       </button>
       {open && (
         <div className="user-pop">
-          <div className="user-head"><strong>{u.name}</strong> <span className="muted">{u.username}{u.service ? ", service account" : ""}</span></div>
-          <h4>App role</h4>
+          <div className="user-head"><strong>{u.name}</strong> <span className="muted">{u.username}{u.service ? tr(", service account") : ""}</span></div>
+          <h4>{tr("App role")}</h4>
           <p><span className={classes("role-badge", `role-${u.role || "none"}`)}>{u.role || "none"}</span>{" "}
-            <span className="muted small">{u.role ? WHAT[u.role] : "none of your roles is mapped to a testsuit role"}</span></p>
-          <h4>OIDC roles</h4>
+            <span className="muted small">{u.role ? WHAT[u.role] : tr("none of your roles is mapped to a testsuit role")}</span></p>
+          <h4>{tr("OIDC roles")}</h4>
           <p className="user-roles">{u.oidc_roles.length ? u.oidc_roles.map((r) => (
-            <span key={r} className={classes("chip", u.matched.includes(r) && "matched")} title={u.matched.includes(r) ? `gives the ${u.role} role` : undefined}>{r}</span>
-          )) : <span className="muted small">none</span>}</p>
-          <h4>Data sources</h4>
+            <span key={r} className={classes("chip", u.matched.includes(r) && "matched")} title={u.matched.includes(r) ? tr("gives the {0} role", u.role) : undefined}>{r}</span>
+          )) : <span className="muted small">{tr("none")}</span>}</p>
+          <h4>{tr("Data sources")}</h4>
           {list(info.sources)}
-          <h4>Data destinations</h4>
+          <h4>{tr("Data destinations")}</h4>
           {list(info.destinations)}
-          <div className="user-foot"><a className="button small" href={`${API}${info.logout || "app/auth/logout"}`}>Log out</a></div>
+          <div className="user-foot"><a className="button small" href={`${API}${info.logout || "app/auth/logout"}`}>{tr("Log out")}</a></div>
         </div>
       )}
     </div>

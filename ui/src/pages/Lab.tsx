@@ -23,37 +23,38 @@ import { Address, ago, attempt, Badge, classes, CommentsNote, ConsoleText, LiveC
 import { ComponentDialog, LabGraph, LinksDialog, offNote, Rendered, StageDialog, type LabLink, type LabView } from "./LabGraph";
 import { LogsDialog } from "./Logs";
 import { Named } from "../kinds";
+import { tr, trx, trc } from "../i18n";
 
 const ACTION_HELP: Record<string, string> = {
-  hold: "Keep it out of new runs (a run holding it goes on). Resume to give it back.",
-  maintenance: "Out of scheduling for maintenance, whatever its probed state, until resumed.",
-  resume: "Back in scheduling (clears hold and maintenance).",
-  release: "Free its locks now, held by a run that is gone (after a crash). A live run keeps running.",
-  selftest: "Run the platform self-test now: reachability, remote root, disk, clock and the type's own checks.",
-  commands: "Run one of its commands by hand (start, stop, a check…): only in maintenance, while no run holds it.",
+  hold: tr("Keep it out of new runs (a run holding it goes on). Resume to give it back."),
+  maintenance: tr("Out of scheduling for maintenance, whatever its probed state, until resumed."),
+  resume: tr("Back in scheduling (clears hold and maintenance)."),
+  release: tr("Free its locks now, held by a run that is gone (after a crash). A live run keeps running."),
+  selftest: tr("Run the platform self-test now: reachability, remote root, disk, clock and the type's own checks."),
+  commands: tr("Run one of its commands by hand (start, stop, a check…): only in maintenance, while no run holds it."),
 };
 
 function Actions({ kind, item, onDone, onSelftest, onCommands }: { kind: "stages" | "components"; item: any; onDone: () => void; onSelftest: (name: string) => void; onCommands?: () => void }) {
   const act = async (action: string) => {
     let note = "";
     if (action === "hold" || action === "maintenance") {
-      const answer = window.prompt(`Note for ${action} of ${item.id} (optional, shown to others):`, item.note || "");
+      const answer = window.prompt(tr("Note for {0} of {1} (optional, shown to others):", action, item.id), item.note || "");
       if (answer === null) return;
       note = answer;
     }
-    if (action === "release" && !window.confirm(`Release the locks on ${item.id}? Only for locks left by a run that is gone.`)) return;
+    if (action === "release" && !window.confirm(tr("Release the locks on {0}? Only for locks left by a run that is gone.", item.id))) return;
     await attempt(() => post(`${kind}/${item.id}/${action}`, { note }), `${item.id}: ${action}`);
     onDone();
   };
   const off = item.hold || item.maintenance;
   return (
     <div className="row-actions">
-      {!item.hold && <button className="small" title={ACTION_HELP.hold} onClick={() => act("hold")} {...needs("editor")}>Hold</button>}
-      {!item.maintenance && <button className="small" title={ACTION_HELP.maintenance} onClick={() => act("maintenance")} {...needs("editor")}>Maintenance</button>}
-      {off && <button className="small primary" title={ACTION_HELP.resume} onClick={() => act("resume")} {...needs("editor")}>Resume</button>}
-      {item.holders?.length > 0 && <button className="small" title={ACTION_HELP.release} onClick={() => act("release")} {...needs("editor")}>Release</button>}
-      <button className="small" title={ACTION_HELP.selftest} onClick={() => onSelftest(item.id)} {...needs("editor")}>Self-test</button>
-      {onCommands && <button className="small" title={ACTION_HELP.commands} onClick={onCommands}>Commands…</button>}
+      {!item.hold && <button className="small" title={ACTION_HELP.hold} onClick={() => act("hold")} {...needs("editor")}>{tr("Hold")}</button>}
+      {!item.maintenance && <button className="small" title={ACTION_HELP.maintenance} onClick={() => act("maintenance")} {...needs("editor")}>{tr("Maintenance")}</button>}
+      {off && <button className="small primary" title={ACTION_HELP.resume} onClick={() => act("resume")} {...needs("editor")}>{tr("Resume")}</button>}
+      {item.holders?.length > 0 && <button className="small" title={ACTION_HELP.release} onClick={() => act("release")} {...needs("editor")}>{tr("Release")}</button>}
+      <button className="small" title={ACTION_HELP.selftest} onClick={() => onSelftest(item.id)} {...needs("editor")}>{tr("Self-test")}</button>
+      {onCommands && <button className="small" title={ACTION_HELP.commands} onClick={onCommands}>{tr("Commands…")}</button>}
     </div>
   );
 }
@@ -96,7 +97,7 @@ function CommandsDialog({ id, onClose }: { id: string; onClose: () => void }) {
     // COMMANDS_GIVE_UP, the dialog says so (with Retry) instead of reading forever
     const read = () => Promise.race([
       keys ? post(`components/${id}/commands`, { keys }) : get(`components/${id}/commands`),
-      new Promise((_, reject) => { giveUp = setTimeout(() => reject(new Error(`the sequencer did not answer within ${COMMANDS_GIVE_UP / 1000} s`)), COMMANDS_GIVE_UP); }),
+      new Promise((_, reject) => { giveUp = setTimeout(() => reject(new Error(tr("the sequencer did not answer within {0} s", COMMANDS_GIVE_UP / 1000))), COMMANDS_GIVE_UP); }),
     ])
       .then((r) => { if (current) { setInfo(r); setKeysError(null); } })
       .catch((e) => { if (current) setKeysError(e.message); })
@@ -128,21 +129,21 @@ function CommandsDialog({ id, onClose }: { id: string; onClose: () => void }) {
   };
   // proposed for a new row: the keys the commands read, the undefined ones first
   const read: string[] = info ? [...new Set<string>(info.commands.flatMap((c: any) => (c.segments || []).map((seg: any) => seg.key).filter((k: any) => k && /^[A-Za-z_]\w*(\.\w+)*$/.test(k))))] : [];
-  const blocked = info && (!info.maintenance ? "not in maintenance" : info.held_by?.length ? `held by ${info.held_by.join(", ")}` : null);
+  const blocked = info && (!info.maintenance ? tr("not in maintenance") : info.held_by?.length ? tr("held by {0}", info.held_by.join(", ")) : null);
   return (
-    <Dialog title={`Commands of ${labelOf(id)}`} onClose={onClose} wide>
-      <p className="muted small">In maintenance, its commands run by hand with the keys of the lab (no datapack: no params), and with the keys set by hand below (remembered in this browser for this component). A detached command keeps running; its signal commands, or kill, stop what was started by hand.</p>
+    <Dialog title={tr("Commands of {0}", labelOf(id))} onClose={onClose} wide>
+      <p className="muted small">{tr("In maintenance, its commands run by hand with the keys of the lab (no datapack: no params), and with the keys set by hand below (remembered in this browser for this component). A detached command keeps running; its signal commands, or kill, stop what was started by hand.")}</p>
       {!info ? (keysError
-        ? <div className="error-box">Cannot read its commands: {keysError}. <button className="small" onClick={retry}>Retry</button></div>
-        : <p className="muted">Reading its commands…{slow && <> still waiting for the sequencer (is it busy, or restarting?)</>}</p>) : (
+        ? <div className="error-box">{trx("Cannot read its commands: {0}.", keysError)}{" "}<button className="small" onClick={retry}>{tr("Retry")}</button></div>
+        : <p className="muted">{trx("Reading its commands…{0}", slow && <>{" "}{tr("still waiting for the sequencer (is it busy, or restarting?)")}</>)}</p>) : (
         <>
-          {blocked && <div className="error-box">Cannot run its commands: {blocked}.</div>}
+          {blocked && <div className="error-box">{trx("Cannot run its commands: {0}.", blocked)}</div>}
           {info.root_note && <div className="warn-text small">{info.root_note}.</div>}
           <details className="kbh-box" open={rows.length > 0 || info.missing?.length > 0}>
-            <summary>Keys set by hand{rows.length > 0 && <> ({rows.length})</>}{info.missing?.length > 0 && <span className="warn-text"> · {info.missing.length} undefined key{info.missing.length > 1 ? "s" : ""} read by its commands</span>}</summary>
+            <summary>{trx("Keys set by hand{0}{1}", rows.length > 0 && <> ({rows.length})</>, info.missing?.length > 0 && <span className="warn-text">{" "}{trx("· {0} undefined key{1} read by its commands", info.missing.length, info.missing.length > 1 ? "s" : "")}</span>)}</summary>
             <KeysByHand rows={rows} onChange={setRows} status={statusOf} missing={info.missing}
               known={[...(info.missing || []), ...read.filter((k) => !(info.missing || []).includes(k))].map((k) => ({ value: k }))}
-              setNote="set for the commands run from here." overrideNote="the lab's value is replaced for the commands run from here (recorded with each run)." />
+              setNote={tr("set for the commands run from here.")} overrideNote={tr("the lab's value is replaced for the commands run from here (recorded with each run).")} />
             {keysError && <div className="error-box">{keysError}</div>}
           </details>
           <div className="manual-commands">
@@ -150,19 +151,19 @@ function CommandsDialog({ id, onClose }: { id: string; onClose: () => void }) {
               <section key={c.name} className={classes("manual-command", c.spec.via && "via-row", running === c.name && "running", !c.manual && "needs-run")}>
                 <header>
                   <code className="manual-command-name">{c.name}</code>
-                  <span className="manual-command-kind">{c.kind}{c.spec.detach && " · detached"}</span>
+                  <span className="manual-command-kind">{c.kind}{c.spec.detach && tr(" · detached")}</span>
                   {c.spec.via && (c.via
                     ? <ViaTag via={c.via.id} label={labelOf(c.via.id)} host={c.via.host_alias || c.via.host}
-                      title={`${c.name} runs on ${c.via.id} (${c.via.host}), which reaches ${id}: not on ${id} itself`} />
-                    : <span className="via-tag" title={c.via_error || ""}>↪ via <strong>{c.spec.via}</strong> <span className="bad-text">(not found)</span></span>)}
+                      title={tr("{0} runs on {1} ({2}), which reaches {3}: not on {4} itself", c.name, c.via.id, c.via.host, id, id)} />
+                    : <span className="via-tag" title={c.via_error || ""}>{tr("↪ via")}{" "}<strong>{c.spec.via}</strong> <span className="bad-text">{tr("(not found)")}</span></span>)}
                   <span className="spacer" />
                   {c.manual
-                    ? <button className="small" disabled={!!blocked || !!running} onClick={() => run(c.name)} {...needs("editor")}>{running === c.name ? "Running…" : "Run"}</button>
-                    : <span className="muted small" title="deploy, collect, wait_for and python commands need a datapack">needs a run</span>}
+                    ? <button className="small" disabled={!!blocked || !!running} onClick={() => run(c.name)} {...needs("editor")}>{running === c.name ? tr("Running…") : trc("verb", "Run")}</button>
+                    : <span className="muted small" title={tr("deploy, collect, wait_for and python commands need a datapack")}>{tr("needs a run")}</span>}
                 </header>
                 <div className="manual-command-body">
-                  {(c.segments || c.spec.run != null || c.spec.signal || c.spec.http) && <div className="manual-command-code mono small">{c.segments ? <Rendered segments={c.segments} /> : c.spec.run ?? (c.spec.signal ? `signal ${c.spec.signal}` : typeof c.spec.http === "string" ? `GET ${c.spec.http}` : `${String(c.spec.http.method || "GET").toUpperCase()} ${c.spec.http.url}`)}</div>}
-                  {c.params?.length > 0 && <div className="muted small" title="Its parameters: their defaults are used; set params.<name> by hand for another value">params: {c.params.map((p: any) => <code key={p.name} title={p.description || ""}>{p.name}{p.default !== undefined && p.default !== null ? `=${typeof p.default === "string" ? p.default : JSON.stringify(p.default)}` : " (no default)"} </code>)}</div>}
+                  {(c.segments || c.spec.run != null || c.spec.signal || c.spec.http) && <div className="manual-command-code mono small">{c.segments ? <Rendered segments={c.segments} /> : c.spec.run ?? (c.spec.signal ? tr("signal {0}", c.spec.signal) : typeof c.spec.http === "string" ? tr("GET {0}", c.spec.http) : `${String(c.spec.http.method || "GET").toUpperCase()} ${c.spec.http.url}`)}</div>}
+                  {c.params?.length > 0 && <div className="muted small" title={tr("Its parameters: their defaults are used; set params.<name> by hand for another value")}>{trx("params: {0}", c.params.map((p: any) => <code key={p.name} title={p.description || ""}>{p.name}{p.default !== undefined && p.default !== null ? `=${typeof p.default === "string" ? p.default : JSON.stringify(p.default)}` : " (no default)"} </code>))}</div>}
                   <CommentsNote text={c.spec.comments} compact />
                 </div>
               </section>
@@ -170,22 +171,22 @@ function CommandsDialog({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
           {running && current && (
             <div className="manual-result">
-              <div><span className="pulse run" /> <code>{running}</code> running…</div>
-              <LiveConsole text={streams[current] || ""} empty={<span className="muted">no output yet</span>} />
+              <div><span className="pulse run" /> <code>{running}</code>{" "}{tr("running…")}</div>
+              <LiveConsole text={streams[current] || ""} empty={<span className="muted">{tr("no output yet")}</span>} />
             </div>
           )}
           {results.map((r, i) => (
             <div key={i} className="manual-result">
               <div><Badge value={r.ok ? "OK" : "FAILED"} /> <code>{r.command}</code> {r.via
-                ? <ViaTag via={r.via} label={labelOf(r.via)} host={r.on} title={`${r.command} ran on ${r.via} (${r.on}), for ${id}`}>ran on</ViaTag>
-                : <>on {r.on || labelOf(id)}</>}{r.via && <span className="muted"> for {labelOf(id)}</span>}, {time(r.at)}, {r.duration} s{r.exit !== undefined && r.exit !== null && <>, exit status <code>{r.exit}</code></>}</div>
+                ? <ViaTag via={r.via} label={labelOf(r.via)} host={r.on} title={tr("{0} ran on {1} ({2}), for {3}", r.command, r.via, r.on, id)}>{tr("ran on")}</ViaTag>
+                : <>{trx("on {0}", r.on || labelOf(id))}</>}{r.via && <span className="muted">{" "}{trx("for {0}", labelOf(id))}</span>}, {time(r.at)}, {r.duration} s{r.exit !== undefined && r.exit !== null && <>{trx(", exit status {0}", <code>{r.exit}</code>)}</>}</div>
               {r.warning && <div className="small warn-text">{r.warning}</div>}
-              {r.keys?.length > 0 && <div className="small muted">keys set by hand: {r.keys.map((k: any, j: number) => <span key={k.key}>{j > 0 && ", "}<code>{k.key}={typeof k.value === "string" ? k.value : JSON.stringify(k.value)}</code>{k.overrides && <span className="warn-text"> (overrides <code>{typeof k.was === "string" ? k.was : JSON.stringify(k.was)}</code>)</span>}</span>)}</div>}
+              {r.keys?.length > 0 && <div className="small muted">{trx("keys set by hand: {0}", r.keys.map((k: any, j: number) => <span key={k.key}>{j > 0 && ", "}<code>{k.key}={typeof k.value === "string" ? k.value : JSON.stringify(k.value)}</code>{k.overrides && <span className="warn-text">{" "}{trx("(overrides {0})", <code>{typeof k.was === "string" ? k.was : JSON.stringify(k.was)}</code>)}</span>}</span>))}</div>}
               {r.kind !== "run" && r.run && <pre className="small">$ {r.run}</pre>}
               {(outputOf(r) || r.error || r.detail) && (
                 <pre className="small console">
                   {outputOf(r) && <ConsoleText text={outputOf(r)} />}
-                  {[r.error && `error: ${r.error}`, r.detail].filter(Boolean).map((x) => <div key={x} className="console-note">{x}</div>)}
+                  {[r.error && tr("error: {0}", r.error), r.detail].filter(Boolean).map((x) => <div key={x} className="console-note">{x}</div>)}
                 </pre>
               )}
             </div>
@@ -197,7 +198,7 @@ function CommandsDialog({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function Holders({ item }: { item: any }) {
-  if (!item.holders?.length) return <span className="muted">free</span>;
+  if (!item.holders?.length) return <span className="muted">{tr("free")}</span>;
   return <>{item.holders.map((h: any) => <a key={h.run} href={`#/runs/${h.run}`} className="holder">{h.run} ({h.mode})</a>)}</>;
 }
 
@@ -209,13 +210,13 @@ function SelftestDialog({ target, onClose }: { target: string | null; onClose: (
     post<any[]>("selftest", target ? { target } : {}).then(setResults).catch((e) => setError(e.message));
   }, [target]);
   return (
-    <Dialog title={`Self-test of ${labelOf(target) || "the whole lab"}`} onClose={onClose} wide>
+    <Dialog title={tr("Self-test of {0}", labelOf(target) || "the whole lab")} onClose={onClose} wide>
       {error && <div className="error-box">{error}</div>}
-      {!results && !error && <p className="muted">Running the checks…</p>}
+      {!results && !error && <p className="muted">{tr("Running the checks…")}</p>}
       {results?.map((r) => (
         <div key={r.component} className="selftest">
           <h4 title={r.component}>{labelOf(r.component)} <Badge value={r.ok ? "passed" : "failed"} /> {r.state && <Badge value={r.state} />}
-            {r.bypassed?.length > 0 && <span className="badge warn" title="Runs that use it are not conform">{r.bypassed.length} bypassed</span>}</h4>
+            {r.bypassed?.length > 0 && <span className="badge warn" title={tr("Runs that use it are not conform")}>{trx("{0} bypassed", r.bypassed.length)}</span>}</h4>
           <Checks checks={r.checks || []} comp={r.component} brief
             onChanged={(fresh) => setResults((rs) => rs && rs.map((x) => (x.component === r.component ? { ...fresh, component: r.component } : x)))} />
         </div>
@@ -225,12 +226,12 @@ function SelftestDialog({ target, onClose }: { target: string | null; onClose: (
 }
 
 const STATE_HELP: Record<string, string> = {
-  idle: "it answers and runs nothing the sequencer started",
-  configured: "deployed, and nothing runs yet",
-  running: "something the sequencer started runs on it",
-  offline: "the sequencer cannot reach it, or its probe says so",
-  broken: "it answers, but its probe or its last self-test says it cannot be used",
-  unknown: "its probe gives no state (no probe, or no rule matches its answer)",
+  idle: tr("it answers and runs nothing the sequencer started"),
+  configured: tr("deployed, and nothing runs yet"),
+  running: tr("something the sequencer started runs on it"),
+  offline: tr("the sequencer cannot reach it, or its probe says so"),
+  broken: tr("it answers, but its probe or its last self-test says it cannot be used"),
+  unknown: tr("its probe gives no state (no probe, or no rule matches its answer)"),
 };
 
 /** The states a probe gives when it failed: its "Why" is shown as a warning. */
@@ -242,12 +243,12 @@ function ProbeStep({ step, index, running }: { step: any; index: number; running
   return (
     <div className={classes("probe-step", running && "running")}>
       <div><span className="muted">{index + 1}.</span> {step.action}{step.ok !== undefined && <> <Badge value={step.ok ? "OK" : "FAILED"} /></>}
-        {running && <span className="probe-running"><span className="pulse run" /> running…</span>}</div>
+        {running && <span className="probe-running">{trx("{0} running…", <span className="pulse run" />)}</span>}</div>
       {step.command && <pre className="probe-command">{step.command}</pre>}
       {!running && (answer || step.exit !== undefined) && (
         <div className="probe-answer">
-          {step.exit !== undefined && step.exit !== null && <span className="muted small">exit status <code>{step.exit}</code></span>}
-          {answer ? <pre className={step.error ? "bad-text" : ""}>{answer}</pre> : <span className="muted small"> no output</span>}
+          {step.exit !== undefined && step.exit !== null && <span className="muted small">{trx("exit status {0}", <code>{step.exit}</code>)}</span>}
+          {answer ? <pre className={step.error ? "bad-text" : ""}>{answer}</pre> : <span className="muted small">{" "}{tr("no output")}</span>}
         </div>
       )}
     </div>
@@ -260,16 +261,16 @@ const NOT_BYPASSABLE = ["login", "status"];        // the sequencer refuses them
 function BypassNote({ comp, check, onChanged }: { comp: string; check: any; onChanged: (result: any) => void }) {
   const b = check.bypassed;
   const end = async () => {
-    if (!window.confirm(check.ok ? `End the bypass of ${check.id}? It passes now, but the component turns broken the next time it fails.`
-      : `End the bypass of ${check.id}? The component is broken again while this check fails.`)) return;
-    const result = await attempt(() => post(`components/${comp}/bypass`, { check: check.id, hours: 0 }), `${comp}: bypass of ${check.id} ended`);
+    if (!window.confirm(check.ok ? tr("End the bypass of {0}? It passes now, but the component turns broken the next time it fails.", check.id)
+      : tr("End the bypass of {0}? The component is broken again while this check fails.", check.id))) return;
+    const result = await attempt(() => post(`components/${comp}/bypass`, { check: check.id, hours: 0 }), tr("{0}: bypass of {1} ended", comp, check.id));
     if (result) onChanged(result);
   };
   return (
     <div className="bypass-note">
-      <span className="badge warn" title={check.ok ? "It passes now: runs stay conform while it passes" : "It fails: runs that use the component are not conform"}>bypassed</span>
-      {check.ok && <span className="muted"> (passes now)</span>} until {time(b.until)}{b.by ? <> by <strong>{b.by}</strong></> : null}: {b.reason}
-      {" "}<button className="small" onClick={end} {...needs("editor")}>End bypass</button>
+      <span className="badge warn" title={check.ok ? tr("It passes now: runs stay conform while it passes") : tr("It fails: runs that use the component are not conform")}>{tr("bypassed")}</span>
+      {check.ok && <span className="muted">{" "}{tr("(passes now)")}</span>}{" "}{tr("until")}{" "}{time(b.until)}{b.by ? <>{" "}{trx("by {0}", <strong>{b.by}</strong>)}</> : null}: {b.reason}
+      {" "}<button className="small" onClick={end} {...needs("editor")}>{tr("End bypass")}</button>
     </div>
   );
 }
@@ -284,7 +285,7 @@ function BypassForm({ comp, check, onClose, onChanged }: { comp: string; check: 
   const submit = async () => {
     setBusy(true);
     const result = await attempt(() => post(`components/${comp}/bypass`, { check: check.id, hours, reason: reason.trim(), by: by.trim() }),
-      `${comp}: ${check.id} bypassed for ${hours} h`);
+      tr("{0}: {1} bypassed for {2} h", comp, check.id, hours));
     setBusy(false);
     if (result) { onChanged(result); onClose(); }
   };
@@ -292,21 +293,18 @@ function BypassForm({ comp, check, onClose, onChanged }: { comp: string; check: 
     <div className="bypass-form">
       <p className="small">
         {check.ok
-          ? <>Bypass the check <code>{check.id}</code> of <code>{comp}</code>, which passes now: if it fails once in a while
-            in the meantime, the component stays usable. A run whose self-test sees it fail is <strong>not conform</strong>,
-            and its results say why; a run that sees it pass stays conform.</>
-          : <>Bypass the failed check <code>{check.id}</code> of <code>{comp}</code>: the component stays usable while it fails.
-            Every run that uses it in the meantime is <strong>not conform</strong>, and its results say why.</>}
+          ? <>{trx("Bypass the check {0} of {1}, which passes now: if it fails once in a while in the meantime, the component stays usable. A run whose self-test sees it fail is {2}, and its results say why; a run that sees it pass stays conform.", <code>{check.id}</code>, <code>{comp}</code>, <strong>{tr("not conform")}</strong>)}</>
+          : <>{trx("Bypass the failed check {0} of {1}: the component stays usable while it fails. Every run that uses it in the meantime is {2}, and its results say why.", <code>{check.id}</code>, <code>{comp}</code>, <strong>{tr("not conform")}</strong>)}</>}
       </p>
       <div className="bypass-fields">
-        <label>For <input type="number" min={1} max={72} step={1} value={hours} onChange={(e) => setHours(Number(e.target.value))} /> hours</label>
-        <label>By <input value={by} onChange={(e) => setBy(e.target.value)} placeholder="your name" /></label>
-        <label className="grow">Reason <input value={reason} autoFocus onChange={(e) => setReason(e.target.value)} placeholder="why it can be ignored, e.g. clock offset of the simulator host" /></label>
+        <label>{tr("For")}{" "}<input type="number" min={1} max={72} step={1} value={hours} onChange={(e) => setHours(Number(e.target.value))} />{" "}{tr("hours")}</label>
+        <label>{tr("By")}{" "}<input value={by} onChange={(e) => setBy(e.target.value)} placeholder={tr("your name")} /></label>
+        <label className="grow">{tr("Reason")}{" "}<input value={reason} autoFocus onChange={(e) => setReason(e.target.value)} placeholder={tr("why it can be ignored, e.g. clock offset of the simulator host")} /></label>
       </div>
       <div className="row-actions">
-        <button className="small primary" disabled={busy || !reason.trim() || !(hours > 0 && hours <= 72)} onClick={submit} {...needs("editor")}>{busy ? "Bypassing…" : "Bypass"}</button>
-        <button className="small" onClick={onClose}>Cancel</button>
-        <span className="muted small">At most 72 hours. It ends by itself, or with End bypass.</span>
+        <button className="small primary" disabled={busy || !reason.trim() || !(hours > 0 && hours <= 72)} onClick={submit} {...needs("editor")}>{busy ? tr("Bypassing…") : tr("Bypass")}</button>
+        <button className="small" onClick={onClose}>{tr("Cancel")}</button>
+        <span className="muted small">{tr("At most 72 hours. It ends by itself, or with End bypass.")}</span>
       </div>
     </div>
   );
@@ -321,22 +319,22 @@ function Checks({ checks, comp, onChanged, brief }: { checks: any[]; comp?: stri
   return (
     <>
       <table className="grid compact">
-        {!brief && <thead><tr><th>Check</th><th>Result</th><th>What it tested</th><th>Answer</th></tr></thead>}
+        {!brief && <thead><tr><th>{tr("Check")}</th><th>{tr("Result")}</th><th>{tr("What it tested")}</th><th>{tr("Answer")}</th></tr></thead>}
         <tbody>
           {checks.map((c) => (
             <tr key={c.id} className={classes(c.bypassed && "bypassed")}>
               <td><code>{c.id}</code></td>
               <td><Badge value={c.skipped ? (c.ok ? "skipped" : "not run") : c.ok ? "OK" : "FAILED"} /></td>
-              {!brief && <td className="mono small">{c.command || c.spec?.run || (c.spec?.builtin ? `built-in ${c.spec.builtin}` : c.spec ? JSON.stringify(c.spec) : "")}</td>}
+              {!brief && <td className="mono small">{c.command || c.spec?.run || (c.spec?.builtin ? tr("built-in {0}", c.spec.builtin) : c.spec ? JSON.stringify(c.spec) : "")}</td>}
               <td className="reason">
-                {!brief && c.exit !== undefined && c.exit !== null && <span className="muted small">exit status <code>{c.exit}</code></span>}
+                {!brief && c.exit !== undefined && c.exit !== null && <span className="muted small">{trx("exit status {0}", <code>{c.exit}</code>)}</span>}
                 {brief ? c.detail : <pre>{c.detail}</pre>}
                 {c.bypassed && comp && onChanged && <BypassNote comp={comp} check={c} onChanged={onChanged} />}
                 {can(c) && bypassing !== c.id && (
                   <div><button className="small" title={c.ok
-                    ? "This check passes now: keep the component usable if it fails once in a while, for some hours (a run that sees it fail is not conform)"
-                    : "Keep the component usable while this check fails, for some hours (runs are then not conform)"}
-                    onClick={() => setBypassing(c.id)}>Bypass…</button></div>
+                    ? tr("This check passes now: keep the component usable if it fails once in a while, for some hours (a run that sees it fail is not conform)")
+                    : tr("Keep the component usable while this check fails, for some hours (runs are then not conform)")}
+                    onClick={() => setBypassing(c.id)}>{tr("Bypass…")}</button></div>
                 )}
               </td>
             </tr>
@@ -381,48 +379,48 @@ function ProbeDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const reread = () => { get(`components/${id}/probe`).then(setData).catch(() => undefined); };
   const bypasses = Object.entries<any>(data?.bypass || {});
   return (
-    <Dialog title={`State of ${labelOf(id)}`} onClose={onClose} wide
-      footer={<button disabled={probing} onClick={again} {...needs("editor")}>{probing ? "Probing…" : "Probe again"}</button>}>
+    <Dialog title={tr("State of {0}", labelOf(id))} onClose={onClose} wide
+      footer={<button disabled={probing} onClick={again} {...needs("editor")}>{probing ? tr("Probing…") : tr("Probe again")}</button>}>
       {error && <div className="error-box">{error}</div>}
-      {!data && !error && <p className="muted">Reading its last probe…</p>}
+      {!data && !error && <p className="muted">{tr("Reading its last probe…")}</p>}
       {data && (
         <div className="probe-report">
           <p>
-            {live ? <><span className="pulse run" /> <strong>Probing…</strong> <span className="muted">last known state <Badge value={data.state} /></span></>
+            {live ? <><span className="pulse run" /> <strong>{tr("Probing…")}</strong> <span className="muted">{trx("last known state {0}", <Badge value={data.state} />)}</span></>
               : <><Badge value={data.state} /> <span className="muted">{STATE_HELP[data.state] || ""}</span>
-                {data.expected && data.expected !== data.state && <> · <span className="warning-text">expected {data.expected}</span></>}</>}
+                {data.expected && data.expected !== data.state && <> · <span className="warning-text">{trx("expected {0}", data.expected)}</span></>}</>}
           </p>
-          {!live && p?.why && <p className={classes("probe-why", PROBE_FAILED.has(data.state) && "failed")}><strong>Why:</strong> {p.why}.</p>}
-          {!p && <p className="muted">Not probed since tsqd started{data.detail ? <>: last recorded detail <code>{data.detail}</code></> : ""}. Probe it again to see what is tested.</p>}
+          {!live && p?.why && <p className={classes("probe-why", PROBE_FAILED.has(data.state) && "failed")}><strong>{tr("Why:")}</strong> {p.why}.</p>}
+          {!p && <p className="muted">{trx("Not probed since tsqd started{0}. Probe it again to see what is tested.", data.detail ? <>{trx(": last recorded detail {0}", <code>{data.detail}</code>)}</> : "")}</p>}
           {p && (
             <>
-              <h4>{live ? "What is being tested" : "What was tested"}</h4>
+              <h4>{live ? tr("What is being tested") : tr("What was tested")}</h4>
               {p.host && (
                 <p className="muted small">
-                  {p.kind ? <>status probe <code>{p.kind}</code></> : live ? "status probe" : "no status probe"}
-                  {p.chain?.length > 1 && <> of the lab component <code>{p.chain[p.chain.length - 2]}</code></>}
+                  {p.kind ? <>{trx("status probe {0}", <code>{p.kind}</code>)}</> : live ? tr("status probe") : tr("no status probe")}
+                  {p.chain?.length > 1 && <>{" "}{trx("of the lab component {0}", <code>{p.chain[p.chain.length - 2]}</code>)}</>}
                   {p.via
-                    ? <>{" "}for <code>{p.host}</code>, run through <code>{p.via.id}</code> ({p.transport})</>
-                    : <>{" "}on <code>{p.host}</code> ({p.transport})</>}
+                    ? <>{" "}{trx("for {0}, run through {1} ({2})", <code>{p.host}</code>, <code>{p.via.id}</code>, p.transport)}</>
+                    : <>{" "}{tr("on")}{" "}<code>{p.host}</code> ({p.transport})</>}
                   {!live && <>, {time(p.at)}, {p.duration} s</>}
                 </p>
               )}
               <CommentsNote text={p.status?.comments} />
               {p.via && <ViaRoute via={labelOf(p.via.id)} viaHost={p.via.host} target={labelOf(id)} targetHost={p.host} />}
               {(p.steps || []).map((st: any, i: number) => <ProbeStep key={i} step={st} index={i} running={live && i === p.steps.length - 1} />)}
-              {live && !(p.steps || []).length && <p className="muted small"><span className="pulse run" /> starting…</p>}
+              {live && !(p.steps || []).length && <p className="muted small">{trx("{0} starting…", <span className="pulse run" />)}</p>}
               {!live && p.rules && Object.keys(p.rules).length > 0 && (
                 <>
-                  <h4>How its answer gives the state</h4>
-                  <p className="muted small">The first rule that matches the answer gives the state; no match gives unknown.</p>
+                  <h4>{tr("How its answer gives the state")}</h4>
+                  <p className="muted small">{tr("The first rule that matches the answer gives the state; no match gives unknown.")}</p>
                   <table className="grid compact">
-                    <thead><tr><th>State</th><th>Rule</th><th /></tr></thead>
+                    <thead><tr><th>{tr("State")}</th><th>{tr("Rule")}</th><th /></tr></thead>
                     <tbody>
                       {Object.entries<any>(p.rules).map(([state, rule]) => (
                         <tr key={state} className={p.matched === state ? "matched" : ""}>
                           <td><Badge value={state} /></td>
                           <td className="mono small">{Object.entries(rule).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ")}</td>
-                          <td>{p.matched === state ? <strong>matched</strong> : <span className="muted">no match</span>}</td>
+                          <td>{p.matched === state ? <strong>{tr("matched")}</strong> : <span className="muted">{tr("no match")}</span>}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -433,21 +431,21 @@ function ProbeDialog({ id, onClose }: { id: string; onClose: () => void }) {
           )}
           {failure && (
             <>
-              <h4>Failed self-test ({time(failure.at)})</h4>
-              <p className="muted small">It keeps the component broken whatever its probe says, until a self-test passes (one runs when it turns idle, or with Self-test).</p>
+              <h4>{trx("Failed self-test ({0})", time(failure.at))}</h4>
+              <p className="muted small">{tr("It keeps the component broken whatever its probe says, until a self-test passes (one runs when it turns idle, or with Self-test).")}</p>
               {failure.checks ? <Checks checks={failure.checks} comp={id} onChanged={reread} /> : <pre>{failure.detail}</pre>}
             </>
           )}
           {bypasses.length > 0 && (
             <div className="banner warn">
-              Bypassed self-test check{bypasses.length > 1 ? "s" : ""}: {bypasses.map(([check, b], i) => (
-                <span key={check}>{i > 0 && "; "}<code>{check}</code> until {time(b.until)}{b.by ? ` by ${b.by}` : ""} ({b.reason})</span>
-              ))}. Runs that use this component while a bypassed check fails are not conform.
+              {trx("Bypassed self-test check{0}: {1}. Runs that use this component while a bypassed check fails are not conform.", bypasses.length > 1 ? "s" : "", bypasses.map(([check, b], i) => (
+                <span key={check}>{i > 0 && "; "}<code>{check}</code>{" "}{tr("until")}{" "}{time(b.until)}{b.by ? tr(" by {0}", b.by) : ""} ({b.reason})</span>
+              )))}
             </div>
           )}
           {!live && !failure && selftest && (
             <>
-              <h4>Last self-test ({time(selftest.at)}) <Badge value={selftest.ok ? "passed" : "failed"} /></h4>
+              <h4>{trx("Last self-test ({0}) {1}", time(selftest.at), <Badge value={selftest.ok ? "passed" : "failed"} />)}</h4>
               <Checks checks={selftest.checks || []} comp={id} onChanged={reread} />
             </>
           )}
@@ -538,10 +536,10 @@ export function LabPage({ editor }: { editor?: boolean }) {
   const changed = changes?.changed && changes.loaded_at === loadedAt ? changes : null;
   const changedKey = changed ? JSON.stringify([changed.added, changed.removed, changed.modified]) : null;
   const reload = async (pull: boolean) => {
-    const revision = pull ? window.prompt("Revision to check out (tag or commit; empty: the latest commit of the branch):", "") : null;
+    const revision = pull ? window.prompt(tr("Revision to check out (tag or commit; empty: the latest commit of the branch):"), "") : null;
     if (pull && revision === null) return;
     setReloading(true);
-    await attempt(() => post("lab/reload", { pull, revision: revision || null }), "lab reloaded");
+    await attempt(() => post("lab/reload", { pull, revision: revision || null }), tr("lab reloaded"));
     setReloading(false);
     setChanges(null);
     lab.refresh();
@@ -561,57 +559,57 @@ export function LabPage({ editor }: { editor?: boolean }) {
       <td>{c.role && <Named kind="role" name={c.role} />}</td>
       <td><code>{c.extends}</code></td>
       <td><Address host={c.host} alias={c.host_alias} /></td>
-      <td><button className="link state-button" onClick={() => setDetails(c.id)} title={`${c.detail ? c.detail + "\n\n" : ""}What was tested, the answer, and why this state`}><Badge value={c.state} /></button>{c.expected && c.expected !== c.state && <span className="muted small"> expected {c.expected}</span>}
-        {Object.keys(c.bypass || {}).length > 0 && <> <span className="badge warn" title={Object.entries<any>(c.bypass).map(([k, b]) => `${k} bypassed until ${time(b.until)}${b.by ? ` by ${b.by}` : ""}: ${b.reason}`).join("\n") + "\nRuns that use it are not conform."}>bypass</span></>}
-        <div className="muted small" title={time(c.probed_at)}>{c.probing ? <><span className="pulse run" /> probing…</> : c.probed_at ? `probed ${ago(c.probed_at)}` : ""}</div></td>
+      <td><button className="link state-button" onClick={() => setDetails(c.id)} title={tr("{0}What was tested, the answer, and why this state", c.detail ? c.detail + "\n\n" : "")}><Badge value={c.state} /></button>{c.expected && c.expected !== c.state && <span className="muted small">{" "}{trx("expected {0}", c.expected)}</span>}
+        {Object.keys(c.bypass || {}).length > 0 && <> <span className="badge warn" title={Object.entries<any>(c.bypass).map(([k, b]) => tr("{0} bypassed until {1}{2}: {3}", k, time(b.until), b.by ? ` by ${b.by}` : "", b.reason)).join("\n") + tr("\nRuns that use it are not conform.")}>{tr("bypass")}</span></>}
+        <div className="muted small" title={time(c.probed_at)}>{c.probing ? <>{trx("{0} probing…", <span className="pulse run" />)}</> : c.probed_at ? tr("probed {0}", ago(c.probed_at)) : ""}</div></td>
       <td>{c.lock}{c.hold && <Badge value="hold" title={c.note || ""} />}{c.maintenance && <Badge value="maintenance" title={c.note || ""} />}
         {offNote(c) && <div className="lab-note full">{c.note}</div>}</td>
       <td><Holders item={c} /></td>
       <td><Actions kind="components" item={c} onDone={refresh} onSelftest={setSelftest} onCommands={commandsOf(c)} /></td>
     </tr>
   );
-  const head = <thead><tr><th>Component</th><th>Role</th><th>Extends</th><th>Host</th><th>State</th><th>Lock</th><th>Held by</th><th /></tr></thead>;
+  const head = <thead><tr><th>{tr("Component")}</th><th>{tr("Role")}</th><th>{tr("Extends")}</th><th>{tr("Host")}</th><th>{tr("State")}</th><th>{tr("Lock")}</th><th>{tr("Held by")}</th><th /></tr></thead>;
   return (
     <div className="page">
       <div className="page-head">
-        <h2>Infra</h2>
-        <span className="muted">{git ? <>commit <code>{git.commit?.slice(0, 10)}</code>{git.tag && <> tag <code>{git.tag}</code></>}{git.branch && <> on {git.branch}</>}{!git.clean && <Badge value="local changes" />}</> : "not a git work tree"}</span>
-        <span className="muted small">loaded {ago(lab.data?.loaded_at)}</span>
+        <h2>{tr("Infra")}</h2>
+        <span className="muted">{git ? <>{tr("commit")}{" "}<code>{git.commit?.slice(0, 10)}</code>{git.tag && <>{" "}{trx("tag {0}", <code>{git.tag}</code>)}</>}{git.branch && <>{" "}{trx("on {0}", git.branch)}</>}{!git.clean && <Badge value="local changes" />}</> : tr("not a git work tree")}</span>
+        <span className="muted small">{trx("loaded {0}", ago(lab.data?.loaded_at))}</span>
         <span className="spacer" />
-        <MenuButton label={reloading ? "Reloading…" : "Reload"} disabled={reloading} items={[
-          { label: "Reload local files", title: "Read the lab folder again as it is (tsq lab reload)", onClick: () => reload(false) },
-          { label: "Pull and reload…", title: "Fetch the lab repository and check out a revision first (tsq lab reload --pull)", onClick: () => reload(true) },
+        <MenuButton label={reloading ? tr("Reloading…") : tr("Reload")} disabled={reloading} items={[
+          { label: tr("Reload local files"), title: tr("Read the lab folder again as it is (tsq lab reload)"), onClick: () => reload(false) },
+          { label: tr("Pull and reload…"), title: tr("Fetch the lab repository and check out a revision first (tsq lab reload --pull)"), onClick: () => reload(true) },
         ]} />
-        <button disabled={probing} onClick={probeNow} title="Probe the state of every component now (they are also probed periodically, and when this page opens)" {...needs("editor")}>{probing ? "Probing…" : "Probe now"}</button>
-        <button onClick={() => setSelftest(null)} {...needs("editor")}>Self-test the lab</button>
-        {editor && <button onClick={() => editLab()} title="Open the lab inventory, roles and classes in the Editor (in place), in a new browser tab">Edit lab config</button>}
-        <button onClick={() => setLogs(true)} title="The events of the sequencer, its warnings and errors">Logs</button>
+        <button disabled={probing} onClick={probeNow} title={tr("Probe the state of every component now (they are also probed periodically, and when this page opens)")} {...needs("editor")}>{probing ? tr("Probing…") : tr("Probe now")}</button>
+        <button onClick={() => setSelftest(null)} {...needs("editor")}>{tr("Self-test the lab")}</button>
+        {editor && <button onClick={() => editLab()} title={tr("Open the lab inventory, roles and classes in the Editor (in place), in a new browser tab")}>{tr("Edit lab config")}</button>}
+        <button onClick={() => setLogs(true)} title={tr("The events of the sequencer, its warnings and errors")}>{tr("Logs")}</button>
       </div>
       {logs && <LogsDialog onClose={() => setLogs(false)} />}
       {changed && <div className="banner warn">
-        <span>The lab files changed since the lab was loaded ({changeSummary(changed)}): reload to use them.</span>
-        <button className="small" disabled={reloading} onClick={() => reload(false)} title="Read the lab folder again as it is (tsq lab reload)" {...needs("admin")}>Reload local files</button>
+        <span>{trx("The lab files changed since the lab was loaded ({0}): reload to use them.", changeSummary(changed))}</span>
+        <button className="small" disabled={reloading} onClick={() => reload(false)} title={tr("Read the lab folder again as it is (tsq lab reload)")} {...needs("admin")}>{tr("Reload local files")}</button>
       </div>}
       {changed && changedKey !== asked && !reloading && (
-        <Dialog title="The lab files changed" onClose={() => setAsked(changedKey)}
+        <Dialog title={tr("The lab files changed")} onClose={() => setAsked(changedKey)}
           footer={<>
-            <button onClick={() => setAsked(changedKey)}>Not now</button>
-            <button className="primary" onClick={() => { setAsked(changedKey); reload(false); }} {...needs("admin")}>Reload local files</button>
+            <button onClick={() => setAsked(changedKey)}>{tr("Not now")}</button>
+            <button className="primary" onClick={() => { setAsked(changedKey); reload(false); }} {...needs("admin")}>{tr("Reload local files")}</button>
           </>}>
-          <p>Files the lab is read from changed since it was loaded {ago(loadedAt)}. Reload the lab to use them? Until then the sequencer goes on with the lab as it was loaded.</p>
+          <p>{trx("Files the lab is read from changed since it was loaded {0}. Reload the lab to use them? Until then the sequencer goes on with the lab as it was loaded.", ago(loadedAt))}</p>
           <ChangedFiles changes={changed} />
         </Dialog>
       )}
       {lab.data?.description && <p className="description lab-description">{lab.data.description}</p>}
       <div className="tabs">
-        <button className={tab === "diagram" ? "selected" : ""} onClick={() => setQuery("view", null)} title="Stages, components and their links, with what runs on them now">Diagram</button>
-        <button className={tab === "table" ? "selected" : ""} onClick={() => setQuery("view", "table")} title="Every stage and component, one row each, with its actions">Table</button>
+        <button className={tab === "diagram" ? "selected" : ""} onClick={() => setQuery("view", null)} title={tr("Stages, components and their links, with what runs on them now")}>{tr("Diagram")}</button>
+        <button className={tab === "table" ? "selected" : ""} onClick={() => setQuery("view", "table")} title={tr("Every stage and component, one row each, with its actions")}>{tr("Table")}</button>
       </div>
       {tab === "diagram" && (comps.data && stages.data
         ? <LabGraph comps={comps.data} stages={stages.data} view={view.data}
           onComponent={(id) => setPicked({ kind: "component", id })} onProbe={setDetails} onStage={(id) => setPicked({ kind: "stage", id })}
           onLinks={(links) => setPicked({ kind: "links", links })} />
-        : <p className="muted">Reading the lab…</p>)}
+        : <p className="muted">{tr("Reading the lab…")}</p>)}
       {view.error && tab === "diagram" && <div className="error-box">{view.error}</div>}
       {picked?.kind === "component" && byId[picked.id] && (
         <ComponentDialog comp={byId[picked.id]} view={view.data} labelOf={labelOf} onClose={() => setPicked(null)}
@@ -631,12 +629,12 @@ export function LabPage({ editor }: { editor?: boolean }) {
       {tab === "table" && (stages.data || []).map((s) => (
         <div key={s.id} className="card stage">
           <div className="card-head">
-            <h3>Stage {s.id}</h3>
-            <span className="muted">type <code>{s.type}</code></span>
+            <h3>{trx("Stage {0}", s.id)}</h3>
+            <span className="muted">{trx("type {0}", <code>{s.type}</code>)}</span>
             {s.hold && <Badge value="hold" title={s.note || ""} />}
             {s.maintenance && <Badge value="maintenance" title={s.note || ""} />}
             {offNote(s) && <span className="lab-note full">{s.note}</span>}
-            <span className="small">held by <Holders item={s} /></span>
+            <span className="small">{trx("held by {0}", <Holders item={s} />)}</span>
             <span className="spacer" />
             <Actions kind="stages" item={s} onDone={refresh} onSelftest={setSelftest} />
           </div>
@@ -645,7 +643,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
         </div>
       ))}
       {tab === "table" && <div className="card">
-        <div className="card-head"><h3>Ad hoc components</h3><span className="muted small">in no stage, bound by role on their own</span></div>
+        <div className="card-head"><h3>{tr("Ad hoc components")}</h3><span className="muted small">{tr("in no stage, bound by role on their own")}</span></div>
         <table className="grid">{head}<tbody>{(comps.data || []).filter((c) => c.adhoc).map(row)}</tbody></table>
       </div>}
       {details && <ProbeDialog id={details} onClose={() => {

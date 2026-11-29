@@ -15,6 +15,7 @@
 // version, whether they loaded, and what each one registered. In the Configuration tab of the testsuit app: those of its own
 // process (the exploit mode's, app/plugins), and those of tsqd (seq/plugins).
 import { useResource } from "./api";
+import { tr, trx } from "./i18n";
 
 export interface PluginInfo {
   name: string; source: string; target: string; package: string | null; version: string | null;
@@ -28,14 +29,13 @@ export function PluginsSection({ server, path = "plugins" }: { server: string; p
   const list = plugins.data || [];
   return (
     <section className="config-section">
-      <div className="page-head"><h3>Plugins</h3>
-        <span className="muted">the testsuit plugins {server} found (entry points of the group <code>testsuit.plugins</code>, and
-          the <code>TESTSUIT_PLUGINS</code> environment variable), and what each one adds</span></div>
+      <div className="page-head"><h3>{tr("Plugins")}</h3>
+        <span className="muted">{trx("the testsuit plugins {0} found (entry points of the group {1}, and the {2} environment variable), and what each one adds", server, <code>testsuit.plugins</code>, <code>TESTSUIT_PLUGINS</code>)}</span></div>
       {plugins.error && <div className="error-box">{plugins.error}</div>}
-      {plugins.data && !list.length && <p className="muted">No plugin: only the built-in formats, criteria, importers… of testsuit.</p>}
+      {plugins.data && !list.length && <p className="muted">{tr("No plugin: only the built-in formats, criteria, importers… of testsuit.")}</p>}
       {list.length > 0 && (
         <table className="grid compact plugins-table">
-          <thead><tr><th>Plugin</th><th>Version</th><th>Status</th><th>From</th><th>Includes</th></tr></thead>
+          <thead><tr><th>{tr("Plugin")}</th><th>{tr("Version")}</th><th>{tr("Status")}</th><th>{tr("From")}</th><th>{tr("Includes")}</th></tr></thead>
           <tbody>
             {list.map((p) => {
               const kinds = Object.entries(p.includes || {});
@@ -43,14 +43,14 @@ export function PluginsSection({ server, path = "plugins" }: { server: string; p
                 <tr key={`${p.source}:${p.name}`}>
                   <td><strong>{p.name}</strong>
                     {p.package && p.package !== p.name && <div className="muted small">{p.package}</div>}</td>
-                  <td className="mono" title={p.version ? (p.package ? `The version of the package ${p.package}` : "The __version__ of its module") : "Neither installed as a package nor giving a __version__ in its module"}>
-                    {p.version || <span className="muted">unknown</span>}</td>
+                  <td className="mono" title={p.version ? (p.package ? tr("The version of the package {0}", p.package) : tr("The __version__ of its module")) : tr("Neither installed as a package nor giving a __version__ in its module")}>
+                    {p.version || <span className="muted">{tr("unknown")}</span>}</td>
                   <td><span className={`badge ${STATUS_BADGE[p.status] || ""}`}>{p.status}</span></td>
                   <td className="small"><div>{p.source}</div><code className="muted">{p.target}</code></td>
                   <td>
                     {p.error && <div className="plugin-error mono small">{p.error}</div>}
-                    {p.status === "loaded" && !kinds.length && <span className="muted small">nothing registered while it loaded</span>}
-                    {p.status === "not loaded" && <span className="muted small">found, not loaded by this server (installed or declared since it started?)</span>}
+                    {p.status === "loaded" && !kinds.length && <span className="muted small">{tr("nothing registered while it loaded")}</span>}
+                    {p.status === "not loaded" && <span className="muted small">{tr("found, not loaded by this server (installed or declared since it started?)")}</span>}
                     {kinds.map(([kind, names]) => (
                       <div key={kind} className="plugin-kind">
                         <span className="muted small">{kind} ({names.length})</span>

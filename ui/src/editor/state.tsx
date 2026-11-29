@@ -17,6 +17,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiError, get, post, put } from "../api";
 import type { Choice, KeyItem } from "../fields";
 import { notify } from "../util";
+import { tr } from "../i18n";
 
 export interface Problem {
   file: string;
@@ -47,7 +48,7 @@ export const SessionContext = createContext<Session | null>(null);
 
 export function useSession(): Session {
   const s = useContext(SessionContext);
-  if (!s) throw new Error("no editing session");
+  if (!s) throw new Error(tr("no editing session"));
   return s;
 }
 
@@ -295,9 +296,9 @@ export function labRoleChoices(ctx: any, filter?: (name: string, r: any) => bool
       value: name,
       description: [
         r.description,
-        r.extends ? `extends \`${r.extends}\`` : "",
-        Object.keys(r.commands || {}).length ? `commands: ${Object.keys(r.commands).map((c) => `\`${c}\``).join(" ")}` : "no command",
-        r.used_by?.length ? `used by ${r.used_by.map((h: string) => hostLabel(ctx, h)).join(", ")}` : "",
+        r.extends ? tr("extends `{0}`", r.extends) : "",
+        Object.keys(r.commands || {}).length ? tr("commands: {0}", Object.keys(r.commands).map((c) => `\`${c}\``).join(" ")) : tr("no command"),
+        r.used_by?.length ? tr("used by {0}", r.used_by.map((h: string) => hostLabel(ctx, h)).join(", ")) : "",
       ].filter(Boolean).join(" · "),
       group: sourceGroup(r.source),
       kind: "role" as const,
@@ -310,8 +311,8 @@ export function labRoleChoices(ctx: any, filter?: (name: string, r: any) => bool
  *  component, or a host. */
 export function viaChoices(ctx: any): Choice[] {
   return [
-    ...labRoleChoices(ctx).map((c) => ({ ...c, description: `the component of role ${c.value} in its stage, else the ad hoc one` + (c.description ? ` · ${c.description}` : "") })),
-    ...Object.keys(ctx.lab.components || {}).map((h) => ({ value: h, description: (hostLabel(ctx, h) !== h ? `${hostLabel(ctx, h)} · ` : "") + "this host of the inventory" })),
+    ...labRoleChoices(ctx).map((c) => ({ ...c, description: tr("the component of role {0} in its stage, else the ad hoc one", c.value) + (c.description ? ` · ${c.description}` : "") })),
+    ...Object.keys(ctx.lab.components || {}).map((h) => ({ value: h, description: (hostLabel(ctx, h) !== h ? `${hostLabel(ctx, h)} · ` : "") + tr("this host of the inventory") })),
   ];
 }
 
@@ -327,9 +328,9 @@ export function componentChoices(ctx: any, opts: { filter?: (name: string) => bo
       value: name,
       description: [
         c.description,
-        c.extends ? `extends \`${c.extends}\`` : "",
-        Object.keys(c.commands || {}).length ? `implements: ${Object.keys(c.commands).map((x) => `\`${x}\``).join(" ")}` : "implements nothing",
-        c.used_by?.length ? `extended by ${c.used_by.map((h: string) => hostLabel(ctx, h)).join(", ")}` : "",
+        c.extends ? tr("extends `{0}`", c.extends) : "",
+        Object.keys(c.commands || {}).length ? tr("implements: {0}", Object.keys(c.commands).map((x) => `\`${x}\``).join(" ")) : tr("implements nothing"),
+        c.used_by?.length ? tr("extended by {0}", c.used_by.map((h: string) => hostLabel(ctx, h)).join(", ")) : "",
       ].filter(Boolean).join(" · "),
       group: sourceGroup(c.source),
       kind: "component_class" as const,
@@ -337,7 +338,7 @@ export function componentChoices(ctx: any, opts: { filter?: (name: string) => bo
   if (opts.hosts)
     for (const [id, h] of Object.entries<any>(ctx.lab.components || {}))
       if (!opts.filter || opts.filter(id))
-        result.push({ value: id, description: `inventory component, role ${h.role || "?"}, extends ${h.extends}`, group: "hosts", kind: "component" });
+        result.push({ value: id, description: tr("inventory component, role {0}, extends {1}", h.role || "?", h.extends), group: "hosts", kind: "component" });
   return result;
 }
 
@@ -345,12 +346,12 @@ export function stageTypeChoices(ctx: any): Choice[] {
   const result: Record<string, Choice> = {};
   for (const [type, stages] of Object.entries<any>(ctx.lab.stage_types || {})) {
     const roles = Object.keys(ctx.lab.stage_type_roles?.[type] || {}).join(", ");
-    result[type] = { value: type, kind: "stage_type", description: `in the lab: ${stages.join(", ")}${roles ? ` · roles ${roles}` : ""}` };
+    result[type] = { value: type, kind: "stage_type", description: tr("in the lab: {0}{1}", stages.join(", "), roles ? ` · roles ${roles}` : "") };
   }
   for (const setup of ctx.workspace?.setups || [])
     for (const [cfg, c] of Object.entries<any>(setup.configurations || {}))
       for (const [, type] of Object.entries<any>(c.stage_slots || {}))
-        if (type && !result[type]) result[type] = { value: type, kind: "stage_type", description: `asked for by datapack setup ${setup.id} (${cfg}), no such stage in the lab yet` };
+        if (type && !result[type]) result[type] = { value: type, kind: "stage_type", description: tr("asked for by datapack setup {0} ({1}), no such stage in the lab yet", setup.id, cfg) };
   return Object.values(result);
 }
 
@@ -363,23 +364,23 @@ export function roleChoices(ctx: any, opts: { stageType?: string | null; adhoc?:
   const roles = opts.stageType ? Object.keys(ctx.lab.stage_type_roles?.[opts.stageType] || {})
     : opts.adhoc ? Object.keys(ctx.lab.adhoc_roles || {}) : Object.keys(types);
   for (const role of roles)
-    result[role] = { value: role, kind: "role", description: (opts.stageType ? `in the ${opts.stageType} stages · ` : opts.adhoc ? "ad hoc · " : "") + (types[role]?.description || "not a lab role") };
+    result[role] = { value: role, kind: "role", description: (opts.stageType ? tr("in the {0} stages · ", opts.stageType) : opts.adhoc ? tr("ad hoc · ") : "") + (types[role]?.description || tr("not a lab role")) };
   for (const setup of ctx.workspace?.setups || [])
     for (const [cfg, c] of Object.entries<any>(setup.configurations || {}))
       for (const [id, comp] of Object.entries<any>(c.slots || {})) {
         if (!comp.role || result[comp.role]) continue;
         const stageType = comp.stage_slot ? c.stage_slots?.[comp.stage_slot] : null;
         if ((opts.stageType && stageType !== opts.stageType) || (opts.adhoc && comp.stage_slot)) continue;
-        result[comp.role] = { value: comp.role, kind: "role", description: `asked for by datapack setup ${setup.id} (${cfg}), slot ${id}: no lab component has it yet${types[comp.role] ? "" : ", and no lab role of that name"}` };
+        result[comp.role] = { value: comp.role, kind: "role", description: tr("asked for by datapack setup {0} ({1}), slot {2}: no lab component has it yet{3}", setup.id, cfg, id, types[comp.role] ? "" : ", and no lab role of that name") };
       }
   return Object.values(result);
 }
 
 export function transportChoices(ctx: any): Choice[] {
   const help: Record<string, string> = {
-    ssh: "over SSH, key-based (the default)", local: "on the sequencer host, as the user running tsqd: emulated components, simulations",
+    ssh: tr("over SSH, key-based (the default)"), local: tr("on the sequencer host, as the user running tsqd: emulated components, simulations"),
   };
-  return (ctx.transports || ["local", "ssh"]).map((t: string) => ({ value: t, description: help[t] || "plugin transport" }));
+  return (ctx.transports || ["local", "ssh"]).map((t: string) => ({ value: t, description: help[t] || tr("plugin transport") }));
 }
 
 /** Every file of the session of these kinds, as choices. */
@@ -424,7 +425,7 @@ export function labTagChoices(ctx: any, kind: "components" | "stages"): Choice[]
   const owners: Record<string, string[]> = {};
   for (const [id, item] of Object.entries<any>(ctx.lab[kind] || {}))
     for (const tag of item?.tags || [id]) (owners[tag] ||= []).push(id);
-  return Object.entries(owners).map(([tag, ids]) => ({ value: tag, description: ids.length === 1 && ids[0] === tag ? `the id of ${ids[0]}` : `${kind}: ${ids.join(", ")}` }));
+  return Object.entries(owners).map(([tag, ids]) => ({ value: tag, description: ids.length === 1 && ids[0] === tag ? tr("the id of {0}", ids[0]) : `${kind}: ${ids.join(", ")}` }));
 }
 
 /** Tags a stage slot can ask for: those of the lab stages of its type. */

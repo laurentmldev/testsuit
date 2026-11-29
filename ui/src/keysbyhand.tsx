@@ -16,6 +16,7 @@
 // overriding a defined one is said on its row, with the value it replaces.
 import { Combo, type Choice } from "./fields";
 import { classes } from "./util";
+import { tr, trx } from "./i18n";
 
 export interface HandKey { key: string; value: string }
 
@@ -78,7 +79,7 @@ export function statusAmong(defined: { key: string; value: string; origin?: stri
   return (key: string): HandKeyStatus => {
     const hit = defined.find((d) => d.key === key) || defined.find((d) => key.startsWith(d.key + ".")) || defined.find((d) => d.key.startsWith(key + "."));
     if (!hit) return { overrides: false };
-    if (builtin?.(hit.origin || "")) return { overrides: true, blocked: `${hit.key} is a built-in key: it cannot be set by hand` };
+    if (builtin?.(hit.origin || "")) return { overrides: true, blocked: tr("{0} is a built-in key: it cannot be set by hand", hit.key) };
     return { overrides: true, was: hit.key === key ? hit.value : `${hit.key}: ${hit.value}`, origin: hit.origin };
   };
 }
@@ -99,27 +100,27 @@ export function KeysByHand({ rows, onChange, status, known, missing, overrideNot
     <div className="keys-by-hand">
       {rows.map((row, i) => {
         const name = row.key.trim();
-        const bad = name && !/^[A-Za-z_]\w*(\.\w+)*$/.test(name) ? "not a key name (name, or name.sub for a nested key)"
-          : name && rows.findIndex((r) => r.key.trim() === name) !== i ? "set twice" : null;
+        const bad = name && !/^[A-Za-z_]\w*(\.\w+)*$/.test(name) ? tr("not a key name (name, or name.sub for a nested key)")
+          : name && rows.findIndex((r) => r.key.trim() === name) !== i ? tr("set twice") : null;
         const st = name && !bad ? status(name) : undefined;
         return (
           <div key={i} className="kbh-row">
-            <div className="kbh-key"><Combo value={row.key} onChange={(key) => set(i, { key })} choices={(known || []).filter((c) => !taken.has(c.value))} placeholder="key (name.sub)" mono /></div>
+            <div className="kbh-key"><Combo value={row.key} onChange={(key) => set(i, { key })} choices={(known || []).filter((c) => !taken.has(c.value))} placeholder={tr("key (name.sub)")} mono /></div>
             <span className="muted">=</span>
             <input className="mono kbh-value" value={row.value} placeholder="value" onChange={(e) => set(i, { value: e.target.value })} />
-            <button type="button" className="icon" title="Remove: back to the defined value" onClick={() => onChange(rows.filter((_, j) => j !== i))}>×</button>
+            <button type="button" className="icon" title={tr("Remove: back to the defined value")} onClick={() => onChange(rows.filter((_, j) => j !== i))}>×</button>
             <div className={classes("kbh-status small", (bad || st?.blocked) ? "bad-text" : st?.overrides && overrideNote ? "warn-text" : "muted")}>
               {bad || st?.blocked || (emptyNote && name && row.value === "" ? <span className="warn-text">{emptyNote}</span> : !st ? "" : st.overrides
-                ? <><strong>overrides</strong> <code title={st.was}>{shown(st.was)}</code>{st.origin && <> from {st.origin}</>}{overrideNote && <>: {overrideNote}</>}</>
-                : setNote ? <>not defined elsewhere: {setNote}</> : "")}
+                ? <><strong>{tr("overrides")}</strong> <code title={st.was}>{shown(st.was)}</code>{st.origin && <>{" "}{trx("from {0}", st.origin)}</>}{overrideNote && <>: {overrideNote}</>}</>
+                : setNote ? <>{trx("not defined elsewhere: {0}", setNote)}</> : "")}
             </div>
           </div>
         );
       })}
       <div className="kbh-add">
-        <button type="button" className="small" onClick={() => onChange([...rows, { key: "", value: "" }])}>Set a key by hand</button>
-        {proposed.length > 0 && <span className="muted small">undefined:</span>}
-        {proposed.map((m) => <button key={m} type="button" className="small link mono" title="This key is read and not defined: set it by hand" onClick={() => onChange([...rows.filter((r) => r.key.trim() || r.value), { key: m, value: "" }])}>{m}</button>)}
+        <button type="button" className="small" onClick={() => onChange([...rows, { key: "", value: "" }])}>{tr("Set a key by hand")}</button>
+        {proposed.length > 0 && <span className="muted small">{tr("undefined:")}</span>}
+        {proposed.map((m) => <button key={m} type="button" className="small link mono" title={tr("This key is read and not defined: set it by hand")} onClick={() => onChange([...rows.filter((r) => r.key.trim() || r.value), { key: m, value: "" }])}>{m}</button>)}
       </div>
     </div>
   );

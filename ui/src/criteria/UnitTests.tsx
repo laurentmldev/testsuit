@@ -16,14 +16,15 @@
 import { useEffect, useRef, useState } from "react";
 import { attempt, classes, Spinner } from "../util";
 import type { CaseResult, CriteriaAdapter, UtestJob, UtestReport, UtestsInfo } from "./adapter";
+import { tr, trx } from "../i18n";
 
 const SHORT: Record<string, string> = { SUCCESS: "pass", FAILED: "fail", ERROR: "error", any: "any" };
 
 const COVERAGE_HELP: Record<string, string> = {
-  covered: "a case expects it to pass, and another one to fail: both seen",
-  "pass-only": "no case makes it fail: add a case where it must fail",
-  "fail-only": "no case makes it pass: add a case where it must pass",
-  untested: "no case expects anything of it that was met",
+  covered: tr("a case expects it to pass, and another one to fail: both seen"),
+  "pass-only": tr("no case makes it fail: add a case where it must fail"),
+  "fail-only": tr("no case makes it pass: add a case where it must pass"),
+  untested: tr("no case expects anything of it that was met"),
 };
 
 export function UnitTests({ adapter, utests, onOpen, locate, onRan, scenarioChecks }: {
@@ -75,44 +76,44 @@ export function UnitTests({ adapter, utests, onOpen, locate, onRan, scenarioChec
   const coverage = report?.coverage || {};
   const mismatches = Object.entries(results).flatMap(([name, c]) => c.error ? [{ case: name, check: null as string | null, text: c.error }]
     : Object.entries(c.checks).filter(([, r]) => !r.ok).map(([check, r]) => ({
-      case: name, check, text: `expected ${r.expected}${r.expected_message ? ` /${r.expected_message}/` : ""}, got ${r.got || "not run"}${r.message ? `: ${r.message.split("\n")[0].slice(0, 300)}` : ""}`,
+      case: name, check, text: tr("expected {0}{1}, got {2}{3}", r.expected, r.expected_message ? ` /${r.expected_message}/` : "", r.got || "not run", r.message ? `: ${r.message.split("\n")[0].slice(0, 300)}` : ""),
     })));
   const uncovered = Object.entries(coverage).filter(([, v]) => v !== "covered");
 
   return (
     <div className="utests">
       <div className="utests-bar">
-        <strong>Unit tests</strong>
-        <button className="link small" onClick={() => onOpen(utests.path)} title="Edit the cases and their expectations">{utests.path.split("/").slice(-2).join("/")}</button>
+        <strong>{tr("Unit tests")}</strong>
+        <button className="link small" onClick={() => onOpen(utests.path)} title={tr("Edit the cases and their expectations")}>{utests.path.split("/").slice(-2).join("/")}</button>
         <span className="spacer" />
         {running ? (
           <>
-            <Spinner text={`running ${Object.keys(job!.results).length}/${job!.cases.length} case(s)…`} />
-            <button className="small" disabled={job!.stopping} onClick={() => attempt(() => adapter.stopUtests(job!.job))}>Stop</button>
+            <Spinner text={tr("running {0}/{1} case(s)…", Object.keys(job!.results).length, job!.cases.length)} />
+            <button className="small" disabled={job!.stopping} onClick={() => attempt(() => adapter.stopUtests(job!.job))}>{tr("Stop")}</button>
           </>
         ) : (
-          <button className="primary small" onClick={() => run()} title="Run every case, each in its own mxp process">Run all</button>
+          <button className="primary small" onClick={() => run()} title={tr("Run every case, each in its own mxp process")}>{tr("Run all")}</button>
         )}
-        {report && !running && <span className={classes("badge", report.ok ? "ok" : "bad")}>{report.ok ? "as expected" : `${mismatches.length} not as expected`}</span>}
-        {report && !running && <span className={classes("badge", report.fully_covered ? "ok" : "warn")} title="Coverage: each check that can fail is seen both passing and failing">
-          {report.fully_covered ? "every check covered" : `${uncovered.length} check(s) not covered`}</span>}
+        {report && !running && <span className={classes("badge", report.ok ? "ok" : "bad")}>{report.ok ? tr("as expected") : tr("{0} not as expected", mismatches.length)}</span>}
+        {report && !running && <span className={classes("badge", report.fully_covered ? "ok" : "warn")} title={tr("Coverage: each check that can fail is seen both passing and failing")}>
+          {report.fully_covered ? tr("every check covered") : tr("{0} check(s) not covered", uncovered.length)}</span>}
       </div>
       {job?.error && <div className="error-box">{job.error}</div>}
       <div className="utests-matrix-wrap">
         <table className="utests-matrix">
           <thead>
             <tr>
-              <th>check</th>
+              <th>{tr("check")}</th>
               {cases.map((c) => (
                 <th key={c.name} title={c.description}>
                   <div className="case-head">
                     <span>{c.name}</span>
-                    {!running && <button className="icon small" title={`Run only ${c.name}`} onClick={() => run([c.name])}>▶</button>}
+                    {!running && <button className="icon small" title={tr("Run only {0}", c.name)} onClick={() => run([c.name])}>▶</button>}
                   </div>
                   {results[c.name] && <CaseLinks adapter={adapter} job={jobOf} result={results[c.name]} />}
                 </th>
               ))}
-              <th title="Seen passing and failing">coverage</th>
+              <th title={tr("Seen passing and failing")}>{tr("coverage")}</th>
             </tr>
           </thead>
           <tbody>
@@ -127,7 +128,7 @@ export function UnitTests({ adapter, utests, onOpen, locate, onRan, scenarioChec
                     const r = res?.checks[name];
                     const pending = running && job!.cases.includes(c.name) && !job!.results[c.name];
                     const cls = pending ? "pending" : res?.error ? "bad" : r ? (r.ok ? "ok" : "bad") : "";
-                    const title = res?.error ? res.error : r ? `expected ${r.expected}${r.expected_message ? ` /${r.expected_message}/` : ""}, got ${r.got || "not run"}${r.message ? "\n" + r.message.slice(0, 500) : ""}` : `expected ${expected}`;
+                    const title = res?.error ? res.error : r ? tr("expected {0}{1}, got {2}{3}", r.expected, r.expected_message ? ` /${r.expected_message}/` : "", r.got || "not run", r.message ? "\n" + r.message.slice(0, 500) : "") : tr("expected {0}", expected);
                     return (
                       <td key={c.name} className={classes("cell", cls, expected === "FAILED" && "expects-fail")} title={title}>
                         {SHORT[expected] || expected}{r && r.got && r.got !== expected && expected !== "any" ? ` → ${SHORT[r.got] || r.got}` : ""}
@@ -135,7 +136,7 @@ export function UnitTests({ adapter, utests, onOpen, locate, onRan, scenarioChec
                     );
                   })}
                   <td>{asserts ? (coverage[name] ? <span className={classes("badge", coverage[name] === "covered" ? "ok" : "warn")} title={COVERAGE_HELP[coverage[name]]}>{coverage[name]}</span> : <span className="muted">-</span>)
-                    : <span className="muted" title="This criterion computes or plots: it cannot fail">no assert</span>}</td>
+                    : <span className="muted" title={tr("This criterion computes or plots: it cannot fail")}>{tr("no assert")}</span>}</td>
                 </tr>
               );
             })}
@@ -154,7 +155,7 @@ export function UnitTests({ adapter, utests, onOpen, locate, onRan, scenarioChec
           })}
         </div>
       )}
-      {!report && !running && <p className="muted small">Not run yet in this editor. Each column is a case: <em>pass</em> or <em>fail</em> is what it expects of the check.</p>}
+      {!report && !running && <p className="muted small">{trx("Not run yet in this editor. Each column is a case: {0} or {1} is what it expects of the check.", <em>{tr("pass")}</em>, <em>{tr("fail")}</em>)}</p>}
     </div>
   );
 }
@@ -162,9 +163,9 @@ export function UnitTests({ adapter, utests, onOpen, locate, onRan, scenarioChec
 function CaseLinks({ adapter, job, result }: { adapter: CriteriaAdapter; job: string; result: CaseResult }) {
   return (
     <div className="case-links">
-      <span className={classes("dot", result.ok ? "on" : "off")} title={result.ok ? "as expected" : "not as expected"} />
-      {result.report && job && <a href={adapter.jobFileUrl(job, result.report)} target="_blank" rel="noreferrer" title="The mexploit report of this case">report</a>}
-      {result.log && job && <a href={adapter.jobFileUrl(job, result.log)} target="_blank" rel="noreferrer" title="What mxp printed">log</a>}
+      <span className={classes("dot", result.ok ? "on" : "off")} title={result.ok ? tr("as expected") : tr("not as expected")} />
+      {result.report && job && <a href={adapter.jobFileUrl(job, result.report)} target="_blank" rel="noreferrer" title={tr("The mexploit report of this case")}>{tr("report")}</a>}
+      {result.log && job && <a href={adapter.jobFileUrl(job, result.log)} target="_blank" rel="noreferrer" title={tr("What mxp printed")}>{tr("log")}</a>}
     </div>
   );
 }

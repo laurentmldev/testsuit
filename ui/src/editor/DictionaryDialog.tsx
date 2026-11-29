@@ -18,6 +18,7 @@ import { Dialog } from "../fields";
 import { CodeEditor } from "../monaco";
 import { joinPath, notify, Spinner } from "../util";
 import { useSession } from "./state";
+import { tr, trx } from "../i18n";
 
 /** The files of the session a dictionary entry names: itself, or every match of a templated name
  * (`platforms/{{ testdef.setup_config }}.yml` gives each platform file). */
@@ -54,7 +55,7 @@ export function DictionaryDialog({ fromFile, entry, onClose }: { fromFile: strin
   }, [sid, path]);
 
   const close = useCallback(() => {
-    if (dirty && !window.confirm("Close without saving the changes to this file?")) return;
+    if (dirty && !window.confirm(tr("Close without saving the changes to this file?"))) return;
     onClose();
   }, [dirty, onClose]);
   const save = async () => {
@@ -64,7 +65,7 @@ export function DictionaryDialog({ fromFile, entry, onClose }: { fromFile: strin
       const result: any = await put(`edit/sessions/${sid}/files/${path}`, { content: text });
       setSaved(text);
       setProblems((result.problems || []).filter((p: any) => p.severity === "error"));
-      notify(`${path} saved`);
+      notify(tr("{0} saved", path));
       refreshFiles();
     } catch (e: any) {
       notify(e.message, "error");
@@ -74,32 +75,32 @@ export function DictionaryDialog({ fromFile, entry, onClose }: { fromFile: strin
   };
   const footer = (
     <>
-      {path && <button onClick={() => { if (!dirty || window.confirm("Leave the changes unsaved and open the file in the editor?")) { onClose(); open(path); } }}>Open in the editor</button>}
+      {path && <button onClick={() => { if (!dirty || window.confirm(tr("Leave the changes unsaved and open the file in the editor?"))) { onClose(); open(path); } }}>{tr("Open in the editor")}</button>}
       <span className="spacer" />
-      <button onClick={close}>{dirty ? "Cancel" : "Close"}</button>
-      <button className="primary" disabled={!dirty || busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+      <button onClick={close}>{dirty ? tr("Cancel") : tr("Close")}</button>
+      <button className="primary" disabled={!dirty || busy} onClick={save}>{busy ? tr("Saving…") : tr("Save")}</button>
     </>
   );
   return (
-    <Dialog title={`Key file ${entry}`} onClose={close} footer={footer} wide>
+    <Dialog title={tr("Key file {0}", entry)} onClose={close} footer={footer} wide>
       {candidates.length > 1 && (
         <p className="small">
-          One file per value of the template:{" "}
-          <select value={path || ""} onChange={(e) => (!dirty || window.confirm("Leave the changes unsaved?")) && setPath(e.target.value)}>
+          {tr("One file per value of the template:")}{" "}
+          <select value={path || ""} onChange={(e) => (!dirty || window.confirm(tr("Leave the changes unsaved?"))) && setPath(e.target.value)}>
             {candidates.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </p>
       )}
-      {candidates.length === 0 && <p className="muted">No file of this repository matches <code>{entry}</code> (seen from <code>{fromFile}</code>).</p>}
+      {candidates.length === 0 && <p className="muted">{trx("No file of this repository matches {0} (seen from {1}).", <code>{entry}</code>, <code>{fromFile}</code>)}</p>}
       {candidates.length === 1 && path && <p className="muted small mono">{path}</p>}
       {error && <div className="error-box">{error}</div>}
-      {path && saved === null && !error && <Spinner className="block" text="Reading the file…" />}
+      {path && saved === null && !error && <Spinner className="block" text={tr("Reading the file…")} />}
       {path && saved !== null && (
         <div className="code-box">
           <CodeEditor uri={`file:///session/${sid}/dialog/${path}`} value={text} onChange={setText} onSave={save} language="yaml" height="55vh" />
         </div>
       )}
-      {problems.map((p, i) => <div key={i} className="error-box small">{p.line ? `line ${p.line}: ` : ""}{p.message}</div>)}
+      {problems.map((p, i) => <div key={i} className="error-box small">{p.line ? tr("line {0}: ", p.line) : ""}{p.message}</div>)}
     </Dialog>
   );
 }

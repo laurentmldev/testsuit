@@ -13,6 +13,7 @@
 
 // Small helpers: hash routing, formatting, light Markdown for help texts, notifications.
 import { CSSProperties, Fragment, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { i18nTexts, tr } from "./i18n";
 
 // ── routing (#/page/arg?key=value) ─────────────────────────────────────
 
@@ -79,10 +80,10 @@ export function ago(iso?: string | null): string {
   if (!iso) return "";
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   if (s < 0) return "now";
-  if (s < 60) return `${Math.floor(s)}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min ago`;
-  return `${Math.floor(s / 86400)} d ago`;
+  if (s < 60) return tr("{0}s ago", Math.floor(s));
+  if (s < 3600) return tr("{0} min ago", Math.floor(s / 60));
+  if (s < 86400) return tr("{0} h {1} min ago", Math.floor(s / 3600), Math.floor((s % 3600) / 60));
+  return tr("{0} d ago", Math.floor(s / 86400));
 }
 
 /** Renders again every `ms` while `on`: durations and "ago" times of what is still running keep up. */
@@ -105,8 +106,8 @@ export function duration(from?: string | null, to?: string | null): string {
   if (!from) return "";
   const s = ((to ? new Date(to).getTime() : Date.now()) - new Date(from).getTime()) / 1000;
   if (s < 60) return `${s.toFixed(0)} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min ${Math.floor(s % 60)} s`;
-  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+  if (s < 3600) return tr("{0} min {1} s", Math.floor(s / 60), Math.floor(s % 60));
+  return tr("{0} h {1} min", Math.floor(s / 3600), Math.floor((s % 3600) / 60));
 }
 
 export function time(iso?: string | null): string {
@@ -118,9 +119,9 @@ export function time(iso?: string | null): string {
 export function size(n?: number | null): string {
   if (n === null || n === undefined) return "";
   if (n < 1024) return `${n} B`;
-  if (n < 1 << 20) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1 << 30) return `${(n / (1 << 20)).toFixed(1)} MB`;
-  return `${(n / (1 << 30)).toFixed(2)} GB`;
+  if (n < 1 << 20) return tr("{0} KB", (n / 1024).toFixed(1));
+  if (n < 1 << 30) return tr("{0} MB", (n / (1 << 20)).toFixed(1));
+  return tr("{0} GB", (n / (1 << 30)).toFixed(2));
 }
 
 export function shortId(id: string): string {
@@ -174,7 +175,7 @@ export function CommentsNote({ text, compact }: { text?: string | null; compact?
   if (typeof text !== "string" || !text.trim()) return null;
   return (
     <div className={classes("comments-note", compact && "compact")}>
-      <span className="comments-label">Comments</span>
+      <span className="comments-label">{tr("Comments")}</span>
       <Markdown text={text} />
     </div>
   );
@@ -279,14 +280,20 @@ export const STATE_COLORS: Record<string, string> = {
  *  shown when pointed at; else the address. */
 export function Address({ host, alias }: { host?: string | null; alias?: string | null }) {
   if (!alias) return <>{host}</>;
-  return <span className="host-alias" title={`${alias} is ${host} (the lab's host names)`}>{alias}</span>;
+  return <span className="host-alias" title={tr("{0} is {1} (the lab's host names)", alias, host)}>{alias}</span>;
 }
+
+// the states and verdicts a badge shows, as the server sends them: shown translated
+const STATE_WORDS = new Set(i18nTexts(["succeeded", "passed", "running", "active", "queued", "waiting", "waiting for lab resources", "pending",
+  "failed", "error", "broken", "offline", "cancelled", "killed", "skipped", "idle", "configured", "unknown", "done", "OK", "FAILED",
+  "reserved", "selftest", "cleaning", "waiting_resources", "conform", "non-conform", "not run", "loaded", "not loaded", "partial",
+  "uncovered", "accepted", "rejected", "open", "closed", "starting", "restarting", "stopped", "unreachable", "hold", "maintenance"]));
 
 export function Badge({ value, title }: { value?: string | null; title?: string }) {
   if (!value) return null;
   return (
     <span className={"badge " + (STATE_COLORS[value] || "muted")} title={title}>
-      {value}
+      {STATE_WORDS.has(value) ? tr(value) : value}
     </span>
   );
 }
@@ -316,8 +323,8 @@ export function labIdProblem(id: string, taken: Iterable<string> = []): string |
 /** Why an id is not usable, or null. */
 export function idProblem(id: string, taken: Iterable<string> = []): string | null {
   if (!id) return "required";
-  if (!/[A-Za-z0-9]/.test(id)) return "letters or digits needed";
-  if ([...taken].includes(id)) return "already used";
+  if (!/[A-Za-z0-9]/.test(id)) return tr("letters or digits needed");
+  if ([...taken].includes(id)) return tr("already used");
   return null;
 }
 
@@ -356,7 +363,7 @@ export function ViaTag({ via, host, label, children, title }: {
   via: string; host?: string | null; label?: string | null; children?: ReactNode; title?: string;
 }) {
   return (
-    <span className="via-tag" title={title ?? `Runs on ${via}${host ? ` (${host})` : ""}, not on the component itself: ${via} reaches it`}>
+    <span className="via-tag" title={title ?? tr("Runs on {0}{1}, not on the component itself: {2} reaches it", via, host ? ` (${host})` : "", via)}>
       <span className="via-arrow" aria-hidden="true">↪</span>{children ?? "via"} <strong>{label || via}</strong>{host && <span className="via-host"> {host}</span>}
     </span>
   );
@@ -370,7 +377,7 @@ export function ViaRoute({ via, viaHost, target, targetHost }: {
   return (
     <div className="via-route">
       <div className="via-route-path">
-        <span className="via-node muted">sequencer</span>
+        <span className="via-node muted">{tr("sequencer")}</span>
         <span className="via-link" aria-hidden="true">→</span>
         <span className="via-node via-hop"><strong>{via}</strong>{viaHost && <span className="via-host"> {viaHost}</span>}</span>
         <span className="via-link" aria-hidden="true">→</span>

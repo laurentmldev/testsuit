@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { post, url } from "../api";
 import { Dialog } from "../fields";
 import { ago, attempt, classes, Markdown, time } from "../util";
+import { tr, trx } from "../i18n";
 
 const AUTHOR = "tsq.author";
 
@@ -53,28 +54,28 @@ function CheckRow({ index, check, busy, send }: { index: number; check: any; bus
           <input type="checkbox" checked={!!check.done} disabled={busy} onChange={(e) => send({ check: index, done: e.target.checked })} />
           <span>{check.text}</span>
         </label>
-        {check.bypassed && <span className="badge warn" title={check.nonconform ? "The operator went on without it, and said the run is then not conform" : "The operator went on without it"}>{check.nonconform ? "bypassed · non-conform" : "bypassed"}</span>}
+        {check.bypassed && <span className="badge warn" title={check.nonconform ? tr("The operator went on without it, and said the run is then not conform") : tr("The operator went on without it")}>{check.nonconform ? tr("bypassed · non-conform") : "bypassed"}</span>}
         {settled(check) && check.by && <span className="muted small">{check.by}, {ago(check.at)}</span>}
         <span className="spacer" />
-        {!editing && <button className="small link" disabled={busy} onClick={() => setEditing(true)}>{check.comment ? "Edit comment" : "Comment"}</button>}
-        {!editing && !check.bypassed && <button className="small" disabled={busy} title="Go on without this check: give the reason, kept with the run"
-          onClick={() => { setBypassing(true); setEditing(true); }}>Bypass…</button>}
-        {check.bypassed && <button className="small" disabled={busy} onClick={() => send({ check: index, bypass: false })}>Undo bypass</button>}
+        {!editing && <button className="small link" disabled={busy} onClick={() => setEditing(true)}>{check.comment ? tr("Edit comment") : tr("Comment")}</button>}
+        {!editing && !check.bypassed && <button className="small" disabled={busy} title={tr("Go on without this check: give the reason, kept with the run")}
+          onClick={() => { setBypassing(true); setEditing(true); }}>{tr("Bypass…")}</button>}
+        {check.bypassed && <button className="small" disabled={busy} onClick={() => send({ check: index, bypass: false })}>{tr("Undo bypass")}</button>}
       </div>
       {check.comment && !editing && <div className="manual-check-comment small">{check.comment}</div>}
       {editing && (
         <div className="manual-check-edit">
           <input value={comment} autoFocus onChange={(e) => setComment(e.target.value)}
-            placeholder={bypassing ? "why it can be bypassed, e.g. LED broken, power checked with a meter" : "a comment on this check"}
+            placeholder={bypassing ? tr("why it can be bypassed, e.g. LED broken, power checked with a meter") : tr("a comment on this check")}
             onKeyDown={(e) => { if (e.key === "Enter" && comment.trim()) save(bypassing ? { bypass: true, nonconform } : {}); if (e.key === "Escape") { setEditing(false); setBypassing(false); } }} />
           {bypassing
             ? <>
-                <label className="small nowrap" title="Going on without this check means the results cannot be trusted as they are: the run is marked non-conform, with this reason">
-                  <input type="checkbox" checked={nonconform} onChange={(e) => setNonconform(e.target.checked)} /> makes the run non-conform</label>
-                <button className="small primary" disabled={busy || !comment.trim()} onClick={() => save({ bypass: true, nonconform })}>Bypass</button>
+                <label className="small nowrap" title={tr("Going on without this check means the results cannot be trusted as they are: the run is marked non-conform, with this reason")}>
+                  <input type="checkbox" checked={nonconform} onChange={(e) => setNonconform(e.target.checked)} />{" "}{tr("makes the run non-conform")}</label>
+                <button className="small primary" disabled={busy || !comment.trim()} onClick={() => save({ bypass: true, nonconform })}>{tr("Bypass")}</button>
               </>
-            : <button className="small primary" disabled={busy} onClick={() => save()}>Save</button>}
-          <button className="small" onClick={() => { setEditing(false); setBypassing(false); setComment(check.comment || ""); }}>Cancel</button>
+            : <button className="small primary" disabled={busy} onClick={() => save()}>{tr("Save")}</button>}
+          <button className="small" onClick={() => { setEditing(false); setBypassing(false); setComment(check.comment || ""); }}>{tr("Cancel")}</button>
         </div>
       )}
     </li>
@@ -112,42 +113,42 @@ export function ManualDialog({ runId, record, onClose, onAnswered }: { runId: st
     if (await send({ outcome, note: note.trim() }, `${m.title}: ${outcome}`)) onClose();
   };
   const redo = async () => {
-    if (await send({ outcome: "redo", from: target, note: note.trim() }, `${m.title}: redone from ${target}`)) onClose();
+    if (await send({ outcome: "redo", from: target, note: note.trim() }, tr("{0}: redone from {1}", m.title, target))) onClose();
   };
   return (
-    <Dialog title={`Manual operation: ${m.title}`} onClose={onClose} wide footer={
+    <Dialog title={tr("Manual operation: {0}", m.title)} onClose={onClose} wide footer={
       <>
-        <label className="small manual-by">By <input value={by} onChange={(e) => setBy(e.target.value)} placeholder="your name" /></label>
+        <label className="small manual-by">{tr("By")}{" "}<input value={by} onChange={(e) => setBy(e.target.value)} placeholder={tr("your name")} /></label>
         <span className="spacer" />
         {redoing ? (
           <>
-            <label className="small">Redo from <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <label className="small">{tr("Redo from")}{" "}<select value={target} onChange={(e) => setTarget(e.target.value)}>
               {redoFrom.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
-            <span className="small muted">that step and the ones after it run again, then this operation is asked again</span>
-            <button className="primary" disabled={busy || !target} onClick={redo}>Redo</button>
-            <button onClick={() => setRedoing(false)}>Back</button>
+            <span className="small muted">{tr("that step and the ones after it run again, then this operation is asked again")}</span>
+            <button className="primary" disabled={busy || !target} onClick={redo}>{tr("Redo")}</button>
+            <button onClick={() => setRedoing(false)}>{tr("Back")}</button>
           </>
         ) : failing ? (
           <>
-            <span className="small">The comment above says why it failed.</span>
-            <button className="danger" disabled={busy || !note.trim()} onClick={() => answer("failed")}>Fail the step</button>
-            <button onClick={() => setFailing(false)}>Back</button>
+            <span className="small">{tr("The comment above says why it failed.")}</span>
+            <button className="danger" disabled={busy || !note.trim()} onClick={() => answer("failed")}>{tr("Fail the step")}</button>
+            <button onClick={() => setFailing(false)}>{tr("Back")}</button>
           </>
         ) : (
           <>
             {redoFrom.length > 0 && <button disabled={busy} onClick={() => setRedoing(true)}
-              title={`The bench is not right: run ${redoFrom.join(" or ")} again, and the steps after it, then come back here`}>Redo from…</button>}
-            <button className="danger" disabled={busy} onClick={() => setFailing(true)} title="The operation cannot be done: the step fails, and the run goes on as for any failed step">Failed…</button>
+              title={tr("The bench is not right: run {0} again, and the steps after it, then come back here", redoFrom.join(" or "))}>{tr("Redo from…")}</button>}
+            <button className="danger" disabled={busy} onClick={() => setFailing(true)} title={tr("The operation cannot be done: the step fails, and the run goes on as for any failed step")}>{tr("Failed…")}</button>
             <button className="primary" disabled={busy || left > 0} onClick={() => answer("done")}
-              title={left ? `Tick or bypass the ${left} check(s) left first` : skipped ? `Done, ${skipped} check(s) bypassed: the run goes on` : "The operation is done: the run goes on"}>
-              {skipped ? `Done (${skipped} bypassed)` : "Done"}</button>
+              title={left ? tr("Tick or bypass the {0} check(s) left first", left) : skipped ? tr("Done, {0} check(s) bypassed: the run goes on", skipped) : tr("The operation is done: the run goes on")}>
+              {skipped ? tr("Done ({0} bypassed)", skipped) : tr("Done")}</button>
           </>
         )}
       </>
     }>
       <div className="manual-op">
         <div className="muted small">
-          Step <code>{key}</code> of run <code>{runId}</code> waits for you since {ago(m.since)} <span title={time(m.since)}>({time(m.since)})</span>.
+          {trx("Step {0} of run {1} waits for you since {2} {3}.", <code>{key}</code>, <code>{runId}</code>, ago(m.since), <span title={time(m.since)}>({time(m.since)})</span>)}
         </div>
         <Markdown text={m.text} className="manual-text" base={url(`runs/${runId}/files/${m.base || "definition/"}`)} />
         {checks.length > 0 && (
@@ -155,12 +156,12 @@ export function ManualDialog({ runId, record, onClose, onAnswered }: { runId: st
             {checks.map((c, i) => <CheckRow key={i} index={i} check={c} busy={busy} send={(b) => send(b)} />)}
           </ol>
         )}
-        {checks.length > 0 && <p className="muted small">{left ? `${left} of ${checks.length} check(s) left to tick or bypass before Done.` : "Every check is ticked or bypassed."} Ticks, bypasses and comments are shared at once with the others looking at this run.</p>}
+        {checks.length > 0 && <p className="muted small">{trx("{0} Ticks, bypasses and comments are shared at once with the others looking at this run.", left ? tr("{0} of {1} check(s) left to tick or bypass before Done.", left, checks.length) : tr("Every check is ticked or bypassed."))}</p>}
         <label className={classes("manual-global", failing && "required")}>
-          <span className="small">{failing ? "Why it failed (required)" : "Comment on the whole operation (optional)"}</span>
+          <span className="small">{failing ? tr("Why it failed (required)") : tr("Comment on the whole operation (optional)")}</span>
           <textarea rows={2} value={note} autoFocus={failing} onChange={(e) => setNote(e.target.value)}
             onBlur={() => note.trim() !== (m.note || "") && send({ note: note.trim() }, undefined, true)}
-            placeholder={failing ? "what went wrong, e.g. no cable A on the bench" : "anything the results should say about this operation"} />
+            placeholder={failing ? tr("what went wrong, e.g. no cable A on the bench") : tr("anything the results should say about this operation")} />
         </label>
       </div>
     </Dialog>
@@ -182,9 +183,9 @@ export function ManualOperations({ runId, records, onAnswered }: { runId: string
       {waiting.map((s) => (
         <div key={manualKey(s)} className="banner manual-banner">
           <span className="manual-icon" aria-hidden="true">✋</span>
-          <span>Waiting for a manual operation: <strong>{s.manual.title}</strong> <span className="muted">(step <code>{manualKey(s)}</code>, since {ago(s.manual.since)})</span></span>
+          <span>{trx("Waiting for a manual operation: {0} {1}", <strong>{s.manual.title}</strong>, <span className="muted">{trx("(step {0}, since {1})", <code>{manualKey(s)}</code>, ago(s.manual.since))}</span>)}</span>
           <span className="spacer" />
-          <button className="small primary" onClick={() => setOpened(manualKey(s))}>Open</button>
+          <button className="small primary" onClick={() => setOpened(manualKey(s))}>{tr("Open")}</button>
         </div>
       ))}
       {shown && <ManualDialog key={asked(shown)} runId={runId} record={shown} onAnswered={onAnswered}
@@ -199,13 +200,13 @@ export function ManualFlag({ run }: { run: any }) {
   if (!waiting.length) return null;
   return (
     <a className="badge manual-flag" href={`#/runs/${run.id || run.run}`} onClick={(e) => e.stopPropagation()}
-      title={"Expects a manual operation: " + waiting.map((w) => `${w.title} (${w.step})`).join(", ")}>✋ manual op</a>
+      title={tr("Expects a manual operation: ") + waiting.map((w) => `${w.title} (${w.step})`).join(", ")}>{tr("✋ manual op")}</a>
   );
 }
 
 /** Run a datapack of a campaign again: a new run of the same zip, unchanged; the earlier attempt is kept. */
 export async function rerun(run: { id?: string; run?: string }) {
   const id = run.id || run.run;
-  if (!window.confirm(`Run the datapack of run ${id} again in its campaign? A new run of the same datapack is queued, unchanged; run ${id} is kept as an earlier attempt.`)) return undefined;
-  return attempt(() => post(`runs/${id}/rerun`), `datapack of run ${id} queued again`);
+  if (!window.confirm(tr("Run the datapack of run {0} again in its campaign? A new run of the same datapack is queued, unchanged; run {1} is kept as an earlier attempt.", id, id))) return undefined;
+  return attempt(() => post(`runs/${id}/rerun`), tr("datapack of run {0} queued again", id));
 }

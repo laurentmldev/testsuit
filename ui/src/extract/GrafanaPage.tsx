@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import { needs } from "../auth";
 import { get, post } from "../api";
 import { DeclaredFields, type Declared } from "./ExtractPage";
+import { tr, trx } from "../i18n";
 
 export interface GrafanaDest extends Declared { grafana: { ok: boolean; fallback: boolean; why: string } }
 export interface GrafanaInfo {
@@ -77,19 +78,19 @@ export function GrafanaFields({ info, value, onChange, target, disabled, onReady
   return (
     <div className="grafana-fields">
       <div className="extract-grid">
-        <label className="small field-col">Organization
+        <label className="small field-col">{tr("Organization")}
           <select value={value.org} disabled={disabled} onChange={(e) => set({ org: e.target.value })}>
             {info.orgs.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
           </select></label>
         {!existing && <>
-        <label className="small field-col">Project
-          <input className="mono" list="grafana-projects" value={value.project} disabled={disabled} placeholder={projects?.projects.length ? "pick or type a new one" : "a new project"}
+        <label className="small field-col">{tr("Project")}
+          <input className="mono" list="grafana-projects" value={value.project} disabled={disabled} placeholder={projects?.projects.length ? tr("pick or type a new one") : tr("a new project")}
             onChange={(e) => set({ project: e.target.value })} /></label>
-        <label className="small field-col">Title
-          <input className="mono" list="grafana-titles" value={value.title} disabled={disabled} placeholder={project?.titles.length ? "pick or type a new one" : ""}
+        <label className="small field-col">{tr("Title")}
+          <input className="mono" list="grafana-titles" value={value.title} disabled={disabled} placeholder={project?.titles.length ? tr("pick or type a new one") : ""}
             onChange={(e) => set({ title: e.target.value })} /></label>
-        <label className="small field-col" title="optional: when the database is of one day or one run">
-          <span><input type="checkbox" checked={value.dated} disabled={disabled} onChange={(e) => set({ dated: e.target.checked })} /> Date</span>
+        <label className="small field-col" title={tr("optional: when the database is of one day or one run")}>
+          <span><input type="checkbox" checked={value.dated} disabled={disabled} onChange={(e) => set({ dated: e.target.checked })} />{" "}{tr("Date")}</span>
           <input className="mono" value={value.date} disabled={disabled || !value.dated} placeholder="YYYY_MM_DD" list="grafana-dates"
             onChange={(e) => set({ date: e.target.value })} /></label>
         </>}
@@ -98,9 +99,9 @@ export function GrafanaFields({ info, value, onChange, target, disabled, onReady
       <datalist id="grafana-titles">{project?.titles.map((t) => <option key={t.name} value={t.name} />)}</datalist>
       <datalist id="grafana-dates">{title?.dates.map((d) => <option key={d} value={d} />)}</datalist>
       {isNew && !existing && <label className="small banner warn"><input type="checkbox" checked={value.newProject} disabled={disabled} onChange={(e) => set({ newProject: e.target.checked })} />
-        {" "}Create the new project <strong>{value.project.trim()}</strong> in this organization{projects?.projects.length ? ` (it has ${projects.projects.length}: check it is not one of them under another spelling)` : ""}</label>}
-      {!existing && value.project.trim() && value.title.trim() && <p className="small muted">Named <code>{datasourceName(value)}</code></p>}
-      {existing && <div className="banner ok small">This database has a datasource in this organization already: <a href={existing.url} target="_blank" rel="noreferrer">{existing.name}</a>. Use it: none is created.</div>}
+        {" "}{trx("Create the new project {0} in this organization{1}", <strong>{value.project.trim()}</strong>, projects?.projects.length ? tr(" (it has {0}: check it is not one of them under another spelling)", projects.projects.length) : "")}</label>}
+      {!existing && value.project.trim() && value.title.trim() && <p className="small muted">{trx("Named {0}", <code>{datasourceName(value)}</code>)}</p>}
+      {existing && <div className="banner ok small">{trx("This database has a datasource in this organization already: {0}. Use it: none is created.", <a href={existing.url} target="_blank" rel="noreferrer">{existing.name}</a>)}</div>}
       {fallback && info.admin && <div className="banner warn small">{info.warning.replace("{name}", target!.destination)}</div>}
       {error && <div className="banner error small">{error}</div>}
     </div>
@@ -150,36 +151,36 @@ export function GrafanaPage() {
   };
   if (error && !info) return <div className="page"><div className="banner error">{error}</div></div>;
   if (!info) return null;
-  if (!info.available) return <div className="page"><h2>Grafana datasource</h2><p className="muted">No Grafana: add a <code>[grafana]</code> section to testsuit.toml.</p></div>;
-  if (!info.orgs.length) return <div className="page"><h2>Grafana datasource</h2><p className="muted">No organization of <code>[grafana.orgs]</code> is open to you (their roles).</p></div>;
+  if (!info.available) return <div className="page"><h2>{tr("Grafana datasource")}</h2><p className="muted">{trx("No Grafana: add a {0} section to testsuit.toml.", <code>[grafana]</code>)}</p></div>;
+  if (!info.orgs.length) return <div className="page"><h2>{tr("Grafana datasource")}</h2><p className="muted">{trx("No organization of {0} is open to you (their roles).", <code>[grafana.orgs]</code>)}</p></div>;
   const ready = !!dest && dest.grafana.ok && !!database.trim() && complete && !busy;
   return (
     <div className="plot-page">
       <aside className="plot-side">
         <section className="card plot-section">
-          <div className="card-head"><strong>1. Database</strong><span className="muted small">of a destination of testsuit.toml</span></div>
+          <div className="card-head"><strong>{tr("1. Database")}</strong><span className="muted small">{tr("of a destination of testsuit.toml")}</span></div>
           <select value={name} onChange={(e) => { const d = info.destinations.find((x) => x.name === e.target.value); if (d) pick(d); }}>
-            {info.destinations.map((d) => <option key={d.name} value={d.name} disabled={!!d.error || !d.grafana.ok} title={d.grafana.why}>{d.label} ({d.typeLabel}){d.grafana.ok ? "" : ": not possible"}</option>)}
+            {info.destinations.map((d) => <option key={d.name} value={d.name} disabled={!!d.error || !d.grafana.ok} title={d.grafana.why}>{d.label} ({d.typeLabel}){d.grafana.ok ? "" : tr(": not possible")}</option>)}
           </select>
-          {!info.destinations.length && <p className="muted small">No database destination of testsuit.toml is open to you.</p>}
+          {!info.destinations.length && <p className="muted small">{tr("No database destination of testsuit.toml is open to you.")}</p>}
           {dest?.error && <div className="banner error">{dest.error}</div>}
           {dest && !dest.grafana.ok && <div className="banner warn small">{dest.grafana.why}</div>}
           {connection && !dest?.error && <DeclaredFields entry={connection} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />}
-          <label className="small field-col">Database{fixedDb && <span className="muted"> · fixed</span>}
+          <label className="small field-col">{tr("Database")}{fixedDb && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
               <input className="mono" style={{ flex: 1 }} list="grafana-databases" value={database} disabled={!!fixedDb} onChange={(e) => { setDatabase(e.target.value); setResult(null); }} />
-              {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={list}>{busy === "list" ? "…" : `List (${databases.length || "?"})`}</button>}
+              {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={list}>{busy === "list" ? "…" : tr("List ({0})", databases.length || "?")}</button>}
             </span></label>
           <datalist id="grafana-databases">{databases.map((n) => <option key={n} value={n} />)}</datalist>
-          <p className="muted small">One datasource per database: its tables are picked in each panel's query.</p>
+          <p className="muted small">{tr("One datasource per database: its tables are picked in each panel's query.")}</p>
         </section>
       </aside>
       <section className="plot-main">
         <div className="card plot-section">
-          <div className="card-head"><strong>2. Datasource</strong><span className="muted small">in Grafana</span></div>
+          <div className="card-head"><strong>{tr("2. Datasource")}</strong><span className="muted small">{tr("in Grafana")}</span></div>
           <GrafanaFields info={info} value={choice} onChange={setChoice} target={target} disabled={busy === "create"} onReady={(r, e) => { setComplete(r); setFound(e); }} />
           {!found && <div className="plot-field-actions">
-            <button className="primary" disabled={!ready} onClick={create} {...needs("editor")}>{busy === "create" ? "Creating…" : "Create the datasource"}</button>
+            <button className="primary" disabled={!ready} onClick={create} {...needs("editor")}>{busy === "create" ? tr("Creating…") : tr("Create the datasource")}</button>
           </div>}
           {result && <GrafanaOutcome result={result} />}
           {error && <div className="banner error">{error}</div>}
@@ -193,11 +194,11 @@ export function GrafanaPage() {
 export function GrafanaOutcome({ result }: { result: GrafanaResult }) {
   const link = result.url ? <a href={result.url} target="_blank" rel="noreferrer">{result.name}</a> : <code>{result.name}</code>;
   return (<>
-    {result.state === "created" && <div className="banner ok small">Grafana datasource {link} created.</div>}
-    {result.state === "exists" && <div className="banner ok small">This database has a datasource there already: {link}. None was created.</div>}
-    {result.state === "pending" && <div className="small muted">Grafana datasource <code>{result.name}</code>: once the data is written.</div>}
-    {result.state === "failed" && <div className="banner warn small">The data is written, but the Grafana datasource <code>{result.name}</code> failed: {result.error}</div>}
-    {result.state === "skipped" && <div className="small muted">No Grafana datasource: {result.error}</div>}
+    {result.state === "created" && <div className="banner ok small">{trx("Grafana datasource {0} created.", link)}</div>}
+    {result.state === "exists" && <div className="banner ok small">{trx("This database has a datasource there already: {0}. None was created.", link)}</div>}
+    {result.state === "pending" && <div className="small muted">{trx("Grafana datasource {0}: once the data is written.", <code>{result.name}</code>)}</div>}
+    {result.state === "failed" && <div className="banner warn small">{trx("The data is written, but the Grafana datasource {0} failed: {1}", <code>{result.name}</code>, result.error)}</div>}
+    {result.state === "skipped" && <div className="small muted">{trx("No Grafana datasource: {0}", result.error)}</div>}
     {result.warning && <div className="banner warn small">{result.warning}</div>}
   </>);
 }

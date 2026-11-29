@@ -22,6 +22,7 @@ import { PluginsSection } from "../plugins";
 import { StopApp } from "../criteria/FolderPicker";
 import { ago, notify } from "../util";
 import type { AppInfo } from "../appinfo";
+import { tr, trx } from "../i18n";
 
 const STATE_BADGE: Record<string, string> = { running: "ok", starting: "run", restarting: "run", failed: "bad", unreachable: "bad", stopped: "idle" };
 
@@ -43,7 +44,7 @@ function SettingsTable({ path, hide = [] }: { path: string; hide?: string[] }) {
     <>
       {config.error && <div className="error-box">{config.error}</div>}
       <table className="grid compact">
-        <thead><tr><th>Setting</th><th>Value</th><th>From</th></tr></thead>
+        <thead><tr><th>{tr("Setting")}</th><th>{tr("Value")}</th><th>{tr("From")}</th></tr></thead>
         <tbody>
           {(config.data || []).filter((c) => !hide.some((h) => c.key.startsWith(`${h}.`))).map((c) => (
             <tr key={c.key}><td><code>{c.key}</code></td><td className="mono">{typeof c.value === "object" && c.value !== null ? JSON.stringify(c.value) : String(c.value)}</td><td className="muted">{c.source}</td></tr>
@@ -64,25 +65,25 @@ function VersionsSection({ info, about }: { info: AppInfo; about: Record<string,
   const rows: [string, React.ReactNode][] = [
     [info.title !== "testsuit" ? info.title : "app", about?.app_version || info.app_version
       ? <strong>{about?.app_version || info.app_version}</strong>
-      : <span className="muted">not set (the <code>{env}</code> environment variable of testsuit)</span>],
+      : <span className="muted">{trx("not set (the {0} environment variable of testsuit)", <code>{env}</code>)}</span>],
     ["testsuit", about?.testsuit || info.testsuit],
   ];
   if (seqUp && health.data?.testsuit && health.data.testsuit !== (about?.testsuit || info.testsuit)) {
-    rows.push(["testsuit of tsqd", health.data.testsuit]);
+    rows.push([tr("testsuit of tsqd"), health.data.testsuit]);
   }
   if (lab) {
-    rows.push(["lab configuration", <span title={lab.commit ? `commit ${lab.commit}` : undefined}>
-      {lab.tag || lab.commit?.slice(0, 10) || "not in git"}{lab.branch ? <span className="muted"> on {lab.branch}</span> : null}
-      {lab.clean === false ? <span className="muted"> (local changes)</span> : null}</span>]);
+    rows.push([tr("lab configuration"), <span title={lab.commit ? tr("commit {0}", lab.commit) : undefined}>
+      {lab.tag || lab.commit?.slice(0, 10) || tr("not in git")}{lab.branch ? <span className="muted">{" "}{trx("on {0}", lab.branch)}</span> : null}
+      {lab.clean === false ? <span className="muted">{" "}{tr("(local changes)")}</span> : null}</span>]);
   }
-  rows.push(["Python", about?.python]);
+  rows.push([tr("Python"), about?.python]);
   return (
     <section className="config-section versions-section">
-      <div className="page-head"><h3><NavIcon name="config" /> Versions</h3>
-        <span className="muted">of what this page runs on (the plugins' are in their tables)</span>
+      <div className="page-head"><h3>{trx("{0} Versions", <NavIcon name="config" />)}</h3>
+        <span className="muted">{tr("of what this page runs on (the plugins' are in their tables)")}</span>
         <span className="spacer" />
         <a href="https://github.com/laurentmldev/testsuit" target="_blank" rel="noreferrer"
-           title="testsuit is free software under the GNU AGPL, version 3 or later">source code of testsuit</a>
+           title={tr("testsuit is free software under the GNU AGPL, version 3 or later")}>{tr("source code of testsuit")}</a>
       </div>
       <Rows rows={rows} />
     </section>
@@ -98,7 +99,7 @@ function SequencerSection({ info, editor, refresh }: { info: AppInfo; editor: bo
     setBusy(true);
     try {
       await post("app/sequencer/restart");
-      notify("tsqd restarted");
+      notify(tr("tsqd restarted"));
     } catch (e: any) {
       notify(String(e.message || e), "error");
     }
@@ -108,23 +109,23 @@ function SequencerSection({ info, editor, refresh }: { info: AppInfo; editor: bo
   const running = s?.state === "running";
   return (
     <section className="config-section">
-      <div className="page-head"><h3><NavIcon name="runs" /> Sequencer mode</h3>
-        <span className="muted">{s?.managed ? "tsqd, started and watched by testsuit (restarted if it ends)" : "a tsqd testsuit does not start (sequencer.url, or one already running on its port)"}</span>
+      <div className="page-head"><h3>{trx("{0} Sequencer mode", <NavIcon name="runs" />)}</h3>
+        <span className="muted">{s?.managed ? tr("tsqd, started and watched by testsuit (restarted if it ends)") : tr("a tsqd testsuit does not start (sequencer.url, or one already running on its port)")}</span>
         <span className="spacer" />
-        {editor && <a href="#/edit" title="Every editing session, and the repositories they can open">Editing sessions</a>}
-        {s?.log && <button className="small" {...needs("admin")} onClick={log === null ? showLog : () => setLog(null)}>{log === null ? "tsqd log" : "Hide the log"}</button>}
-        {s?.managed && <button className="small" disabled={busy || !can("admin")} onClick={restart} {...needs("admin", "Stop tsqd and start it again (its active runs are killed, their results packed)")}>Restart tsqd</button>}
+        {editor && <a href="#/edit" title={tr("Every editing session, and the repositories they can open")}>{tr("Editing sessions")}</a>}
+        {s?.log && <button className="small" {...needs("admin")} onClick={log === null ? showLog : () => setLog(null)}>{log === null ? tr("tsqd log") : tr("Hide the log")}</button>}
+        {s?.managed && <button className="small" disabled={busy || !can("admin")} onClick={restart} {...needs("admin", tr("Stop tsqd and start it again (its active runs are killed, their results packed)"))}>{tr("Restart tsqd")}</button>}
       </div>
       {s && <Rows rows={[
         ["state", <><span className={`badge ${STATE_BADGE[s.state] || ""}`}>{s.state}</span>{s.detail && <span className="muted"> {s.detail}</span>}</>],
         ["tsqd", s.url],
         ...(s.managed ? [["started", s.started_at ? `${ago(new Date(s.started_at * 1000).toISOString())}${s.restarts ? `, ${s.restarts} restart(s)` : ""}${s.last_exit !== null ? `, last exit code ${s.last_exit}` : ""}` : ""]] as [string, string][] : []),
-        ...(s.config ? [["its configuration", s.config]] as [string, string][] : []),
-        ...(s.log ? [["its log", s.log]] as [string, string][] : []),
+        ...(s.config ? [[tr("its configuration"), s.config]] as [string, string][] : []),
+        ...(s.log ? [[tr("its log"), s.log]] as [string, string][] : []),
       ]} />}
       {log !== null && <pre className="config-log">{log}</pre>}
       {running && <>
-        <h4>tsqd settings <span className="muted small">its configuration file, environment variables and defaults, as tsqd uses them</span></h4>
+        <h4>{trx("tsqd settings {0}", <span className="muted small">{tr("its configuration file, environment variables and defaults, as tsqd uses them")}</span>)}</h4>
         <SettingsTable path="seq/config" />
         <PluginsSection server="tsqd" path="seq/plugins" />
       </>}
@@ -137,20 +138,20 @@ function ExploitSection({ seq }: { seq: boolean }) {
   const d = config.data;
   return (
     <section className="config-section">
-      <div className="page-head"><h3><NavIcon name="criteria" /> Exploit mode</h3>
-        <span className="muted">{seq ? "exploit_runner, Plot and the Tools, on workspaces (folders) of this machine (criteria are edited on the Datapacks tab)"
-          : "the criteria editor, exploit_runner, Plot and the Tools, on workspaces (folders) of this machine"}</span></div>
+      <div className="page-head"><h3>{trx("{0} Exploit mode", <NavIcon name="criteria" />)}</h3>
+        <span className="muted">{seq ? tr("exploit_runner, Plot and the Tools, on workspaces (folders) of this machine (criteria are edited on the Datapacks tab)")
+          : tr("the criteria editor, exploit_runner, Plot and the Tools, on workspaces (folders) of this machine")}</span></div>
       {config.error && <div className="error-box">{config.error}</div>}
       {d && <Rows rows={[
         ["workspaces", (d.workspaces || []).length ? <ul className="plain-list">{(d.workspaces || []).map((w: any) => (
           <li key={w.id}><strong>{w.id}</strong> {w.folder}
-            {w.personal && <span className="muted"> (personal, {w.owner})</span>}
-            {w.config && <span className="muted"> (testsuit.toml)</span>}
-            {w.default && <span className="muted"> (default)</span>}</li>))}</ul> : "none yet"],
-        ["exploit_runner runs kept in", <>{d.results} <span className="muted">(personal workspaces: in their own folder)</span></>],
-        ...((d.data || []).length ? [["data offered too", (d.data || []).join(", ")]] as [string, string][] : []),
-        ...(d.remembered ? [["workspaces added, remembered in", d.remembered]] as [string, string][] : []),
-        ["folders opened, remembered in", d.recent],
+            {w.personal && <span className="muted">{" "}{trx("(personal, {0})", w.owner)}</span>}
+            {w.config && <span className="muted">{" "}{tr("(testsuit.toml)")}</span>}
+            {w.default && <span className="muted">{" "}{tr("(default)")}</span>}</li>))}</ul> : tr("none yet")],
+        [tr("exploit_runner runs kept in"), <>{d.results} <span className="muted">{tr("(personal workspaces: in their own folder)")}</span></>],
+        ...((d.data || []).length ? [[tr("data offered too"), (d.data || []).join(", ")]] as [string, string][] : []),
+        ...(d.remembered ? [[tr("workspaces added, remembered in"), d.remembered]] as [string, string][] : []),
+        [tr("folders opened, remembered in"), d.recent],
       ]} />}
     </section>
   );
@@ -163,21 +164,21 @@ export function ConfigPage({ info, editor, refresh, onStopped }: {
   const on = (m: string) => info.available.includes(m);
   return (
     <div className="page">
-      <div className="page-head"><h2>Configuration</h2><span className="muted">what this testsuit app runs</span>
+      <div className="page-head"><h2>{tr("Configuration")}</h2><span className="muted">{tr("what this testsuit app runs")}</span>
         <span className="spacer" />
         {info.stoppable && <StopApp onStopped={onStopped} />}
       </div>
       <VersionsSection info={info} about={about.data ?? undefined} />
       <section className="config-section">
-        <div className="page-head"><h3><NavIcon name="config" /> testsuit</h3>
-          <span className="muted">the app: one web UI, the modes of <code>testsuit.toml</code> behind it</span></div>
+        <div className="page-head"><h3>{trx("{0} testsuit", <NavIcon name="config" />)}</h3>
+          <span className="muted">{trx("the app: one web UI, the modes of {0} behind it", <code>testsuit.toml</code>)}</span></div>
         <Rows rows={[
-          ["modes on", info.modes.join(", ") + (info.modes.length !== info.available.length ? ` (here: ${info.available.join(", ") || "none"}; the exploit mode only from the machine testsuit runs on)` : "")],
+          [tr("modes on"), info.modes.join(", ") + (info.modes.length !== info.available.length ? tr(" (here: {0}; the exploit mode only from the machine testsuit runs on)", info.available.join(", ") || "none") : "")],
           ["address", `${info.url}/ui/`],
-          ["configuration file", info.config || "none: the defaults (the exploit mode alone)"],
-          ["launch log", about.data?.log],
+          [tr("configuration file"), info.config || tr("none: the defaults (the exploit mode alone)")],
+          [tr("launch log"), about.data?.log],
         ]} />
-        <h4>testsuit.toml settings</h4>
+        <h4>{tr("testsuit.toml settings")}</h4>
         {/* the sections of the modes off are left out */}
         <SettingsTable path="app/config" hide={["exploit", "sequencer"].filter((m) => !info.modes.includes(m))} />
         <PluginsSection server="testsuit" path="app/plugins" />

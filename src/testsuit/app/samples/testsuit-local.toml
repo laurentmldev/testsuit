@@ -64,6 +64,10 @@ browser = true
 #public_url = "https://lab.example.org/testsuit"
 # The addresses of the reverse proxies whose X-Forwarded-For and X-Forwarded-Proto are believed (default: none).
 #trusted_proxies = ["127.0.0.1"]
+# The color theme of the UI, the same for every user: blue (the default), teal, forest, violet, copper or graphite.
+# Each has a light and a dark variant, after the system setting of the browser. (The language of the UI is picked
+# by each user, with the flag of the top bar, and kept in their browser.)
+#theme = "blue"
 
 # ── [ui.splash]: the splash screen ───────────────────────────────────────────────────────────────────────────
 # The logo and title (or an image) shown at the opening of the UI, faded in and out in 0.1 s: once per login

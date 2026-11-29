@@ -21,7 +21,7 @@
   --accent: #2f6fde; --accent-soft: #e4edfc; --ok: #1f8a4c; --ok-soft: #e1f4e8; --run: #2f6fde; --run-soft: #e4edfc;
   --bad: #c8372d; --bad-soft: #fbe5e3; --warn: #a86400; --warn-soft: #fdf0d9; --wait: #7a5bc4; --wait-soft: #eee8fa;
   --idle: #4c8c8c; --lab: #5b6b82; --datapack: #c2408f; --code: #f3f4f7; --shadow: 0 6px 24px rgba(20, 30, 50, 0.16);
-  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --on-accent: #fff;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -32,6 +32,22 @@
     --idle: #7cc0c0; --lab: #a4b2c6; --datapack: #f07cbf; --code: #252a33; --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
   }
+}
+
+/* The color themes (ui.theme of testsuit.toml): the accent of the UI and a tint of its background; the colors of
+ * the states (ok, running, failed...) stay. "blue", the default, is the palette above. Each has a light and a dark
+ * variant, after the system setting. */
+:root[data-palette="teal"] { --accent: #0e7c86; --accent-soft: #dcf0f1; --bg: #f4f8f8; --panel-2: #ebf2f3; --border: #d2dfe1; }
+:root[data-palette="forest"] { --accent: #2e7a3c; --accent-soft: #e1f0e2; --bg: #f5f8f4; --panel-2: #ecf2eb; --border: #d4ded3; }
+:root[data-palette="violet"] { --accent: #6a4fc6; --accent-soft: #ebe6fa; --bg: #f7f6fb; --panel-2: #efedf6; --border: #dcd8e7; }
+:root[data-palette="copper"] { --accent: #b0561a; --accent-soft: #fbe9da; --bg: #faf7f4; --panel-2: #f4efe9; --border: #e3dbd2; }
+:root[data-palette="graphite"] { --accent: #3e4a5b; --accent-soft: #e5e8ed; --bg: #f5f6f7; --panel-2: #eeeff1; --border: #d8dadf; }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="teal"] { --accent: #4cc0c9; --accent-soft: #173a3d; --bg: #121a1b; --panel: #192325; --panel-2: #202d2f; --border: #31444a; --code: #202d2f; --on-accent: #0d1b1d; }
+  :root[data-palette="forest"] { --accent: #6fc27c; --accent-soft: #1c3421; --bg: #131913; --panel: #1a221a; --panel-2: #212b21; --border: #344434; --code: #212b21; --on-accent: #0f1d11; }
+  :root[data-palette="violet"] { --accent: #a993ef; --accent-soft: #2c2547; --bg: #16141d; --panel: #1e1b27; --panel-2: #262230; --border: #3b3550; --code: #262230; --on-accent: #17122a; }
+  :root[data-palette="copper"] { --accent: #eb9a5c; --accent-soft: #3e2a1b; --bg: #1b1714; --panel: #241e1a; --panel-2: #2d2520; --border: #4a3b30; --code: #2d2520; --on-accent: #2a1708; }
+  :root[data-palette="graphite"] { --accent: #b9c3d1; --accent-soft: #2c323c; --bg: #141517; --panel: #1c1e21; --panel-2: #24272b; --border: #383c43; --code: #24272b; --on-accent: #16191e; }
 }
 
 * { box-sizing: border-box; }
@@ -60,7 +76,7 @@ button, .button {
 }
 button:hover:not(:disabled), .button:hover { border-color: var(--accent); text-decoration: none; }
 button:disabled { opacity: 0.5; cursor: default; }
-button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 button.danger { color: var(--bad); }
 button.danger:hover:not(:disabled) { border-color: var(--bad); }
 button.small, .button.small { padding: 2px 8px; font-size: 12px; }
@@ -1543,7 +1559,7 @@ button.dyn-tag.selected { outline: 2px solid var(--warn, #8a5a00); }
 .user-menu { position: relative; }
 .user-button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: none; padding: 2px 8px 2px 2px; border-radius: 16px; }
 .user-button:hover, .user-button.open { border-color: var(--border); background: var(--panel-2); }
-.user-avatar { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+.user-avatar { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; }
 .role-badge { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; background: var(--panel-2); color: var(--muted); }
 .role-badge.role-admin { background: var(--bad-soft); color: var(--bad); }
 .role-badge.role-editor { background: var(--accent-soft); color: var(--accent); }
@@ -1567,7 +1583,7 @@ button.dyn-tag.selected { outline: 2px solid var(--warn, #8a5a00); }
 .step-card { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .step-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .step-num { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; font-size: 11px;
-  background: var(--accent); color: #fff; }
+  background: var(--accent); color: var(--on-accent); }
 .derived-row { display: flex; align-items: center; gap: 6px; }
 .derived-row input:first-child { width: 90px !important; flex: none; }
 .derived-row input:nth-child(3) { min-width: 0; }
@@ -1644,3 +1660,14 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 .home-bullet-icon svg { width: 100%; height: 100%; }
 img.home-bullet-icon { object-fit: contain; }
 .home-bullet-title { font-size: clamp(15px, 1.4vw, 22px); font-weight: 650; line-height: 1.15; overflow-wrap: anywhere; }
+
+/* the language picker of the top bar */
+.flag { display: inline-block; flex-shrink: 0; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); vertical-align: middle; }
+.lang-menu { position: relative; }
+.lang-button { border: 1px solid transparent; background: none; padding: 4px 6px; border-radius: 6px; }
+.lang-button:hover, .lang-button.open { border-color: var(--border); background: var(--panel-2); }
+.lang-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; list-style: none; margin: 0; padding: 4px; min-width: 150px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
+.lang-pop button { display: flex; width: 100%; gap: 9px; border: none; background: none; padding: 6px 10px; border-radius: 5px; text-align: left; }
+.lang-pop button:hover:not(:disabled) { background: var(--panel-2); }
+.lang-pop button.selected { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
