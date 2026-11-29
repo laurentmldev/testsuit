@@ -31,9 +31,10 @@ One file names the modes to turn on and has one section per mode::
     duration = 1.0                     # seconds it stays (faded in and out in 0.1 s)
     image = "splash.png"               # instead of the logo and title: a file, or an http(s) URL (default: none)
 
-    [exploit]                          # criteria editor, exploit_runner, Plot and Extract on a folder
-    folder = "~/tests"                 # default: the folder opened last (a folder picker the first time)
-    results = "..."                    # where the exploit_runner runs are kept (default <folder>/exploit_results)
+    [exploit]                          # criteria editor, exploit_runner, Plot and Extract on workspaces (folders)
+    folder = "~/tests"                 # the default workspace (default: the folder opened last; a picker the first time)
+    folders = ["~/bench-a", "~/bench-b"]   # more shared workspaces (admins add others from the UI, editors personal ones)
+    results = "..."                    # where the exploit_runner runs of shared workspaces are kept (default <folder>/exploit_results)
     remote = false                     # true: also for other machines and through a reverse proxy (it runs code!)
 
     [cache]                            # where the file sources (S3, Nextcloud) are downloaded (testsuit.remotefiles)
@@ -149,7 +150,8 @@ class UiSettings(_Model):
 
 
 class ExploitSettings(_Model):
-    folder: str | None = None
+    folder: str | None = None                 # the default workspace (a shared one)
+    folders: list[str] = Field(default_factory=list)   # more shared workspaces (others are added from the UI)
     results: str | None = None
     remote: bool = False                      # also answer other machines and a reverse proxy (authenticating!)
 

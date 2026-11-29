@@ -21,6 +21,9 @@ role allowed. A route without one is refused (403), whoever asks: a new route is
   archives): those are for editors, as is any download (``?download=true``) and a results zip;
 - ``lab``: a change in an Editor session of the lab repository needs the admin role (editors edit the tests
   workspaces, not the lab);
+- workspaces: adding, removing or downloading one is an editor's route, and the route itself checks the rest
+  (testsuit.auth.owner_for, check_manages_workspace): a shared workspace needs the admin role, a personal one is
+  its owner's (and the admins'); a personal workspace, and the editing sessions on it, are seen by them only;
 - the data sources and destinations check their own ``roles`` (testsuit.datasources), with the user of the
   request (current_user()).
 """
@@ -94,12 +97,23 @@ POST    /sources/{name}/sync                        guest
 GET     /sources/sync/{job_id}                      guest
 """
 
-EXPLOIT_APP = CRITERIA + EXPLOIT + """
+def _under(prefix: str, table: str, first: tuple[str, ...]) -> str:
+    """The lines of a table whose path starts with one of first, under a prefix."""
+    return "\n".join(re.sub(r"^(\S+\s+)/", rf"\1{prefix}/", line) for line in table.strip().splitlines()
+                     if line.split() and line.split()[1].startswith(first))
+
+
+# the exploit mode: its workspaces (POST /workspaces: a shared one needs the admin role, a personal one the editor
+# role; DELETE: a shared one, admins; a personal one, its owner and admins; checked by the routes themselves)
+EXPLOIT_APP = CRITERIA + EXPLOIT + _under("/w/{ws}", CRITERIA + EXPLOIT, ("/criteria", "/exploit")) + """
 GET     /mode                                       guest
 GET     /plugins                                    guest
 GET     /config                                     guest
 GET     /folders                                    guest
 POST    /folder                                     admin
+GET     /workspaces                                 guest
+POST    /workspaces                                 editor
+DELETE  /workspaces/{ws_id}                         editor
 """
 
 TSQD = EXPLOIT + """
@@ -177,12 +191,12 @@ POST    /lab/reload                                 admin
 GET     /edit                                       guest
 GET     /edit/schemas                               guest
 POST    /edit/reachability                          editor
-POST    /edit/repositories                          admin
-DELETE  /edit/repositories/{repo_id}                admin
+POST    /edit/repositories                          editor
+DELETE  /edit/repositories/{repo_id}                editor
 GET     /edit/repositories/{repo_id}/status         guest
 GET     /edit/repositories/{repo_id}/diff           guest
 POST    /edit/repositories/{repo_id}/revert         editor
-GET     /edit/repositories/{repo_id}/archive        admin
+GET     /edit/repositories/{repo_id}/archive        editor
 POST    /edit/repositories/{repo_id}/pull           editor
 POST    /edit/sessions                              guest
 GET     /edit/sessions/{sid}                        guest

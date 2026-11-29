@@ -28,9 +28,9 @@ one app role, the highest one they match::
     admin = ["lab-admin"]
 
 - guest: sees everything, plots data and runs criteria checks, gets no data file and changes nothing;
-- editor: edits the workspaces, generates and posts datapacks, extracts, downloads data and reports, puts
-  components on hold or in maintenance;
-- admin: adds and removes workspaces, edits the lab, restarts tsqd, stops testsuit.
+- editor: edits the workspaces, adds and removes their own personal workspaces (seen by them and the admins only),
+  generates and posts datapacks, extracts, downloads data and reports, puts components on hold or in maintenance;
+- admin: adds and removes shared workspaces, sees every personal one, edits the lab, restarts tsqd, stops testsuit.
 
 The testsuit server logs users in itself (testsuit.auth.login: Authorization Code flow with PKCE, the tokens kept on
 the server, an HttpOnly cookie in the browser), and passes the user's access token on to tsqd, which checks it
@@ -155,6 +155,44 @@ def current_user() -> User | None:
 
 def set_current_user(user: User | None) -> contextvars.Token:
     return _current.set(user)
+
+
+# ── workspaces: shared ones (admins add and remove them), personal ones (an editor's own) ──
+
+def owner_for(personal: bool, user: User | None = None) -> str | None:
+    """The owner a new workspace gets: the user's name for a personal one, None for a shared one. Raises
+    PermissionError when the user may not add it: shared ones need the admin role, personal ones the editor
+    role and a login (without one there are no users, so no personal workspace)."""
+    user = user if user is not None else current_user()
+    if personal:
+        if user is None:
+            raise PermissionError("personal workspaces need the login on ([auth] in testsuit.toml): without it, "
+                                  "every workspace is shared")
+        if not user.can("editor"):
+            raise PermissionError(f"adding a personal workspace needs the editor role ({user.username} is {user.role})")
+        return user.username
+    if user is not None and not user.can("admin"):
+        raise PermissionError(f"adding a shared workspace needs the admin role ({user.username} is {user.role}): "
+                              f"add a personal one instead")
+    return None
+
+
+def sees_workspace(owner: str | None, user: User | None = None) -> bool:
+    """Whether the user sees a workspace: a shared one (owner None) everybody does; a personal one, its owner
+    and the admins. Everyone sees everything with login off (no user)."""
+    user = user if user is not None else current_user()
+    return owner is None or user is None or user.username == owner or user.can("admin")
+
+
+def check_manages_workspace(owner: str | None, what: str, user: User | None = None) -> None:
+    """Raises PermissionError unless the user may remove (or download) a workspace: a shared one, the admins;
+    a personal one, its owner and the admins."""
+    user = user if user is not None else current_user()
+    if user is None or user.can("admin") or (owner is not None and user.username == owner):
+        return
+    raise PermissionError(f"{what} of a shared workspace needs the admin role ({user.username} is {user.role})"
+                          if owner is None else f"'{owner}' owns this personal workspace: only they and the admins "
+                                                f"can do that")
 
 
 def load_settings(path=None) -> AuthSettings | None:

@@ -51,6 +51,16 @@ HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate", "proxy-authoriz
                "transfer-encoding", "upgrade", "host"}
 
 
+# the version of the app deployed with testsuit (the lab's or product's release, a container image tag...): set by
+# whoever deploys it, shown in the Configuration tab with testsuit's own
+APP_VERSION_ENV = "TESTSUIT_APP_VERSION"
+
+
+def app_version() -> str | None:
+    import os
+    return os.environ.get(APP_VERSION_ENV, "").strip() or None
+
+
 def is_local(host: str | None) -> bool:
     if not host:
         return False
@@ -116,8 +126,10 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         from testsuit.exploit.editor import standalone
         from testsuit.remotefiles import RemoteFiles
         if folder is None:
-            folder = config.path(config.exploit.folder) or standalone.last_folder()
+            folder = config.path(config.exploit.folder)        # else the default workspace of the last launch
+        configured = [config.path(f) for f in [config.exploit.folder, *config.exploit.folders] if f]
         exploit_app = standalone.create_app(folder, plugins=plugins, results=config.path(config.exploit.results),
+                                            folders=configured,
                                             remember=True, data_roots=sequencer_data_roots(config, tsqd), log=log,
                                             catalog=(catalog := Catalog.from_config(config)),
                                             files=RemoteFiles.from_config(config, catalog))
@@ -135,7 +147,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
             await close_streams()
             await client.aclose()
             if exploit_app is not None:
-                exploit_app.state.workspace.close()
+                exploit_app.state.workspaces.close()
 
     async def close_streams() -> None:
         for response in list(streams):
@@ -227,7 +239,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         import asyncio
         local = allowed(request)
         sequencer = await asyncio.to_thread(tsqd.status) if tsqd is not None else None
-        return {"app": "testsuit", "testsuit": __version__, "title": config.title, "logo": logo_url(),
+        return {"app": "testsuit", "testsuit": __version__, "app_version": app_version(), "title": config.title, "logo": logo_url(),
                 "modes": config.modes, "available": [m for m in config.modes if m != "exploit" or local],
                 "local": local, "stoppable": stop is not None and local, "config": str(config.file) if config.file else None,
                 "url": config.public_url, "sequencer": sequencer, "auth": me(request), "splash": splash(request)}
@@ -246,8 +258,10 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
 
     @app.get("/app/about")
     async def about():
+        """The versions (the Configuration tab): testsuit's, Python's, and the app's own (APP_VERSION_ENV)."""
         import platform
         return {"testsuit": __version__, "python": f"{platform.python_version()} ({sys.executable})",
+                "app_version": app_version(), "app_version_env": APP_VERSION_ENV,
                 "config": str(config.file) if config.file else None, "log": str(log) if log else None}
 
     @app.get("/app/logo{suffix}", include_in_schema=False)

@@ -26,7 +26,15 @@ export type ApiScope = "seq" | "x";
 let scope: ApiScope = "seq";
 let sequencerOn = true;
 // the routes of the exploit mode (testsuit.exploit.editor.standalone): the others are always the sequencer's
-const EXPLOIT_ROUTES = new Set(["criteria", "exploit", "plot", "extract", "mode", "folder", "folders", "plugins", "config", "sources"]);
+const EXPLOIT_ROUTES = new Set(["criteria", "exploit", "plot", "extract", "mode", "folder", "folders", "plugins", "config", "sources", "workspaces"]);
+// those of one of its workspaces: x/w/<id>/criteria..., the workspace this browser works on (setExploitWorkspace)
+const WORKSPACE_ROUTES = new Set(["criteria", "exploit"]);
+let exploitWorkspace: string | null = null;
+
+/** The workspace of the exploit mode this browser works on (null: the default one of the server). */
+export function setExploitWorkspace(id: string | null) {
+  exploitWorkspace = id;
+}
 
 /** The mode of the page shown: its calls go to that mode's API. */
 export function setApiScope(s: ApiScope) {
@@ -42,7 +50,8 @@ export function url(path: string): string {
   const p = path.replace(/^\//, "");
   if (/^(app|seq|x)\//.test(p)) return API + p;          // a mode named explicitly
   const first = p.split(/[/?]/)[0];
-  return API + (scope === "x" && EXPLOIT_ROUTES.has(first) ? "x/" : "seq/") + p;
+  if (scope !== "x" || !EXPLOIT_ROUTES.has(first)) return API + "seq/" + p;
+  return API + "x/" + (exploitWorkspace && WORKSPACE_ROUTES.has(first) ? `w/${encodeURIComponent(exploitWorkspace)}/` : "") + p;
 }
 
 export class ApiError extends Error {

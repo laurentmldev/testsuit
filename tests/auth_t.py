@@ -107,7 +107,7 @@ def unclassified(table: guard.Table, routes, prefix=""):
     for method, path in routes:
         concrete = path.replace("{path}", "a/b.yml")
         for name in ("run_id", "sid", "job", "job_id", "name", "step", "action", "command", "campaign_id",
-                     "binding_id", "repo_id", "suffix"):
+                     "binding_id", "repo_id", "suffix", "ws", "ws_id"):
             concrete = concrete.replace("{" + name + "}", "x1")
         found = table.find(method, prefix + concrete)
         if found is None or found[0].template.replace(prefix, "", 1) != path.replace("{path:path}", "{path}"):
@@ -158,7 +158,7 @@ def test_decisions():
     # components: hold and maintenance by editors, the lab itself by admins
     assert ok("POST", "/components/psu/hold", editor) and not ok("POST", "/components/psu/hold", guest)
     assert not ok("POST", "/lab/reload", editor) and ok("POST", "/lab/reload", admin)
-    assert not ok("POST", "/edit/repositories", editor) and ok("POST", "/edit/repositories", admin)
+    assert not ok("POST", "/edit/repositories", guest) and ok("POST", "/edit/repositories", editor)
     # an Editor session of the lab: changed by admins only; a workspace session by editors
     assert ok("PUT", "/edit/sessions/s1/files/setup/bench.yml", editor, lab=False)
     assert not ok("PUT", "/edit/sessions/s1/files/setup/bench.yml", editor, lab=True)

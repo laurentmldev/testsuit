@@ -15,7 +15,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
-import { get, post, setApiScope, setSequencerOn, url, useConnected, useResource } from "./api";
+import { get, post, setApiScope, setExploitWorkspace, setSequencerOn, url, useConnected, useResource } from "./api";
 import type { AppInfo } from "./appinfo";
 import { attempt, classes, notify, Toasts, useRoute } from "./util";
 import { NavIcon } from "./navicons";
@@ -36,7 +36,7 @@ import { PlotPage } from "./plot/PlotPage";
 import { SessionPage } from "./editor/Session";
 import { LabPushDialog } from "./editor/Publish";
 import { ExploitCriteriaPage, SessionCriteriaPage } from "./criteria/CriteriaPage";
-import { AppStopped, FolderButton, FolderPickerPage, type ExploitMode } from "./criteria/FolderPicker";
+import { AppStopped, currentWorkspace, FolderButton, FolderPickerPage, type ExploitMode } from "./criteria/FolderPicker";
 import { ExportsBadge } from "./pages/Review";
 import { needs, NoRole, SessionEnded, setAuth, UserMenu } from "./auth";
 
@@ -173,12 +173,11 @@ function App({ initial }: { initial: AppInfo }) {
   const [editor, setEditor] = useState(false);
   const [xMode, setXMode] = useState<ExploitMode | null>(null);
   const seqUp = seqOn && info.sequencer?.state === "running";
-  const health = useResource<any>(seqUp ? "seq/health" : null, ["lab"]);
   useEffect(() => {
     if (seqUp) get("seq/edit").then(() => setEditor(true)).catch(() => setEditor(false));
   }, [seqUp]);
   useEffect(() => {
-    if (xOn) get<ExploitMode>("x/mode").then(setXMode).catch(() => setXMode(null));
+    if (xOn) get<ExploitMode>("x/mode").then((m) => { setExploitWorkspace(currentWorkspace(m)?.id ?? null); setXMode(m); }).catch(() => setXMode(null));
   }, [xOn]);
   const title = info.title;
   const logo = info.logo ? (/^https?:/.test(info.logo) ? info.logo : url(info.logo)) : null;
@@ -205,8 +204,10 @@ function App({ initial }: { initial: AppInfo }) {
   useTabTitle(editing ? undefined : tabLabel);
   if (stopped) return <div className="app"><main><AppStopped /></main></div>;
   let content;
-  const needsFolder = xPage && (page === "criteria" || page === "exploit") && xMode && !xMode.folder;
-  if (needsFolder) content = <FolderPickerPage mode={xMode!} />;
+  const needsFolder = xPage && (page === "criteria" || page === "exploit") && xMode && !currentWorkspace(xMode);
+  // the workspace of this browser first (x/mode): the pages of the exploit mode call its API
+  if (xPage && (page === "criteria" || page === "exploit") && !xMode) content = null;
+  else if (needsFolder) content = <FolderPickerPage mode={xMode!} />;
   else if (xPage && page === "criteria") content = xMode ? <ExploitCriteriaPage mode={xMode} onFolder={() => setPicking(true)} /> : null;
   else if (xPage && page === "exploit") content = <ExploitPage />;
   else if (xPage && page === "plot") content = <PlotPage />;
@@ -230,7 +231,7 @@ function App({ initial }: { initial: AppInfo }) {
   return (
     <div className={classes("app", (editing || plotting) && !needsFolder && "full")}>
       <header className="topbar">
-        <a className="brand" href="#/" title={`testsuit ${info.testsuit}`}>
+        <a className="brand" href="#/" title={info.title}>
           {logo && <img src={logo} alt="" />}
           {title}
         </a>
@@ -244,14 +245,9 @@ function App({ initial }: { initial: AppInfo }) {
         <div className="topbar-right">
           {xOn && xMode && <FolderButton mode={xMode} open={picking} setOpen={setPicking} />}
           {seqOn && <ExportsBadge />}
-          {seqOn && health.data?.lab && (
-            <span className="pill" title={`lab commit ${health.data.lab.commit || ""}`}>
-              lab {health.data.lab.tag || health.data.lab.commit?.slice(0, 8) || "?"}
-            </span>
-          )}
           {seqOn && <KindLegend />}
           <a href="https://github.com/laurentmldev/testsuit" target="_blank" rel="noreferrer"
-             title={`testsuit ${info.testsuit} is free software under the GNU AGPL, version 3 or later: get its source code`}>source</a>
+             title="testsuit is free software under the GNU AGPL, version 3 or later: get its source code (its version is in the Configuration tab)">source</a>
           {seqOn && <span className={classes("dot", connected && seqUp ? "on" : "off")}
             title={!seqUp ? `the sequencer is ${info.sequencer?.state}` : connected ? "live updates on" : "no live updates (reconnecting)"} />}
           <UserMenu />

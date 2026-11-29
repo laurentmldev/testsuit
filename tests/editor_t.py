@@ -711,6 +711,83 @@ def test_repository_added_by_url(repos):
     assert not (repos.config.root / "workspaces" / "bench-tests").exists() and not editor.sessions
 
 
+def test_personal_repositories(repos):
+    """With login on, an editor adds personal tests repositories: seen by them and the admins only, with the editing
+    sessions on them; shared ones stay the admins'."""
+    from testsuit.auth import User, owner_for, set_current_user, _current
+    editor = repos.editor
+    upstream = str(repos.root / "upstream.git")
+    eddy = User("eddy", "Eddy", ["lab-editor"], "editor")
+    emma = User("emma", "Emma", ["lab-editor"], "editor")
+    ada = User("ada", "Ada", ["lab-admin"], "admin")
+
+    def as_user(user):
+        return set_current_user(user)
+
+    token = as_user(eddy)
+    try:
+        with pytest.raises(PermissionError, match="admin role"):
+            owner_for(False)
+        assert owner_for(True) == "eddy"
+        repo = editor.add_workspace(upstream, "main", name="mine", path="datapack", by="eddy", owner="eddy")
+        assert repo["personal"] and repo["owner"] == "eddy"
+        assert "mine" in {r["id"] for r in editor.repositories()}
+        session = editor.open("mine", local=True)
+        assert editor.get(session.id) is session
+    finally:
+        _current.reset(token)
+
+    token = as_user(emma)
+    try:
+        assert "mine" not in {r["id"] for r in editor.repositories()}          # another editor does not see it
+        with pytest.raises(SequencerError, match="no editing session"):
+            editor.get(session.id)
+        with pytest.raises(SequencerError, match="no repository"):
+            editor.workspace_status("mine")
+        with pytest.raises(SequencerError, match="no repository"):
+            editor.open("mine", local=True)
+        with pytest.raises(SequencerError):
+            editor.remove_workspace("mine")
+        with pytest.raises(SequencerError, match="already listed"):             # its name is taken all the same
+            editor.add_workspace(upstream, "main", name="mine", owner="emma")
+    finally:
+        _current.reset(token)
+
+    token = as_user(ada)
+    try:
+        listed = {r["id"]: r for r in editor.repositories()}
+        assert listed["mine"]["owner"] == "eddy"                                # admins see every one
+        assert editor.get(session.id) is session
+    finally:
+        _current.reset(token)
+
+    # with login off there is no user: everything is seen, no personal workspace is added
+    assert "mine" in {r["id"] for r in editor.repositories()}
+    with pytest.raises(PermissionError, match="login"):
+        owner_for(True)
+    assert owner_for(False) is None
+
+    # a shared one (added by an admin) is removed by an admin only; a personal one by its owner too
+    token = as_user(ada)
+    try:
+        editor.add_workspace(upstream, "main", name="shared", path="datapack", owner=None)
+    finally:
+        _current.reset(token)
+    token = as_user(eddy)
+    try:
+        with pytest.raises(PermissionError, match="admin role"):
+            editor.remove_workspace("shared")
+        editor.remove_workspace("mine")
+        assert "mine" not in {r["id"] for r in editor.repositories(everyone=True)} and session.id not in editor.sessions
+    finally:
+        _current.reset(token)
+    token = as_user(ada)
+    try:
+        editor.remove_workspace("shared")
+    finally:
+        _current.reset(token)
+
+
 def test_repository_local_changes(repos, tmp_path):
     """Its local changes: shown as a diff and a patch, reverted (all, or some files), downloaded as a zip; the
     repository removed only once clean."""
