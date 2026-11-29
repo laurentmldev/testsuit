@@ -21,7 +21,7 @@
 // with a progress bar and Stop (routes /extract, testsuit.exploit.editor.extract). The data are listed by the Plot
 // routes (/plot/sources).
 import { needs } from "../auth";
-import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
 import { Dialog } from "../fields";
@@ -30,7 +30,15 @@ import { DerivedEditor, RenamePreview, StepsCheck, StepsEditor, type Derived, ty
 
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
 interface Stat { field: string; column: string; dtype: string; rows: number; missing: number; first: number | null; last: number | null; period: number | null; rate: number | null; gaps: number; largestGap: number | null; min: number | null; max: number | null; mean: number | null; std: number | null }
-interface Job { id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string; size: number | null; skipped?: string[]; error: string | null; stats?: Stat[] }
+interface Job {
+  id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string;
+  size: number | null; skipped?: string[]; error: string | null; stats?: Stat[]; statsFrom?: number;
+  // seconds it has run, and in its current phase; the progress within the current step (0 to 1) when its loader or
+  // writer reports one; the share of the time span written while merging a CSV file; Stop asked
+  elapsed?: number; phaseElapsed?: number; step?: number | null; merged?: number; stopping?: boolean;
+  // the parameters that failed alone (their loader, a step that does not fit them): the others went on
+  errors?: { field: string; error: string }[];
+}
 /** A file output of the extraction (route /extract/outputs); the databases are the destinations declared. */
 interface OutFormat { type: string; label: string; kind: "file" }
 /** A source or destination declared in testsuit.toml (testsuit.datasources): fixed fields, and blank ones to fill. */
@@ -84,10 +92,20 @@ function matcher(filter: string): (field: string) => boolean {
 
 const RANGE_KEYS = ["dateUnit", "minDate", "maxDate"];
 
-export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect" }) {
+/** What Inspect hands to Extract (its Extract button): the inputs, the parameters ticked, the derived ones and
+ * the range, taken by the next Extract page opened. */
+interface Handoff { sources: string[]; ticked: string[]; derived: Derived[]; mods: Record<string, string> }
+let handoff: Handoff | null = null;
+
+/** extractAt (Inspect): where the Extract tool is, when it is on: its Extract these… button opens it with the same
+ * selection. */
+export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" | "inspect"; extractAt?: string }) {
   const inspecting = mode === "inspect";
+  // the selection Inspect handed over (its Extract button), taken once
+  const [given] = useState<Handoff | null>(() => { const h = inspecting ? null : handoff; if (!inspecting) handoff = null; return h; });
+  const pending = useRef<string[] | null>(given?.ticked || null);
   const [info, setInfo] = useState<Info | null>(null);
-  const [sources, setSources] = useState<string[]>([]);
+  const [sources, setSources] = useState<string[]>(given?.sources || []);
   const [found, setFound] = useState<Sources | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
@@ -97,14 +115,15 @@ export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect"
   const [output, setOutput] = useState("");
   const [overwrite, setOverwrite] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
+  const statsRead = useRef(0);
   const [database, setDatabase] = useState(false);
   const [folder, setFolder] = useState<string | null>(null);      // set: the server decides where files are written (tsqd)
   const [outputs, setOutputs] = useState<{ formats: OutFormat[]; destinations: Declared[]; modifiers: Modifier[]; steps: StepSpec[]; error?: string | null }>({ formats: [], destinations: [], modifiers: [], steps: [] });
   const [steps, setSteps] = useState<Step[]>([]);
-  const [derived, setDerived] = useState<Derived[]>([]);
+  const [derived, setDerived] = useState<Derived[]>(given?.derived || []);
   const [format, setFormat] = useState("hdf5");
   const [db, setDb] = useState<Record<string, string>>({});
-  const [mods, setMods] = useState<Record<string, string>>({});
+  const [mods, setMods] = useState<Record<string, string>>(given?.mods || {});
   const roots: Root[] = info?.roots || [];
 
   useEffect(() => { get<Info>("exploit").then(setInfo).catch(() => setInfo(null)); }, []);
@@ -127,7 +146,14 @@ export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect"
     setFound(null); setError(null); setTicked(new Set());
     if (!sources.length) return;
     setOpening(true);
-    post<Sources>("plot/sources", { paths: sources }).then(setFound).catch((e) => setError(e.message)).finally(() => setOpening(false));
+    post<Sources>("plot/sources", { paths: sources }).then((f) => {
+      setFound(f);
+      if (pending.current) {     // the parameters ticked in Inspect, those still there
+        const known = new Set(f.fields);
+        setTicked(new Set(pending.current.filter((x) => known.has(x))));
+        pending.current = null;
+      }
+    }).catch((e) => setError(e.message)).finally(() => setOpening(false));
     if (!output) setOutput(folder ? sources[0].split(/[\\/]/).filter(Boolean).pop()!.replace(/\.[^.]*$/, "") + "_params" + (SUFFIX[format] || ".h5") : sources[0].replace(/[\\/]+$/, "").replace(/\.[^./\\]*$/, "") + "_params" + (SUFFIX[format] || ".h5"));
   }, [sources]);
 
@@ -140,6 +166,7 @@ export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect"
   const running = job?.state === "running";
   const start = async () => {
     try {
+      statsRead.current = 0;
       setJob(inspecting
         ? await post<Job>("extract/inspect", { paths: sources, fields: [...ticked], derived: named, modifiers: Object.fromEntries(RANGE_KEYS.map((k) => [k, mods[k] || ""])) })
         : await post<Job>("extract/start", { paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods, steps }));
@@ -148,10 +175,15 @@ export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect"
   };
   useEffect(() => {
     if (!running || !job) return;
-    const timer = setInterval(() => get<Job>(`extract/${job.id}`).then(setJob).catch(() => undefined), 500);
+    // Inspect: only the rows of stats not read yet (a job of thousands of parameters)
+    const timer = setInterval(() => get<Job>(`extract/${job.id}?stats_from=${statsRead.current}`).then((j) => setJob((prev) => {
+      if (!j.stats) return j;
+      const stats = [...(prev?.id === j.id ? (prev.stats || []).slice(0, j.statsFrom || 0) : []), ...j.stats];
+      statsRead.current = stats.length;
+      return { ...j, stats };
+    })).catch(() => undefined), 700);
     return () => clearInterval(timer);
   }, [running, job?.id]);
-  const percent = job ? Math.round((100 * job.done) / Math.max(1, job.total)) : 0;
   const stop = () => job && post<Job>(`extract/${job.id}/stop`, {}).then(setJob).catch((e) => notify(e.message, "error"));
   const downloadable = job?.state === "done" && (job.format || "hdf5") in SUFFIX;
 
@@ -209,12 +241,14 @@ export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect"
           </div>
           <div className="plot-field-actions">
             <button className="primary" disabled={running || !picked} onClick={start}>Inspect {picked || ""} parameter{picked === 1 ? "" : "s"}</button>
-            {running && <button onClick={stop}>Stop</button>}
+            {extractAt && <button disabled={!picked} title="Open the Extract tool with these inputs, parameters, derived parameters and dates" onClick={() => {
+              handoff = { sources, ticked: [...ticked], derived, mods: Object.fromEntries(RANGE_KEYS.map((k) => [k, mods[k] || ""]).filter(([, v]) => v)) };
+              window.location.hash = extractAt;
+            }} {...needs("editor")}>Extract these…</button>}
+            {running && <button onClick={stop} disabled={job?.stopping}>{job?.stopping ? "Stopping…" : "Stop"}</button>}
             {!!job?.stats?.length && <button onClick={() => copyStats(job.stats!)} title="Copy the table as CSV">Copy as CSV</button>}
           </div>
-          {job && <div className="small muted">{job.state === "running" ? `${percent}% · ${job.phase}` : job.state === "failed" ? "Failed" : `${count(job.done)} parameters inspected`}
-            {!!job.skipped?.length && <> · no data{modsGiven ? " within the dates" : ""}: <span className="mono">{job.skipped.join(", ")}</span></>}</div>}
-          {job?.error && <div className="banner error">{job.error}</div>}
+          {job && <JobProgress job={job} verb="inspected" dated={modsGiven > 0} />}
         </div>
         {!!job?.stats?.length && <div className="card plot-section inspect-table-wrap"><StatsTable stats={job.stats} /></div>}
       </section> :       <section className="plot-main">
@@ -260,18 +294,11 @@ export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect"
           </details>
           <div className="plot-field-actions">
             <button className="primary" disabled={running || !picked || (isFile && !output.trim()) || !dbReady} onClick={start} {...needs("editor")}>Extract {picked || ""} parameter{picked === 1 ? "" : "s"}</button>
-            {running && <button onClick={stop} title="Stops after the parameter being written (a database: after its current chunk)">Stop</button>}
+            {running && <button onClick={stop} disabled={job?.stopping} title="Stops after the parameter being written (a database: after its current chunk)">{job?.stopping ? "Stopping…" : "Stop"}</button>}
           </div>
-          {job && (
-            <div style={{ marginTop: 10 }}>
-              <progress value={percent} max={100} style={{ width: "100%" }} />
-              <div className="small muted">{job.state === "running" ? `${percent}% · ${job.phase}` : job.state === "done" ? `Done: ${count(job.done)} parameters written to` : job.state === "stopped" ? `Stopped: ${count(job.done)} parameters written to` : "Failed"}
-                {(job.state === "done" || job.state === "stopped") && <> <code>{job.output}</code>{job.size != null && <> ({bytes(job.size)})</>}</>}
-                {downloadable && <> · <a href={url(`extract/${job.id}/download`)} download>Download</a></>}</div>
-              {!!job.skipped?.length && <div className="small muted">No data{modsGiven ? " within the dates" : ""}, left out: <span className="mono">{job.skipped.join(", ")}</span></div>}
-              {job.error && <div className="banner error">{job.error}</div>}
-            </div>
-          )}
+          {job && <JobProgress job={job} verb="written to" dated={modsGiven > 0}>
+            {(job.state === "done" || job.state === "stopped") && <> <code>{job.output}</code>{job.size != null && <> ({bytes(job.size)})</>}</>}
+            {downloadable && <> · <a href={url(`extract/${job.id}/download`)} download>Download</a></>}</JobProgress>}
         </div>
       </section>}
       {database && <DatabaseDialog onClose={() => setDatabase(false)}
@@ -279,6 +306,53 @@ export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect"
       {picker && <PathPicker remote="extract" title="Pick the input (files or folders)" pick="any" roots={roots}
         start={roots.find((r) => r.kind === "data")?.path || null}
         onPick={(p) => setSources((s) => [...s, ...p.filter((x) => !s.includes(x))])} onClose={() => setPicker(false)} />}
+    </div>
+  );
+}
+
+/** A duration for people: 45 s, 3 min 20 s, 1 h 05 min. */
+export function duration(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min${s % 60 ? ` ${String(s % 60).padStart(2, "0")} s` : ""}`;
+  return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} min`;
+}
+
+const MAX_SKIPPED_SHOWN = 30;
+
+/** The progress of an Extract or Inspect job: the parameters done (the share of the time span written while a CSV
+ * file is merged), the time it has run and an estimate of what is left once a few parameters are done, the current
+ * phase with how long it has lasted, and under it the progress of that step when its loader reports one, else a
+ * moving bar once it lasts (a large file being parsed: nothing to measure, but it is not stuck). */
+function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; dated: boolean; children?: ReactNode }) {
+  const running = job.state === "running";
+  const merging = running && job.merged != null;
+  const ratio = merging ? job.merged! : job.done / Math.max(1, job.total);
+  const elapsed = job.elapsed || 0;
+  // what is left, from the pace so far: once 2 parameters are done and 5 s have passed (not while merging)
+  const left = running && !merging && job.done >= 2 && elapsed > 5 && job.done < job.total ? (elapsed / job.done) * (job.total - job.done) : null;
+  const long = (job.phaseElapsed || 0) >= 3;
+  const skipped = job.skipped || [];
+  return (
+    <div style={{ marginTop: 10 }}>
+      <progress value={Math.round(100 * ratio)} max={100} style={{ width: "100%" }} />
+      {running && (job.step != null ? <progress className="step-progress" value={Math.round(100 * job.step)} max={100} />
+        : long ? <progress className="step-progress" /> : null)}
+      <div className="small muted">
+        {running ? <>
+          {merging ? `merging in time: ${Math.round(100 * ratio)}% of the time span` : `${count(job.done)} of ${count(job.total)} parameters`}
+          {` · ${duration(elapsed)}`}{left != null && ` · about ${duration(left)} left`}
+          {job.stopping ? " · stopping after the current step…" : <> · {job.phase}{long && ` (${duration(job.phaseElapsed!)})`}</>}
+        </> : job.state === "failed" ? "Failed" : <>{job.state === "stopped" ? "Stopped: " : "Done: "}{count(job.done)} parameter{job.done === 1 ? "" : "s"} {verb}</>}
+        {children}{!running && elapsed > 0 && ` · in ${duration(elapsed)}`}</div>
+      {!!skipped.length && <div className="small muted">No data{dated ? " within the dates" : ""}, left out ({count(skipped.length)}): <span className="mono">
+        {skipped.slice(0, MAX_SKIPPED_SHOWN).join(", ")}{skipped.length > MAX_SKIPPED_SHOWN && `, and ${count(skipped.length - MAX_SKIPPED_SHOWN)} more`}</span></div>}
+      {!!job.errors?.length && <details className="small job-errors">
+        <summary className="banner warn small">{count(job.errors.length)} parameter{job.errors.length === 1 ? "" : "s"} failed{job.state === "failed" ? "" : ", the others went on"}{running || job.state === "failed" ? "" : ` (${job.errors[0].error})`}</summary>
+        <ul className="mono">{job.errors.slice(0, 200).map((e) => <li key={e.field}>{e.error}</li>)}</ul>
+        {job.errors.length > 200 && <p className="muted">and {count(job.errors.length - 200)} more</p>}
+      </details>}
+      {job.error && <div className="banner error">{job.error}</div>}
     </div>
   );
 }
@@ -294,18 +368,23 @@ const STAT_COLUMNS: [keyof Stat, string, (s: Stat) => string][] = [
   ["mean", "Mean", (s) => num(s.mean)], ["std", "Std", (s) => num(s.std)],
 ];
 
+const MAX_STATS_SHOWN = 2000;
+
 function StatsTable({ stats }: { stats: Stat[] }) {
   // the source of each, when several: the field is "<source>::<name>" then
   const several = new Set(stats.map((s) => (s.field.includes("::") ? s.field.slice(0, s.field.indexOf("::")) : ""))).size > 1;
   return (
+    <>
     <table className="inspect-table small">
       <thead><tr><th>Parameter</th>{STAT_COLUMNS.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
-      <tbody>{stats.map((s) => (
+      <tbody>{stats.slice(0, MAX_STATS_SHOWN).map((s) => (
         <tr key={s.field + s.column} className={classes(s.gaps > 0 && "has-gaps")}>
           <td className="mono cut-start" title={`${s.field} (${s.dtype})`}><bdi>{several && s.field.includes("::") ? `${s.field.slice(0, s.field.indexOf("::"))}::${s.column}` : s.column}</bdi></td>
           {STAT_COLUMNS.map(([k, , f]) => <td key={k} className="mono">{f(s)}</td>)}</tr>))}
       </tbody>
     </table>
+    {stats.length > MAX_STATS_SHOWN && <p className="muted small">The first {count(MAX_STATS_SHOWN)} rows of {count(stats.length)}: Copy as CSV has them all.</p>}
+    </>
   );
 }
 
