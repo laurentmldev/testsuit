@@ -1588,6 +1588,9 @@ button.dyn-tag.selected { outline: 2px solid var(--warn, #8a5a00); }
 .picker-find { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
 .picker-find input { flex: 1; }
 button.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
+.step-progress { width: 100%; height: 4px; display: block; margin-top: 2px; }
+.job-errors summary { cursor: pointer; list-style: revert; }
+.job-errors ul { max-height: 160px; overflow: auto; margin: 4px 0; padding-left: 18px; }
 
 /* the splash screen (splash.tsx): over everything at the opening of the UI, faded in and out */
 .splash {

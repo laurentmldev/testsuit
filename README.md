@@ -304,8 +304,17 @@ enabled = ["extract", "inspect", "delete"]   # any of them, shown in this order
   server and walked by its own evaluator (`testsuit.misc.safeexpr`): no attribute, subscript, import, keyword or any
   other Python, so a user cannot run code through it. A derived parameter is computed on the times of the first
   parameter it reads (the others interpolated), then goes through the steps.
+- **Heavy inputs** (thousands of parameters, files of gigabytes): Extract and Inspect load one parameter at a
+  time, so memory follows the largest parameter, not the input (10 HDF5 files of 1 GB and 500 parameters each:
+  about 1 minute and 200 MB to HDF5). A parameter that fails (unreadable, or a step that does not fit it) is listed
+  and the others go on; if the first 10 all fail, the job stops there (a cause common to all, such as a cutoff above
+  half the sample rate). The progress shows the parameters done, the time spent and an estimate of what is left,
+  the current step with how long it has lasted, and Stop turns into *Stopping…* until the current step ends. A CSV
+  input is read in batches (its loader parses the whole file for any parameter); a CSV output is meant for modest
+  volumes, prefer HDF5 for large ones.
 - **Inspect** shows, for each parameter picked and the same steps, its rows, missing values, first and last times,
-  period and rate, gaps (and the largest), min, max, mean and standard deviation, copied as CSV in one click.
+  period and rate, gaps (and the largest), min, max, mean and standard deviation, copied as CSV in one click. *Extract these…* opens Extract
+  with the same inputs, parameters, derived parameters and dates.
 - **Delete DB data** deletes data of a destination declaring `roles_delete`, for a user with one of those roles and
   the editor app role: it lists the databases, tables and parameters, and deletes the parameters ticked, a whole table
   or a whole database, within an optional time range (both bounds included, to the microsecond, the nanosecond where

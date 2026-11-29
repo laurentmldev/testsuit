@@ -43,7 +43,7 @@ export function ToolsPage({ base, tool }: { base: string; tool: string }) {
         {tools.map((t) => <a key={t.name} href={`#/${base}/${t.name}`} title={HINTS[t.name]} className={classes(t.name === tool && "selected")}>{t.label}</a>)}
       </div></div>
       {current?.name === "extract" && <ExtractPage key="extract" mode="extract" />}
-      {current?.name === "inspect" && <ExtractPage key="inspect" mode="inspect" />}
+      {current?.name === "inspect" && <ExtractPage key="inspect" mode="inspect" extractAt={tools.some((t) => t.name === "extract") ? `#/${base}/extract` : undefined} />}
       {current?.name === "delete" && <DeletePage />}
     </div>
   );

@@ -204,6 +204,17 @@ class H5FileMgr(AFileMgr):
                         #        self._fieldNamesList.append(name+"."+str(idx))
 
             self.getH5FileRoot().visititems(visitorCb)
+            # a dataset that others name as their TimestampRef is their time index, wherever it is (not only in a
+            # Timestamps group): not a parameter
+            refs=set()
+            def refsCb(name,item):
+                if isinstance(item, h5py.Dataset):
+                    ref=item.attrs.get("TimestampRef")
+                    if ref is not None:
+                        refs.add(re.sub(r"/+","/",(ref.decode() if isinstance(ref,bytes) else str(ref))).strip("/"))
+            self.getH5FileRoot().visititems(refsCb)
+            if refs:
+                self._fieldNamesList=[n for n in self._fieldNamesList if n.strip("/") not in refs]
 
         return self._fieldNamesList
 

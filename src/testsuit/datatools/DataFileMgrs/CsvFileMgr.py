@@ -64,6 +64,8 @@ def cleanCsvHeaderLine(lineStr: str) -> str:
         return cleanedHeaderLine
 
 class CsvFileMgr(AFileMgr):
+    # any parameter loaded parses the whole file: callers that load many should ask them together (Extract)
+    LOADS_TOGETHER = True
 
     def __init__(self,filename: str,fileIdx: int) -> None:
         super().__init__(filename,fileIdx)
