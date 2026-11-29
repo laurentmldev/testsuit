@@ -148,7 +148,7 @@ from testsuit.datatools.plotBackends import APlotBackend, register_plot_backend
 class MyBackend(APlotBackend):        # draws the FigureSpecs of plotBackends.common
     name = "mybackend"                # scenario 'rendering_engine: mybackend', mxp --plot-backend mybackend
     figure_formats = {"svg": ".svg"}  # static figure formats and file suffixes, first one is the default
-    ...                               # lines(), lines3d(), histogram(), timeline(), save(); Jupyter methods for the Data-Plot GUI
+    ...                               # lines(), lines3d(), histogram(), timeline(), save(); lines_data(), view_limits() for the Plot page
 
 register_plot_backend(MyBackend())    # or a factory, called on first use
 ```

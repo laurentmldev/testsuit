@@ -13,20 +13,19 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e .
 ```
 
-The plotly widgets, the data file formats (InfluxDB, ClickHouse, TDMS, MDF) and the web UI (the `testsuit` command) come with
+The plotly figures, the data file formats (InfluxDB, ClickHouse, TDMS, MDF) and the web UI (the `testsuit` command) come with
 the default install. Optional features are installed as extras:
 
 | Extra          | Adds                                                                 |
 |----------------|----------------------------------------------------------------------|
-| `jupyter`      | notebook GUIs (`jupytertools`)                                       |
 | `dwdatareader` | DXD (Dewesoft) files                                                 |
 | `sequencer`    | the test sequencer `tsq`/`tsqd` (the sequencer mode of the web UI)  |
 | `test`         | what the test suite needs                                            |
 | `dev`          | `test` plus build and lint tools                                     |
 
-`plotly`, `file_formats` and `editor` still exist as empty extras, so older install commands keep working.
+`plotly`, `file_formats`, `editor` and `jupyter` (the notebook GUIs, removed) still exist as empty extras, so older install commands keep working.
 
-For example `pip install -e ".[jupyter,dwdatareader]"`.
+For example `pip install -e ".[sequencer,dwdatareader]"`.
 
 The web UI is [the testsuit app](#the-testsuit-app): `testsuit`.
 
@@ -504,30 +503,42 @@ hand.
 To use testsuit without cloning it, install straight from GitHub (add `@<tag>` to pin a version):
 
 ```bash
-pip install "testsuit[jupyter] @ git+https://github.com/laurentmldev/testsuit.git"
+pip install "testsuit @ git+https://github.com/laurentmldev/testsuit.git"
 ```
 
-## Jupyter GUIs
+## Loading data in Python
 
-Three notebook GUIs come with the package: Data-Plot (browse and plot parameters), H5-Conv (convert data files to HDF5) and M-Exploit (run a scenario and view its report). Copy their starter notebooks into a working folder and open Jupyter there:
+The data loaders (the file managers of `testsuit.datatools.DataFileMgrs`) give the parameters of a data file as
+pandas objects indexed by dates in seconds since epoch, for a script or a notebook of your own. `FolderParamMgr`
+opens a file of any format (HDF5, CSV, TDMS, MDF, DXD, UDBF, the formats of plugins...), a folder of them (read as a
+whole) or a list of those:
 
-```bash
-pip install "testsuit[jupyter]"          # or: pip install -e ".[jupyter]" from a clone
-testsuit-notebooks ~/my_analysis --open  # copies data_plot, h5_convert and mexploit .ipynb
+```python
+import pandas as pd
+from testsuit.datatools.DataFileMgrs.FolderParamMgr import FolderParamMgr
+from testsuit.misc.MonitorProgress import MonitorProgress
+
+mgr = FolderParamMgr("recording.h5")
+print(mgr.getFieldNames())                     # the parameters found, as "<file>::<parameter>"
+params = mgr.findParams("Motor.*Temp", monitorProgress=MonitorProgress(name="load"))  # a regex of the parameters
+df = pd.concat(params, axis=1)                 # one DataFrame, a column per parameter
+df.index = pd.to_datetime(df.index, unit="s")  # optional: datetimes instead of seconds
 ```
 
-The notebooks only call `runGUI()` from the installed package, so upgrading testsuit upgrades the GUIs without copying the notebooks again (`--force` refreshes them). The GUIs need the classic notebook UI (`jupyter nbclassic`, what `--open` starts), and a desktop session for their file dialogs (tkinter).
+`testsuit.datatools.datatoolbox.loadDataframeFromFile("recording.h5", "Motor.*Temp")` does the same in one call (and
+merges a parameter found in several files of a folder). To plot data by hand, use the Plot page of
+[the testsuit app](#the-testsuit-app).
 
 ## Plots
 
-Figures (Data-Plot GUI, mexploit `plot*` checks, sequence timelines) are drawn by a plot backend:
+Figures (the Plot page, mexploit `plot*` checks, sequence timelines) are drawn by a plot backend:
 
-| Backend | Jupyter | mexploit / exploit_runner report |
-|---|---|---|
-| `plotly` (default) | plotly FigureWidget  | interactive figure (zoom, hover, 3D rotation), or `svg`/`png` with kaleido |
-| `matplotlib` | matplotlib figure | SVG (`figure_format: png` also works) |
+| Backend | mexploit / exploit_runner report |
+|---|---|
+| `plotly` (default) | interactive figure (zoom, hover, 3D rotation), or `svg`/`png` with kaleido |
+| `matplotlib` | SVG (`figure_format: png` also works) |
 
-Pick it per check with `rendering_engine: matplotlib` in the scenario YAML, per run with `mxp --plot-backend matplotlib` / `exploit_runner --plot-backend matplotlib` (or the `PLOT_RENDERING_BACKEND` environment variable), and in the Data-Plot GUI with its Backend menu. The figure format works the same way: `figure_format`, `--figure-format`, `PLOT_FIGURE_FORMAT`.
+Pick it per check with `rendering_engine: matplotlib` in the scenario YAML, per run with `mxp --plot-backend matplotlib` / `exploit_runner --plot-backend matplotlib` (or the `PLOT_RENDERING_BACKEND` environment variable). The Plot page always draws with plotly. The figure format works the same way: `figure_format`, `--figure-format`, `PLOT_FIGURE_FORMAT`.
 
 The exploit_runner HTML report stays a single file that works offline with plotly figures: they are stored as gzipped plotly JSON and drawn by plotly.js, which the report then embeds once (about 2 MB). Reports made with matplotlib only don't embed it. In mxp's own `pytest_report.html`, each plotly figure is drawn in a frame by a page of `pytest_report_files/`, which shares one copy of plotly.js. Another library can add its own backend with `testsuit.datatools.plotBackends.register_plot_backend()`.
 
@@ -577,7 +588,6 @@ src/testsuit/           the installable package
     runner/             runs mexploit over test sessions and builds HTML reports
   app/                  the testsuit app: testsuit command, testsuit.toml, its server (one port, the web UI built from ui/), the tsqd it starts
   sequencer/            test sequencer: tsqd daemon, REST API, run engine, Editor (tsq command line in cli/)
-  jupytertools/         ipywidgets GUIs for notebooks
   misc/                 logging, progress reporting, file helpers
   cli/                  command-line tools (see below)
 docs/diagrams/          PlantUML figures of the READMEs (sources and rendered SVG)
@@ -607,9 +617,8 @@ Installing the package puts these commands on your `PATH`. Each prints its full 
 | `tsq`                    | test sequencer client: submit datapacks, follow runs, manage the lab (`pip install "testsuit[sequencer]"`) |
 | `tsqd`                   | test sequencer daemon: queue, lab locks, runs, REST API (its web UI: the sequencer mode of `testsuit`, which starts it) ([sequencer README](src/testsuit/sequencer/README.md)) |
 | `evalfile`               | render a Jinja2 template file with keys from YAML dictionaries    |
-| `testsuit-notebooks`     | copy the Jupyter GUI notebooks into a folder, optionally open Jupyter |
 
-**HDF5 files written** (`data2h5`, `apply_clock_correction`, `extract_data_any`, `extract_data_flags`, H5-Conv, the
+**HDF5 files written** (`data2h5`, `apply_clock_correction`, `extract_data_any`, `extract_data_flags`, the
 Extract of the Exploit pages): each parameter is a dataset of its group, whose `TimestampRef` attribute names its
 timestamp (index) dataset. The parameters of a group whose timestamps are exactly the same (same values, same type)
 share one timestamp dataset; a timestamp that differs gets its own (`<name>`, else `<name>_2`, `_3`…). The comparison

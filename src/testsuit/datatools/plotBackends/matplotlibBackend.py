@@ -58,7 +58,7 @@ class MatplotlibBackend(APlotBackend):
         return fig,fig.add_subplot(1,1,1,projection=projection)
 
     def lines(self, spec, fig=None, ax=None, handles=None, labels=None, interactive=True):
-        # avoid plots to pop-up in Jupyter GUI when plotting via mexploit
+        # no figure window popping up when plotting for a report
         if not interactive:
             plt.ioff()
         handles=handles if handles else []
@@ -166,7 +166,6 @@ class MatplotlibBackend(APlotBackend):
         plt.close(fig)
         return filePath
 
-    ######## interactive figures (Jupyter) ########
     def set_titles(self, fig, ax, title, description, xLabel, yLabel):
         fig.suptitle(title,fontsize=14)
         ax.set_title(description)
@@ -174,15 +173,7 @@ class MatplotlibBackend(APlotBackend):
             ax.set_xlabel(xLabel)
         ax.set_ylabel(yLabel)
 
-    def set_legend(self, fig, ax, handles, labels, visible):
-        if visible:
-            ax.legend(handles,labels,loc="upper right")
-        elif ax.get_legend() is not None:
-            ax.get_legend().remove()
-
-    def clear(self, fig, ax):
-        ax.clear()
-
+    ######## figures returned by the drawing methods ########
     def lines_data(self, fig, ax):
         data=[]
         for line in ax.get_lines():
@@ -196,6 +187,3 @@ class MatplotlibBackend(APlotBackend):
 
     def view_limits(self, fig, ax):
         return ax.get_xlim(),ax.get_ylim()
-
-    def export_image(self, fig, filePath):
-        fig.savefig(filePath)

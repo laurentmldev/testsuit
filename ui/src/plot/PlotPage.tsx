@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
-// The Plot page of the exploit mode (#/plot) and of the sequencer (#/exploit/plot, on the data of its runs): the data-plot notebook in the browser. Pick data files or folders
+// The Plot page of the exploit mode (#/plot) and of the sequencer (#/exploit/plot, on the data of its runs): parameters of data files plotted by hand. Pick data files or folders
 // (a folder is one data source, read as a whole by FolderParamMgr)
 // (every format of the data loaders), find their parameters by name or regex, plot them in 2D (against time)
 // or 3D (X, Y, Z), style each trace on its own, then export the figure (PNG, interactive HTML, or the CSV
@@ -121,7 +121,7 @@ function seconds(v: any): number {
   return Date.parse(String(v).replace(" ", "T") + "Z") / 1000;
 }
 
-/** The fields matching a filter: words anywhere (case ignored), or regexes as in the notebook, "file::param". */
+/** The fields matching a filter: words anywhere (case ignored), or regexes, "file::param". */
 function matcher(filter: string): (field: string) => boolean {
   const f = filter.trim();
   if (!f) return () => true;
@@ -385,7 +385,7 @@ export function PlotPage() {
           <div className="card-head"><strong>2. Fields</strong>
             <span className="muted small">{found ? `${count(matching.length)} of ${count(found.total)}` : "of the data"}</span></div>
           <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} disabled={!found}
-            placeholder="filter: words or regex, source::param" title="Words found anywhere in the name (case ignored), or a regex. 'source::param' matches the source (file or folder) and the parameter apart, as in the notebook. Double-click a field to plot it." />
+            placeholder="filter: words or regex, source::param" title="Words found anywhere in the name (case ignored), or a regex. 'source::param' matches the source (file or folder) and the parameter apart. Double-click a field to plot it." />
           <div className="plot-field-list">
             {!found && <p className="muted small">Pick data first.</p>}
             {found && !matching.length && <p className="muted small">No field matches.</p>}
@@ -412,7 +412,7 @@ export function PlotPage() {
             <span style={{ flex: 1 }} />
             {found && !is3d && (
               <select className="small" value={options.index} onChange={(e) => setOptions({ index: e.target.value })}
-                title="The time of the values: as the format gives it (automatic), or another field (the notebook's 'Use First Line for Timestamps')">
+                title="The time of the values: as the format gives it (automatic), or another field">
                 <option value="">time: automatic</option>
                 {found.fields.map((f) => <option key={f} value={f}>time: {paramOf(f)}</option>)}
               </select>

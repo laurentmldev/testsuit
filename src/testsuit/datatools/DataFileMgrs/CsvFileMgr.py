@@ -30,7 +30,6 @@ from testsuit.datatools.datatoolbox import getDateParser
 from unidecode import unidecode
 
 RE_DETECT_HEADER=re.compile(r"time|date", re.IGNORECASE)
-MAX_CSV_COLS=512
 
 DEFAULT_COL_IDX=0
 
@@ -141,21 +140,6 @@ class CsvFileMgr(AFileMgr):
         return fileInfo+[f"CSV-type: {self.getCsvFileType()}",
                         "Separator: '"+str(sepStr)+"'"]
     
-    def toHtmlTbl(self) -> str:
-        
-        sepStr=self.getSeparator()
-        if sepStr=='\t': sepStr="&lt;TAB&gt;"
-
-        htmlTbl=super().toHtmlTbl()
-        htmlTbl += "<tr><th>"+"CSV Type"+"</th><td>"+self.getCsvFileType()+"</td></tr>"
-        htmlTbl += "<tr><th>"+"Separator"+"</th><td>'"+sepStr+"'</td></tr>"
-                
-        if len(self.getFieldNames())>MAX_CSV_COLS:
-            htmlTbl += "<tr><td colspan=2 >"+"<div style='color:red'><b>Too many columns (&gt;"+str(MAX_CSV_COLS)\
-                +"), you will have to select a subset of parameters to extract ..."+"</b></div></td></tr>"
-
-        return htmlTbl
-
     def getFieldNames(self) -> list:
         if self._fieldNamesList is None:
             self._fieldNamesList=[]

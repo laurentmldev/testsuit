@@ -17,12 +17,12 @@ A file manager lists the parameters (fields) of one data file and loads the requ
 indexed by dates in seconds since epoch. Concrete classes implement getFieldNames() and loadParams();
 findParams() and finalizeParam() apply the common logic (regex selection, clock correction, time range, naming).
 
-Importing this module changes nothing in pandas. Applications (CLI commands, mexploit runs, Jupyter GUIs)
+Importing this module changes nothing in pandas. Applications (CLI commands, mexploit runs)
 call enable_pandas_display_helpers() to get 6-decimal float display and the df.pstr() shortcut.
 """
 from __future__ import annotations
 
-import os,math,abc,re
+import os,abc,re
 
 import pandas as pd
 import inspect
@@ -118,14 +118,13 @@ class AFileMgr(metaclass=abc.ABCMeta):
     def __init__(self,filename: str,fileIdx: int,continueOnError: bool=False) -> None:
         """
         :param filename: path of the data file
-        :param fileIdx: position of this file in the caller's file list (used by the Jupyter GUI)
+        :param fileIdx: position of this file in the caller's file list (see getFileIdx())
         :param continueOnError: on a per-parameter error, log it and skip the parameter instead of raising
         """
         self.__filename=filename
         self._nbEntries=None
         self._fieldNamesList=None
         self.__fileIdx=fileIdx
-        self.__selectedFieldsIdxList=[]
         self._continueOnError=continueOnError
     
     def getNbEntries(self) -> int | None:
@@ -145,7 +144,7 @@ class AFileMgr(metaclass=abc.ABCMeta):
         return ["File: "+self.getBaseName()]
     
     def getFileIdx(self) -> int:
-        """Position of the file in the list files list use by applicative layer. (needed in Jupyter GUI)"""
+        """Position of the file in the caller's file list (0 when there is no list)"""
         return self.__fileIdx
     
     def getFileType(self) -> str:
@@ -156,37 +155,10 @@ class AFileMgr(metaclass=abc.ABCMeta):
         """In some cases, tell if processing shall continue as far as possible"""
         self._continueOnError=continueOnError
         
-    def toHtmlTbl(self) -> str:
-        """Return HTML table rows describing the file contents (used by Jupyter GUI)"""
-        htmlTbl = "<tr><th>"+"Nb Fields"+"</th><td>"+str(len(self.getFieldNames()))+"</td></tr>"
-        nbEntries=self.getNbEntries()
-        htmlTbl += "<tr><th>"+"Nb Entries"+"</th><td>"+(str(math.floor(nbEntries)) if nbEntries is not None else "?")+"</td></tr>"
-        return htmlTbl
-
     def getFieldNames(self) -> list:
         """Return list of all fields contained in this file, so that user can pick ones he want."""
         return self._fieldNamesList
     
-    def getSelectedFieldsIdx(self) -> list:
-        """Position in the list of fields currently selected (used by Jupyter GUI)"""
-        return self.__selectedFieldsIdxList
-       
-    def getSelectedFieldsNames(self) -> list:
-        """Names of fields currently selected (used by Jupyter GUI)"""
-        rst=[]
-        for fieldIdx in self.getSelectedFieldsIdx():
-            rst.append(self.getFieldNames()[fieldIdx])
-        return rst
-    
-    def addSelectedFieldIdx(self,fieldIdx: int) -> None:
-        """Add field at given position in selected fields list (used by Jupyter GUI)"""
-        if fieldIdx not in self.__selectedFieldsIdxList:
-            self.__selectedFieldsIdxList.append(fieldIdx)
-    
-    def clearSelectedFieldsIdx(self) -> None:
-        """Clear elected fields list (used by Jupyter GUI)"""
-        self.__selectedFieldsIdxList.clear()
-
     def prepareFile(self,progressCb: MonitorProgress) -> str | None:
         """Do some preliminary processing, for ex cleaning CSV file header"""
         raise Exception("unimplemented method 'prepareFile' for file '"+self.getFileName()+"'")

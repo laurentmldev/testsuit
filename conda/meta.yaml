@@ -50,7 +50,6 @@ build:
     - mxp = testsuit.cli.mxp:main
     - exploit_runner = testsuit.cli.exploit_runner:main
     - datapack = testsuit.cli.datapack:main
-    - testsuit-notebooks = testsuit.cli.notebooks:main
     - evalfile = testsuit.cli.evalfile:main
     - tsq = testsuit.cli.tsq:main
     - tsqd = testsuit.sequencer.daemon:main
