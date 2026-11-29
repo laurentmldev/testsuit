@@ -11,52 +11,85 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
-// The folder of the exploit mode of the testsuit app: picked when none is open (the first launch from the
-// shortcut), changed later from the top bar or the criteria editor's bar.
+// The workspaces of the exploit mode of the testsuit app (README, "Workspaces"): folders of the machine, shared ones
+// (testsuit.toml, or added by an admin) and personal ones (login on: an editor's own). Each browser works on one of
+// them, picked in the top bar (remembered in this browser); a folder is picked when there is none yet (the first
+// launch from the shortcut).
 
-import { needs } from "../auth";
+import { needs, needsWorkspace, personalWorkspaces } from "../auth";
 import { useEffect, useState } from "react";
-import { get, post } from "../api";
+import { del, get, post, setExploitWorkspace } from "../api";
 import { Dialog } from "../fields";
-import { notify } from "../util";
+import { PersonalBadge, WorkspaceScope } from "../editor/workspace";
+import { classes, notify } from "../util";
 
-export type ExploitMode = { folder: string | null; testsuit: string; recent?: string[] };
+export type XWorkspace = {
+  id: string; folder: string; name: string; personal: boolean; owner: string | null; by: string | null;
+  at: number | null; config: boolean; default: boolean;
+};
+
+export type ExploitMode = {
+  folder: string | null; testsuit: string; recent?: string[];
+  workspace?: string | null; workspaces?: XWorkspace[];     // the default one (the shared one opened last), the list
+};
 
 type Listing = { path: string; parent: string | null; folders: string[] };
+
+const KEY = "testsuit.exploit.workspace";
 
 const sep = (path: string) => (path.includes("\\") && !path.includes("/") ? "\\" : "/");
 const join = (path: string, name: string) => (path.endsWith(sep(path)) ? path + name : path + sep(path) + name);
 
-/** Browse the folders of the machine and open one (the page reloads on it). */
+/** The workspace this browser works on: the one picked here before, while it is listed, else the default one. */
+export function currentWorkspace(mode: ExploitMode | null): XWorkspace | null {
+  const list = mode?.workspaces || [];
+  let picked: string | null = null;
+  try { picked = localStorage.getItem(KEY); } catch { /* no storage: the default one */ }
+  return list.find((w) => w.id === picked) || list.find((w) => w.id === mode?.workspace) || list[0] || null;
+}
+
+/** Work on another workspace in this browser (the page reloads on it). */
+function pick(id: string) {
+  try { localStorage.setItem(KEY, id); } catch { /* the default one at the next load */ }
+  setExploitWorkspace(id);
+  if (!/^#\/(criteria|exploit|plot|extract)/.test(window.location.hash)) window.location.hash = "#/criteria";
+  window.location.reload();
+}
+
+/** Browse the folders of the machine and add one as a workspace, then work on it. */
 export function FolderPicker({ mode }: { mode: ExploitMode }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const canPersonal = personalWorkspaces();
+  const [personal, setPersonal] = useState(canPersonal && !!needs("admin").disabled);
   const browse = (path?: string) =>
     get<Listing>(path ? `x/folders?path=${encodeURIComponent(path)}` : "x/folders")
       .then((l) => { setListing(l); setTyped(l.path); })
       .catch((e) => notify(String(e.message || e), "error"));
-  useEffect(() => { browse(mode.folder || mode.recent?.[0] || undefined); }, []);
+  useEffect(() => { browse(currentWorkspace(mode)?.folder || mode.folder || mode.recent?.[0] || undefined); }, []);
   const open = async (path: string) => {
     setBusy(true);
     try {
-      await post("x/folder", { path });
-      if (!/^#\/(criteria|exploit|plot|extract)/.test(window.location.hash)) window.location.hash = "#/criteria";
-      window.location.reload();
+      const added = await post<XWorkspace>("x/workspaces", { path, personal: canPersonal && personal });
+      pick(added.id);
     } catch (e: any) {
       notify(String(e.message || e), "error");
       setBusy(false);
     }
   };
-  const recent = (mode.recent || []).filter((f) => f !== mode.folder);
+  const listed = new Set((mode.workspaces || []).map((w) => w.folder));
+  const recent = (mode.recent || []).filter((f) => !listed.has(f));
+  const allowed = canPersonal ? needs("editor") : needs("admin");
   return (
     <div className="folder-picker">
+      {canPersonal && <WorkspaceScope personal={personal} onChange={setPersonal} />}
       {recent.length > 0 && (
         <section>
           <h4>Opened before</h4>
           <ul className="folder-list">
             {recent.map((f) => (
-              <li key={f}><button className="link mono" disabled={busy} onClick={() => open(f)} title="Open this folder">{f}</button></li>
+              <li key={f}><button className="link mono" disabled={busy || allowed.disabled} onClick={() => open(f)} title="Add this folder as a workspace, and work on it">{f}</button></li>
             ))}
           </ul>
         </section>
@@ -76,8 +109,8 @@ export function FolderPicker({ mode }: { mode: ExploitMode }) {
           {listing && listing.folders.length === 0 && <li className="muted">no subfolder</li>}
         </ul>
         <div className="folder-go">
-          <button className="primary" disabled={!listing || busy} onClick={() => listing && open(listing.path)}>
-            Open this folder
+          <button className="primary" disabled={!listing || busy || allowed.disabled} title={allowed.title} onClick={() => listing && open(listing.path)}>
+            {listed.has(listing?.path || "") ? "Work on this folder" : "Add this folder"}
           </button>
           {listing && <code className="muted">{listing.path}</code>}
         </div>
@@ -86,35 +119,76 @@ export function FolderPicker({ mode }: { mode: ExploitMode }) {
   );
 }
 
-/** The whole page when no folder is open yet. */
+/** The whole page when there is no workspace yet. */
 export function FolderPickerPage({ mode }: { mode: ExploitMode }) {
   return (
     <div className="page folder-picker-page">
       <h2>Choose the folder to work on</h2>
-      <p className="muted">The folder of the exploit mode: a tests repository, a test definition, a folder of scenarios…
-        It is opened again at the next launch (unless <code>exploit.folder</code> is set in <code>testsuit.toml</code>),
-        and you can change it later from the top bar.</p>
+      <p className="muted">A workspace of the exploit mode: a tests repository, a test definition, a folder of scenarios…
+        It is listed again at the next launch, and you can add others, and switch between them, from the top bar
+        (<code>exploit.folder</code> and <code>exploit.folders</code> in <code>testsuit.toml</code> list some for everybody).</p>
       <FolderPicker mode={mode} />
     </div>
   );
 }
 
-/** The folder of the exploit mode in the top bar: changed from there. */
+/** The workspaces, the one of this browser marked: switch, remove, or add a folder. */
+function WorkspacesDialog({ mode, onClose }: { mode: ExploitMode; onClose: () => void }) {
+  const current = currentWorkspace(mode);
+  const [adding, setAdding] = useState(!(mode.workspaces || []).length);
+  const remove = async (w: XWorkspace) => {
+    try {
+      await del(`x/workspaces/${encodeURIComponent(w.id)}`);
+      notify(`workspace ${w.id} removed from the list (its folder is left as it is)`);
+      if (w.id === current?.id) {
+        try { localStorage.removeItem(KEY); } catch { /* nothing remembered */ }
+      }
+      window.location.reload();
+    } catch (e: any) {
+      notify(String(e.message || e), "error");
+    }
+  };
+  return (
+    <Dialog title="Workspaces" onClose={onClose} footer={
+      <button className="small" onClick={() => setAdding(!adding)} {...(personalWorkspaces() ? needs("editor") : needs("admin"))}>
+        {adding ? "Hide the folders" : "Add a folder…"}</button>
+    }>
+      <p className="muted small">The one you work on in this browser; other browsers pick their own. Shared ones are
+        listed for everybody{personalWorkspaces() ? ", personal ones for their owner and the admins" : ""}.</p>
+      <ul className="x-workspaces">
+        {(mode.workspaces || []).map((w) => (
+          <li key={w.id} className={classes(w.id === current?.id && "selected")}>
+            <button type="button" className="link" onClick={() => w.id !== current?.id && pick(w.id)}
+                    title={w.id === current?.id ? "The workspace of this browser" : "Work on this workspace in this browser"}>
+              <strong>{w.id}</strong></button>
+            <PersonalBadge repository={w} />
+            {w.default && <span className="badge" title="Served to the browsers that picked none (the shared workspace opened last)">default</span>}
+            <code className="muted small">{w.folder}</code>
+            <span className="spacer" />
+            {w.config
+              ? <button className="small" disabled title="Set in testsuit.toml (exploit.folder, exploit.folders): remove it there">Remove</button>
+              : <button className="small" onClick={() => remove(w)} {...needsWorkspace(w.owner, "Take it off the list (its folder is not touched)")}>Remove</button>}
+          </li>
+        ))}
+      </ul>
+      {adding && <FolderPicker mode={mode} />}
+    </Dialog>
+  );
+}
+
+/** The workspace of this browser in the top bar: switched, added or removed from there. */
 export function FolderButton({ mode, open, setOpen }: { mode: ExploitMode; open: boolean; setOpen: (o: boolean) => void }) {
-  const name = mode.folder ? mode.folder.split(/[\\/]/).filter(Boolean).pop() || mode.folder : "no folder";
+  const w = currentWorkspace(mode);
   return (
     <>
       <button className="small folder-button" onClick={() => setOpen(true)}
-              title={`The folder of the exploit mode: ${mode.folder || "none yet"}. Click to work on another one.`}>
+              title={`The workspace of the exploit mode in this browser: ${w ? `${w.id}, ${w.folder}` : "none yet"}${w?.personal ? ` (personal, ${w.owner})` : ""}. Click to switch, add or remove one.`}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"
              strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-        <span>{name}</span>
+        <span>{w?.id || "no folder"}</span>
+        {(mode.workspaces || []).length > 1 && <span className="count">{mode.workspaces!.length}</span>}
       </button>
-      {open && (
-        <Dialog title="Change folder" onClose={() => setOpen(false)}>
-          <FolderPicker mode={mode} />
-        </Dialog>
-      )}
+      {open && <WorkspacesDialog mode={mode} onClose={() => setOpen(false)} />}
     </>
   );
 }

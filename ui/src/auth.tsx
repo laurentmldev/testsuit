@@ -27,8 +27,8 @@ export type AuthInfo = { enabled: boolean; user: AuthUser | null; sources?: Allo
 const RANK: Record<string, number> = { guest: 1, editor: 2, admin: 3 };
 const WHAT: Record<Role, string> = {
   guest: "sees runs, the lab and the workspaces, plots data and checks criteria; gets no data file and changes nothing",
-  editor: "edits the workspaces, generates and posts datapacks, extracts and downloads data, puts components on hold or in maintenance",
-  admin: "adds and removes workspaces, edits the lab, restarts the sequencer, stops testsuit",
+  editor: "edits the workspaces, adds and removes their own personal workspaces, generates and posts datapacks, extracts and downloads data, puts components on hold or in maintenance",
+  admin: "adds and removes shared workspaces, edits the lab, restarts the sequencer, stops testsuit",
 };
 
 let auth: AuthInfo = { enabled: false, user: null };
@@ -49,6 +49,25 @@ export function can(role: Role): boolean {
 export function needs(role: Role, title?: string): { disabled?: boolean; title?: string } {
   if (can(role)) return title ? { title } : {};
   return { disabled: true, title: `Needs the ${role} role (you are ${auth.user?.role || "without a testsuit role"})` };
+}
+
+/** Whether the user may remove (or download) a workspace: a shared one (owner null), the admins; a personal one, its
+ *  owner and the admins (always, with login off). */
+export function managesWorkspace(owner: string | null | undefined): boolean {
+  if (!auth.enabled || can("admin")) return true;
+  return !!owner && owner === auth.user?.username;
+}
+
+/** Props of a control acting on a workspace, greyed out unless managesWorkspace(owner). */
+export function needsWorkspace(owner: string | null | undefined, title?: string): { disabled?: boolean; title?: string } {
+  if (managesWorkspace(owner)) return title ? { title } : {};
+  return { disabled: true, title: owner ? `Personal workspace of ${owner}: only they and the admins can do that`
+    : `A shared workspace: needs the admin role (you are ${auth.user?.role || "without a testsuit role"})` };
+}
+
+/** Whether personal workspaces can be added: with login on, by editors. */
+export function personalWorkspaces(): boolean {
+  return auth.enabled && can("editor");
 }
 
 export function useAuth(): AuthInfo {

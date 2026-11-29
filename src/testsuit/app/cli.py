@@ -244,6 +244,8 @@ def status(args) -> int:
         print(f"testsuit is not running at {url}")
         return 1
     print(f"testsuit {info['testsuit']} running at {url}/ui/: {info['title']}")
+    if info.get("app_version"):
+        print(f"  app version    {info['app_version']}")
     if info.get("url") and info["url"] != url:
         print(f"  public URL     {info['url']}/ui/")
     print(f"  configuration  {info.get('config') or 'none (defaults)'}")

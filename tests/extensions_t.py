@@ -281,6 +281,8 @@ from testsuit.datatools.DataFileMgrs.formats import register_file_format
 from testsuit.datatools.DataFileMgrs.CsvFileMgr import CsvFileMgr
 from testsuit.exploit.mexploit.registry import register_criterion
 
+__version__ = "1.4.2"
+
 def register():
     register_file_format("plugin-format", ["plugdata"], CsvFileMgr)
     register_criterion("plugin_check", lambda critConf: None)
@@ -299,6 +301,11 @@ def register():
         # what each one did, and what it registered (the Configuration tabs)
         report={p["name"]:p for p in plugins.plugins_report() if p["source"]==plugins.ENV_VAR}
         assert report["my_testsuit_plugin"]["status"]=="loaded"
+        # not installed: the version its module says it is
+        assert report["my_testsuit_plugin"]["version"]=="1.4.2" and report["my_testsuit_plugin"]["package"] is None
+        assert report["missing_testsuit_plugin"]["version"] is None
+        # installed: its distribution's
+        assert plugins._module_dist("testsuit.plugins")[0]=="testsuit"
         assert report["my_testsuit_plugin"]["includes"]=={"data file formats":["plugin-format (.plugdata)"],
                                                           "mexploit criteria":["plugin_check"]}
         assert report["missing_testsuit_plugin"]["status"]=="failed"

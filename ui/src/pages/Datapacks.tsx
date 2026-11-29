@@ -13,7 +13,7 @@
 
 // Datapacks (sequencer README, section 13.2): the test definitions of the tests repositories, what each one
 // is made of (logical configuration, input files, dictionaries), its baseline, and generating its datapack.
-import { can, needs } from "../auth";
+import { can, managesWorkspace, needs, needsWorkspace, personalWorkspaces } from "../auth";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { del, get, post, url, useResource } from "../api";
@@ -25,7 +25,7 @@ import { NavIcon } from "../navicons";
 import { KeysExplorer } from "../editor/KeysExplorer";
 import { CredentialsFields, RepoPushDialog, splitPatch, useCredentials } from "../editor/Publish";
 import { DiffView } from "../monaco";
-import { WorkspacePicker } from "../editor/workspace";
+import { WorkspacePicker, WorkspaceScope } from "../editor/workspace";
 import { RunGraph } from "./Run";
 import { Named } from "../kinds";
 import { Dialog, Field, Section, Text } from "../fields";
@@ -82,15 +82,16 @@ export function DatapacksPage({ route }: { route: Route }) {
     <div className="page datapacks-page">
       <div className="page-head">
         <h2>Datapacks</h2>
-        <button className="small" onClick={() => setAdding(true)} title="Clone another tests repository from its git URL, next to those of server.workspaces" {...needs("admin")}>Add repository…</button>
+        <button className="small" onClick={() => setAdding(true)} {...(personalWorkspaces() ? needs("editor", "Clone another tests repository from its git URL: a shared one (admins), or your own personal one")
+          : needs("admin", "Clone another tests repository from its git URL, next to those of server.workspaces"))}>Add repository…</button>
       </div>
       {repos.length > 0 && <WorkspacePicker repositories={repos} value={repo} onChange={(id) => navigate("datapacks", { repo: id })} />}
       {current && (
         <div className="workspace-actions" title={`What these act on: the workspace '${current.id}' only`}>
-          {can("admin") && <a className="button small" href={url(`edit/repositories/${encodeURIComponent(current.id)}/archive`)} download
+          {managesWorkspace(current.owner) && <a className="button small" href={url(`edit/repositories/${encodeURIComponent(current.id)}/archive`)} download
              title="Download this workspace's folder as it is now, local changes included, as a zip (without its git history)">Download files</a>}
           {current.added
-            ? <button className="small" onClick={() => setRemoving(true)} title="Remove this repository, added from its URL: its clone on the sequencer host. Only once it is clean (nothing to commit or push)." {...needs("admin")}>Remove…</button>
+            ? <button className="small" onClick={() => setRemoving(true)} {...needsWorkspace(current.owner, "Remove this repository, added from its URL: its clone on the sequencer host. Only once it is clean (nothing to commit or push).")}>Remove…</button>
             : <button className="small" disabled title="This workspace is set in the server configuration (server.workspaces of tsq.yml): remove it there. Only the repositories added with Add repository… are removed from here.">Remove…</button>}
           <span className="repo-sync-slot" ref={setSyncSlot} />
           <button className="small edit-workspace" disabled={!sid} onClick={() => openInNewTab({ path: `edit/${sid}` })} title="Open this workspace's test definitions, setups, dictionaries and templates in the Editor, in a new browser tab">
@@ -626,6 +627,7 @@ function AddRepositoryDialog({ onClose, onAdded }: { onClose: () => void; onAdde
   const [name, setName] = useState("");
   const [branch, setBranch] = useState("");
   const [path, setPath] = useState("");
+  const [personal, setPersonal] = useState(!can("admin"));
   const creds = useCredentials(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -640,7 +642,7 @@ function AddRepositoryDialog({ onClose, onAdded }: { onClose: () => void; onAdde
     setBusy(true);
     setError(null);
     try {
-      const repo = await post("edit/repositories", { url: gitUrl, name: name || null, branch: branch.trim(), path: path || null, by: author, ...creds.value });
+      const repo = await post("edit/repositories", { url: gitUrl, name: name || null, branch: branch.trim(), path: path || null, by: author, personal: personalWorkspaces() && personal, ...creds.value });
       notify(`repository ${repo.id} added`);
       onAdded(repo.id);
     } catch (e: any) {
@@ -655,6 +657,7 @@ function AddRepositoryDialog({ onClose, onAdded }: { onClose: () => void; onAdde
     }>
       <Markdown text="Clones a repository of datapack definitions (test definitions, setups, dictionaries, templates) on the sequencer host, next to those of `server.workspaces`. Its changes are pushed back from the Editor or from this page, always with your own credentials." />
       {error && <div className="banner error"><strong>Not added:</strong> {error}</div>}
+      {personalWorkspaces() && <WorkspaceScope personal={personal} onChange={setPersonal} />}
       <Field label="Git URL" help="HTTPS or SSH URL of the repository. Give no password or token in it: those go to the credentials below." wide>
         <Text mono value={gitUrl} onChange={setGitUrl} placeholder="https://git.example.com/team/tests.git" />
       </Field>

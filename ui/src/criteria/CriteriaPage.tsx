@@ -19,7 +19,8 @@ import { navigate, setQuery, useRoute, type Route } from "../util";
 import { restAdapter, type Overview } from "./adapter";
 import { CriteriaEditor } from "./CriteriaEditor";
 import { useTabTitle } from "../title";
-import type { ExploitMode } from "./FolderPicker";
+import { currentWorkspace, type ExploitMode } from "./FolderPicker";
+import { PersonalBadge } from "../editor/workspace";
 
 function GitTag({ ov }: { ov: Overview | null }) {
   if (!ov?.git) return null;
@@ -60,16 +61,19 @@ export function ExploitCriteriaPage({ mode, onFolder }: { mode: ExploitMode; onF
   const route = useRoute();
   const file = route.query.get("file");
   const onFile = useCallback((p: string | null) => setQuery("file", p), []);
-  const folderName = mode.folder?.split(/[\\/]/).filter(Boolean).pop() || mode.folder || "";
+  const workspace = currentWorkspace(mode);
+  const folder = workspace?.folder || mode.folder;
+  const folderName = workspace?.id || folder?.split(/[\\/]/).filter(Boolean).pop() || folder || "";
   useTabTitle(`Criteria${folderName ? ` · ${folderName}` : ""}`);
   return (
     <CriteriaEditor adapter={adapter} file={file} onFile={onFile} bar={(ov) => (
       <div className="session-bar">
         <strong>Criteria</strong>
-        <code className="folder-path-pill" title={`The folder of the exploit mode: ${mode.folder}`}><bdi>{mode.folder}</bdi></code>
+        <code className="folder-path-pill" title={`The folder of the workspace ${workspace?.id || ""} of this browser: ${folder}`}><bdi>{folder}</bdi></code>
+        <PersonalBadge repository={workspace} />
         <GitTag ov={ov} />
         <span style={{ flex: 1 }} />
-        <button className="small" onClick={onFolder} title="Work on another folder">Change folder…</button>
+        <button className="small" onClick={onFolder} title="Work on another workspace in this browser, or add a folder">Change workspace…</button>
       </div>
     )} />
   );

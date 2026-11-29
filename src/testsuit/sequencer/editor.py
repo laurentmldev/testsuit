@@ -534,18 +534,26 @@ class Editor:
 
     # ── repositories and sessions ────────────────────────────────────────
 
-    def repositories(self) -> list[dict]:
+    def repositories(self, everyone: bool = False) -> list[dict]:
+        """The lab and the tests repositories the user of the request sees: the shared ones, and their personal
+        ones (all of them for an admin, and with login off). everyone: all of them, whoever asks."""
+        from testsuit.auth import sees_workspace
+        return [r for r in self._repositories() if everyone or sees_workspace(r.get("owner"))]
+
+    def _repositories(self) -> list[dict]:
         repos = [{"id": "lab", "kind": "lab", "label": "Lab inventory, roles and classes",
                   "folder": str(self.seq.config.lab_folder), "git": git_state(self.seq.config.lab_folder)}]
         for i, folder in enumerate(self.seq.config.workspaces):
             git = git_state(folder) if folder.exists() else None
             repos.append({"id": f"workspace{i}", "kind": "workspace", "label": f"Tests: {folder.name}",
-                          "folder": str(folder), "git": git, "url": (git or {}).get("repo"), "added": None})
+                          "folder": str(folder), "git": git, "url": (git or {}).get("repo"), "added": None,
+                          "personal": False, "owner": None})
         for entry in self._added():
             folder = self._added_folder(entry)
             git = git_state(folder) if folder.exists() else None
             repos.append({"id": entry["id"], "kind": "workspace", "label": f"Tests: {entry['id']}", "folder": str(folder),
-                          "git": git, "url": entry["url"], "added": {k: entry.get(k) for k in ("by", "at", "branch", "path")}})
+                          "git": git, "url": entry["url"], "added": {k: entry.get(k) for k in ("by", "at", "branch", "path")},
+                          "personal": bool(entry.get("owner")), "owner": entry.get("owner") or None})
         return repos
 
     def workspace_folders(self) -> list[Path]:
@@ -584,10 +592,11 @@ class Editor:
         return url
 
     def add_workspace(self, url: str, branch: str, name: str | None = None, path: str | None = None,
-                      credentials: dict | None = None, by: str | None = None) -> dict:
+                      credentials: dict | None = None, by: str | None = None, owner: str | None = None) -> dict:
         """Clone a tests repository from its git URL, with the user's credentials (used for this clone only, never
         stored), and list it with the others. branch: the one branch cloned (single-branch), pulled
-        and pushed to, required. path: the folder of the repository holding the datapack definitions."""
+        and pushed to, required. path: the folder of the repository holding the datapack definitions.
+        owner: the user whose personal workspace it is (seen by them and the admins only); None: a shared one."""
         credentials = credentials or {}
         url = self._check_url(url)
         repo_id = (name or "").strip() or re.sub(r"\.git$", "", url.rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1])
@@ -603,7 +612,7 @@ class Editor:
         if branch.startswith("-"):
             raise SequencerError(f"invalid branch '{branch}'")
         with self._added_lock:
-            if any(r["id"] == repo_id for r in self.repositories()):
+            if any(r["id"] == repo_id for r in self.repositories(everyone=True)):
                 raise SequencerError(f"a repository '{repo_id}' is already listed: give another name")
             dest = self.seq.config.root / "workspaces" / repo_id
             if dest.exists():
@@ -623,14 +632,20 @@ class Editor:
                 shutil.rmtree(dest, ignore_errors=True)
                 raise SequencerError(f"'{branch}' is a tag, not a branch: give a branch, to push to")
             entry = {"id": repo_id, "url": url, "branch": branch, "path": path, "by": by or None, "at": now()}
+            if owner:
+                entry["owner"] = owner
             self._added_file.parent.mkdir(parents=True, exist_ok=True)
             self._added_file.write_text(yaml.safe_dump([*self._added(), entry], sort_keys=False))
         return self._repo(repo_id)
 
     def remove_workspace(self, repo_id: str) -> None:
         """Remove a repository added by URL: its clone, and the editing sessions on it. Only when it is clean: no
-        change not committed, no commit not pushed (push them, or revert them, first)."""
-        entry = next((e for e in self._added() if e["id"] == repo_id), None)
+        change not committed, no commit not pushed (push them, or revert them, first). A shared one by an admin,
+        a personal one by its owner or an admin (PermissionError otherwise)."""
+        from testsuit.auth import check_manages_workspace, sees_workspace
+        entry = next((e for e in self._added() if e["id"] == repo_id and sees_workspace(e.get("owner"))), None)
+        if entry is not None:
+            check_manages_workspace(entry.get("owner"), "removing")
         if entry is None:
             raise SequencerError(f"'{repo_id}' was not added from the UI: remove it from server.workspaces instead"
                                  if any(r["id"] == repo_id for r in self.repositories()) else f"no repository '{repo_id}'")
@@ -838,6 +853,7 @@ class Editor:
 
     def _open_in_place(self, repo_id: str, branch: str | None) -> EditSession:
         """A session on the folder itself. The one already open on that repository is returned as is."""
+        self._repo(repo_id)                 # one the user sees
         for existing in self.sessions.values():
             if existing.local and existing.repo == repo_id:
                 if existing.git and not existing.branch and existing.base:    # saved before detached sessions pushed
@@ -891,8 +907,21 @@ class Editor:
     def _save(self, session: EditSession) -> None:
         (Path(session.dir) / "session.json").write_text(json.dumps(asdict(session), indent=1))
 
+    def owner_of(self, repo_id: str) -> str | None:
+        """The owner of a personal tests repository (None: the lab, or a shared one)."""
+        return next((e.get("owner") or None for e in self._added() if e["id"] == repo_id), None)
+
+    def sees_repo(self, repo_id: str) -> bool:
+        from testsuit.auth import sees_workspace
+        return sees_workspace(self.owner_of(repo_id))
+
+    def sees(self, session: EditSession) -> bool:
+        """Whether the user of the request sees a session: one on a personal workspace is its owner's (and the admins')."""
+        from testsuit.auth import sees_workspace
+        return sees_workspace(self.owner_of(session.repo))
+
     def get(self, session_id: str) -> EditSession:
-        if session_id not in self.sessions:
+        if session_id not in self.sessions or not self.sees(self.sessions[session_id]):
             raise SequencerError(f"no editing session '{session_id}'")
         return self.sessions[session_id]
 

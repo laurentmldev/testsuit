@@ -11,8 +11,8 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
-// The testsuit plugins of the server (GET /plugins, testsuit.plugins.plugins_report()): the ones found, whether
-// they loaded, and what each one registered. In the Configuration tab of the testsuit app: those of its own
+// The testsuit plugins of the server (GET /plugins, testsuit.plugins.plugins_report()): the ones found, their
+// version, whether they loaded, and what each one registered. In the Configuration tab of the testsuit app: those of its own
 // process (the exploit mode's, app/plugins), and those of tsqd (seq/plugins).
 import { useResource } from "./api";
 
@@ -35,14 +35,16 @@ export function PluginsSection({ server, path = "plugins" }: { server: string; p
       {plugins.data && !list.length && <p className="muted">No plugin: only the built-in formats, criteria, importers… of testsuit.</p>}
       {list.length > 0 && (
         <table className="grid compact plugins-table">
-          <thead><tr><th>Plugin</th><th>Status</th><th>From</th><th>Includes</th></tr></thead>
+          <thead><tr><th>Plugin</th><th>Version</th><th>Status</th><th>From</th><th>Includes</th></tr></thead>
           <tbody>
             {list.map((p) => {
               const kinds = Object.entries(p.includes || {});
               return (
                 <tr key={`${p.source}:${p.name}`}>
                   <td><strong>{p.name}</strong>
-                    {p.package && <div className="muted small">{p.package}{p.version ? ` ${p.version}` : ""}</div>}</td>
+                    {p.package && p.package !== p.name && <div className="muted small">{p.package}</div>}</td>
+                  <td className="mono" title={p.version ? (p.package ? `The version of the package ${p.package}` : "The __version__ of its module") : "Neither installed as a package nor giving a __version__ in its module"}>
+                    {p.version || <span className="muted">unknown</span>}</td>
                   <td><span className={`badge ${STATUS_BADGE[p.status] || ""}`}>{p.status}</span></td>
                   <td className="small"><div>{p.source}</div><code className="muted">{p.target}</code></td>
                   <td>
