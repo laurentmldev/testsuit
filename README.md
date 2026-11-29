@@ -137,6 +137,13 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 state and log of tsqd (with *Restart tsqd*), its own settings (`tsq.yml`), the plugins of each process with their
 version, and *Stop testsuit…*.
 
+**Languages and color themes.** The UI is in English, French, Italian, Spanish, German or Catalan: each user
+picks theirs from the flag in the top bar, kept in their browser (no user profile). Only the tool is translated, its
+labels and contextual helps: what `testsuit.toml`, the lab and the test definitions name (titles, descriptions,
+tags...) shows as written, the same in every language. The color theme is the lab's choice, `ui.theme` in
+`testsuit.toml` (`blue`, `teal`, `forest`, `violet`, `copper` or `graphite`), the same for every user, each one in a
+light and a dark variant following the system's setting.
+
 **Versions.** They are on the Configuration tab, not in the top bar: the version of the app deployed with testsuit
 (the `TESTSUIT_APP_VERSION` environment variable of the testsuit process, such as your lab's or product's release or
 a container image tag; not set, the row says so), testsuit's own, the testsuit of tsqd when it differs (a tsqd
@@ -172,6 +179,7 @@ logo = "logo.svg"                  # an image before the title: a file, or an ht
 [ui]
 listen = "127.0.0.1:8650"          # the one port of the UI and of every API behind it
 browser = true                     # open the browser at the start
+theme = "teal"                     # the color theme: blue (default), teal, forest, violet, copper, graphite
 # base_path, public_url, trusted_proxies: behind a reverse proxy, see below
 
 [ui.splash]                        # the splash screen at the opening of the UI, faded in and out (0.1 s)

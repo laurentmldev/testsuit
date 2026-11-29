@@ -18,11 +18,12 @@
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api";
 import { Dialog } from "../fields";
+import { tr, trx } from "../i18n";
 
 const LEVELS = [
-  { value: "", label: "Everything" },
-  { value: "warning", label: "Warnings and errors" },
-  { value: "error", label: "Errors" },
+  { value: "", label: tr("Everything") },
+  { value: "warning", label: tr("Warnings and errors") },
+  { value: "error", label: tr("Errors") },
 ];
 
 export function LogsDialog({ onClose }: { onClose: () => void }) {
@@ -68,22 +69,22 @@ export function LogsDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog title="Sequencer log" onClose={onClose} wide>
+    <Dialog title={tr("Sequencer log")} onClose={onClose} wide>
       <div className="logs-bar">
-        <select value={level} onChange={(e) => setLevel(e.target.value)} title="The least severe lines shown">
+        <select value={level} onChange={(e) => setLevel(e.target.value)} title={tr("The least severe lines shown")}>
           {LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
         </select>
-        <label className="small" title="The state probes of the lab components: each command, its result, its errors"><input type="checkbox" checked={probes} onChange={(e) => setProbes(e.target.checked)} /> probes</label>
-        <input type="search" placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <span className="muted small">{shown.length} line{shown.length === 1 ? "" : "s"} · the last 2000 events and 1000 probes of this server since it started</span>
+        <label className="small" title={tr("The state probes of the lab components: each command, its result, its errors")}><input type="checkbox" checked={probes} onChange={(e) => setProbes(e.target.checked)} />{" "}{tr("probes")}</label>
+        <input type="search" placeholder={tr("Filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <span className="muted small">{trx("{0} line{1} · the last 2000 events and 1000 probes of this server since it started", shown.length, shown.length === 1 ? "" : "s")}</span>
       </div>
       {error && <div className="error-box">{error}</div>}
       <div className="log sequencer-log" ref={box} onScroll={scrolled}>
-        {shown.length === 0 && <span className="muted">No line{level ? " at this level" : ""} yet.</span>}
+        {shown.length === 0 && <span className="muted">{trx("No line{0} yet.", level ? tr(" at this level") : "")}</span>}
         {shown.map((l) => (
           <div key={l.n} className={`log-line ${l.level === "ERROR" || l.level === "CRITICAL" ? "log-error" : l.level === "WARNING" ? "log-warn" : l.probe ? "log-probe" : ""}`}>
             <span className="log-time" title={l.time}>{new Date(l.time).toLocaleTimeString()}</span>
-            <span className="log-level">{l.probe ? (l.level === "DEBUG" ? "probe" : `probe ${l.level.toLowerCase()}`) : l.level}</span>
+            <span className="log-level">{l.probe ? (l.level === "DEBUG" ? "probe" : tr("probe {0}", l.level.toLowerCase())) : l.level}</span>
             <span className="log-message">{l.message}</span>
           </div>
         ))}

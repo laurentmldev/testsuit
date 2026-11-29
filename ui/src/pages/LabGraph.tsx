@@ -27,6 +27,7 @@ import { layoutWithRoutes, type Point } from "../graph";
 import { Named } from "../kinds";
 import { ComponentIcon } from "../labicons";
 import { ago, attempt, Badge, classes, navigate, STATE_COLORS, time, ViaTag } from "../util";
+import { tr, trx } from "../i18n";
 
 export interface LabView {
   links: LabLink[];
@@ -62,11 +63,11 @@ export function ViaList({ vias, labelOf, onComponent }: { vias: ReturnType<typeo
   return (
     <div className="via-list small">
       {vias.through.map((v) => (
-        <div key={`t:${v.other}`}><ViaTag via={v.other} label={labelOf(v.other)} title={`${v.what.join(", ")}: run on ${v.other}, which reaches this component`}>runs via</ViaTag>{" "}
+        <div key={`t:${v.other}`}><ViaTag via={v.other} label={labelOf(v.other)} title={tr("{0}: run on {1}, which reaches this component", v.what.join(", "), v.other)}>{tr("runs via")}</ViaTag>{" "}
           <span className="muted">{v.what.join(", ")}</span></div>
       ))}
       {vias.relays.map((v) => (
-        <div key={`r:${v.other}`}><span className="via-tag" title={`${v.what.join(", ")} of ${v.other} run on this component, which reaches ${v.other}`}><span className="via-arrow">↪</span>runs for</span>{" "}
+        <div key={`r:${v.other}`}><span className="via-tag" title={tr("{0} of {1} run on this component, which reaches {2}", v.what.join(", "), v.other, v.other)}>{trx("{0}runs for", <span className="via-arrow">↪</span>)}</span>{" "}
           {name(v.other)} <span className="muted">{v.what.join(", ")}</span></div>
       ))}
     </div>
@@ -75,8 +76,8 @@ export function ViaList({ vias, labelOf, onComponent }: { vias: ReturnType<typeo
 
 /** A step a component runs now: through another component (via), or on this one for another (for). */
 function ActivityWhere({ a, labelOf }: { a: Activity; labelOf: (id: string) => string }) {
-  if (a.for) return <ViaTag via={a.for} label={labelOf(a.for)} title={`this step is for ${a.for}: its command runs here, which reaches ${a.for}`}>for</ViaTag>;
-  if (a.via) return <ViaTag via={a.via} label={labelOf(a.via)} title={`its command runs on ${a.via}, which reaches this component`} />;
+  if (a.for) return <ViaTag via={a.for} label={labelOf(a.for)} title={tr("this step is for {0}: its command runs here, which reaches {1}", a.for, a.for)}>{tr("for")}</ViaTag>;
+  if (a.via) return <ViaTag via={a.via} label={labelOf(a.via)} title={tr("its command runs on {0}, which reaches this component", a.via)} />;
   return null;
 }
 
@@ -84,9 +85,9 @@ function ActivityWhere({ a, labelOf }: { a: Activity; labelOf: (id: string) => s
 const COMPACT = { width: 164, height: 132 };
 const SHOWN_KEY = "tsq.lab.linktypes";     // the link types shown, in the browser
 const KIND_HELP: Record<string, string> = {
-  probe: "the other component's probe or some of its commands run through this one (via)",
-  cmd: "the other component's commands, probe or variables name this one (stage.roles…, lab.components…)",
-  link: "wired to it (tsq_links)",
+  probe: tr("the other component's probe or some of its commands run through this one (via)"),
+  cmd: tr("the other component's commands, probe or variables name this one (stage.roles…, lab.components…)"),
+  link: tr("wired to it (tsq_links)"),
 };
 
 const textOf = (segments: CmdSegment[]) => segments.map((s) => s.text).join("");
@@ -105,7 +106,7 @@ export const runName = (run?: RunInfo | null, id?: string) => run?.name || run?.
 
 function RunChip({ run, id, children }: { run?: RunInfo; id: string; children?: ReactNode }) {
   return (
-    <button type="button" className="run-chip" title={`Run ${id}${run ? `\ndatapack ${runName(run)}, ${run.state}${run.phase ? `, phase ${run.phase}` : ""}` : ""}\nClick: open the run`}
+    <button type="button" className="run-chip" title={tr("Run {0}{1}\nClick: open the run", id, run ? `\ndatapack ${runName(run)}, ${run.state}${run.phase ? `, phase ${run.phase}` : ""}` : "")}
       onClick={(e) => { e.stopPropagation(); navigate(`runs/${id}`); }}>
       {children ?? <>▶ {runName(run, id)}</>}
     </button>
@@ -132,12 +133,12 @@ function ComponentNode({ data }: NodeProps) {
       <strong className="lab-name">{comp.label || comp.id}</strong>
       <div className="lab-node-tags">
         {arranging ? <Badge value={comp.state} />
-          : <button type="button" className="link state-button" title="Its probe: what was tested, the answer, and why this state"
+          : <button type="button" className="link state-button" title={tr("Its probe: what was tested, the answer, and why this state")}
             onClick={(e) => { e.stopPropagation(); onProbe(); }}><Badge value={comp.state} /></button>}
         {running && <span className={classes("pulse", running.state === "running" ? "run" : "wait")} />}
         {comp.hold && <Badge value="hold" title={comp.note || ""} />}
         {comp.maintenance && <Badge value="maintenance" title={comp.note || ""} />}
-        {Object.keys(comp.bypass || {}).length > 0 && <span className="badge warn" title={`Self-test check bypassed: ${Object.keys(comp.bypass).join(", ")}. Runs that use it while it fails are not conform.`}>bypass</span>}
+        {Object.keys(comp.bypass || {}).length > 0 && <span className="badge warn" title={tr("Self-test check bypassed: {0}. Runs that use it while it fails are not conform.", Object.keys(comp.bypass).join(", "))}>{tr("bypass")}</span>}
       </div>
       {note && <div className="lab-note" title={note}>{note}</div>}
       {/* the detailed card, floating beside it while it is pointed at (not scaled with the diagram) */}
@@ -153,17 +154,17 @@ function ComponentNode({ data }: NodeProps) {
         {comp.description && <div className="lab-hover-text">{comp.description}</div>}
         <div className="lab-node-tags wrap">
           <Badge value={comp.state} />
-          {comp.expected && comp.expected !== comp.state && <span className="warning-text">expected {comp.expected}</span>}
+          {comp.expected && comp.expected !== comp.state && <span className="warning-text">{trx("expected {0}", comp.expected)}</span>}
           {comp.hold && <Badge value="hold" />}
           {comp.maintenance && <Badge value="maintenance" />}
-          {Object.keys(comp.bypass || {}).length > 0 && <span className="badge warn">bypassed: {Object.keys(comp.bypass).join(", ")}</span>}
-          {comp.lock !== "exclusive" && <span className="chip">lock {comp.lock}</span>}
-          {shared && <span className="chip">in {shared.length} stages</span>}
+          {Object.keys(comp.bypass || {}).length > 0 && <span className="badge warn">{trx("bypassed: {0}", Object.keys(comp.bypass).join(", "))}</span>}
+          {comp.lock !== "exclusive" && <span className="chip">{trx("lock {0}", comp.lock)}</span>}
+          {shared && <span className="chip">{trx("in {0} stages", shared.length)}</span>}
         </div>
         {(comp.detail || comp.probed_at) && (
-          <div className="muted small lab-hover-text">{comp.detail}{comp.detail && comp.probed_at ? " · " : ""}{comp.probed_at ? `probed ${ago(comp.probed_at)}` : ""}</div>
+          <div className="muted small lab-hover-text">{comp.detail}{comp.detail && comp.probed_at ? " · " : ""}{comp.probed_at ? tr("probed {0}", ago(comp.probed_at)) : ""}</div>
         )}
-        {note && <div className="lab-note full"><strong>{comp.maintenance ? "Maintenance" : "Hold"} note:</strong> {note}</div>}
+        {note && <div className="lab-note full"><strong>{trx("{0} note:", comp.maintenance ? tr("Maintenance") : tr("Hold"))}</strong> {note}</div>}
         <ViaList vias={vias} labelOf={labelOf} />
         {activity.slice(0, 3).map((a: Activity) => (
           <div key={`${a.run}:${a.phase}:${a.step}:${a.for || ""}`} className="lab-activity">
@@ -173,11 +174,11 @@ function ComponentNode({ data }: NodeProps) {
             <span className="muted small">{a.phase}:{a.step} · {runName(runs[a.run], a.run)}</span>
           </div>
         ))}
-        {activity.length > 3 && <div className="muted small">and {activity.length - 3} more steps</div>}
+        {activity.length > 3 && <div className="muted small">{trx("and {0} more steps", activity.length - 3)}</div>}
         {otherRuns.length > 0 && activity.length === 0 && (
-          <div className="lab-activity"><span className="muted small">held by</span> {otherRuns.map((h: any) => <span key={h.run} className="chip run">{runName(runs[h.run], h.run)}</span>)}</div>
+          <div className="lab-activity"><span className="muted small">{tr("held by")}</span> {otherRuns.map((h: any) => <span key={h.run} className="chip run">{runName(runs[h.run], h.run)}</span>)}</div>
         )}
-        <div className="muted small lab-hover-foot">Click the card for its details and actions, its state for its probe.</div>
+        <div className="muted small lab-hover-foot">{tr("Click the card for its details and actions, its state for its probe.")}</div>
       </NodeToolbar>
     </div>
   );
@@ -196,23 +197,23 @@ function AreaNode({ data }: NodeProps) {
   const { stage, runs, host, alias, members } = data as any;
   if (host) {
     return (
-      <div className="lab-area host" title={`${members.length} components at the address ${alias ? `${alias} (${host})` : host}: ${members.join(", ")}`}>
-        <div className="lab-host-head"><code>{alias || host}</code><span className="muted small">{members.length} components</span></div>
+      <div className="lab-area host" title={tr("{0} components at the address {1}: {2}", members.length, alias ? `${alias} (${host})` : host, members.join(", "))}>
+        <div className="lab-host-head"><code>{alias || host}</code><span className="muted small">{trx("{0} components", members.length)}</span></div>
       </div>
     );
   }
   const held = (stage.holders || []) as any[];
   return (
     <div className={classes("lab-area", held.length > 0 && "held", (stage.hold || stage.maintenance) && "off")}
-      title={`Stage ${stage.id}${stage.description ? "\n" + stage.description : ""}\nClick its title: details and actions`}>
+      title={tr("Stage {0}{1}\nClick its title: details and actions", stage.id, stage.description ? "\n" + stage.description : "")}>
       <div className="lab-area-head" data-stage={stage.id}>
-        <strong>Stage {stage.id}</strong>
+        <strong>{trx("Stage {0}", stage.id)}</strong>
         <code className="small"><Named kind="stage_type" name={stage.type} /></code>
         {stage.hold && <Badge value="hold" title={stage.note || ""} />}
         {stage.maintenance && <Badge value="maintenance" title={stage.note || ""} />}
         {offNote(stage) && <span className="lab-note" title={stage.note}>{stage.note}</span>}
         <span className="spacer" />
-        {held.length === 0 && !stage.hold && !stage.maintenance && <span className="muted small">free</span>}
+        {held.length === 0 && !stage.hold && !stage.maintenance && <span className="muted small">{tr("free")}</span>}
       </div>
       {held.length > 0 && (
         <div className="lab-area-runs">
@@ -514,7 +515,7 @@ export function LabGraph({ comps, stages, view, onComponent, onProbe, onStage, o
   };
   const saveArrangement = async () => {
     setSaving(true);
-    const done = await attempt(() => put("lab/layout", { components: draft }), "lab arrangement saved for everyone");
+    const done = await attempt(() => put("lab/layout", { components: draft }), tr("lab arrangement saved for everyone"));
     setSaving(false);
     if (!done) return;
     saved.setData(done);
@@ -522,8 +523,8 @@ export function LabGraph({ comps, stages, view, onComponent, onProbe, onStage, o
     setPicked(null);
   };
   const resetArrangement = async () => {
-    if (!window.confirm("Back to the automatic layout, for everyone? Positions and opacities set by hand are forgotten.")) return;
-    const done = await attempt(() => put("lab/layout", { components: {} }), "lab back to the automatic layout");
+    if (!window.confirm(tr("Back to the automatic layout, for everyone? Positions and opacities set by hand are forgotten."))) return;
+    const done = await attempt(() => put("lab/layout", { components: {} }), tr("lab back to the automatic layout"));
     if (done) saved.setData(done);
     setDraft(null);
     setPicked(null);
@@ -608,7 +609,7 @@ export function LabGraph({ comps, stages, view, onComponent, onProbe, onStage, o
     const physical = kinds.has("link");
     // the probes and commands behind a via link are listed when it is pointed at (title), not on it
     const text = [...new Set(group.map((l) => l.kind === "link" ? l.label : l.kind === "probe" ? "via" : l.kind))].filter(Boolean).join(" · ");
-    const title = group.map((l) => `${byId[l.source]?.label || l.source} → ${byId[l.target]?.label || l.target} (${l.kind})\n${l.details.map((d) => `  ${d.title}${d.commands.length ? ": " + d.commands.map(textOf).join(" ; ") : ""}`).join("\n")}`).join("\n") + "\nClick: details";
+    const title = group.map((l) => `${byId[l.source]?.label || l.source} → ${byId[l.target]?.label || l.target} (${l.kind})\n${l.details.map((d) => `  ${d.title}${d.commands.length ? ": " + d.commands.map(textOf).join(" ; ") : ""}`).join("\n")}`).join("\n") + tr("\nClick: details");
     const main = physical ? "link" : directed!.kind;
     const color = main === "probe" ? "var(--accent)" : main === "cmd" ? "var(--muted)" : "var(--text)";
     const ends = all.find((l) => l.kind === "probe") || all.find((l) => l.kind === "cmd") || all[0];
@@ -629,30 +630,30 @@ export function LabGraph({ comps, stages, view, onComponent, onProbe, onStage, o
       <div className="lab-graph-tools">
         {draft ? (
           <>
-            <span className="muted small">Drag the cards and the stage areas; click a card to set its opacity (its links follow).</span>
+            <span className="muted small">{tr("Drag the cards and the stage areas; click a card to set its opacity (its links follow).")}</span>
             {picked && (
               <label className="small lab-opacity">
-                <strong>{byId[picked]?.label || picked}</strong> opacity
+                {trx("{0} opacity", <strong>{byId[picked]?.label || picked}</strong>)}
                 <input type="range" min={0.1} max={1} step={0.05} value={pickedOpacity}
                   onChange={(e) => setDraft((d) => (d ? { ...d, [picked]: { ...d[picked], opacity: Number(e.target.value) } } : d))} />
                 {Math.round(pickedOpacity * 100)}%
               </label>
             )}
             <span className="spacer" />
-            <button className="small" onClick={() => { setDraft(null); setPicked(null); }}>Cancel</button>
-            <button className="small primary" disabled={saving} onClick={saveArrangement} title="Every user of the Infra tab sees this arrangement">Save for everyone</button>
+            <button className="small" onClick={() => { setDraft(null); setPicked(null); }}>{tr("Cancel")}</button>
+            <button className="small primary" disabled={saving} onClick={saveArrangement} title={tr("Every user of the Infra tab sees this arrangement")}>{tr("Save for everyone")}</button>
           </>
         ) : (
           <>
-            {manual && <span className="muted small" title={saved.data?.saved_at ? `saved ${time(saved.data.saved_at)}` : ""}>arranged by hand{saved.data?.saved_at ? `, ${ago(saved.data.saved_at)}` : ""}</span>}
+            {manual && <span className="muted small" title={saved.data?.saved_at ? tr("saved {0}", time(saved.data.saved_at)) : ""}>{trx("arranged by hand{0}", saved.data?.saved_at ? `, ${ago(saved.data.saved_at)}` : "")}</span>}
             <span className="spacer" />
-            <button className="small" disabled={!placed} onClick={startArranging} title="Move cards and stages, set opacities, and save the arrangement for every user">Arrange…</button>
-            {manual && <button className="small" onClick={resetArrangement} title="Forget the arrangement made by hand, for everyone">Automatic layout</button>}
+            <button className="small" disabled={!placed} onClick={startArranging} title={tr("Move cards and stages, set opacities, and save the arrangement for every user")}>{tr("Arrange…")}</button>
+            {manual && <button className="small" onClick={resetArrangement} title={tr("Forget the arrangement made by hand, for everyone")}>{tr("Automatic layout")}</button>}
           </>
         )}
       </div>
       <div className={classes("graph-box lab-graph", draft && "arranging")}>
-        {!placed && <p className="muted" style={{ padding: 16 }}>Drawing the lab…</p>}
+        {!placed && <p className="muted" style={{ padding: 16 }}>{tr("Drawing the lab…")}</p>}
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={setFlow} onNodesChange={onNodesChange}
           minZoom={0.15} maxZoom={2} nodesConnectable={false} proOptions={{ hideAttribution: true }}
           onNodeClick={(e, n) => {
@@ -669,19 +670,19 @@ export function LabGraph({ comps, stages, view, onComponent, onProbe, onStage, o
         </ReactFlow>
       </div>
       <div className="lab-legend muted small">
-        <span className="lab-legend-title" title="Click a link type to hide or show it">Links:</span>
+        <span className="lab-legend-title" title={tr("Click a link type to hide or show it")}>{tr("Links:")}</span>
         {([
-          ["link", "wired (tsq_links)", <svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" stroke="var(--text)" strokeWidth="2.2" opacity=".75" /></svg>],
-          ["probe", "via (probe or command run through it)", <svg width="34" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="6 4" /><path d="M27 0l7 4-7 4z" fill="var(--accent)" /></svg>],
-          ["cmd", "cmd (named by a command)", <svg width="34" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="2 4" /><path d="M27 0l7 4-7 4z" fill="var(--muted)" /></svg>],
+          ["link", tr("wired (tsq_links)"), <svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" stroke="var(--text)" strokeWidth="2.2" opacity=".75" /></svg>],
+          ["probe", tr("via (probe or command run through it)"), <svg width="34" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="6 4" /><path d="M27 0l7 4-7 4z" fill="var(--accent)" /></svg>],
+          ["cmd", tr("cmd (named by a command)"), <svg width="34" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="2 4" /><path d="M27 0l7 4-7 4z" fill="var(--muted)" /></svg>],
         ] as [string, string, ReactNode][]).map(([kind, label, sample]) => (
           <button key={kind} type="button" className={classes("lab-legend-kind", !shownKinds.has(kind) && "hidden")} aria-pressed={shownKinds.has(kind)}
-            title={`${shownKinds.has(kind) ? "Hide" : "Show"} the links of this type: ${KIND_HELP[kind]}`} onClick={() => showKind(kind, !shownKinds.has(kind))}>
+            title={tr("{0} the links of this type: {1}", shownKinds.has(kind) ? "Hide" : "Show", KIND_HELP[kind])} onClick={() => showKind(kind, !shownKinds.has(kind))}>
             {sample} {label} <span className="muted">({links.filter((l) => l.kind === kind).length})</span>
           </button>
         ))}
-        <span><span className="pulse run" /> runs a command now</span>
-        <span>Point at a card for more; click it, a stage title, a link or a run for details, a state for its probe.</span>
+        <span>{trx("{0} runs a command now", <span className="pulse run" />)}</span>
+        <span>{tr("Point at a card for more; click it, a stage title, a link or a run for details, a state for its probe.")}</span>
       </div>
     </>
   );
@@ -693,7 +694,7 @@ export function LabGraph({ comps, stages, view, onComponent, onProbe, onStage, o
 export function LinksDialog({ links, labelOf, onClose, onComponent }: { links: LabLink[]; labelOf: (id: string) => string; onClose: () => void; onComponent: (id: string) => void }) {
   const ends = [...new Set(links.flatMap((l) => [l.source, l.target]))];
   return (
-    <Dialog title={`Link ${ends.map(labelOf).join(" – ")}`} onClose={onClose} wide>
+    <Dialog title={tr("Link {0}", ends.map(labelOf).join(" – "))} onClose={onClose} wide>
       <LinkList links={links} labelOf={labelOf} onComponent={onComponent} />
     </Dialog>
   );
@@ -716,7 +717,7 @@ function LinkList({ links, labelOf, onComponent, me }: { links: LabLink[]; label
                   {d.commands.map((c, i) => <div key={i} className="lab-link-command"><Rendered segments={c} /></div>)}
                 </div>
               ))}
-              {l.stages.length > 0 && <div className="muted">in {l.stages.join(", ")}</div>}
+              {l.stages.length > 0 && <div className="muted">{trx("in {0}", l.stages.join(", "))}</div>}
             </td>
           </tr>
         ))}
@@ -741,53 +742,53 @@ export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe
       footer={<>
         {actions}
         <span className="spacer" />
-        <button onClick={onTable} title="The Table tab, on this component">Show in the table</button>
-        {onEdit && <button onClick={onEdit} title="Open the lab inventory in the Editor, on this component">Edit in the Editor</button>}
+        <button onClick={onTable} title={tr("The Table tab, on this component")}>{tr("Show in the table")}</button>
+        {onEdit && <button onClick={onEdit} title={tr("Open the lab inventory in the Editor, on this component")}>{tr("Edit in the Editor")}</button>}
       </>}>
       <div className="lab-dialog-head">
         <span className={classes("lab-icon big", STATE_COLORS[comp.state] || "muted")}><ComponentIcon icon={icon} src={src} size={44} /></span>
         <div>
-          <div><code><Named kind="component" name={comp.id} /></code> · role <code><Named kind="role" name={comp.role} /></code> · extends <code><Named kind="component_class" name={comp.extends} /></code> · host <code>{comp.host_alias ? `${comp.host_alias} (${comp.host})` : comp.host}</code> · lock {comp.lock}</div>
-          <div className="muted small">{comp.stages?.length ? <>in stage{comp.stages.length > 1 ? "s" : ""} {comp.stages.join(", ")}</> : "ad hoc component (in no stage)"}</div>
+          <div><code><Named kind="component" name={comp.id} /></code>{" "}{tr("· role")}{" "}<code><Named kind="role" name={comp.role} /></code>{" "}{tr("· extends")}{" "}<code><Named kind="component_class" name={comp.extends} /></code>{" "}{tr("· host")}{" "}<code>{comp.host_alias ? `${comp.host_alias} (${comp.host})` : comp.host}</code>{" "}{tr("· lock")}{" "}{comp.lock}</div>
+          <div className="muted small">{comp.stages?.length ? <>{trx("in stage{0} {1}", comp.stages.length > 1 ? "s" : "", comp.stages.join(", "))}</> : tr("ad hoc component (in no stage)")}</div>
           {comp.description && <p className="description">{comp.description}</p>}
           {icon?.error && <div className="warning-text">{icon.error}</div>}
         </div>
       </div>
-      <h4>State</h4>
+      <h4>{tr("State")}</h4>
       <p>
-        <button className="link state-button" onClick={onProbe} title="What was tested, the answer, and why this state"><Badge value={comp.state} /></button>
-        {comp.expected && comp.expected !== comp.state && <span className="warning-text"> expected {comp.expected}</span>}
+        <button className="link state-button" onClick={onProbe} title={tr("What was tested, the answer, and why this state")}><Badge value={comp.state} /></button>
+        {comp.expected && comp.expected !== comp.state && <span className="warning-text">{" "}{trx("expected {0}", comp.expected)}</span>}
         {comp.hold && <> <Badge value="hold" /></>}{comp.maintenance && <> <Badge value="maintenance" /></>}
         {comp.note && <span className="muted"> “{comp.note}”</span>}
-        <span className="muted small" title={time(comp.probed_at)}> {comp.probed_at ? `probed ${ago(comp.probed_at)}` : "not probed yet"}</span>
+        <span className="muted small" title={time(comp.probed_at)}> {comp.probed_at ? tr("probed {0}", ago(comp.probed_at)) : tr("not probed yet")}</span>
         {comp.detail && <span className="muted small"> · {comp.detail}</span>}
       </p>
       {(vias.through.length > 0 || vias.relays.length > 0) && (
         <>
-          <h4>Run through another component</h4>
+          <h4>{tr("Run through another component")}</h4>
           <ViaList vias={vias} labelOf={labelOf} onComponent={onComponent} />
         </>
       )}
-      <h4>Runs</h4>
-      {!(comp.holders?.length) && !activity.length ? <p className="muted">Free: no run holds it.</p> : (
+      <h4>{tr("Runs")}</h4>
+      {!(comp.holders?.length) && !activity.length ? <p className="muted">{tr("Free: no run holds it.")}</p> : (
         <table className="grid compact">
           <tbody>
             {(comp.holders || []).map((h: any) => (
               <tr key={h.run}>
                 <td><RunChip run={runs[h.run]} id={h.run} /></td>
-                <td className="small">{h.run} · lock {h.mode}{runs[h.run] && <> · {runs[h.run].state}{runs[h.run].phase ? `, phase ${runs[h.run].phase}` : ""}</>}</td>
-                <td className="small">{activity.filter((a) => a.run === h.run).map((a) => <div key={`${a.step}:${a.slot}:${a.for || ""}`}><span className={classes("pulse", a.state === "running" ? "run" : "wait")} /> <code>{a.command || a.step}</code> <ActivityWhere a={a} labelOf={labelOf} /> <span className="muted">step {a.phase}:{a.step}, slot {a.slot}{a.started ? `, since ${ago(a.started)}` : ""}</span></div>)}</td>
+                <td className="small">{h.run}{" "}{tr("· lock")}{" "}{h.mode}{runs[h.run] && <> · {runs[h.run].state}{runs[h.run].phase ? tr(", phase {0}", runs[h.run].phase) : ""}</>}</td>
+                <td className="small">{activity.filter((a) => a.run === h.run).map((a) => <div key={`${a.step}:${a.slot}:${a.for || ""}`}><span className={classes("pulse", a.state === "running" ? "run" : "wait")} /> <code>{a.command || a.step}</code> <ActivityWhere a={a} labelOf={labelOf} /> <span className="muted">{tr("step")}{" "}{a.phase}:{a.step}{tr(", slot")}{" "}{a.slot}{a.started ? tr(", since {0}", ago(a.started)) : ""}</span></div>)}</td>
               </tr>
             ))}
             {activity.filter((a) => !(comp.holders || []).some((h: any) => h.run === a.run)).map((a) => (
               <tr key={`${a.run}:${a.step}:${a.slot}:${a.for || ""}`}><td><RunChip run={runs[a.run]} id={a.run} /></td><td className="small">{a.run}</td>
-                <td className="small"><span className={classes("pulse", a.state === "running" ? "run" : "wait")} /> <code>{a.command || a.step}</code> <ActivityWhere a={a} labelOf={labelOf} /> <span className="muted">step {a.phase}:{a.step}, slot {a.slot}</span></td></tr>
+                <td className="small"><span className={classes("pulse", a.state === "running" ? "run" : "wait")} /> <code>{a.command || a.step}</code> <ActivityWhere a={a} labelOf={labelOf} /> <span className="muted">{tr("step")}{" "}{a.phase}:{a.step}{tr(", slot")}{" "}{a.slot}</span></td></tr>
             ))}
           </tbody>
         </table>
       )}
-      <h4>Links</h4>
-      {links.length ? <LinkList links={links} labelOf={labelOf} onComponent={onComponent} me={comp.id} /> : <p className="muted">None found in the lab configuration (tsq_links, via, keys naming another component).</p>}
+      <h4>{tr("Links")}</h4>
+      {links.length ? <LinkList links={links} labelOf={labelOf} onComponent={onComponent} me={comp.id} /> : <p className="muted">{tr("None found in the lab configuration (tsq_links, via, keys naming another component).")}</p>}
     </Dialog>
   );
 }
@@ -798,13 +799,13 @@ export function StageDialog({ stage, view, labelOf, actions, onClose, onComponen
 }) {
   const runs = view?.runs || {};
   return (
-    <Dialog title={`Stage ${stage.id}`} onClose={onClose} wide footer={<>{actions}<span className="spacer" /></>}>
-      <p>type <code><Named kind="stage_type" name={stage.type} /></code>{stage.hold && <> <Badge value="hold" /></>}{stage.maintenance && <> <Badge value="maintenance" /></>}{stage.note && <span className="muted"> “{stage.note}”</span>}</p>
+    <Dialog title={tr("Stage {0}", stage.id)} onClose={onClose} wide footer={<>{actions}<span className="spacer" /></>}>
+      <p>{tr("type")}{" "}<code><Named kind="stage_type" name={stage.type} /></code>{stage.hold && <> <Badge value="hold" /></>}{stage.maintenance && <> <Badge value="maintenance" /></>}{stage.note && <span className="muted"> “{stage.note}”</span>}</p>
       {stage.description && <p className="description">{stage.description}</p>}
-      <h4>Components</h4>
+      <h4>{tr("Components")}</h4>
       <p>{stage.components.map((c: string, i: number) => <span key={c}>{i > 0 && ", "}<button type="button" className="link" onClick={() => onComponent(c)}>{labelOf(c)}</button></span>)}</p>
-      <h4>Runs</h4>
-      {!(stage.holders?.length) ? <p className="muted">Free: no run holds it.</p> : (
+      <h4>{tr("Runs")}</h4>
+      {!(stage.holders?.length) ? <p className="muted">{tr("Free: no run holds it.")}</p> : (
         <table className="grid compact">
           <tbody>
             {stage.holders.map((h: any) => {
@@ -812,8 +813,8 @@ export function StageDialog({ stage, view, labelOf, actions, onClose, onComponen
               return (
                 <tr key={h.run}>
                   <td><RunChip run={r} id={h.run} /></td>
-                  <td className="small">{h.run}{r && <> · {r.state}{r.phase ? `, phase ${r.phase}` : ""}{r.testdef ? <>, test definition <code>{r.testdef}</code></> : null}</>}</td>
-                  <td className="small">{r && Object.entries(r.slots).filter(([, c]) => stage.components.includes(c)).map(([slot, c]) => <span key={slot} className="chip" title={`slot ${slot} bound to ${c}`}>{slot} → {labelOf(c)}</span>)}</td>
+                  <td className="small">{h.run}{r && <> · {r.state}{r.phase ? tr(", phase {0}", r.phase) : ""}{r.testdef ? <>{trx(", test definition {0}", <code>{r.testdef}</code>)}</> : null}</>}</td>
+                  <td className="small">{r && Object.entries(r.slots).filter(([, c]) => stage.components.includes(c)).map(([slot, c]) => <span key={slot} className="chip" title={tr("slot {0} bound to {1}", slot, c)}>{slot} → {labelOf(c)}</span>)}</td>
                 </tr>
               );
             })}

@@ -15,14 +15,9 @@
 import { useState } from "react";
 import { del, post, useResource } from "../api";
 import { ago, attempt, Markdown, navigate, Spinner } from "../util";
+import { tr, trx } from "../i18n";
 
-const INTRO = `The Editor changes the YAML files the sequencer and the datapack tool read, and nothing else: whatever it does can also be done with a text editor and git.
-
-- Each **editing session** works on one repository, in place or in a scratch clone on a branch, where half-done changes never reach the running lab.
-- Forms fill the files for you, with the choices the lab and the tests offer, and keep your comments and layout.
-- **In place**, ticked by default, edits the folder itself instead of a clone: the sequencer's copy, with whatever else it holds; closing such a session keeps the files. Untick it to work in a scratch clone on a branch (git work trees only).
-- **Review and push** commits your changes in your name and pushes them, with credentials used for that push only.
-- A pushed lab change is applied only when you click **Reload** (\`tsq lab reload --pull\`). Test definitions are used the next time a datapack is generated.`;
+const INTRO = tr("The Editor changes the YAML files the sequencer and the datapack tool read, and nothing else: whatever it does can also be done with a text editor and git.\n\n- Each **editing session** works on one repository, in place or in a scratch clone on a branch, where half-done changes never reach the running lab.\n- Forms fill the files for you, with the choices the lab and the tests offer, and keep your comments and layout.\n- **In place**, ticked by default, edits the folder itself instead of a clone: the sequencer's copy, with whatever else it holds; closing such a session keeps the files. Untick it to work in a scratch clone on a branch (git work trees only).\n- **Review and push** commits your changes in your name and pushes them, with credentials used for that push only.\n- A pushed lab change is applied only when you click **Reload** (`tsq lab reload --pull`). Test definitions are used the next time a datapack is generated.");
 
 export function EditorHome() {
   const home = useResource<any>("edit");
@@ -38,16 +33,16 @@ export function EditorHome() {
     if (s) navigate(`edit/${s.id}`);
   };
   const close = async (s: any) => {
-    if (!s.local && s.changed && !window.confirm(`Session ${s.id} has ${s.changed} changed file(s) that were not pushed. Close it and drop them?`)) return;
-    await attempt(() => del(`edit/sessions/${s.id}`), "session closed");
+    if (!s.local && s.changed && !window.confirm(tr("Session {0} has {1} changed file(s) that were not pushed. Close it and drop them?", s.id, s.changed))) return;
+    await attempt(() => del(`edit/sessions/${s.id}`), tr("session closed"));
     home.refresh();
   };
   return (
     <div className="page editor-home">
-      <div className="page-head"><h2>Editor</h2></div>
+      <div className="page-head"><h2>{tr("Editor")}</h2></div>
       <Markdown text={INTRO} className="intro" />
-      <h3>Repositories</h3>
-      {!home.data && <Spinner className="block" text="Reading the repositories and their git state…" />}
+      <h3>{tr("Repositories")}</h3>
+      {!home.data && <Spinner className="block" text={tr("Reading the repositories and their git state…")} />}
       <div className="cards">
         {(home.data?.repositories || []).map((r: any) => (
           <div key={r.id} className="card repo">
@@ -55,38 +50,38 @@ export function EditorHome() {
             <div className="muted small mono repo-folder" title={r.folder}>{r.folder}</div>
             {r.git ? (
               <dl className="repo-git small">
-                <dt>commit</dt><dd><code title={r.git.commit}>{r.git.commit?.slice(0, 10)}</code>{r.git.clean === false && <span className="muted"> (local changes)</span>}</dd>
-                {r.git.tag && <><dt>tag</dt><dd><code>{r.git.tag}</code></dd></>}
-                {r.git.branch && <><dt>branch</dt><dd><code>{r.git.branch}</code></dd></>}
-                {r.git.repo && <><dt>from</dt><dd><code title={r.git.repo}>{r.git.repo}</code></dd></>}
+                <dt>{tr("commit")}</dt><dd><code title={r.git.commit}>{r.git.commit?.slice(0, 10)}</code>{r.git.clean === false && <span className="muted">{" "}{tr("(local changes)")}</span>}</dd>
+                {r.git.tag && <><dt>{tr("tag")}</dt><dd><code>{r.git.tag}</code></dd></>}
+                {r.git.branch && <><dt>{tr("branch")}</dt><dd><code>{r.git.branch}</code></dd></>}
+                {r.git.repo && <><dt>{tr("from")}</dt><dd><code title={r.git.repo}>{r.git.repo}</code></dd></>}
               </dl>
-            ) : <div className="small muted">not a git work tree: it can only be edited in place</div>}
-            <label className="small in-place" title="Edit the folder itself, without a clone: changes are saved where the sequencer reads them">
+            ) : <div className="small muted">{tr("not a git work tree: it can only be edited in place")}</div>}
+            <label className="small in-place" title={tr("Edit the folder itself, without a clone: changes are saved where the sequencer reads them")}>
               <input type="checkbox" checked={!r.git || (inPlace[r.id] ?? true)} disabled={!r.git}
-                onChange={(e) => setInPlace({ ...inPlace, [r.id]: e.target.checked })} /> in place (no clone)
+                onChange={(e) => setInPlace({ ...inPlace, [r.id]: e.target.checked })} />{" "}{tr("in place (no clone)")}
             </label>
             <div className="card-actions">
-              {r.git && !(inPlace[r.id] ?? true) && <input placeholder={r.git?.branch || "branch (default: the upstream default)"} value={branch[r.id] || ""}
-                onChange={(e) => setBranch({ ...branch, [r.id]: e.target.value })} title="Branch the session works on and pushes to" />}
+              {r.git && !(inPlace[r.id] ?? true) && <input placeholder={r.git?.branch || tr("branch (default: the upstream default)")} value={branch[r.id] || ""}
+                onChange={(e) => setBranch({ ...branch, [r.id]: e.target.value })} title={tr("Branch the session works on and pushes to")} />}
               <button className="primary" disabled={busy === r.id} onClick={() => open(r.id, !r.git)}>
-                {busy === r.id ? <><span className="spinner" aria-hidden="true" />{!r.git || (inPlace[r.id] ?? true) ? "Opening…" : "Cloning…"}</> : r.kind === "lab" ? "Edit the lab" : "Edit the tests"}
+                {busy === r.id ? <><span className="spinner" aria-hidden="true" />{!r.git || (inPlace[r.id] ?? true) ? tr("Opening…") : tr("Cloning…")}</> : r.kind === "lab" ? tr("Edit the lab") : tr("Edit the tests")}
               </button>
             </div>
           </div>
         ))}
       </div>
-      <h3>Editing sessions</h3>
-      {home.data && (home.data.sessions || []).length === 0 && <p className="muted">No session yet.</p>}
+      <h3>{tr("Editing sessions")}</h3>
+      {home.data && (home.data.sessions || []).length === 0 && <p className="muted">{tr("No session yet.")}</p>}
       <table className="grid">
         <tbody>
           {(home.data?.sessions || []).map((s: any) => (
             <tr key={s.id}>
-              <td><a href={`#/edit/${s.id}`}><strong>{s.repo === "lab" ? "Lab" : s.folder}</strong></a> <span className="muted small">{s.id}</span></td>
-              <td>{s.local && <span className="badge info">in place</span>} {s.git === false ? "files only" : `branch ${s.branch || "detached"}`}</td>
-              <td>{s.changed == null ? "" : s.changed ? <span className="banner warn inline">{s.changed} changed file{s.changed > 1 ? "s" : ""}</span> : "no change"}</td>
-              <td>{s.pushed?.length ? `${s.pushed.length} push(es), last ${ago(s.pushed[s.pushed.length - 1].at)}` : ""}</td>
-              <td className="muted">opened {ago(s.created_at)}</td>
-              <td><button className="small" onClick={() => navigate(`edit/${s.id}`)}>Open</button> <button className="small" onClick={() => close(s)}>Close</button></td>
+              <td><a href={`#/edit/${s.id}`}><strong>{s.repo === "lab" ? tr("Lab") : s.folder}</strong></a> <span className="muted small">{s.id}</span></td>
+              <td>{s.local && <span className="badge info">{tr("in place")}</span>} {s.git === false ? tr("files only") : tr("branch {0}", s.branch || "detached")}</td>
+              <td>{s.changed == null ? "" : s.changed ? <span className="banner warn inline">{trx("{0} changed file{1}", s.changed, s.changed > 1 ? "s" : "")}</span> : tr("no change")}</td>
+              <td>{s.pushed?.length ? tr("{0} push(es), last {1}", s.pushed.length, ago(s.pushed[s.pushed.length - 1].at)) : ""}</td>
+              <td className="muted">{trx("opened {0}", ago(s.created_at))}</td>
+              <td><button className="small" onClick={() => navigate(`edit/${s.id}`)}>{tr("Open")}</button> <button className="small" onClick={() => close(s)}>{tr("Close")}</button></td>
             </tr>
           ))}
         </tbody>

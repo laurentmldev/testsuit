@@ -22,13 +22,14 @@ import { handKeys, KeysByHand, latestRememberedKeys, rememberedKeys, rememberKey
 import { attempt, classes, Markdown, navigate, size, Spinner } from "../util";
 import { useSession } from "./state";
 import { WorkspaceTag, type Repository } from "./workspace";
+import { tr, trx } from "../i18n";
 
 export function GenerateDialog({ onClose }: { onClose: () => void }) {
   const { sid, ctx, info } = useSession();
   if (info.kind === "lab")
     return (
-      <Dialog title="Generate a datapack" onClose={onClose}>
-        <p>Datapacks come from the test definitions of a tests repository: open an editing session on it. A datapack generated there is checked against the lab as it runs now.</p>
+      <Dialog title={tr("Generate a datapack")} onClose={onClose}>
+        <p>{tr("Datapacks come from the test definitions of a tests repository: open an editing session on it. A datapack generated there is checked against the lab as it runs now.")}</p>
       </Dialog>
     );
   return <GenerateDatapack sid={sid} workspace={ctx.workspace} repository={ctx.repository} onClose={onClose} />;
@@ -110,16 +111,16 @@ export function GenerateDatapack({ sid, workspace, repository, testdef: initial,
   }, [repository?.id]);
   // why the datapack will be non-conform, as known before generating (the tool checks again)
   const nonconform: string[] = [
-    ...(!check ? ["generated without the checks (Check against the lab is off): a draft"] : []),
-    ...(gitStatus?.changes?.length ? [`${gitStatus.changes.length} uncommitted change(s) in the workspace`] : []),
-    ...(gitStatus?.git && !gitStatus.git.tag ? ["the workspace is not on a git tag"] : []),
+    ...(!check ? [tr("generated without the checks (Check against the lab is off): a draft")] : []),
+    ...(gitStatus?.changes?.length ? [tr("{0} uncommitted change(s) in the workspace", gitStatus.changes.length)] : []),
+    ...(gitStatus?.git && !gitStatus.git.tag ? [tr("the workspace is not on a git tag")] : []),
     ...(datasets || []).flatMap((d) => {
       const v = (versions[d.id] ?? "").trim();
       const why = v && v !== d.version ? versionProblem(d, v) : null;
-      return why ? [`dataset ${d.id} ${v}: ${why}`] : [];
+      return why ? [tr("dataset {0} {1}: {2}", d.id, v, why)] : [];
     }),
     ...Object.keys(byHand || {}).filter((k) => keyStatus(k)?.overrides && !keyStatus(k)?.blocked)
-      .map((k) => `key ${k} overrides its defined value`),
+      .map((k) => tr("key {0} overrides its defined value", k)),
   ];
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -167,28 +168,28 @@ export function GenerateDatapack({ sid, workspace, repository, testdef: initial,
       try {
         const r = await call();
         found.push(...(r.problems || []));
-        end({ state: r.problems?.length ? "problems" : "ok", detail: detail(r) + (r.problems?.length ? ` · ${r.problems.length} problem(s)` : "") });
+        end({ state: r.problems?.length ? "problems" : "ok", detail: detail(r) + (r.problems?.length ? tr(" · {0} problem(s)", r.problems.length) : "") });
         return true;
       } catch (e: any) {
         end({ state: "error", detail: e.message });
-        found.push(`The configuration cannot be read: ${e.message}`);
+        found.push(tr("The configuration cannot be read: {0}", e.message));
         return false;
       }
     };
     try {
       const body = { testdef, setup_config: config };
-      const read = await step("Setup, dictionaries and inputs",
+      const read = await step(tr("Setup, dictionaries and inputs"),
         () => post(`edit/sessions/${sid}/synthesis`, { ...body, versions: false, run_checks: false }),
         (r) => {
           const inputs = (r.slots || []).flatMap((c: any) => c.inputs || []);
-          return `${(r.slots || []).length} slots, ${inputs.length} inputs looked up, ${(r.dictionaries || []).length} dictionaries`;
+          return tr("{0} slots, {1} inputs looked up, {2} dictionaries", (r.slots || []).length, inputs.length, (r.dictionaries || []).length);
         });
       if (read)
-        await step("Pipeline and lab: phases, stage slots, slots, step targets",
+        await step(tr("Pipeline and lab: phases, stage slots, slots, step targets"),
           () => post(`edit/sessions/${sid}/run_problems`, { ...body, keys: manual }).then((r) => {
             setCommandKeys(r.missing_keys || []);
             return r;
-          }), (r) => "against the lab as it is now" + ((r.missing_keys || []).length ? ` · keys to set: ${r.missing_keys.join(", ")}` : ""));
+          }), (r) => tr("against the lab as it is now") + ((r.missing_keys || []).length ? tr(" · keys to set: {0}", r.missing_keys.join(", ")) : ""));
       if (!live.current) return;
       if (found.length) {
         setProblems(found);
@@ -233,13 +234,13 @@ export function GenerateDatapack({ sid, workspace, repository, testdef: initial,
         }
         since = r.next;
         if (r.done) {
-          setResult(r.result || { ok: false, error: "The generation ended without a result.", log: "" });
+          setResult(r.result || { ok: false, error: tr("The generation ended without a result."), log: "" });
           break;
         }
         await new Promise((ok) => setTimeout(ok, 400));
       }
     } catch (e: any) {
-      setResult({ ok: false, error: `The generation cannot be followed: ${e.message}`, log: "" });
+      setResult({ ok: false, error: tr("The generation cannot be followed: {0}", e.message), log: "" });
     } finally {
       setBusy(false);
       setJob(null);
@@ -250,7 +251,7 @@ export function GenerateDatapack({ sid, workspace, repository, testdef: initial,
     await attempt(() => post(`edit/sessions/${sid}/datapack/jobs/${job}/stop`, {}));
   };
   const submit = async () => {
-    const run = await attempt(() => post(`edit/sessions/${sid}/datapack/${result.name}/submit`, priority ? { priority: Number(priority) } : {}), "posted to the queue");
+    const run = await attempt(() => post(`edit/sessions/${sid}/datapack/${result.name}/submit`, priority ? { priority: Number(priority) } : {}), tr("posted to the queue"));
     if (run) {
       setPosted(run);
       navigate(`/runs/${run.id}`);          // follow the run it became
@@ -260,28 +261,28 @@ export function GenerateDatapack({ sid, workspace, repository, testdef: initial,
 
   const footer = result?.ok ? (
     <>
-      <a className="button" href={url(`edit/sessions/${sid}/datapack/${result.name}`)} download>Download {result.zip}</a>
+      <a className="button" href={url(`edit/sessions/${sid}/datapack/${result.name}`)} download>{trx("Download {0}", result.zip)}</a>
       <input className="priority" type="number" min={0} max={100} placeholder="priority" value={priority} onChange={(e) => setPriority(e.target.value)} />
-      <button className="primary" onClick={submit} disabled={!!posted} {...needs("editor")}>Post to the queue</button>
-      <button onClick={request} disabled={busy || checking} {...needs("editor")}>Generate again</button>
+      <button className="primary" onClick={submit} disabled={!!posted} {...needs("editor")}>{tr("Post to the queue")}</button>
+      <button onClick={request} disabled={busy || checking} {...needs("editor")}>{tr("Generate again")}</button>
     </>
   ) : problems ? (
     <>
-      <button onClick={() => setProblems(null)}>Back</button>
-      <button className="primary" onClick={() => generate(true)} title="Inputs that cannot be found or are empty are left out, with a warning; the datapack is a draft" {...needs("editor")}>Generate anyway</button>
+      <button onClick={() => setProblems(null)}>{tr("Back")}</button>
+      <button className="primary" onClick={() => generate(true)} title={tr("Inputs that cannot be found or are empty are left out, with a warning; the datapack is a draft")} {...needs("editor")}>{tr("Generate anyway")}</button>
     </>
   ) : (
     <>
-      {busy && <button onClick={stop} disabled={!job || stopping} title="Stop the generation: at its next line of output; a command it runs is killed">{stopping ? "Stopping…" : "Stop"}</button>}
+      {busy && <button onClick={stop} disabled={!job || stopping} title={tr("Stop the generation: at its next line of output; a command it runs is killed")}>{stopping ? tr("Stopping…") : tr("Stop")}</button>}
       <ConformBadge reasons={nonconform} />
       <button className="primary" disabled={!testdef || busy || checking || blockedKeys.length > 0 || ungiven.length > 0}
-        title={ungiven.length ? `Give ${ungiven.join(", ")} first` : undefined} onClick={request} {...needs("editor")}>{busy ? "Generating…" : checking ? "Checking…" : "Generate"}</button>
+        title={ungiven.length ? tr("Give {0} first", ungiven.join(", ")) : undefined} onClick={request} {...needs("editor")}>{busy ? tr("Generating…") : checking ? tr("Checking…") : tr("Generate")}</button>
     </>
   );
   return (
-    <Dialog title={repository ? `Generate a datapack from ${repository.id}` : "Generate a datapack"} onClose={onClose} footer={footer} wide>
+    <Dialog title={repository ? tr("Generate a datapack from {0}", repository.id) : tr("Generate a datapack")} onClose={onClose} footer={footer} wide>
       {repository && <div className="workspace-banner"><WorkspaceTag repository={repository} />
-        {(repository as any).workspaces > 1 && <span className="muted small">only the test definitions of this workspace are listed</span>}</div>}
+        {(repository as any).workspaces > 1 && <span className="muted small">{tr("only the test definitions of this workspace are listed")}</span>}</div>}
       {!result && checks.length > 0 && <Checks checks={checks} />}
       {busy && (
         <>
@@ -291,100 +292,100 @@ export function GenerateDatapack({ sid, workspace, repository, testdef: initial,
       )}
       {problems && (
         <div className="banner warn list">
-          <p><strong>This configuration has {problems.length === 1 ? "a problem" : `${problems.length} problems`}</strong>: generate anyway, and the inputs concerned are left out with a warning (the datapack is an incomplete draft); or go back and fix {problems.length === 1 ? "it" : "them"} first.</p>
+          <p>{trx("{0}: generate anyway, and the inputs concerned are left out with a warning (the datapack is an incomplete draft); or go back and fix {1} first.", <strong>{trx("This configuration has {0}", problems.length === 1 ? tr("a problem") : tr("{0} problems", problems.length))}</strong>, problems.length === 1 ? "it" : "them")}</p>
           <ul className="problems">{problems.map((p, i) => <li key={i}><code>{p}</code></li>)}</ul>
-          {commandKeys.length > 0 && <p className="small">Undefined keys read by the commands of the steps: {commandKeys.map((k) => <code key={k}>{k} </code>)}: go back to set {commandKeys.length === 1 ? "it" : "them"} by hand (proposed under <strong>Keys set by hand</strong>), or define {commandKeys.length === 1 ? "it" : "them"} in a dictionary.</p>}
+          {commandKeys.length > 0 && <p className="small">{trx("Undefined keys read by the commands of the steps: {0}: go back to set {1} by hand (proposed under {2}), or define {3} in a dictionary.", commandKeys.map((k) => <code key={k}>{k} </code>), commandKeys.length === 1 ? "it" : "them", <strong>{tr("Keys set by hand")}</strong>, commandKeys.length === 1 ? "it" : "them")}</p>}
         </div>
       )}
       {!result && !busy && !problems && (
         <>
-          <Markdown text="Runs the datapack tool on the files of this session, as `datapack <testdef>` would: nothing is pushed. A datapack generated from uncommitted files is a **draft**: the queue accepts it, its report says so." />
-          <Field label="Test definition">
+          <Markdown text={tr("Runs the datapack tool on the files of this session, as `datapack <testdef>` would: nothing is pushed. A datapack generated from uncommitted files is a **draft**: the queue accepts it, its report says so.")} />
+          <Field label={tr("Test definition")}>
             <Choices value={testdef} onChange={(v) => {
               setTestdef(v || "");
               setConfig(null);
             }} choices={testdefs.map((t) => ({ value: t.path, label: t.name || t.id || t.path, description: `${t.path} · ${t.setup_config || ""}` }))} />
           </Field>
           {configs.length > 1 && (
-            <Field label="Setup configuration" help="The test definition names one; another can be tried here (`datapack --setup-config`).">
-              <Choices value={config} onChange={setConfig} allowNone={`its own (${td?.setup_config})`} choices={configs.filter((c) => c !== td?.setup_config).map((c) => ({ value: c }))} />
+            <Field label={tr("Setup configuration")} help={tr("The test definition names one; another can be tried here (`datapack --setup-config`).")}>
+              <Choices value={config} onChange={setConfig} allowNone={tr("its own ({0})", td?.setup_config)} choices={configs.filter((c) => c !== td?.setup_config).map((c) => ({ value: c }))} />
             </Field>
           )}
           {Object.keys(userKeys).length > 0 && (
-            <Field label="Keys to give" help="Keys this test definition asks at each generation (its `user_keys`): no dictionary defines them. The values are remembered in this browser for the test definition.">
+            <Field label={tr("Keys to give")} help={tr("Keys this test definition asks at each generation (its `user_keys`): no dictionary defines them. The values are remembered in this browser for the test definition.")}>
               <UserKeyInputs keys={userKeys} given={given} onGive={give} />
             </Field>
           )}
           {testdef && <BaselineVersions sid={sid} testdef={testdef} config={config} versions={versions} onChange={setVersions} datasets={datasets} setDatasets={setDatasets} />}
-          <Field label="Check against the lab" help="Also check that the lab has the lab stages and roles the setup asks for, and run the checks of each slot class, as the queue does on posting.">
-            <Toggle value={check} onChange={setCheck} label="check (slower)" />
+          <Field label={tr("Check against the lab")} help={tr("Also check that the lab has the lab stages and roles the setup asks for, and run the checks of each slot class, as the queue does on posting.")}>
+            <Toggle value={check} onChange={setCheck} label={tr("check (slower)")} />
           </Field>
-          <Field label="Keys set by hand" help="Values given for this generation only, over the dictionaries (`datapack --set key=value`): nothing is written to the files. Setting a key no dictionary defines keeps the datapack conform. Overriding a defined key makes the datapack **non-conform**. Both are recorded in its `datapack.yml` and `baseline.yml`. A value is read as YAML: `3` is a number, `true` a boolean; quote it to keep it as text. The keys set here are remembered in this browser for each test definition (one with none remembered starts from those last set for another): check them before generating.">
-            {recalled.from && rows.length > 0 && <div className="muted small">None remembered for this test definition: these are the keys last set for <code>{recalled.from}</code>.</div>}
+          <Field label={tr("Keys set by hand")} help={tr("Values given for this generation only, over the dictionaries (`datapack --set key=value`): nothing is written to the files. Setting a key no dictionary defines keeps the datapack conform. Overriding a defined key makes the datapack **non-conform**. Both are recorded in its `datapack.yml` and `baseline.yml`. A value is read as YAML: `3` is a number, `true` a boolean; quote it to keep it as text. The keys set here are remembered in this browser for each test definition (one with none remembered starts from those last set for another): check them before generating.")}>
+            {recalled.from && rows.length > 0 && <div className="muted small">{trx("None remembered for this test definition: these are the keys last set for {0}.", <code>{recalled.from}</code>)}</div>}
             <KeysByHand rows={rows} onChange={setRows} status={keyStatus} missing={missingKeys}
               known={(defined || []).filter((d) => d.origin !== "<datapack>").map((d) => ({ value: d.key, description: `\`${d.value}\`${d.origin ? ` · ${d.origin}` : ""}` }))}
-              emptyNote="read and not defined: give it a value (not set until then)" />
+              emptyNote={tr("read and not defined: give it a value (not set until then)")} />
           </Field>
         </>
       )}
       {result && !result.ok && (
         <>
           <pre className="error-box">{result.error}</pre>
-          {result.log && <details open><summary>Log</summary><LiveLog lines={result.log.split("\n")} /></details>}
-          {undefinedIn(result.error).length > 0 && <p className="small">Undefined: {undefinedIn(result.error).map((k) => <code key={k}>{k} </code>)}: go back to define {undefinedIn(result.error).length === 1 ? "it" : "them"} in a dictionary, or to set {undefinedIn(result.error).length === 1 ? "it" : "them"} by hand for this generation.</p>}
+          {result.log && <details open><summary>{tr("Log")}</summary><LiveLog lines={result.log.split("\n")} /></details>}
+          {undefinedIn(result.error).length > 0 && <p className="small">{trx("Undefined: {0}: go back to define {1} in a dictionary, or to set {2} by hand for this generation.", undefinedIn(result.error).map((k) => <code key={k}>{k} </code>), undefinedIn(result.error).length === 1 ? "it" : "them", undefinedIn(result.error).length === 1 ? "it" : "them")}</p>}
           <button onClick={() => {
             setFailed(result.error || "");
             setResult(null);
-          }}>Back</button>
+          }}>{tr("Back")}</button>
         </>
       )}
       {result?.ok && (
         <>
           {result.datapack?.skipped?.length > 0 && (
             <div className="banner warn list">
-              Incomplete: {result.datapack.skipped.length} input(s) left out.
+              {trx("Incomplete: {0} input(s) left out.", result.datapack.skipped.length)}
               <ul className="problems">{result.datapack.skipped.map((p: string, i: number) => <li key={i}><code>{p}</code></li>)}</ul>
             </div>
           )}
           {result.datapack?.versions_set_by_hand?.length > 0 && (
             <div className={classes("banner list", result.datapack.versions_set_by_hand.some((v: any) => v.overrides && !v.tag) ? "warn" : "info")}>
               {result.datapack.versions_set_by_hand.some((v: any) => v.overrides && !v.tag)
-                ? <><strong>Non-conform</strong>: a dataset version set for this generation is not a tag of its source.</>
-                : <>Dataset versions set for this generation (each is a tag of its source, or the version written: the datapack stays conform).</>}
+                ? <>{trx("{0}: a dataset version set for this generation is not a tag of its source.", <strong>{tr("Non-conform")}</strong>)}</>
+                : <>{tr("Dataset versions set for this generation (each is a tag of its source, or the version written: the datapack stays conform).")}</>}
               <ul className="problems">{result.datapack.versions_set_by_hand.map((v: any) => (
-                <li key={v.dataset}><code>{v.dataset} {v.version}</code>{v.overrides ? <> instead of <code>{v.was}</code>{v.tag ? " (a tag)" : " (not a tag)"}</> : <> (the version written)</>}</li>
+                <li key={v.dataset}><code>{v.dataset} {v.version}</code>{v.overrides ? <>{" "}{trx("instead of {0}{1}", <code>{v.was}</code>, v.tag ? tr(" (a tag)") : tr(" (not a tag)"))}</> : <>{" "}{tr("(the version written)")}</>}</li>
               ))}</ul>
             </div>
           )}
           {result.datapack?.keys_set_by_hand?.length > 0 && (
             <div className={classes("banner list", result.datapack.keys_set_by_hand.some((k: any) => k.overrides) ? "warn" : "info")}>
               {result.datapack.keys_set_by_hand.some((k: any) => k.overrides)
-                ? <><strong>Non-conform</strong>: defined keys were overridden by hand.</>
-                : <>Keys set by hand (none overrides a defined key: this does not make the datapack non-conform).</>}
+                ? <>{trx("{0}: defined keys were overridden by hand.", <strong>{tr("Non-conform")}</strong>)}</>
+                : <>{tr("Keys set by hand (none overrides a defined key: this does not make the datapack non-conform).")}</>}
               <ul className="problems">{result.datapack.keys_set_by_hand.map((k: any) => (
-                <li key={k.key}><code>{k.key} = {text(k.value)}</code>{k.overrides ? <> overrides <code>{text(k.was)}</code>{k.origin && <> from {k.origin}</>}</> : <> (not defined by a dictionary)</>}</li>
+                <li key={k.key}><code>{k.key} = {text(k.value)}</code>{k.overrides ? <>{" "}{tr("overrides")}{" "}<code>{text(k.was)}</code>{k.origin && <>{" "}{trx("from {0}", k.origin)}</>}</> : <>{" "}{tr("(not defined by a dictionary)")}</>}</li>
               ))}</ul>
             </div>
           )}
           <p>
-            <strong>{result.zip}</strong>: {result.files.length} files, {size(result.files.reduce((n: number, f: any) => n + f.size, 0))}.
-            {result.datapack?.draft && <span className="badge warn" title="Generated from uncommitted files"> draft</span>}
+            <strong>{result.zip}</strong>: {result.files.length}{" "}{tr("files,")}{" "}{size(result.files.reduce((n: number, f: any) => n + f.size, 0))}.
+            {result.datapack?.draft && <span className="badge warn" title={tr("Generated from uncommitted files")}>{" "}{tr("draft")}</span>}
           </p>
           {result.baseline && (
             <details className="small">
-              <summary>Baseline: the revisions and versions it is built from</summary>
+              <summary>{tr("Baseline: the revisions and versions it is built from")}</summary>
               <pre className="log">{typeof result.baseline === "string" ? result.baseline : JSON.stringify(result.baseline.datapack?.sources || result.baseline, null, 2)}</pre>
             </details>
           )}
           {posted && (
             <div className="banner ok">
-              Posted as <button className="link" onClick={() => navigate(`/runs/${posted.id}`)}>{posted.id}</button>
-              {posted.conform === false && <> (non-conform: {(posted.problems || []).join("; ")})</>}
+              {tr("Posted as")}{" "}<button className="link" onClick={() => navigate(`/runs/${posted.id}`)}>{posted.id}</button>
+              {posted.conform === false && <>{" "}{trx("(non-conform: {0})", (posted.problems || []).join("; "))}</>}
             </div>
           )}
           <div className="dialog-browser"><FileBrowser base={`edit/sessions/${sid}/datapack/${result.name}/files`} initial="datapack.yml"
             plot={`plot/datapacks/${sid}/${result.name}`} /></div>
-          <details><summary>Log of the datapack tool{logWarnings(result.log)}</summary><LiveLog lines={result.log.split("\n")} /></details>
+          <details><summary>{trx("Log of the datapack tool{0}", logWarnings(result.log))}</summary><LiveLog lines={result.log.split("\n")} /></details>
         </>
       )}
     </Dialog>
@@ -406,12 +407,12 @@ export function UserKeyInputs({ keys, given, onGive }: {
           <code>{name}</code>
           {spec.choices?.length
             ? <select value={given[name] ?? ""} onChange={(e) => onGive(name, e.target.value)}>
-                <option value="">choose…</option>
+                <option value="">{tr("choose…")}</option>
                 {spec.choices.map((c) => <option key={String(c)} value={String(c)}>{String(c)}</option>)}
               </select>
             : <input className="mono" value={given[name] ?? ""} placeholder="value" onChange={(e) => onGive(name, e.target.value)} />}
           <span className="muted small">{spec.description}{spec.description && spec.note ? " · " : ""}{spec.note}</span>
-          {!String(given[name] ?? "").trim() && <span className="warn-text small">to give</span>}
+          {!String(given[name] ?? "").trim() && <span className="warn-text small">{tr("to give")}</span>}
         </div>
       ))}
     </div>
@@ -449,12 +450,12 @@ function BaselineVersions({ sid, testdef, config, versions, onChange, datasets, 
   }, [sid, testdef, config]);
   if (datasets && datasets.length === 0 && !error) return null;
   return (
-    <Field label="Baseline versions" help="The version of each dataset the datapack is built from. A version picked here is used **for this generation only** (`datapack --dataset-version`): nothing is written to the files, and a version other than the one written keeps the datapack conform when it is a **tag** of its source (a git tag, a release), and makes it **non-conform** otherwise (a branch, a commit). Both are recorded in its `datapack.yml` and `baseline.yml`. To change a version in the files, edit them in the Editor.">
+    <Field label={tr("Baseline versions")} help={tr("The version of each dataset the datapack is built from. A version picked here is used **for this generation only** (`datapack --dataset-version`): nothing is written to the files, and a version other than the one written keeps the datapack conform when it is a **tag** of its source (a git tag, a release), and makes it **non-conform** otherwise (a branch, a commit). Both are recorded in its `datapack.yml` and `baseline.yml`. To change a version in the files, edit them in the Editor.")}>
       {error && <pre className="error-box">{error}</pre>}
-      {!datasets && !error && <Spinner text="Reading the baseline…" />}
+      {!datasets && !error && <Spinner text={tr("Reading the baseline…")} />}
       {datasets && datasets.length > 0 && (
         <table className="grid compact baseline">
-          <thead><tr><th>Dataset</th><th>Version for this generation</th></tr></thead>
+          <thead><tr><th>{tr("Dataset")}</th><th>{tr("Version for this generation")}</th></tr></thead>
           <tbody>
             {datasets.map((d) => {
               const value = versions[d.id] ?? "";
@@ -463,21 +464,21 @@ function BaselineVersions({ sid, testdef, config, versions, onChange, datasets, 
               return (
                 <tr key={d.id}>
                   <td><strong>{d.id}</strong>{d.name && <div className="muted small">{d.name}</div>}
-                    {d.versions_pending && <div className="muted small"><Spinner text="listing its versions…" /></div>}
-                    {d.versions_error && <div className="muted small" title={d.versions_error}>versions not listed: {d.versions_error}</div>}</td>
+                    {d.versions_pending && <div className="muted small"><Spinner text={tr("listing its versions…")} /></div>}
+                    {d.versions_error && <div className="muted small" title={d.versions_error}>{trx("versions not listed: {0}", d.versions_error)}</div>}</td>
                   <td>
                     <div className="version-edit">
                       <input list={`gen-versions-${d.id}`} placeholder={d.version || d.written} value={value}
                         onChange={(e) => onChange({ ...versions, [d.id]: e.target.value })}
-                        title="Pick one of the versions available, or type one: for this generation only" />
+                        title={tr("Pick one of the versions available, or type one: for this generation only")} />
                       <datalist id={`gen-versions-${d.id}`}>
                         {(d.versions || []).map((v: string) => <option key={v} value={v}>{v === d.version ? "written" : ""}</option>)}
                       </datalist>
-                      {value && <button className="small" onClick={() => onChange({ ...versions, [d.id]: "" })} title="Use the version written">×</button>}
+                      {value && <button className="small" onClick={() => onChange({ ...versions, [d.id]: "" })} title={tr("Use the version written")}>×</button>}
                     </div>
-                    <div className="small">{overrides ? <>instead of <code>{d.version ?? d.written}</code></> : <>written <code>{d.version ?? d.written}</code></>}
-                      {why && <span className="warn-text" title="Only a tag of the source (a git tag, a release) keeps the datapack conform"> · {why}: datapack will be <strong>non-conform</strong></span>}
-                      {d.versions && <span className="muted"> · {d.versions.length} available{d.versions[0] && d.versions[0] !== d.version ? `, latest ${d.versions[0]}` : ""}</span>}</div>
+                    <div className="small">{overrides ? <>{trx("instead of {0}", <code>{d.version ?? d.written}</code>)}</> : <>{trx("written {0}", <code>{d.version ?? d.written}</code>)}</>}
+                      {why && <span className="warn-text" title={tr("Only a tag of the source (a git tag, a release) keeps the datapack conform")}>{" "}{trx("· {0}: datapack will be {1}", why, <strong>{tr("non-conform")}</strong>)}</span>}
+                      {d.versions && <span className="muted"> · {d.versions.length}{" "}{tr("available")}{d.versions[0] && d.versions[0] !== d.version ? tr(", latest {0}", d.versions[0]) : ""}</span>}</div>
                   </td>
                 </tr>
               );
@@ -491,15 +492,15 @@ function BaselineVersions({ sid, testdef, config, versions, onChange, datasets, 
 
 /** Why a version set by hand makes the datapack non-conform (null: a tag of its source, it stays conform). */
 function versionProblem(d: any, version: string): string | null {
-  if (d.versions && !d.versions.includes(version)) return "not listed by its source";
-  return (d.tags || []).includes(version) ? null : "not a tag";
+  if (d.versions && !d.versions.includes(version)) return tr("not listed by its source");
+  return (d.tags || []).includes(version) ? null : tr("not a tag");
 }
 
 /** Conform or non-conform, as known before generating; the reasons on hover. */
 function ConformBadge({ reasons }: { reasons: string[] }) {
   return reasons.length
-    ? <span className="badge warn" title={"The datapack will be non-conform:\n" + reasons.map((r) => `• ${r}`).join("\n")}>non-conform</span>
-    : <span className="badge ok" title="Nothing found that makes it non-conform (the datapack tool checks again as it generates)">conform</span>;
+    ? <span className="badge warn" title={tr("The datapack will be non-conform:\n") + reasons.map((r) => `• ${r}`).join("\n")}>{tr("non-conform")}</span>
+    : <span className="badge ok" title={tr("Nothing found that makes it non-conform (the datapack tool checks again as it generates)")}>{tr("conform")}</span>;
 }
 
 const text = (value: unknown) => typeof value === "string" ? value : JSON.stringify(value);
@@ -536,8 +537,7 @@ function Elapsed({ started, lastLine }: { started: number; lastLine: number }) {
   const quiet = Math.round((now - lastLine) / 1000);
   return (
     <p className="muted small">
-      Running for {Math.round((now - started) / 1000)} s
-      {quiet >= 10 && <> · no output for {quiet} s: a long copy or command, or a stuck one (Stop ends it)</>}
+      {trx("Running for {0} s{1}", Math.round((now - started) / 1000), quiet >= 10 && <>{" "}{trx("· no output for {0} s: a long copy or command, or a stuck one (Stop ends it)", quiet)}</>)}
     </p>
   );
 }
@@ -545,7 +545,7 @@ function Elapsed({ started, lastLine }: { started: number; lastLine: number }) {
 /** " (N warnings)" for the summary of a log that has any. */
 export function logWarnings(log: string): string {
   const n = (log || "").split("\n").filter((line) => logLevel(line) === "log-warn").length;
-  return n ? ` (${n} warning${n === 1 ? "" : "s"})` : "";
+  return n ? tr(" ({0} warning{1})", n, n === 1 ? "" : "s") : "";
 }
 
 /** How a line of the datapack tool's log stands out. A line the tool writes as a warning stays one, even when

@@ -22,7 +22,11 @@ const target = process.env.TESTSUIT_URL || "http://127.0.0.1:8650";
 export default defineConfig({
   base: "./",
   plugins: [react()],
+  // es2022: the translations of the UI are loaded at its start by a top-level await (src/i18n.ts)
+  esbuild: { target: "es2022" },
+  optimizeDeps: { esbuildOptions: { target: "es2022" } },
   build: {
+    target: "es2022",
     outDir: "../src/testsuit/app/ui",
     emptyOutDir: true,
     chunkSizeWarningLimit: 6000,

@@ -19,6 +19,7 @@ import { post } from "../api";
 import { CodeEditor, languageOf } from "../monaco";
 import { classes, Markdown } from "../util";
 import { useSession, type Doc } from "./state";
+import { tr, trx } from "../i18n";
 
 export function TemplateEditor({ doc, api }: { doc: Doc; api: { setText: (t: string) => void; flush: () => void } }) {
   const { sid, ctx } = useSession();
@@ -54,7 +55,7 @@ export function TemplateEditor({ doc, api }: { doc: Doc; api: { setText: (t: str
 
   const completions = useMemo(() => {
     if (!keys) return [];
-    const list = keys.keys.map((k: any) => ({ label: k.key, detail: k.value, doc: k.origin ? `from ${k.origin}` : "" }));
+    const list = keys.keys.map((k: any) => ({ label: k.key, detail: k.value, doc: k.origin ? tr("from {0}", k.origin) : "" }));
     for (const [k, v] of Object.entries<string>(keys.datapack || {})) list.push({ label: k, detail: "", doc: v });
     return list;
   }, [keys]);
@@ -69,29 +70,29 @@ export function TemplateEditor({ doc, api }: { doc: Doc; api: { setText: (t: str
       </div>
       <div className="template-side">
         <div className="template-controls">
-          <label className="small">for the test definition{" "}
+          <label className="small">{tr("for the test definition")}{" "}
             <select value={testdef} onChange={(e) => setTestdef(e.target.value)}>
-              {!testdefs.length && <option value="">none in this session</option>}
+              {!testdefs.length && <option value="">{tr("none in this session")}</option>}
               {testdefs.map((t) => <option key={t.path} value={t.path}>{t.name || t.id} ({t.path})</option>)}
             </select>
           </label>
           {preview?.slots?.length > 0 && (
-            <label className="small">slot{" "}
+            <label className="small">{tr("slot")}{" "}
               <select value={slot || preview.slot || ""} onChange={(e) => setSlot(e.target.value || null)}>
                 {preview.slots.map((c: string) => <option key={c}>{c}</option>)}
               </select>
             </label>
           )}
           <div className="segmented small">
-            <button className={tab === "preview" ? "selected" : ""} onClick={() => setTab("preview")}>Preview</button>
-            <button className={tab === "keys" ? "selected" : ""} onClick={() => setTab("keys")}>Keys {keys ? `(${keys.keys.length})` : ""}</button>
+            <button className={tab === "preview" ? "selected" : ""} onClick={() => setTab("preview")}>{tr("Preview")}</button>
+            <button className={tab === "keys" ? "selected" : ""} onClick={() => setTab("keys")}>{trx("Keys {0}", keys ? `(${keys.keys.length})` : "")}</button>
           </div>
         </div>
-        {!testdefs.length && <p className="muted pad">Keys come from a test definition and its setup: there is none in this session.</p>}
+        {!testdefs.length && <p className="muted pad">{tr("Keys come from a test definition and its setup: there is none in this session.")}</p>}
         {tab === "preview" && preview && (
           preview.ok ? (
             <>
-              <div className="muted small pad-x">as rendered for <code>{preview.slot || "no slot"}</code>; keys used: {Object.keys(preview.keys || {}).map((k) => <code key={k} title={preview.keys[k]}>{k} </code>)}</div>
+              <div className="muted small pad-x">{trx("as rendered for {0}; keys used: {1}", <code>{preview.slot || "no slot"}</code>, Object.keys(preview.keys || {}).map((k) => <code key={k} title={preview.keys[k]}>{k} </code>))}</div>
               <pre className="preview">{preview.text}</pre>
             </>
           ) : <pre className="error-box">{preview.error}</pre>
@@ -100,7 +101,7 @@ export function TemplateEditor({ doc, api }: { doc: Doc; api: { setText: (t: str
           <div className="keys-list">
             {keys.error && <div className="banner warn">{keys.error}</div>}
             <input placeholder="filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
-            <Markdown className="small muted" text="Click a key to copy its `{{ }}` form. Values marked *dataset placeholder* are known when the datapack is generated." />
+            <Markdown className="small muted" text={tr("Click a key to copy its `{{ }}` form. Values marked *dataset placeholder* are known when the datapack is generated.")} />
             <table className="grid compact">
               <tbody>
                 {shown.map((k: any) => (
@@ -113,7 +114,7 @@ export function TemplateEditor({ doc, api }: { doc: Doc; api: { setText: (t: str
                 ))}
               </tbody>
             </table>
-            <Markdown className="small muted" text="An input template is rendered when the datapack is generated, before a run binds its slots to the lab: the run-time keys (`component.*`, `stage_slots.*`, `stage.*`, `lab.*`, a slot's `role` or `output_dir`...) are not defined here. They are for pipeline steps and lab commands (README section 8.5)." />
+            <Markdown className="small muted" text={tr("An input template is rendered when the datapack is generated, before a run binds its slots to the lab: the run-time keys (`component.*`, `stage_slots.*`, `stage.*`, `lab.*`, a slot's `role` or `output_dir`...) are not defined here. They are for pipeline steps and lab commands (README section 8.5).")} />
           </div>
         )}
       </div>

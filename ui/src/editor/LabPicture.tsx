@@ -19,6 +19,7 @@ import { Combo, Text, type Choice } from "../fields";
 import { BuiltinIcon, ICONS } from "../labicons";
 import { attempt, classes } from "../util";
 import { useSession } from "./state";
+import { tr, trx } from "../i18n";
 
 const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i;
 
@@ -41,15 +42,15 @@ export function IconPicker({ host, value, inherited, onChange }: {
   const fileOf = (icon: string) => (dir ? `${dir}/${icon}` : icon);
   const exists = !shown || builtin || files.some((f) => f.path === fileOf(shown).replace(/^\.\//, ""));
   const images: Choice[] = files.filter((f) => IMAGE.test(f.path) && (!dir || f.path.startsWith(dir + "/")))
-    .map((f) => ({ value: dir ? f.path.slice(dir.length + 1) : f.path, description: "image of the lab repository" }));
+    .map((f) => ({ value: dir ? f.path.slice(dir.length + 1) : f.path, description: tr("image of the lab repository") }));
   const upload = async (file: File) => {
     const ext = (file.name.match(/\.[A-Za-z0-9]+$/)?.[0] || "").toLowerCase();
-    if (!IMAGE.test(ext)) return alert("Pick a PNG, JPEG, GIF, SVG or WebP image.");
+    if (!IMAGE.test(ext)) return alert(tr("Pick a PNG, JPEG, GIF, SVG or WebP image."));
     const icon = `icons/${host}${ext}`;
     const form = new FormData();
     form.append("file", file);
     setUploading(true);
-    const done = await attempt(() => post(`edit/sessions/${sid}/upload/${fileOf(icon)}`, form), `${icon} uploaded`);
+    const done = await attempt(() => post(`edit/sessions/${sid}/upload/${fileOf(icon)}`, form), tr("{0} uploaded", icon));
     setUploading(false);
     if (!done) return;
     await refreshFiles();
@@ -59,12 +60,12 @@ export function IconPicker({ host, value, inherited, onChange }: {
   return (
     <div className="icon-picker">
       <div className="icon-grid">
-        <button type="button" className={classes("icon-choice", !shown && "selected")} onClick={() => onChange(undefined)} title="No picture: a plain box">
-          <span className="icon-none">—</span><span>none</span>
+        <button type="button" className={classes("icon-choice", !shown && "selected")} onClick={() => onChange(undefined)} title={tr("No picture: a plain box")}>
+          <span className="icon-none">—</span><span>{tr("none")}</span>
         </button>
         {ICONS.map((i) => (
           <button type="button" key={i.name} className={classes("icon-choice", shown === i.name && "selected", value == null && shown === i.name && "inherited")}
-            onClick={() => onChange(i.name)} title={`${i.label} (tsq_icon: ${i.name})`}>
+            onClick={() => onChange(i.name)} title={tr("{0} (tsq_icon: {1})", i.label, i.name)}>
             <BuiltinIcon name={i.name} size={26} /><span>{i.name}</span>
           </button>
         ))}
@@ -72,11 +73,11 @@ export function IconPicker({ host, value, inherited, onChange }: {
           <span className={classes("icon-choice selected", value == null && "inherited")} title={fileOf(shown)}>
             {exists ? <img src={url(`edit/sessions/${sid}/raw/${fileOf(shown)}?v=${version}`)} width={26} height={26} alt="" style={{ objectFit: "contain" }} />
               : <span className="icon-none error-text">?</span>}
-            <span>image</span>
+            <span>{tr("image")}</span>
           </span>
         )}
         <button type="button" className="icon-choice" disabled={uploading} onClick={() => input.current?.click()}
-          title={`Upload an image: saved as icons/${host}.<ext> next to the inventory, in the lab repository`}>
+          title={tr("Upload an image: saved as icons/{0}.<ext> next to the inventory, in the lab repository", host)}>
           <span className="icon-none">⤒</span><span>{uploading ? "uploading…" : "upload…"}</span>
         </button>
         <input ref={input} type="file" accept=".png,.jpg,.jpeg,.gif,.svg,.webp,image/*" hidden
@@ -84,9 +85,9 @@ export function IconPicker({ host, value, inherited, onChange }: {
       </div>
       <div className="icon-path">
         <Combo mono value={value ?? ""} onChange={(v) => onChange(v || undefined)} choices={[...ICONS.map((i) => ({ value: i.name, description: i.label })), ...images]}
-          placeholder={inherited ? `${inherited} (inherited)` : "a built-in picture, or an image file relative to the inventory"} />
+          placeholder={inherited ? tr("{0} (inherited)", inherited) : tr("a built-in picture, or an image file relative to the inventory")} />
       </div>
-      {shown && !builtin && !exists && <div className="error-text">{fileOf(shown)} is not a file of the lab repository: the Lab view draws a plain box.</div>}
+      {shown && !builtin && !exists && <div className="error-text">{trx("{0} is not a file of the lab repository: the Lab view draws a plain box.", fileOf(shown))}</div>}
     </div>
   );
 }
@@ -114,13 +115,13 @@ export function LinksEditor({ value, onChange, hosts }: { value: any; onChange: 
       {rows.map((r, i) => (
         <div key={i} className="links-row">
           <Combo value={r.to} onChange={(v) => set(rows.map((x, j) => (j === i ? { ...x, to: v } : x)))} choices={hosts} placeholder="component" strict />
-          <Text value={r.label} onChange={(v) => set(rows.map((x, j) => (j === i ? { ...x, label: v ?? "" } : x)))} placeholder="label (optional): eth0, CAN bus, GPIO 17…" />
-          <button type="button" className="icon" title="Remove this link" onClick={() => set(rows.filter((_, j) => j !== i))}>×</button>
+          <Text value={r.label} onChange={(v) => set(rows.map((x, j) => (j === i ? { ...x, label: v ?? "" } : x)))} placeholder={tr("label (optional): eth0, CAN bus, GPIO 17…")} />
+          <button type="button" className="icon" title={tr("Remove this link")} onClick={() => set(rows.filter((_, j) => j !== i))}>×</button>
         </div>
       ))}
       <div className="links-foot">
-        <button type="button" className="small" onClick={() => set([...rows, { to: "", label: "" }])}>+ link</button>
-        <span className="muted small">For the Lab diagram only: these links change nothing when the sequencer runs.</span>
+        <button type="button" className="small" onClick={() => set([...rows, { to: "", label: "" }])}>{tr("+ link")}</button>
+        <span className="muted small">{tr("For the Lab diagram only: these links change nothing when the sequencer runs.")}</span>
       </div>
     </div>
   );

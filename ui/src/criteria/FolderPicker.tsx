@@ -22,6 +22,7 @@ import { del, get, post, setExploitWorkspace } from "../api";
 import { Dialog } from "../fields";
 import { PersonalBadge, WorkspaceScope } from "../editor/workspace";
 import { classes, notify } from "../util";
+import { tr, trx } from "../i18n";
 
 export type XWorkspace = {
   id: string; folder: string; name: string; personal: boolean; owner: string | null; by: string | null;
@@ -86,31 +87,31 @@ export function FolderPicker({ mode }: { mode: ExploitMode }) {
       {canPersonal && <WorkspaceScope personal={personal} onChange={setPersonal} />}
       {recent.length > 0 && (
         <section>
-          <h4>Opened before</h4>
+          <h4>{tr("Opened before")}</h4>
           <ul className="folder-list">
             {recent.map((f) => (
-              <li key={f}><button className="link mono" disabled={busy || allowed.disabled} onClick={() => open(f)} title="Add this folder as a workspace, and work on it">{f}</button></li>
+              <li key={f}><button className="link mono" disabled={busy || allowed.disabled} onClick={() => open(f)} title={tr("Add this folder as a workspace, and work on it")}>{f}</button></li>
             ))}
           </ul>
         </section>
       )}
       <section>
-        <h4>Browse</h4>
+        <h4>{tr("Browse")}</h4>
         <form className="folder-path" onSubmit={(e) => { e.preventDefault(); browse(typed); }}>
           <input className="mono" value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false}
-                 aria-label="Folder path" title="Type a path and press Enter to go there" />
-          <button type="submit" className="small">Go</button>
+                 aria-label={tr("Folder path")} title={tr("Type a path and press Enter to go there")} />
+          <button type="submit" className="small">{tr("Go")}</button>
         </form>
         <ul className="folder-list tree">
           {listing?.parent && <li><button className="link" onClick={() => browse(listing.parent!)}>..</button></li>}
           {listing?.folders.map((name) => (
             <li key={name}><button className="link" onClick={() => browse(join(listing.path, name))}>{name}</button></li>
           ))}
-          {listing && listing.folders.length === 0 && <li className="muted">no subfolder</li>}
+          {listing && listing.folders.length === 0 && <li className="muted">{tr("no subfolder")}</li>}
         </ul>
         <div className="folder-go">
           <button className="primary" disabled={!listing || busy || allowed.disabled} title={allowed.title} onClick={() => listing && open(listing.path)}>
-            {listed.has(listing?.path || "") ? "Work on this folder" : "Add this folder"}
+            {listed.has(listing?.path || "") ? tr("Work on this folder") : tr("Add this folder")}
           </button>
           {listing && <code className="muted">{listing.path}</code>}
         </div>
@@ -123,10 +124,8 @@ export function FolderPicker({ mode }: { mode: ExploitMode }) {
 export function FolderPickerPage({ mode }: { mode: ExploitMode }) {
   return (
     <div className="page folder-picker-page">
-      <h2>Choose the folder to work on</h2>
-      <p className="muted">A workspace of the exploit mode: a tests repository, a test definition, a folder of scenarios…
-        It is listed again at the next launch, and you can add others, and switch between them, from the top bar
-        (<code>exploit.folder</code> and <code>exploit.folders</code> in <code>testsuit.toml</code> list some for everybody).</p>
+      <h2>{tr("Choose the folder to work on")}</h2>
+      <p className="muted">{trx("A workspace of the exploit mode: a tests repository, a test definition, a folder of scenarios… It is listed again at the next launch, and you can add others, and switch between them, from the top bar ({0} and {1} in {2} list some for everybody).", <code>exploit.folder</code>, <code>exploit.folders</code>, <code>testsuit.toml</code>)}</p>
       <FolderPicker mode={mode} />
     </div>
   );
@@ -139,7 +138,7 @@ function WorkspacesDialog({ mode, onClose }: { mode: ExploitMode; onClose: () =>
   const remove = async (w: XWorkspace) => {
     try {
       await del(`x/workspaces/${encodeURIComponent(w.id)}`);
-      notify(`workspace ${w.id} removed from the list (its folder is left as it is)`);
+      notify(tr("workspace {0} removed from the list (its folder is left as it is)", w.id));
       if (w.id === current?.id) {
         try { localStorage.removeItem(KEY); } catch { /* nothing remembered */ }
       }
@@ -149,25 +148,24 @@ function WorkspacesDialog({ mode, onClose }: { mode: ExploitMode; onClose: () =>
     }
   };
   return (
-    <Dialog title="Workspaces" onClose={onClose} footer={
+    <Dialog title={tr("Workspaces")} onClose={onClose} footer={
       <button className="small" onClick={() => setAdding(!adding)} {...(personalWorkspaces() ? needs("editor") : needs("admin"))}>
-        {adding ? "Hide the folders" : "Add a folder…"}</button>
+        {adding ? tr("Hide the folders") : tr("Add a folder…")}</button>
     }>
-      <p className="muted small">The one you work on in this browser; other browsers pick their own. Shared ones are
-        listed for everybody{personalWorkspaces() ? ", personal ones for their owner and the admins" : ""}.</p>
+      <p className="muted small">{trx("The one you work on in this browser; other browsers pick their own. Shared ones are listed for everybody{0}.", personalWorkspaces() ? tr(", personal ones for their owner and the admins") : "")}</p>
       <ul className="x-workspaces">
         {(mode.workspaces || []).map((w) => (
           <li key={w.id} className={classes(w.id === current?.id && "selected")}>
             <button type="button" className="link" onClick={() => w.id !== current?.id && pick(w.id)}
-                    title={w.id === current?.id ? "The workspace of this browser" : "Work on this workspace in this browser"}>
+                    title={w.id === current?.id ? tr("The workspace of this browser") : tr("Work on this workspace in this browser")}>
               <strong>{w.id}</strong></button>
             <PersonalBadge repository={w} />
-            {w.default && <span className="badge" title="Served to the browsers that picked none (the shared workspace opened last)">default</span>}
+            {w.default && <span className="badge" title={tr("Served to the browsers that picked none (the shared workspace opened last)")}>{tr("default")}</span>}
             <code className="muted small">{w.folder}</code>
             <span className="spacer" />
             {w.config
-              ? <button className="small" disabled title="Set in testsuit.toml (exploit.folder, exploit.folders): remove it there">Remove</button>
-              : <button className="small" onClick={() => remove(w)} {...needsWorkspace(w.owner, "Take it off the list (its folder is not touched)")}>Remove</button>}
+              ? <button className="small" disabled title={tr("Set in testsuit.toml (exploit.folder, exploit.folders): remove it there")}>{tr("Remove")}</button>
+              : <button className="small" onClick={() => remove(w)} {...needsWorkspace(w.owner, tr("Take it off the list (its folder is not touched)"))}>{tr("Remove")}</button>}
           </li>
         ))}
       </ul>
@@ -182,10 +180,10 @@ export function FolderButton({ mode, open, setOpen }: { mode: ExploitMode; open:
   return (
     <>
       <button className="small folder-button" onClick={() => setOpen(true)}
-              title={`The workspace of the exploit mode in this browser: ${w ? `${w.id}, ${w.folder}` : "none yet"}${w?.personal ? ` (personal, ${w.owner})` : ""}. Click to switch, add or remove one.`}>
+              title={tr("The workspace of the exploit mode in this browser: {0}{1}. Click to switch, add or remove one.", w ? `${w.id}, ${w.folder}` : "none yet", w?.personal ? ` (personal, ${w.owner})` : "")}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"
              strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-        <span>{w?.id || "no folder"}</span>
+        <span>{w?.id || tr("no folder")}</span>
         {(mode.workspaces || []).length > 1 && <span className="count">{mode.workspaces!.length}</span>}
       </button>
       {open && <WorkspacesDialog mode={mode} onClose={() => setOpen(false)} />}
@@ -207,14 +205,13 @@ export function StopApp({ onStopped }: { onStopped: () => void }) {
   };
   return (
     <>
-      <button className="small" onClick={() => setStopping(true)} {...needs("admin", "Stop the testsuit app (and the tsqd it started)")}>Stop testsuit…</button>
+      <button className="small" onClick={() => setStopping(true)} {...needs("admin", tr("Stop the testsuit app (and the tsqd it started)"))}>{tr("Stop testsuit…")}</button>
       {stopping && (
-        <Dialog title="Stop testsuit?" onClose={() => setStopping(false)} footer={<>
-          <button onClick={() => setStopping(false)}>Cancel</button>
-          <button className="primary" onClick={stop}>Stop</button>
+        <Dialog title={tr("Stop testsuit?")} onClose={() => setStopping(false)} footer={<>
+          <button onClick={() => setStopping(false)}>{tr("Cancel")}</button>
+          <button className="primary" onClick={stop}>{tr("Stop")}</button>
         </>}>
-          <p>The server of this page stops, and the runs going on with it (the sequencer's are killed, their results
-            packed). Your files are saved as you edit them. Launch it again from its shortcut or with <code>testsuit</code>.</p>
+          <p>{trx("The server of this page stops, and the runs going on with it (the sequencer's are killed, their results packed). Your files are saved as you edit them. Launch it again from its shortcut or with {0}.", <code>testsuit</code>)}</p>
         </Dialog>
       )}
     </>
@@ -225,8 +222,8 @@ export function StopApp({ onStopped }: { onStopped: () => void }) {
 export function AppStopped() {
   return (
     <div className="page folder-picker-page">
-      <h2>testsuit is stopped</h2>
-      <p className="muted">You can close this tab.</p>
+      <h2>{tr("testsuit is stopped")}</h2>
+      <p className="muted">{tr("You can close this tab.")}</p>
     </div>
   );
 }

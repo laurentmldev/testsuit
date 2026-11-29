@@ -18,16 +18,17 @@ import { Choices, Combo, Dialog, Field, Text, type Choice } from "../fields";
 import { attempt, Markdown, relPath, slug } from "../util";
 import { createFile } from "./Session";
 import { useSession } from "./state";
+import { tr, trx } from "../i18n";
 
 type Kind = "testdef" | "setup" | "library" | "subpipelines" | "dictionary" | "template";
 
 const KINDS: Record<Kind, { label: string; description: string; lab?: boolean; workspace?: boolean }> = {
-  testdef: { label: "Test definition", description: "a test, from a setup configuration, with a starting pipeline", workspace: true },
-  setup: { label: "Setup", description: "the slots a family of tests needs and their inputs", workspace: true },
-  subpipelines: { label: "Shared sub-pipelines", description: "steps used by several test definitions", workspace: true },
-  dictionary: { label: "Key file", description: "keys for the templates and commands", workspace: true },
-  template: { label: "Template", description: "an input file rendered with the keys", workspace: true },
-  library: { label: "Lab roles and classes", description: "a file of the lab library: roles (the commands offered) and component classes (their implementations)", lab: true },
+  testdef: { label: tr("Test definition"), description: tr("a test, from a setup configuration, with a starting pipeline"), workspace: true },
+  setup: { label: tr("Setup"), description: tr("the slots a family of tests needs and their inputs"), workspace: true },
+  subpipelines: { label: tr("Shared sub-pipelines"), description: tr("steps used by several test definitions"), workspace: true },
+  dictionary: { label: tr("Key file"), description: tr("keys for the templates and commands"), workspace: true },
+  template: { label: tr("Template"), description: tr("an input file rendered with the keys"), workspace: true },
+  library: { label: tr("Lab roles and classes"), description: tr("a file of the lab library: roles (the commands offered) and component classes (their implementations)"), lab: true },
 };
 
 /** A starting pipeline for a setup configuration: deploy and start the components in the order of their
@@ -127,41 +128,41 @@ export function NewFileDialog({ onClose, onCreated }: { onClose: () => void; onC
     else if (kind === "subpipelines") data = { subpipelines: {} };
     else if (kind === "dictionary") content = `# Keys for the templates and commands: {{ ${slug(id || name || "section")}.example }}\n${slug(id || name || "section")}:\n  example: value\n`;
     else content = "# Rendered with the datapack keys: type {{ to get them.\n";
-    const ok = await attempt(() => createFile(sid, path, data, content), `${path} created`);
+    const ok = await attempt(() => createFile(sid, path, data, content), tr("{0} created", path));
     if (ok) onCreated(path);
   };
 
   const configChoices: Choice[] = Object.entries<any>(setup?.configurations || {}).map(([c, v]) => ({
-    value: c, description: `slots ${Object.keys(v.slots || {}).join(", ") || "none"}`,
+    value: c, description: tr("slots {0}", Object.keys(v.slots || {}).join(", ") || "none"),
   }));
   const canCreate = !exists && (kind !== "testdef" || (setup && config && (id || name)));
   return (
-    <Dialog title="New file" onClose={onClose} footer={<button className="primary" disabled={!canCreate} onClick={create}>Create {path}</button>}>
-      <Field label="What"><Choices value={kind} onChange={(v) => v && setKind(v as Kind)} choices={kinds.map((k) => ({ value: k, label: KINDS[k].label, description: KINDS[k].description }))} /></Field>
+    <Dialog title={tr("New file")} onClose={onClose} footer={<button className="primary" disabled={!canCreate} onClick={create}>{trx("Create {0}", path)}</button>}>
+      <Field label={tr("What")}><Choices value={kind} onChange={(v) => v && setKind(v as Kind)} choices={kinds.map((k) => ({ value: k, label: KINDS[k].label, description: KINDS[k].description }))} /></Field>
       {kind === "testdef" && (
         <>
-          {!setups.length && <div className="banner warn">No setup in this session yet: create one first.</div>}
-          <Field label="Setup" help="The test uses one configuration of a setup: its stage slots and slots.">
+          {!setups.length && <div className="banner warn">{tr("No setup in this session yet: create one first.")}</div>}
+          <Field label={tr("Setup")} help={tr("The test uses one configuration of a setup: its stage slots and slots.")}>
             <Choices value={setupPath} onChange={(v) => {
               setSetupPath(v || "");
               setConfig(Object.keys(setups.find((s) => s.path === v)?.configurations || {})[0] || "");
             }} choices={setups.map((s) => ({ value: s.path, label: s.name || s.id, description: s.path }))} />
           </Field>
-          <Field label="Configuration"><Choices value={config} onChange={(v) => setConfig(v || "")} choices={configChoices} /></Field>
-          <Markdown className="small muted" text="The pipeline starts with one phase that locks the stage slots and slots of the configuration: each slot is deployed, started and waited for in the order of its `needs`, a `delay` stands for the test itself, and **finally** stops the slots and collects their outputs. Only the commands their lab roles offer are used." />
+          <Field label={tr("Configuration")}><Choices value={config} onChange={(v) => setConfig(v || "")} choices={configChoices} /></Field>
+          <Markdown className="small muted" text={tr("The pipeline starts with one phase that locks the stage slots and slots of the configuration: each slot is deployed, started and waited for in the order of its `needs`, a `delay` stands for the test itself, and **finally** stops the slots and collects their outputs. Only the commands their lab roles offer are used.")} />
         </>
       )}
       {["testdef", "setup", "dictionary"].includes(kind) && (
         <div className="inline-fields">
-          {kind !== "dictionary" && <Field label="Name"><Text value={name} onChange={setName} placeholder={kind === "testdef" ? "Front contact at full speed" : "Toy train"} /></Field>}
-          <Field label={kind === "dictionary" ? "Section" : "Id"} help={kind === "dictionary" ? "The top-level key of the file." : "Part of the datapack name: letters, digits, _."}>
+          {kind !== "dictionary" && <Field label={tr("Name")}><Text value={name} onChange={setName} placeholder={kind === "testdef" ? tr("Front contact at full speed") : tr("Toy train")} /></Field>}
+          <Field label={kind === "dictionary" ? tr("Section") : tr("Id")} help={kind === "dictionary" ? tr("The top-level key of the file.") : tr("Part of the datapack name: letters, digits, _.")}>
             <Text mono value={id} onChange={(v) => setId(slug(v))} placeholder={slug(name) || "id"} />
           </Field>
         </div>
       )}
-      {kind === "template" && <Field label="File name" help="The extension picks the highlighting: `.yml.j2`, `.ini`, `.sh`…"><Text mono value={name} onChange={setName} placeholder="input.yml.j2" /></Field>}
-      {["subpipelines", "library"].includes(kind) && <Field label="File name"><Text mono value={id} onChange={(v) => setId(slug(v))} placeholder={kind} /></Field>}
-      <Field label="Folder" error={exists ? `${path} exists` : null} hint={kind === "library" && libraryFolders.length ? `library folders of the inventory: ${libraryFolders.join(", ")}` : null}>
+      {kind === "template" && <Field label={tr("File name")} help={tr("The extension picks the highlighting: `.yml.j2`, `.ini`, `.sh`…")}><Text mono value={name} onChange={setName} placeholder="input.yml.j2" /></Field>}
+      {["subpipelines", "library"].includes(kind) && <Field label={tr("File name")}><Text mono value={id} onChange={(v) => setId(slug(v))} placeholder={kind} /></Field>}
+      <Field label={tr("Folder")} error={exists ? tr("{0} exists", path) : null} hint={kind === "library" && libraryFolders.length ? tr("library folders of the inventory: {0}", libraryFolders.join(", ")) : null}>
         <Combo mono value={dir} onChange={setFolder} choices={folders.map((f) => ({ value: f }))} />
       </Field>
     </Dialog>

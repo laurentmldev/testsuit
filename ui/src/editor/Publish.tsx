@@ -19,6 +19,7 @@ import { Choices, Dialog, Field, Text } from "../fields";
 import { DiffView } from "../monaco";
 import { attempt, classes, Markdown } from "../util";
 import { SessionContext, useSession, useSessionData } from "./state";
+import { tr, trx } from "../i18n";
 
 const AUTHOR = "tsq.author";
 
@@ -117,30 +118,30 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
   const files = diff ? splitPatch(diff.patch) : {};
   if (result?.ok)
     return (
-      <Dialog title="Pushed" onClose={onClose} footer={<button className="primary" onClick={onClose}>Close</button>}>
-        <p>Commit <code>{result.commit.slice(0, 10)}</code> pushed to <strong>{result.branch}</strong>{result.tag && <> with the tag <code>{result.tag}</code></>}.</p>
+      <Dialog title={tr("Pushed")} onClose={onClose} footer={<button className="primary" onClick={onClose}>{tr("Close")}</button>}>
+        <p>{trx("Commit {0} pushed to {1}{2}.", <code>{result.commit.slice(0, 10)}</code>, <strong>{result.branch}</strong>, result.tag && <>{" "}{trx("with the tag {0}", <code>{result.tag}</code>)}</>)}</p>
         {info.kind === "lab" ? (
           <>
-            <Markdown text="The running lab is not changed by a push: the operator reloads it when the lab is idle enough. The **Lab** page now shows that a newer configuration is published." />
-            <button onClick={() => attempt(() => post("lab/reload", { pull: true, revision: result.tag || null }), "lab reloaded")}>Pull and reload the lab now</button>
+            <Markdown text={tr("The running lab is not changed by a push: the operator reloads it when the lab is idle enough. The **Lab** page now shows that a newer configuration is published.")} />
+            <button onClick={() => attempt(() => post("lab/reload", { pull: true, revision: result.tag || null }), tr("lab reloaded"))}>{tr("Pull and reload the lab now")}</button>
           </>
-        ) : <p>The next datapacks generated from this repository will carry this revision.</p>}
+        ) : <p>{tr("The next datapacks generated from this repository will carry this revision.")}</p>}
       </Dialog>
     );
   return (
-    <Dialog title="Review and push" onClose={onClose} wide footer={
+    <Dialog title={tr("Review and push")} onClose={onClose} wide footer={
       <>
-        {result && !result.ok && result.hint?.startsWith("the branch moved") && <button onClick={rebase} disabled={busy}>Rebase on the latest revision</button>}
+        {result && !result.ok && result.hint?.startsWith("the branch moved") && <button onClick={rebase} disabled={busy}>{tr("Rebase on the latest revision")}</button>}
         <button className="primary" disabled={busy || !diff?.files.length || !message.trim() || !name.trim() || !email.trim() || !creds.complete} onClick={push}>
-          {busy ? "Pushing…" : `Push to ${diff?.branch || info.branch}`}
+          {busy ? tr("Pushing…") : tr("Push to {0}", diff?.branch || info.branch)}
         </button>
       </>
     }>
       {error && <pre className="error-box">{error}</pre>}
       {(diff?.detached ?? info.detached) && (
-        <p className="muted">The {info.kind === "lab" ? "lab folder" : "folder"} is on no branch (detached HEAD, such as a checkout of a tag): the commit is made on top of <code>{(diff?.base || info.base || "").slice(0, 10)}</code> and pushed to the branch <strong>{diff?.branch || info.branch}</strong>. The folder stays on the pushed commit.</p>
+        <p className="muted">{trx("The {0} is on no branch (detached HEAD, such as a checkout of a tag): the commit is made on top of {1} and pushed to the branch {2}. The folder stays on the pushed commit.", info.kind === "lab" ? tr("lab folder") : "folder", <code>{(diff?.base || info.base || "").slice(0, 10)}</code>, <strong>{diff?.branch || info.branch}</strong>)}</p>
       )}
-      {diff && !diff.files.length && <p>No change since the session started: nothing to push.</p>}
+      {diff && !diff.files.length && <p>{tr("No change since the session started: nothing to push.")}</p>}
       {diff && diff.files.length > 0 && (
         <div className="publish">
           <div className="diff-files">
@@ -151,27 +152,27 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <div className="diff-view">
-            {file && files[file] ? <DiffView key={file} original={files[file].before} modified={files[file].after} height={260} /> : <p className="muted">{file ? "binary or renamed file" : ""}</p>}
+            {file && files[file] ? <DiffView key={file} original={files[file].before} modified={files[file].after} height={260} /> : <p className="muted">{file ? tr("binary or renamed file") : ""}</p>}
           </div>
         </div>
       )}
       {result && !result.ok && (
         <div className="banner error">
-          <strong>Not pushed:</strong> {result.error}
-          {result.hint && <div>{result.hint}. Your changes are still in the session.</div>}
+          <strong>{tr("Not pushed:")}</strong> {result.error}
+          {result.hint && <div>{trx("{0}. Your changes are still in the session.", result.hint)}</div>}
         </div>
       )}
-      <Field label="Message" help="The commit message: what changed and why, for whoever reads the history of the lab or the tests." wide>
+      <Field label={tr("Message")} help={tr("The commit message: what changed and why, for whoever reads the history of the lab or the tests.")} wide>
         <Text multiline value={message} onChange={setMessage} />
       </Field>
       <div className="inline-fields">
-        <Field label="Author" help="Commits are made in your name, as if you had pushed from your own checkout. Kept in this browser."><Text value={name} onChange={setName} placeholder="Your Name" /></Field>
-        <Field label="E-mail"><Text value={email} onChange={setEmail} placeholder="you@example.com" /></Field>
-        <Field label="Tag" help={`An annotated tag on the commit, pushed with it. ${info.kind === "lab" ? "Operators reload the lab at a tag: `tsq lab reload --pull <tag>`." : "Datapacks record the revision they come from."}${lastTag ? ` Last tag of this session: \`${lastTag}\`.` : ""}`}>
+        <Field label={tr("Author")} help={tr("Commits are made in your name, as if you had pushed from your own checkout. Kept in this browser.")}><Text value={name} onChange={setName} placeholder={tr("Your Name")} /></Field>
+        <Field label="E-mail"><Text value={email} onChange={setEmail} placeholder={tr("you@example.com")} /></Field>
+        <Field label={tr("Tag")} help={tr("An annotated tag on the commit, pushed with it. {0}{1}", info.kind === "lab" ? "Operators reload the lab at a tag: `tsq lab reload --pull <tag>`." : "Datapacks record the revision they come from.", lastTag ? ` Last tag of this session: \`${lastTag}\`.` : "")}>
           <Text mono value={tag} onChange={setTag} placeholder="none" />
         </Field>
       </div>
-      <CredentialsFields creds={creds} help="Your own, needed for every push and its tag: used for this push only, never stored, given to git through its askpass, then forgotten. A push is refused without them." />
+      <CredentialsFields creds={creds} help={tr("Your own, needed for every push and its tag: used for this push only, never stored, given to git through its askpass, then forgotten. A push is refused without them.")} />
     </Dialog>
   );
 }
@@ -209,30 +210,30 @@ export function useCredentials(optional = false, initial: "token" | "ssh" | "non
 export function CredentialsFields({ creds, help }: { creds: Credentials; help: string }) {
   return (
     <>
-      <Field label="Credentials" help={help}>
+      <Field label={tr("Credentials")} help={help}>
         <Choices value={creds.auth} onChange={(v) => v && creds.setAuth(v)} choices={[
-          ...(creds.optional ? [{ value: "none", label: "none", description: "a public repository, or one tsqd may read" }] : []),
-          { value: "token", label: "user and token", description: "HTTPS remote: a personal access token" },
-          { value: "ssh", label: "SSH key passphrase", description: "SSH remote: the passphrase of tsqd's key" },
+          ...(creds.optional ? [{ value: "none", label: "none", description: tr("a public repository, or one tsqd may read") }] : []),
+          { value: "token", label: tr("user and token"), description: tr("HTTPS remote: a personal access token") },
+          { value: "ssh", label: tr("SSH key passphrase"), description: tr("SSH remote: the passphrase of tsqd's key") },
         ]} />
       </Field>
       {creds.auth === "token" && (
         <div className="inline-fields">
-          <Field label="User"><Text value={creds.username} onChange={creds.setUsername} /></Field>
-          <Field label="Token"><input type="password" value={creds.secret} onChange={(e) => creds.setSecret(e.target.value)} autoComplete="off" /></Field>
+          <Field label={tr("User")}><Text value={creds.username} onChange={creds.setUsername} /></Field>
+          <Field label={tr("Token")}><input type="password" value={creds.secret} onChange={(e) => creds.setSecret(e.target.value)} autoComplete="off" /></Field>
         </div>
       )}
-      {creds.auth === "ssh" && <Field label="Passphrase"><input type="password" value={creds.secret} onChange={(e) => creds.setSecret(e.target.value)} autoComplete="off" /></Field>}
+      {creds.auth === "ssh" && <Field label={tr("Passphrase")}><input type="password" value={creds.secret} onChange={(e) => creds.setSecret(e.target.value)} autoComplete="off" /></Field>}
     </>
   );
 }
 
 function suggest(files: { status: string; path: string }[]): string {
   if (!files.length) return "";
-  const verb = (s: string) => (s.startsWith("A") ? "Add" : s.startsWith("D") ? "Remove" : "Update");
+  const verb = (s: string) => (s.startsWith("A") ? tr("Add") : s.startsWith("D") ? tr("Remove") : tr("Update"));
   if (files.length === 1) return `${verb(files[0].status)} ${files[0].path}`;
   const dirs = [...new Set(files.map((f) => f.path.split("/").slice(0, -1).join("/") || "."))];
-  return `Update ${files.length} files in ${dirs.slice(0, 3).join(", ")}${dirs.length > 3 ? "…" : ""}`;
+  return tr("Update {0} files in {1}{2}", files.length, dirs.slice(0, 3).join(", "), dirs.length > 3 ? "…" : "");
 }
 
 /** The local changes of a repository's folder (the lab, or a tests repository), committed and pushed from the banner
@@ -246,8 +247,8 @@ export function RepoPushDialog({ repo, onClose }: { repo: string; onClose: () =>
   }, [repo]);
   if (error || !sid)
     return (
-      <Dialog title="Review and push" onClose={onClose}>
-        {error ? <div className="error-box">Cannot open the {repo === "lab" ? "lab folder" : "repository's folder"}: {error}</div> : <p className="muted">Reading the local changes…</p>}
+      <Dialog title={tr("Review and push")} onClose={onClose}>
+        {error ? <div className="error-box">{trx("Cannot open the {0}: {1}", repo === "lab" ? tr("lab folder") : tr("repository's folder"), error)}</div> : <p className="muted">{tr("Reading the local changes…")}</p>}
       </Dialog>
     );
   return <RepoPushSession sid={sid} onClose={onClose} />;
@@ -260,6 +261,6 @@ export function LabPushDialog({ onClose }: { onClose: () => void }) {
 function RepoPushSession({ sid, onClose }: { sid: string; onClose: () => void }) {
   const session = useSessionData(sid, () => undefined);
   if (!session)
-    return <Dialog title="Review and push" onClose={onClose}><p className="muted">Reading the local changes…</p></Dialog>;
+    return <Dialog title={tr("Review and push")} onClose={onClose}><p className="muted">{tr("Reading the local changes…")}</p></Dialog>;
   return <SessionContext.Provider value={session}><PublishDialog onClose={onClose} /></SessionContext.Provider>;
 }

@@ -20,12 +20,16 @@ import { classes } from "../util";
 import { DeletePage } from "./DeletePage";
 import { ExtractPage } from "./ExtractPage";
 import { GrafanaPage } from "./GrafanaPage";
+import { i18nTexts, tr, trx } from "../i18n";
+
+// the labels of the tools, as app/info gives them (TOOLS of testsuit.app.config)
+i18nTexts(["Extract", "Inspect", "Delete DB data", "Grafana datasource"]);
 
 const HINTS: Record<string, string> = {
-  extract: "Write parameters to an HDF5 or CSV file, or into a database: within a time range, through a chain of steps, renamed",
-  inspect: "The rows, times, sample rate, gaps and values of parameters",
-  delete: "Delete data of a destination of testsuit.toml (its roles_delete)",
-  grafana: "Create the Grafana datasource of a database of a destination of testsuit.toml (its [grafana])",
+  extract: tr("Write parameters to an HDF5 or CSV file, or into a database: within a time range, through a chain of steps, renamed"),
+  inspect: tr("The rows, times, sample rate, gaps and values of parameters"),
+  delete: tr("Delete data of a destination of testsuit.toml (its roles_delete)"),
+  grafana: tr("Create the Grafana datasource of a database of a destination of testsuit.toml (its [grafana])"),
 };
 
 export function ToolsPage({ base, tool }: { base: string; tool: string }) {
@@ -38,12 +42,12 @@ export function ToolsPage({ base, tool }: { base: string; tool: string }) {
   }, [tools, tool]);
   if (error) return <div className="page"><div className="banner error">{error}</div></div>;
   if (!tools) return null;
-  if (!tools.length) return <div className="page"><h2>Tools</h2><p className="muted">No tool is turned on: <code>[tools] enabled</code> of testsuit.toml lists none.</p></div>;
+  if (!tools.length) return <div className="page"><h2>{tr("Tools")}</h2><p className="muted">{trx("No tool is turned on: {0} of testsuit.toml lists none.", <code>[tools] enabled</code>)}</p></div>;
   const current = tools.find((t) => t.name === tool);
   return (
     <div className="tools-host">
       <div className="page subtabs-row"><div className="tabs subtabs">
-        {tools.map((t) => <a key={t.name} href={`#/${base}/${t.name}`} title={HINTS[t.name]} className={classes(t.name === tool && "selected")}>{t.label}</a>)}
+        {tools.map((t) => <a key={t.name} href={`#/${base}/${t.name}`} title={HINTS[t.name]} className={classes(t.name === tool && "selected")}>{tr(t.label)}</a>)}
       </div></div>
       {current?.name === "extract" && <ExtractPage key="extract" mode="extract" />}
       {current?.name === "inspect" && <ExtractPage key="inspect" mode="inspect" extractAt={tools.some((t) => t.name === "extract") ? `#/${base}/extract` : undefined} />}

@@ -18,6 +18,7 @@
 import { useEffect, useState } from "react";
 import { post } from "../api";
 import { classes } from "../util";
+import { tr, trx } from "../i18n";
 
 export interface StepParam { key: string; label: string; hint?: string; options?: string[]; default?: string; when?: Record<string, string[]> }
 export interface StepSpec { type: string; label: string; hint?: string; params: StepParam[] }
@@ -59,9 +60,9 @@ export function StepsEditor({ specs, steps, onChange, disabled, fields }: {
             <div className="step-head">
               <span className="step-num">{i + 1}</span><strong>{spec.label}</strong><span className="muted small">{spec.hint}</span>
               <span style={{ flex: 1 }} />
-              <button className="small" disabled={disabled || i === 0} onClick={() => move(i, -1)} title="Earlier in the chain">↑</button>
-              <button className="small" disabled={disabled || i === steps.length - 1} onClick={() => move(i, 1)} title="Later in the chain">↓</button>
-              <button className="small" disabled={disabled} onClick={() => onChange(steps.filter((_, j) => j !== i))} title="Remove this step">✕</button>
+              <button className="small" disabled={disabled || i === 0} onClick={() => move(i, -1)} title={tr("Earlier in the chain")}>↑</button>
+              <button className="small" disabled={disabled || i === steps.length - 1} onClick={() => move(i, 1)} title={tr("Later in the chain")}>↓</button>
+              <button className="small" disabled={disabled} onClick={() => onChange(steps.filter((_, j) => j !== i))} title={tr("Remove this step")}>✕</button>
             </div>
             <div className="extract-grid">
               {spec.params.filter((p) => shown(step, spec, p)).map((p) => (
@@ -77,7 +78,7 @@ export function StepsEditor({ specs, steps, onChange, disabled, fields }: {
       })}
       <datalist id="extract-fields">{fields.slice(0, 2000).map((f) => <option key={f} value={f} />)}</datalist>
       <select className="small" value="" disabled={disabled} onChange={(e) => e.target.value && onChange([...steps, { type: e.target.value }])}>
-        <option value="">+ Add a step…</option>
+        <option value="">{tr("+ Add a step…")}</option>
         {specs.map((s) => <option key={s.type} value={s.type}>{s.label}</option>)}
       </select>
     </div>
@@ -102,15 +103,13 @@ export function DerivedEditor({ derived, onChange, disabled }: { derived: Derive
         <div key={i} className="derived-row">
           <input className="mono" style={{ width: 140 }} value={d.name} disabled={disabled} placeholder="name" onChange={(e) => set(i, "name", e.target.value)} />
           <span className="muted">=</span>
-          <input className="mono" style={{ flex: 1 }} value={d.expression} disabled={disabled} placeholder='sqrt(p("ax")**2 + p("ay")**2)'
+          <input className="mono" style={{ flex: 1 }} value={d.expression} disabled={disabled} placeholder={tr("sqrt(p(\"ax\")**2 + p(\"ay\")**2)")}
             onChange={(e) => set(i, "expression", e.target.value)} />
-          <button className="small" disabled={disabled} onClick={() => onChange(derived.filter((_, j) => j !== i))} title="Remove">✕</button>
+          <button className="small" disabled={disabled} onClick={() => onChange(derived.filter((_, j) => j !== i))} title={tr("Remove")}>✕</button>
         </div>))}
-      <div><button className="small" disabled={disabled} onClick={() => onChange([...derived, { name: "", expression: "" }])}>+ Derived parameter</button></div>
+      <div><button className="small" disabled={disabled} onClick={() => onChange([...derived, { name: "", expression: "" }])}>{tr("+ Derived parameter")}</button></div>
       {derived.length > 0 && <p className="muted small">
-        <code>p("name")</code> reads a parameter (its name, or <code>source::name</code>), <code>t</code> the times (s). Operators, comparisons,
-        <code>&amp; | ~</code> and the functions <span className="mono">{FUNCTIONS}</span>. Computed on the times of the first parameter read
-        (the others interpolated), then through the steps like any parameter. No attribute, import or other Python: refused.</p>}
+        {trx("{0} reads a parameter (its name, or {1}), {2} the times (s). Operators, comparisons,{3} and the functions {4}. Computed on the times of the first parameter read (the others interpolated), then through the steps like any parameter. No attribute, import or other Python: refused.", <code>p("name")</code>, <code>source::name</code>, <code>t</code>, <code>&amp; | ~</code>, <span className="mono">{FUNCTIONS}</span>)}</p>}
     </div>
   );
 }
@@ -122,22 +121,22 @@ export function RenamePreview({ fields, derived, modifiers, format }: { fields: 
     { fields: fields.slice(0, 500), derived, modifiers, format }, on);
   if (!on) return null;
   if (r.error) return <div className="banner error small">{r.error}</div>;
-  if (!r.data) return <p className="muted small">Renaming…</p>;
+  if (!r.data) return <p className="muted small">{tr("Renaming…")}</p>;
   const clash = new Set(r.data.clashing);
   const several = new Set(r.data.names.map((n) => n.source)).size > 1;
   return (
     <div className="rename-preview">
-      <div className="small"><strong>Names as written</strong> <span className="muted">({r.data.names.length}{fields.length > 500 ? " first" : ""})</span>
+      <div className="small"><strong>{tr("Names as written")}</strong> <span className="muted">({r.data.names.length}{fields.length > 500 ? " first" : ""})</span>
         {clash.size > 0 && <span className="badge warn" style={{ marginLeft: 6 }}
-          title={format === "hdf5" ? "the same name twice in the group of a source" : "the same column name twice: the CSV prefixes it with its source, a database merges them"}>
-          {r.data.duplicates.length} name{r.data.duplicates.length === 1 ? "" : "s"} given twice</span>}</div>
+          title={format === "hdf5" ? tr("the same name twice in the group of a source") : tr("the same column name twice: the CSV prefixes it with its source, a database merges them")}>
+          {trx("{0} name{1} given twice", r.data.duplicates.length, r.data.duplicates.length === 1 ? "" : "s")}</span>}</div>
       <table className="small mono"><colgroup><col /><col style={{ width: 22 }} /><col /></colgroup><tbody>
         {r.data.names.slice(0, 200).map((n) => (
           <tr key={n.field} className={classes(clash.has(n.field) && "dup")}>
             <td className="cut-start" title={n.field}><bdi>{several ? n.field.replace(/^=/, "derived::") : (n.field.includes("::") ? n.field.slice(n.field.indexOf("::") + 2) : n.field.replace(/^=/, ""))}</bdi></td>
             <td className="muted">→</td><td>{n.name}</td></tr>))}
       </tbody></table>
-      {r.data.names.length > 200 && <p className="muted small">{r.data.names.length - 200} more.</p>}
+      {r.data.names.length > 200 && <p className="muted small">{trx("{0} more.", r.data.names.length - 200)}</p>}
     </div>
   );
 }

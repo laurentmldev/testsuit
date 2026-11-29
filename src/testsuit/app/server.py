@@ -263,7 +263,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         import asyncio
         local = allowed(request)
         sequencer = await asyncio.to_thread(tsqd.status) if tsqd is not None else None
-        return {"app": "testsuit", "testsuit": __version__, "app_version": app_version(), "title": config.title, "logo": logo_url(),
+        return {"app": "testsuit", "testsuit": __version__, "app_version": app_version(), "title": config.title, "logo": logo_url(), "theme": config.ui.theme,
                 "modes": config.modes, "available": [m for m in config.modes if m != "exploit" or local],
                 "local": local, "stoppable": stop is not None and local, "config": str(config.file) if config.file else None,
                 "url": config.public_url, "sequencer": sequencer, "auth": me(request),

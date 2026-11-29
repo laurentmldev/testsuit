@@ -17,6 +17,7 @@
 import { createContext, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { classes, idInput, idProblem, Markdown, notify } from "./util";
 import { KindIcon, kindName, KINDS, nameClass, type Kind } from "./kinds";
+import { tr, trx } from "./i18n";
 
 // ── help panel ──────────────────────────────────────────────────────────
 
@@ -47,7 +48,7 @@ export function HelpPanel({ topic, fallback }: { topic: HelpTopic | null; fallba
           {topic.extra}
         </>
       ) : (
-        fallback || <p className="muted">Point at a field to see what it does.</p>
+        fallback || <p className="muted">{tr("Point at a field to see what it does.")}</p>
       )}
     </aside>
   );
@@ -58,7 +59,7 @@ export function HelpIcon({ title, text }: { title: string; text: string }) {
   const setHelp = useHelp();
   const show = () => setHelp({ title, text });
   return (
-    <span className="q" role="button" tabIndex={0} title={`${title}: see the help panel`} onMouseEnter={show} onFocus={show} onClick={show}>
+    <span className="q" role="button" tabIndex={0} title={tr("{0}: see the help panel", title)} onMouseEnter={show} onFocus={show} onClick={show}>
       ?
     </span>
   );
@@ -80,7 +81,7 @@ export function schemaAt(schema: any, path: (string | number)[]): any {
 
 /** A help text starting with the name of the key it is about in the YAML file, when it has one. */
 export function withKey(key: string | undefined, text: string | undefined): string | undefined {
-  return text && key ? `Key \`${key}\`\n\n${text}` : text;
+  return text && key ? tr("Key `{0}`\n\n{1}", key, text) : text;
 }
 
 /** The help of the data at path, from its schema, starting with the name of its key (the last one of the path,
@@ -139,7 +140,7 @@ function useKeyPicker(enabled: boolean | undefined, onChange: (v: string) => voi
     requestAnimationFrame(() => el?.focus());
   };
   const picker = on && at ? <KeyPicker keys={keys!} onPick={insert} onClose={close} /> : null;
-  return { watch, picker, open: !!at, hint: on ? "Type {{ to insert a key." : undefined };
+  return { watch, picker, open: !!at, hint: on ? tr("Type {{ to insert a key.") : undefined };
 }
 
 function KeyPicker({ keys, onPick, onClose }: { keys: KeyItem[]; onPick: (key: string) => void; onClose: () => void }) {
@@ -162,8 +163,8 @@ function KeyPicker({ keys, onPick, onClose }: { keys: KeyItem[]; onPick: (key: s
     box.current?.querySelector(".key-item.active")?.scrollIntoView({ block: "nearest" });
   }, [active]);
   return (
-    <div className="key-picker" ref={box} role="dialog" aria-label="Insert a key">
-      <input className="key-search" autoFocus placeholder="search keys…" value={q}
+    <div className="key-picker" ref={box} role="dialog" aria-label={tr("Insert a key")}>
+      <input className="key-search" autoFocus placeholder={tr("search keys…")} value={q}
         onChange={(e) => {
           setQ(e.target.value);
           setActive(0);
@@ -177,7 +178,7 @@ function KeyPicker({ keys, onPick, onClose }: { keys: KeyItem[]; onPick: (key: s
           } else if (e.key === "Escape") e.preventDefault(), onClose();
         }} />
       <div className="key-list">
-        {shown.length === 0 && <div className="muted small pad-s">Type a key name; the list narrows as you type.</div>}
+        {shown.length === 0 && <div className="muted small pad-s">{tr("Type a key name; the list narrows as you type.")}</div>}
         {shown.map((k, i) => (
           <div key={(k.typed ? "typed:" : "") + k.key} className={classes("key-item", i === active && "active", k.typed && "typed")}
             onMouseEnter={() => setActive(i)}
@@ -186,7 +187,7 @@ function KeyPicker({ keys, onPick, onClose }: { keys: KeyItem[]; onPick: (key: s
               onPick(k.key);
             }}>
             <code>{k.key}</code>
-            {k.typed && <span className="key-help">not a known key: insert it as typed</span>}
+            {k.typed && <span className="key-help">{tr("not a known key: insert it as typed")}</span>}
             {k.value !== undefined && <span className="key-value" title={k.value}>{k.value}</span>}
             {k.help && <span className="key-help">{k.help}</span>}
             {k.origin && <span className="key-origin">{k.origin}</span>}
@@ -237,7 +238,7 @@ export function IdText({ value, onChange, taken = [], placeholder, className }: 
   const problem = idProblem(draft, others);
   return (
     <input className={classes("mono", className, problem && "invalid")} value={draft} placeholder={placeholder}
-      title={problem ? `not a valid id: ${problem}` : undefined}
+      title={problem ? tr("not a valid id: {0}", problem) : undefined}
       onChange={(e) => {
         const v = idInput(e.target.value);
         setDraft(v);
@@ -362,7 +363,7 @@ export function Choices({ value, onChange, choices, allowNone, inherit }: {
           const inherited = inheriting && c.value === inherit!.value;
           return (
             <button type="button" key={c.value} className={classes("choice", (value === c.value || inherited) && "selected", inherited && "inherited")}
-              onClick={() => onChange(c.value)} title={inherited ? `${inherit!.from}: click to set it here` : c.description}>
+              onClick={() => onChange(c.value)} title={inherited ? tr("{0}: click to set it here", inherit!.from) : c.description}>
               <strong>{c.label || c.value}{inherited && <em className="inherited-tag">{inherit!.from}</em>}</strong>
               {c.description && <span><Markdown text={c.description} /></span>}
             </button>
@@ -371,7 +372,7 @@ export function Choices({ value, onChange, choices, allowNone, inherit }: {
       </div>
       {inherit && value && (
         <button type="button" className="link small inherit-reset" onClick={() => onChange(null)}>
-          ↺ back to {inherit.from.startsWith("default") ? "the default" : "inheriting"} ({inherit.value})
+          {trx("↺ back to {0} ({1})", inherit.from.startsWith("default") ? tr("the default") : "inheriting", inherit.value)}
         </button>
       )}
     </div>
@@ -512,12 +513,12 @@ export function Tags({ value, onChange, choices, placeholder, keys, onOpen, open
         <span key={t} className={classes("tag", nameClass(kind))} title={kind ? kindName(kind, t) : undefined}>
           {kind && <KindIcon kind={kind} />}
           {onOpen ? <button type="button" className="tag-open" onClick={() => onOpen(t)} title={openTitle}>{t}</button> : t}
-          <button type="button" onClick={() => onChange(list.filter((x) => x !== t))} title="Remove">×</button>
+          <button type="button" onClick={() => onChange(list.filter((x) => x !== t))} title={tr("Remove")}>×</button>
         </span>
       ))}
       <div className="tag-input">
         <Combo value={draft} onChange={setDraft} choices={remaining} placeholder={placeholder || "add…"} onPick={add} keys={keys} />
-        {draft && <button type="button" className="small" onClick={() => add(draft)}>add</button>}
+        {draft && <button type="button" className="small" onClick={() => add(draft)}>{tr("add")}</button>}
       </div>
     </div>
   );
@@ -545,8 +546,8 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
   const set = (path: string[], v: any) => onChange(setKey(data, path, v));
   const add = (name: string) => {
     const path = pathOf(name.trim());
-    if (!path) return notifyKey(`'${name}' is not a variable name`);
-    if (!canHold(data, path)) return notifyKey(`'${name}': ${path.slice(0, -1).join(".") || name} already holds a value`);
+    if (!path) return notifyKey(tr("'{0}' is not a variable name", name));
+    if (!canHold(data, path)) return notifyKey(tr("'{0}': {1} already holds a value", name, path.slice(0, -1).join(".") || name));
     set(path, "");
     setNewKey("");
   };
@@ -559,7 +560,7 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
     const without = removeKey(data, from);
     if (!canHold(without, to)) {
       input.value = from.join(".");
-      return notifyKey(`'${text}': ${to.slice(0, -1).join(".") || text} already holds a value`);
+      return notifyKey(tr("'{0}': {1} already holds a value", text, to.slice(0, -1).join(".") || text));
     }
     onChange(sameParent(from, to) ? renameKey(data, from, to[to.length - 1]) : setKey(without, to, getKey(data, from)));
   };
@@ -583,16 +584,16 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
             ) : (
               <input className="mono kv-value" value={v === null ? "" : String(v)} onChange={(e) => set(path, scalar(e.target.value))} />
             )}
-            <button type="button" className="icon" onClick={() => onChange(removeKey(data, path))} title="Remove">×</button>
+            <button type="button" className="icon" onClick={() => onChange(removeKey(data, path))} title={tr("Remove")}>×</button>
           </div>
         );
       })}
       <div className="kv-row">
         <div className="kv-key">
           <Combo value={newKey} onChange={setNewKey} choices={(known || []).filter((c) => !(c.value in data) && !(exclude || []).includes(c.value))}
-            placeholder={keyPlaceholder || (nested ? "new variable, group.key…" : "new variable…")} mono onPick={add} />
+            placeholder={keyPlaceholder || (nested ? tr("new variable, group.key…") : tr("new variable…"))} mono onPick={add} />
         </div>
-        {newKey && <button type="button" className="small" onClick={() => add(newKey)}>add</button>}
+        {newKey && <button type="button" className="small" onClick={() => add(newKey)}>{tr("add")}</button>}
       </div>
     </div>
   );
@@ -700,7 +701,7 @@ export function Dialog({ title, children, onClose, footer, wide }: {
       <div className={classes("dialog", wide && "wide")} role="dialog" aria-label={title}>
         <header>
           <h3>{title}</h3>
-          <button type="button" className="icon" onClick={onClose} title="Close">×</button>
+          <button type="button" className="icon" onClick={onClose} title={tr("Close")}>×</button>
         </header>
         <div className="dialog-body">{children}</div>
         {footer && <footer>{footer}</footer>}

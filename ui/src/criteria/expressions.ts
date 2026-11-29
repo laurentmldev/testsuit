@@ -17,6 +17,7 @@
 import { monaco } from "../monaco";
 import type { Description, RequirementsList } from "./adapter";
 import { computedBefore, entries, entryAt, fieldAt, kindsOf } from "./scenario";
+import { tr } from "../i18n";
 
 export interface CriteriaContext {
   describe: Description | null;
@@ -96,16 +97,16 @@ function register() {
       const cps = computedBefore(w.list, w.entry.line, w.ctx.describe);
       const params = paramNames(w.ctx.params);
       const paramItems = (r: monaco.Range) => params.map((p) => ({
-        label: p.name, kind: K.Field, insertText: p.name, range: r, detail: `in ${p.files.filter(Boolean).join(", ") || "the data"}`,
-        documentation: { value: `A parameter of the data of the first unit-test case.` },
+        label: p.name, kind: K.Field, insertText: p.name, range: r, detail: tr("in {0}", p.files.filter(Boolean).join(", ") || "the data"),
+        documentation: { value: tr("A parameter of the data of the first unit-test case.") },
       }));
       if (w.kind === "param_name") return { suggestions: paramItems(range) };
       if (w.kind === "cp_name") {
-        return { suggestions: cps.map((c) => ({ label: c, kind: K.Variable, insertText: c, range, detail: "computed parameter (an earlier entry)" })) };
+        return { suggestions: cps.map((c) => ({ label: c, kind: K.Variable, insertText: c, range, detail: tr("computed parameter (an earlier entry)") })) };
       }
       // an expression
       if (/\bcp\.\w*$/.test(before)) {
-        return { suggestions: cps.map((c) => ({ label: c, kind: K.Variable, insertText: c, range, detail: "computed parameter (an earlier entry)" })) };
+        return { suggestions: cps.map((c) => ({ label: c, kind: K.Variable, insertText: c, range, detail: tr("computed parameter (an earlier entry)") })) };
       }
       const quoted = before.match(/\b(param|params|litteral)\(\s*["']([^"']*)$/);
       if (quoted) {
@@ -120,10 +121,10 @@ function register() {
             label: name, kind: K.Function, insertText: name, range, detail: h.signature + (h.source !== "builtin" ? `  (${h.source})` : ""),
             documentation: { value: h.doc || "" }, sortText: "0" + name,
           })),
-          ...(cps.length ? [{ label: "cp", kind: K.Module, insertText: "cp.", range, detail: `computed parameters: ${cps.join(", ")}`, sortText: "1cp",
+          ...(cps.length ? [{ label: "cp", kind: K.Module, insertText: "cp.", range, detail: tr("computed parameters: {0}", cps.join(", ")), sortText: "1cp",
             command: { id: "editor.action.triggerSuggest", title: "" } }] : []),
           ...d.names.objects.filter((n) => n !== "cp").map((n) => ({ label: n, kind: K.Module, insertText: n, range, sortText: "2" + n })),
-          ...d.names.builtins.map((n) => ({ label: n, kind: K.Keyword, insertText: n, range, detail: "Python built-in", sortText: "3" + n })),
+          ...d.names.builtins.map((n) => ({ label: n, kind: K.Keyword, insertText: n, range, detail: tr("Python built-in"), sortText: "3" + n })),
         ],
       };
     },
@@ -147,7 +148,7 @@ function register() {
       const line = model.getLineContent(position.lineNumber);
       if (line.slice(0, word.startColumn - 1).endsWith("cp.")) {
         const e = w.list.find((x) => x.name === word.word);
-        return { range, contents: [{ value: e ? `Computed parameter, entry **${e.name}** (line ${e.line}, ${e.type})` : `**${word.word}**: no earlier entry defines it` }] };
+        return { range, contents: [{ value: e ? tr("Computed parameter, entry **{0}** (line {1}, {2})", e.name, e.line, e.type) : tr("**{0}**: no earlier entry defines it", word.word) }] };
       }
       return null;
     },

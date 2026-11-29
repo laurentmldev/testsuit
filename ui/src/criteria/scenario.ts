@@ -15,6 +15,7 @@
 // parse): its entries and their lines, the field under the cursor, and the kind of each field of a
 // criterion (x-mxp-kind in its JSON Schema).
 import type { CriterionInfo, Description } from "./adapter";
+import { tr } from "../i18n";
 
 export const KIND = "x-mxp-kind";
 export type FieldKind = "expression" | "sequence_expression" | "param_name" | "cp_name";
@@ -165,7 +166,7 @@ function typeLabel(prop: any, defs: any): string {
   if (prop.$ref) return String(prop.$ref).split("/").pop() || "";
   if (prop.anyOf) return prop.anyOf.filter((p: any) => p.type !== "null").map((p: any) => typeLabel(p, defs)).join(" | ");
   if (prop.enum) return prop.enum.map((v: any) => JSON.stringify(v)).join(" | ");
-  if (prop.type === "array") return `list of ${typeLabel(prop.items, defs) || "values"}`;
+  if (prop.type === "array") return tr("list of {0}", typeLabel(prop.items, defs) || "values");
   if (prop.const !== undefined) return JSON.stringify(prop.const);
   return Array.isArray(prop.type) ? prop.type.join(" | ") : prop.type || "";
 }

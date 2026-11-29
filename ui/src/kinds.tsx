@@ -18,6 +18,7 @@
 // (the components it holds), a role a list of commands. Filled: a lab thing that is there; outlined: a slot, still to be filled;
 // dashed: a class or type, of which those are instances.
 import type { ReactNode } from "react";
+import { tr } from "./i18n";
 
 export type Kind = "component" | "component_class" | "role" | "stage" | "stage_type" | "slot" | "stage_slot" | "slot_class" | "phase" | "command";
 
@@ -28,14 +29,14 @@ const SQUARE = { x: "2.5", y: "2.5", width: "7", height: "7", rx: "1.5" };
 const GROUP = <><rect x="1.2" y="1.2" width="3.6" height="3.6" rx="0.8" /><rect x="7.2" y="1.2" width="3.6" height="3.6" rx="0.8" /><rect x="4.2" y="7.2" width="3.6" height="3.6" rx="0.8" /></>;
 
 export const KINDS: Record<Kind, { label: string; family: "lab" | "test" | "pipeline"; draw: ReactNode }> = {
-  component: { label: "lab component", family: "lab", draw: <rect {...F} {...SQUARE} /> },
-  component_class: { label: "component class", family: "lab", draw: <rect {...D} {...SQUARE} /> },
-  role: { label: "lab role", family: "lab", draw: <path {...S} d="M1.5 2l1.3 1-1.3 1M1.5 5l1.3 1-1.3 1M1.5 8l1.3 1-1.3 1M5 3h5.5M5 6h5.5M5 9h5.5" /> },
-  stage: { label: "lab stage", family: "lab", draw: <g {...F}>{GROUP}</g> },
-  stage_type: { label: "stage type", family: "lab", draw: <g {...D}>{GROUP}</g> },
+  component: { label: tr("lab component"), family: "lab", draw: <rect {...F} {...SQUARE} /> },
+  component_class: { label: tr("component class"), family: "lab", draw: <rect {...D} {...SQUARE} /> },
+  role: { label: tr("lab role"), family: "lab", draw: <path {...S} d="M1.5 2l1.3 1-1.3 1M1.5 5l1.3 1-1.3 1M1.5 8l1.3 1-1.3 1M5 3h5.5M5 6h5.5M5 9h5.5" /> },
+  stage: { label: tr("lab stage"), family: "lab", draw: <g {...F}>{GROUP}</g> },
+  stage_type: { label: tr("stage type"), family: "lab", draw: <g {...D}>{GROUP}</g> },
   slot: { label: "slot", family: "test", draw: <rect {...S} {...SQUARE} /> },
-  stage_slot: { label: "stage slot", family: "test", draw: <g {...S}>{GROUP}</g> },
-  slot_class: { label: "slot class", family: "test", draw: <rect {...D} {...SQUARE} /> },
+  stage_slot: { label: tr("stage slot"), family: "test", draw: <g {...S}>{GROUP}</g> },
+  slot_class: { label: tr("slot class"), family: "test", draw: <rect {...D} {...SQUARE} /> },
   phase: { label: "phase", family: "pipeline", draw: <path {...S} d="M1.5 3h6l3 3-3 3h-6l2-3z" /> },
   command: { label: "command", family: "pipeline", draw: <path {...S} d="M2 3.5L5 6 2 8.5M6 9h4" /> },
 };
@@ -70,16 +71,16 @@ export function Named({ kind, name, detail, className, children }: {
 export const kindName = (kind: Kind, name: string) => `${KINDS[kind].label} ${name}`;
 
 const LEGEND: { title: string; kinds: Kind[] }[] = [
-  { title: "Lab", kinds: ["component", "component_class", "role", "stage", "stage_type"] },
-  { title: "Datapack", kinds: ["slot", "slot_class", "stage_slot"] },
-  { title: "Pipeline", kinds: ["phase", "command"] },
+  { title: tr("Lab"), kinds: ["component", "component_class", "role", "stage", "stage_type"] },
+  { title: tr("Datapack"), kinds: ["slot", "slot_class", "stage_slot"] },
+  { title: tr("Pipeline"), kinds: ["phase", "command"] },
 ];
 
 /** What the glyphs mean: a button of the top bar, opening the legend. */
 export function KindLegend() {
   return (
     <details className="kind-legend">
-      <summary title="What the small glyphs before names mean">legend</summary>
+      <summary title={tr("What the small glyphs before names mean")}>{tr("legend")}</summary>
       <div className="kind-legend-pop">
         <div className="kind-legend-cols">
           {LEGEND.map((g) => (
@@ -90,9 +91,7 @@ export function KindLegend() {
           ))}
         </div>
         <p className="muted small">
-          The colour gives the side: the lab (what exists) or the datapack (what a test needs). Filled: in the
-          lab; outlined: a slot, to be filled with a lab component; dashed: a class or a type. A component and its
-          slot are squares, a stage and its stage slot a group of squares, a role a list of commands.
+          {tr("The colour gives the side: the lab (what exists) or the datapack (what a test needs). Filled: in the lab; outlined: a slot, to be filled with a lab component; dashed: a class or a type. A component and its slot are squares, a stage and its stage slot a group of squares, a role a list of commands.")}
         </p>
       </div>
     </details>

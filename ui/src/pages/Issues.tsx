@@ -20,6 +20,7 @@ import { createFile } from "../editor/Session";
 import { Dialog, Field, Text } from "../fields";
 import { NavIcon } from "../navicons";
 import { attempt, classes, Markdown, openInNewTab, Spinner, time } from "../util";
+import { tr, trx } from "../i18n";
 
 const REVIEWER = "tsq.reviewer";
 const who = () => { try { return localStorage.getItem(REVIEWER) || ""; } catch { return ""; } };
@@ -72,17 +73,16 @@ export function IssueIcon({ state, size = 14, issue }: { state?: string; size?: 
 export function IssueTypes({ types }: { types?: any }) {
   if (!types) return null;
   const seen = Object.entries(types.seen || {}) as [string, number][];
-  const read = seen.length > 0 && <> Of the issues read: {seen.map(([k, n], i) => <span key={k}>{i ? ", " : ""}{k || "no type"} {n}</span>)}.</>;
-  if (types.error) return <div className="small warn">Issue types: {types.error}.{read}</div>;
+  const read = seen.length > 0 && <>{" "}{trx("Of the issues read: {0}.", seen.map(([k, n], i) => <span key={k}>{i ? ", " : ""}{k || tr("no type")} {n}</span>))}</>;
+  if (types.error) return <div className="small warn">{trx("Issue types: {0}.{1}", types.error, read)}</div>;
   const list: any[] = types.list || [];
   return (
     <div className="small issue-types">
-      <div>Issue types{types.origin ? <span className="muted"> ({types.origin})</span> : ""}:{" "}
-        {list.length ? list.map((t) => <span key={t.name} className="issue-type" title={t.label || t.name}>
+      <div>{trx("Issue types{0}: {1}", types.origin ? <span className="muted"> ({types.origin})</span> : "", list.length ? list.map((t) => <span key={t.name} className="issue-type" title={t.label || t.name}>
           <IssueIcon issue={{ type: t.name, type_color: t.color, type_icon: t.icon, state: "open" }} size={12} />{t.name}</span>)
-          : <span className="muted">none, no choice when creating an issue</span>}
+          : <span className="muted">{tr("none, no choice when creating an issue")}</span>)}
       </div>
-      {list.length > 0 && <div className="muted">Proposed: <strong>{types.failure}</strong> for a failure, <strong>{types.improvement}</strong> for a green run.{read}</div>}
+      {list.length > 0 && <div className="muted">{trx("Proposed: {0} for a failure, {1} for a green run.{2}", <strong>{types.failure}</strong>, <strong>{types.improvement}</strong>, read)}</div>}
       {!list.length && read && <div className="muted">{read}</div>}
     </div>
   );
@@ -95,7 +95,7 @@ export function IssueChip({ issue, via, onUnbind }: { issue: any; via?: string[]
     <span className={classes("issue-chip", issue.state)} title={title.trim()}>
       <IssueIcon issue={issue} /> {issue.url ? <a href={issue.url} target="_blank" rel="noreferrer">{issue.key}</a> : issue.key}
       <span className="issue-state">{issue.state}</span>
-      {onUnbind && <button className="link small" title="Unbind this issue (with the reason why)" onClick={onUnbind}>×</button>}
+      {onUnbind && <button className="link small" title={tr("Unbind this issue (with the reason why)")} onClick={onUnbind}>×</button>}
     </span>
   );
 }
@@ -119,8 +119,8 @@ export function TargetIssues({ runId, known, target, label, onChanged }: {
     <span className="target-issues">
       {issues.map((b) => <IssueChip key={b.id} issue={b.issue} onUnbind={() => setUnbind(b)} />)}
       {(known.sources || []).length > 0 && (
-        <button className="small" title="Report this failure as a new issue (pre-filled), or bind an existing issue to it: it is then a known issue of every run of this test definition that fails here"
-          onClick={() => setOpen(true)}><IssueIcon /> Issue…</button>
+        <button className="small" title={tr("Report this failure as a new issue (pre-filled), or bind an existing issue to it: it is then a known issue of every run of this test definition that fails here")}
+          onClick={() => setOpen(true)}>{trx("{0} Issue…", <IssueIcon />)}</button>
       )}
       {open && <IssueDialog runId={runId} target={target} label={label} onClose={() => setOpen(false)} onDone={() => { setOpen(false); onChanged(); }} />}
       {unbind && <UnbindDialog binding={unbind} onClose={() => setUnbind(null)} onDone={() => { setUnbind(null); onChanged(); }} />}
@@ -133,14 +133,14 @@ function UnbindDialog({ binding, onClose, onDone }: { binding: any; onClose: () 
   const [reason, setReason] = useState("");
   const ok = by.trim() && reason.trim();
   return (
-    <Dialog title={`Unbind ${binding.issue?.key}`} onClose={onClose}
-      footer={<><button onClick={onClose}>Cancel</button><button className="primary" disabled={!ok} onClick={async () => {
+    <Dialog title={tr("Unbind {0}", binding.issue?.key)} onClose={onClose}
+      footer={<><button onClick={onClose}>{tr("Cancel")}</button><button className="primary" disabled={!ok} onClick={async () => {
         remember(by.trim());
-        if (await attempt(() => post(`issues/bindings/${binding.id}/unbind`, { by: by.trim(), reason }), "Issue unbound")) onDone();
-      }}>Unbind</button></>}>
-      <p className="muted small">The issue stays in its tool; it is no longer a known issue of this failure. The binding is kept in the history.</p>
-      <Field label="Who"><Text value={by} onChange={setBy} invalid={!by.trim()} /></Field>
-      <Field label="Why"><Text value={reason} onChange={setReason} multiline invalid={!reason.trim()} placeholder="not the cause, fixed elsewhere…" /></Field>
+        if (await attempt(() => post(`issues/bindings/${binding.id}/unbind`, { by: by.trim(), reason }), tr("Issue unbound"))) onDone();
+      }}>{tr("Unbind")}</button></>}>
+      <p className="muted small">{tr("The issue stays in its tool; it is no longer a known issue of this failure. The binding is kept in the history.")}</p>
+      <Field label={tr("Who")}><Text value={by} onChange={setBy} invalid={!by.trim()} /></Field>
+      <Field label={tr("Why")}><Text value={reason} onChange={setReason} multiline invalid={!reason.trim()} placeholder={tr("not the cause, fixed elsewhere…")} /></Field>
     </Dialog>
   );
 }
@@ -186,14 +186,14 @@ export function IssueDialog({ runId, target, label, onClose, onDone }: {
     const done = await attempt(() => post(`runs/${runId}/issues`, {
       action: "create", target, source: draft.source, project: project || undefined, ...(kind ? { type: kind } : {}), title, body, by: by.trim(),
       labels: labels.split(",").map((x) => x.trim()).filter(Boolean), ...(token.trim() ? { token: token.trim() } : {}),
-    }), "Issue created and bound");
+    }), tr("Issue created and bound"));
     setBusy(false);
     if (done) onDone();
   };
   const bind = async (issue: string) => {
     setBusy(true);
     remember(by.trim());
-    const done = await attempt(() => post(`runs/${runId}/issues`, { action: "bind", target, issue, note, by: by.trim() }), "Issue bound");
+    const done = await attempt(() => post(`runs/${runId}/issues`, { action: "bind", target, issue, note, by: by.trim() }), tr("Issue bound"));
     setBusy(false);
     if (done) onDone();
   };
@@ -206,41 +206,41 @@ export function IssueDialog({ runId, target, label, onClose, onDone }: {
   };
   const already = [...(draft?.known || []).map((b: any) => b.issue), ...(draft?.duplicates || [])];
   return (
-    <Dialog wide title={`Issue for ${label}`} onClose={onClose}
+    <Dialog wide title={tr("Issue for {0}", label)} onClose={onClose}
       footer={<>
-        <button onClick={onClose}>Cancel</button>
+        <button onClick={onClose}>{tr("Cancel")}</button>
         {mode === "new"
-          ? <button className="primary" disabled={!draft || busy || !title.trim() || !by.trim() || (card?.group && !project)} onClick={create}>Create the issue</button>
-          : <button className="primary" disabled={busy || !ref.trim() || !by.trim()} onClick={() => bind(ref.trim())}>Bind</button>}
+          ? <button className="primary" disabled={!draft || busy || !title.trim() || !by.trim() || (card?.group && !project)} onClick={create}>{tr("Create the issue")}</button>
+          : <button className="primary" disabled={busy || !ref.trim() || !by.trim()} onClick={() => bind(ref.trim())}>{tr("Bind")}</button>}
       </>}>
       <div className="tabs subtabs">
-        <button className={classes(mode === "new" && "selected")} onClick={() => setMode("new")}>New issue</button>
-        <button className={classes(mode === "bind" && "selected")} onClick={() => setMode("bind")}>Existing issue</button>
+        <button className={classes(mode === "new" && "selected")} onClick={() => setMode("new")}>{tr("New issue")}</button>
+        <button className={classes(mode === "bind" && "selected")} onClick={() => setMode("bind")}>{tr("Existing issue")}</button>
       </div>
       {error && <div className="error-box">{error}</div>}
-      {!draft && !error && <Spinner text="Preparing the issue…" />}
+      {!draft && !error && <Spinner text={tr("Preparing the issue…")} />}
       {already.length > 0 && (
         <div className="warn small">
-          Already about this failure: {already.map((i: any) => <span key={i.key}><IssueChip issue={i} />{mode === "new" && !(draft?.known || []).some((b: any) => b.issue.key === i.key) &&
-            <button className="small" onClick={() => bind(i.key)} title="Bind this issue instead of creating another">Bind it</button>}</span>)}
+          {trx("Already about this failure: {0}", already.map((i: any) => <span key={i.key}><IssueChip issue={i} />{mode === "new" && !(draft?.known || []).some((b: any) => b.issue.key === i.key) &&
+            <button className="small" onClick={() => bind(i.key)} title={tr("Bind this issue instead of creating another")}>{tr("Bind it")}</button>}</span>))}
         </div>
       )}
-      <Field label="Who" help="Your name, kept with the binding (an authenticating reverse proxy's user wins over it)."><Text value={by} onChange={setBy} invalid={!by.trim()} /></Field>
+      <Field label={tr("Who")} help={tr("Your name, kept with the binding (an authenticating reverse proxy's user wins over it).")}><Text value={by} onChange={setBy} invalid={!by.trim()} /></Field>
       {mode === "new" && draft && (<>
-        <Field label="Where" help="The issue source (issues.yml): proposed by its routes, else the default one.">
+        <Field label={tr("Where")} help={tr("The issue source (issues.yml): proposed by its routes, else the default one.")}>
           <select value={draft.source} onChange={(e) => setSource(e.target.value)}>
             {(draft.sources || []).map((c: any) => <option key={c.name} value={c.name} disabled={!c.capabilities?.includes("create")}>{c.label || c.name} ({c.backend} {c.project})</option>)}
           </select>
         </Field>
         {card?.group && (
-          <Field label="Project" help="The project of the group where the issue goes.">
+          <Field label={tr("Project")} help={tr("The project of the group where the issue goes.")}>
             <select value={project} onChange={(e) => setProject(e.target.value)}>
               {(draft.projects || []).map((p: string) => <option key={p} value={p}>{p}</option>)}
             </select>
           </Field>
         )}
         {(draft.types || []).length > 0 && (
-          <Field label="Type" help="The kind of issue, as its tool has them: GitLab's scoped labels type::<name> of the project or its group (else GitLab's own types), the GitHub organization's issue types, the Jira project's issue types, the Redmine project's trackers. Proposed: the source's default (else a bug) for a failure, an improvement for a green run.">
+          <Field label={tr("Type")} help={tr("The kind of issue, as its tool has them: GitLab's scoped labels type::<name> of the project or its group (else GitLab's own types), the GitHub organization's issue types, the Jira project's issue types, the Redmine project's trackers. Proposed: the source's default (else a bug) for a failure, an improvement for a green run.")}>
             <span className="issue-type">
               {(() => { const t = (draft.types || []).find((x: any) => x.name === kind);
                 return t && <IssueIcon key={t.name} issue={{ type: t.name, type_color: t.color, type_icon: t.icon, state: "open" }} />; })()}
@@ -250,31 +250,31 @@ export function IssueDialog({ runId, target, label, onClose, onDone }: {
             </span>
           </Field>
         )}
-        <Field label="Title"><Text value={title} onChange={setTitle} invalid={!title.trim()} /></Field>
-        <Field label="Text" help="Pre-filled from the failure: the run and where it ran, links to its report, exploit report and log, the requirements, the lines of its log that look like errors. Check that nothing secret is in it before creating the issue.">
+        <Field label={tr("Title")}><Text value={title} onChange={setTitle} invalid={!title.trim()} /></Field>
+        <Field label={tr("Text")} help={tr("Pre-filled from the failure: the run and where it ran, links to its report, exploit report and log, the requirements, the lines of its log that look like errors. Check that nothing secret is in it before creating the issue.")}>
           <textarea className="mono issue-body" value={body} onChange={(e) => setBody(e.target.value)} rows={14} />
         </Field>
-        <Field label="Labels" help="Comma-separated. The source's labels (to find the issues tsq creates, in the tracker) and one per requirement of the failure (so the tracker shows the issues of a requirement): issues.yml. Redmine has no labels: they are not sent."><Text value={labels} onChange={setLabels} /></Field>
-        {draft.requirements?.length > 0 && <div className="muted small">Requirements of this failure: {draft.requirements.join(", ")}</div>}
-        <Field label="Your token" help="Optional: create the issue in your own name with your token for this tool (never kept; Jira Cloud: email:token; Redmine: your API key). Without it, the sequencer's token creates it, and the text says who reported it.">
+        <Field label={tr("Labels")} help={tr("Comma-separated. The source's labels (to find the issues tsq creates, in the tracker) and one per requirement of the failure (so the tracker shows the issues of a requirement): issues.yml. Redmine has no labels: they are not sent.")}><Text value={labels} onChange={setLabels} /></Field>
+        {draft.requirements?.length > 0 && <div className="muted small">{trx("Requirements of this failure: {0}", draft.requirements.join(", "))}</div>}
+        <Field label={tr("Your token")} help={tr("Optional: create the issue in your own name with your token for this tool (never kept; Jira Cloud: email:token; Redmine: your API key). Without it, the sequencer's token creates it, and the text says who reported it.")}>
           <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="optional" autoComplete="off" />
         </Field>
       </>)}
       {mode === "bind" && (<>
-        <Field label="Issue" help="A reference (bench#42, #42, BENCH-12) or the URL of the issue; or search below and pick one.">
-          <Text value={ref} onChange={setRef} placeholder="bench#42, or its URL" invalid={!ref.trim()} />
+        <Field label={tr("Issue")} help={tr("A reference (bench#42, #42, BENCH-12) or the URL of the issue; or search below and pick one.")}>
+          <Text value={ref} onChange={setRef} placeholder={tr("bench#42, or its URL")} invalid={!ref.trim()} />
         </Field>
-        <Field label="Note" help="Optional: why it is bound."><Text value={note} onChange={setNote} placeholder="optional" /></Field>
+        <Field label={tr("Note")} help={tr("Optional: why it is bound.")}><Text value={note} onChange={setNote} placeholder="optional" /></Field>
         <div className="issue-search">
-          <select value={searchIn} onChange={(e) => setSearchIn(e.target.value)} title="Where to search">
-            <option value="">every source</option>
+          <select value={searchIn} onChange={(e) => setSearchIn(e.target.value)} title={tr("Where to search")}>
+            <option value="">{tr("every source")}</option>
             {(draft?.sources || []).map((c: any) => <option key={c.name} value={c.name}>{c.label || c.name}</option>)}
           </select>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the issues: words of their title or text…"
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search the issues: words of their title or text…")}
             onKeyDown={(e) => e.key === "Enter" && search()} />
-          <button className="small" onClick={search}>Search</button>
+          <button className="small" onClick={search}>{tr("Search")}</button>
         </div>
-        {found && (found.length === 0 ? <p className="muted small">No issue found.</p> : (
+        {found && (found.length === 0 ? <p className="muted small">{tr("No issue found.")}</p> : (
           <table className="grid compact">
             <tbody>{found.map((i) => (
               <tr key={i.key} className={classes(ref === i.key && "selected")} onClick={() => setRef(i.key)} style={{ cursor: "pointer" }}>
@@ -292,39 +292,39 @@ export function IssueDialog({ runId, target, label, onClose, onDone }: {
 export function RunIssuesTab({ runId, known, onChanged }: { runId: string; known: any; onChanged: () => void }) {
   const [unbind, setUnbind] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
-  if (!known) return <Spinner className="block" text="Reading the issues…" />;
+  if (!known) return <Spinner className="block" text={tr("Reading the issues…")} />;
   const others = (known.bindings || []).filter((b: any) => !b.failed_here);
   return (
     <div className="run-issues">
       <div className="synthesis-head">
         <div className="muted small">
           {(known.sources || []).length
-            ? <>Sources: {known.sources.map((c: any) => <code key={c.name} title={`${c.backend} ${c.url || ""}`}>{c.label || c.name} ({c.project}){c.default ? " default" : ""}</code>)}</>
-            : <>This run's datapack names no issue source: add a <code>issues.yml</code> to its tests repository (Datapacks, Issues) and generate it again.</>}
+            ? <>{trx("Sources: {0}", known.sources.map((c: any) => <code key={c.name} title={`${c.backend} ${c.url || ""}`}>{c.label || c.name} ({c.project}){c.default ? " default" : ""}</code>))}</>
+            : <>{trx("This run's datapack names no issue source: add a {0} to its tests repository (Datapacks, Issues) and generate it again.", <code>issues.yml</code>)}</>}
         </div>
         <span className="spacer" />
         <button className="small" disabled={refreshing} onClick={async () => { setRefreshing(true); await attempt(() => get(`runs/${runId}/issues?refresh=true`)); setRefreshing(false); onChanged(); }}
-          title="Read the state of the issues again from their tools">{refreshing ? "Refreshing…" : "↻ Refresh"}</button>
+          title={tr("Read the state of the issues again from their tools")}>{refreshing ? tr("Refreshing…") : tr("↻ Refresh")}</button>
       </div>
       {known.error && <div className="error-box">{known.error}</div>}
-      {(known.targets || []).length === 0 ? <p className="muted">Nothing failed in this run.</p> : (
+      {(known.targets || []).length === 0 ? <p className="muted">{tr("Nothing failed in this run.")}</p> : (
         <table className="grid compact">
-          <thead><tr><th>What failed</th><th>Status</th><th>Known issues</th></tr></thead>
+          <thead><tr><th>{tr("What failed")}</th><th>{tr("Status")}</th><th>{tr("Known issues")}</th></tr></thead>
           <tbody>{known.targets.map((t: any) => (
             <tr key={t.key}>
-              <td><code>{t.label}</code>{t.route && <div className="muted small">new issues go to {t.route}</div>}</td>
+              <td><code>{t.label}</code>{t.route && <div className="muted small">{trx("new issues go to {0}", t.route)}</div>}</td>
               <td><span className="badge bad">{t.status}</span></td>
               <td><TargetIssues runId={runId} known={known} target={t.target} label={t.label} onChanged={onChanged} /></td>
             </tr>))}</tbody>
         </table>
       )}
       {others.length > 0 && (<>
-        <h4>Other issues bound to {known.testdef}</h4>
-        <p className="muted small">Bound to what did not fail in this run.</p>
+        <h4>{trx("Other issues bound to {0}", known.testdef)}</h4>
+        <p className="muted small">{tr("Bound to what did not fail in this run.")}</p>
         <table className="grid compact">
           <tbody>{others.map((b: any) => (
             <tr key={b.id}><td><code>{b.label}</code></td><td><IssueChip issue={b.issue} onUnbind={() => setUnbind(b)} /></td>
-              <td className="muted small">bound by {b.by || "?"} {time(b.at)} from run {b.run}{b.note ? `: ${b.note}` : ""}</td></tr>))}</tbody>
+              <td className="muted small">{trx("bound by {0} {1} from run {2}{3}", b.by || "?", time(b.at), b.run, b.note ? `: ${b.note}` : "")}</td></tr>))}</tbody>
         </table>
       </>)}
       {unbind && <UnbindDialog binding={unbind} onClose={() => setUnbind(null)} onDone={() => { setUnbind(null); onChanged(); }} />}
@@ -334,7 +334,7 @@ export function RunIssuesTab({ runId, known, onChanged }: { runId: string; known
 
 // ── Datapacks, Issues ──────────────────────────────────────────────────────
 
-const INTRO = `Where the issues of this tests repository go (**issues.yml**): GitLab, GitHub, Jira or Redmine projects. A failure of a run (a check, a step, its verdict) can be reported as an issue, pre-filled, or bound to an existing one from its Run page (**Issue…**); it is then a **known issue** of every run of the test definition that fails there. An issue is about the requirements its failure verifies, and those it names (a label \`req:<id>\`, or their id in its text): the Requirements subtab shows them.`;
+const INTRO = tr("Where the issues of this tests repository go (**issues.yml**): GitLab, GitHub, Jira or Redmine projects. A failure of a run (a check, a step, its verdict) can be reported as an issue, pre-filled, or bound to an existing one from its Run page (**Issue…**); it is then a **known issue** of every run of the test definition that fails there. An issue is about the requirements its failure verifies, and those it names (a label `req:<id>`, or their id in its text): the Requirements subtab shows them.");
 
 const STARTER = `# Where the issues of these tests go (sequencer SPEC, section 11.3)
 default: bench
@@ -376,7 +376,7 @@ export function IssuesTab({ sid }: { sid: string }) {
   const test = async (name: string) => {
     setTests((t) => ({ ...t, [name]: { running: true } }));
     const r = await attempt(() => post(`edit/sessions/${sid}/issues/test`, { source: name }));
-    setTests((t) => ({ ...t, [name]: r || { error: "the test failed" } }));
+    setTests((t) => ({ ...t, [name]: r || { error: tr("the test failed") } }));
   };
   const list: any[] = issues.data?.issues || [];
   const total: number = issues.data?.total ?? 0;
@@ -394,42 +394,42 @@ export function IssuesTab({ sid }: { sid: string }) {
         <Markdown text={INTRO} className="intro" />
         <span className="spacer" />
         {d?.file && <div className="synthesis-actions">
-          <button className="edit-testdef" onClick={edit} title="Edit issues.yml in the Editor, in a new browser tab"><NavIcon name="edit" size={16} />Edit</button>
+          <button className="edit-testdef" onClick={edit} title={tr("Edit issues.yml in the Editor, in a new browser tab")}>{trx("{0}Edit", <NavIcon name="edit" size={16} />)}</button>
         </div>}
       </div>
       {res.error && <div className="error-box">{res.error}</div>}
-      {!d && !res.error && <Spinner className="block" text="Reading issues.yml…" />}
+      {!d && !res.error && <Spinner className="block" text={tr("Reading issues.yml…")} />}
       {d && !d.file && (
         <div className="muted">
-          <p>No <code>issues.yml</code> in this repository: write one at its root with the GitLab, GitHub, Jira or Redmine projects its issues go to.</p>
+          <p>{trx("No {0} in this repository: write one at its root with the GitLab, GitHub, Jira or Redmine projects its issues go to.", <code>issues.yml</code>)}</p>
           <button className="primary" onClick={async () => {
-            const ok = await attempt(() => createFile(sid, "issues.yml", undefined, STARTER), "issues.yml created");
+            const ok = await attempt(() => createFile(sid, "issues.yml", undefined, STARTER), tr("issues.yml created"));
             if (ok !== undefined) { res.refresh(); openInNewTab({ path: `edit/${sid}`, query: { file: "issues.yml" } }); }
-          }}>Create issues.yml…</button>
+          }}>{tr("Create issues.yml…")}</button>
         </div>
       )}
-      {d?.error && <div className="error-box">{d.error} <button className="small" onClick={edit}>Edit issues.yml…</button></div>}
+      {d?.error && <div className="error-box">{d.error} <button className="small" onClick={edit}>{tr("Edit issues.yml…")}</button></div>}
       {d?.sources?.length > 0 && (<>
         <div className="req-sources issue-sources">
           {d.sources.map((c: any) => {
             const t = tests[c.name];
             return (
               <div key={c.name} className={classes("testdef-item", source === c.name && "active")} onClick={() => setSource(source === c.name ? "" : c.name)}
-                title={source === c.name ? "Show every source again" : `Only the issues of '${c.name}'`}>
+                title={source === c.name ? tr("Show every source again") : tr("Only the issues of '{0}'", c.name)}>
                 <strong>{c.label || c.name}</strong>
                 <span className="muted small mono">{c.backend} · {c.project}{c.group ? " (group)" : ""}</span>
-                {c.default && <span className="muted small">default source</span>}
+                {c.default && <span className="muted small">{tr("default source")}</span>}
                 {c.error && <span className="warn small">{c.error}</span>}
                 <span className="issue-test">
                   <button className="small" onClick={(e) => { e.stopPropagation(); test(c.name); }} disabled={t?.running}
-                    title="Read its open issues now: whether the server answers and the token works">{t?.running ? "Testing…" : "Test connection"}</button>
+                    title={tr("Read its open issues now: whether the server answers and the token works")}>{t?.running ? tr("Testing…") : tr("Test connection")}</button>
                   {t && !t.running && (t.error ? <span className="warn small" title={t.error}>✗ {t.error.slice(0, 120)}</span>
-                    : <span className="ok small">✓ {t.count} open issue(s) read in {t.seconds} s</span>)}
+                    : <span className="ok small">{trx("✓ {0} open issue(s) read in {1} s", t.count, t.seconds)}</span>)}
                 </span>
                 {t && !t.running && !t.error && <IssueTypes types={t.types} />}
                 {t?.calls?.length > 0 && (
                   <details className="small" onClick={(e) => e.stopPropagation()}>
-                    <summary>{t.calls.length} call(s) to the server</summary>
+                    <summary>{trx("{0} call(s) to the server", t.calls.length)}</summary>
                     {t.calls.map((x: any, i: number) => <div key={i} className="mono">{x.method} {x.url} → {x.status ?? x.error}</div>)}
                   </details>
                 )}
@@ -439,31 +439,31 @@ export function IssuesTab({ sid }: { sid: string }) {
         </div>
         <div className="cov-actions">
           <select style={{ flex: "none" }} value={state} onChange={(e) => setState(e.target.value)}>
-            <option value="open">open</option><option value="closed">closed</option><option value="all">all</option>
+            <option value="open">{tr("open")}</option><option value="closed">{tr("closed")}</option><option value="all">{tr("all")}</option>
           </select>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && setQuery(q)}
-            placeholder="Search the tools (Enter)…" title="Searched by the tools themselves: words of the title or the text of every issue, listed or not" />
-          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Filter: key, title, label, assignee…"
-            title="Among the issues listed (fast, as you type): every word must be in the key, the title, a label or an assignee" />
-          <select style={{ flex: "none" }} value={only} onChange={(e) => setOnly(e.target.value)} title="Only some of the issues listed">
-            <option value="">every issue</option><option value="reqs">naming requirements</option><option value="bound">bound to results</option>
+            placeholder={tr("Search the tools (Enter)…")} title={tr("Searched by the tools themselves: words of the title or the text of every issue, listed or not")} />
+          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={tr("Filter: key, title, label, assignee…")}
+            title={tr("Among the issues listed (fast, as you type): every word must be in the key, the title, a label or an assignee")} />
+          <select style={{ flex: "none" }} value={only} onChange={(e) => setOnly(e.target.value)} title={tr("Only some of the issues listed")}>
+            <option value="">{tr("every issue")}</option><option value="reqs">{tr("naming requirements")}</option><option value="bound">{tr("bound to results")}</option>
           </select>
           <span className="spacer" />
           <button onClick={() => { issues.setData(null); get(`edit/sessions/${sid}/issues/list?${qs}&refresh=true`).then(issues.setData).catch(() => issues.refresh()); }}
-            title="Read the whole list again from the tools (otherwise, every few minutes, only the issues updated since are read)">↻ Refresh</button>
+            title={tr("Read the whole list again from the tools (otherwise, every few minutes, only the issues updated since are read)")}>{tr("↻ Refresh")}</button>
         </div>
         {Object.entries(issues.data?.errors || {}).map(([name, e]: any) => <div key={name} className="error-box">{name}: {e}</div>)}
-        {!issues.data && !issues.error && <Spinner className="block" text="Reading the issues…" />}
+        {!issues.data && !issues.error && <Spinner className="block" text={tr("Reading the issues…")} />}
         {Object.entries(reading).map(([name, r]: any) => <ListProgress key={name} name={name} r={r} />)}
         {issues.error && <div className="error-box">{issues.error}</div>}
         {issues.data && (<>
           <Pager offset={offset} total={total} page={PAGE} onOffset={setOffset}>
-            {total.toLocaleString()} issue(s){issues.data.listed !== total ? ` of ${issues.data.listed.toLocaleString()} listed` : ""}
-            {issues.data.with_requirements ? `, ${issues.data.with_requirements.toLocaleString()} naming requirements` : ""}
-            {issues.data.bound ? `, ${issues.data.bound.toLocaleString()} bound` : ""}
+            {total.toLocaleString()}{" "}{tr("issue(s)")}{issues.data.listed !== total ? tr(" of {0} listed", issues.data.listed.toLocaleString()) : ""}
+            {issues.data.with_requirements ? tr(", {0} naming requirements", issues.data.with_requirements.toLocaleString()) : ""}
+            {issues.data.bound ? tr(", {0} bound", issues.data.bound.toLocaleString()) : ""}
           </Pager>
           <table className="grid compact issues-list">
-            <thead><tr><th>Issue</th><th>Title</th><th>Requirements</th><th>Bound to</th><th>Assignees</th><th>Updated</th></tr></thead>
+            <thead><tr><th>{tr("Issue")}</th><th>{tr("Title")}</th><th>{tr("Requirements")}</th><th>{tr("Bound to")}</th><th>{tr("Assignees")}</th><th>{tr("Updated")}</th></tr></thead>
             <tbody>{list.map((i) => (
               <tr key={i.key}>
                 <td><IssueChip issue={i} /></td>
@@ -491,9 +491,9 @@ function ListProgress({ name, r }: { name: string; r: { read: number; total?: nu
   return (
     <div className="upload-progress issues-progress small muted">
       <Spinner />
-      <span className="nowrap">{r.mode === "first" ? "Reading" : since ? "Refreshing" : "Reading again"} <b>{name}</b>: {r.read.toLocaleString()}
-        {total && !since ? ` of ${r.exact === false ? "about " : ""}${total.toLocaleString()}` : ""} issue(s){since ? " changed since the last reading" : ""}
-        {r.mode === "first" && r.read > 0 ? " (shown as they come)" : r.mode === "whole" ? " (the list shown until done)" : ""}</span>
+      <span className="nowrap">{r.mode === "first" ? tr("Reading") : since ? tr("Refreshing") : tr("Reading again")} <b>{name}</b>: {r.read.toLocaleString()}
+        {total && !since ? tr(" of {0}{1}", r.exact === false ? "about " : "", total.toLocaleString()) : ""}{" "}{tr("issue(s)")}{since ? tr(" changed since the last reading") : ""}
+        {r.mode === "first" && r.read > 0 ? tr(" (shown as they come)") : r.mode === "whole" ? tr(" (the list shown until done)") : ""}</span>
       {pct !== null && !since && <div className="progress"><div style={{ width: `${pct}%` }} /></div>}
     </div>
   );
@@ -507,11 +507,11 @@ function Pager({ offset, total, page, onOffset, children }: { offset: number; to
       <span>{children}</span>
       {total > page && (
         <span className="pager-nav">
-          <button className="icon" disabled={offset === 0} onClick={() => onOffset(0)} title="First page">«</button>
-          <button className="icon" disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - page))} title="Previous page">‹</button>
-          <span>{(offset + 1).toLocaleString()}–{Math.min(total, offset + page).toLocaleString()} of {total.toLocaleString()}</span>
-          <button className="icon" disabled={offset >= last} onClick={() => onOffset(offset + page)} title="Next page">›</button>
-          <button className="icon" disabled={offset >= last} onClick={() => onOffset(last)} title="Last page">»</button>
+          <button className="icon" disabled={offset === 0} onClick={() => onOffset(0)} title={tr("First page")}>«</button>
+          <button className="icon" disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - page))} title={tr("Previous page")}>‹</button>
+          <span>{(offset + 1).toLocaleString()}–{Math.min(total, offset + page).toLocaleString()}{" "}{tr("of")}{" "}{total.toLocaleString()}</span>
+          <button className="icon" disabled={offset >= last} onClick={() => onOffset(offset + page)} title={tr("Next page")}>›</button>
+          <button className="icon" disabled={offset >= last} onClick={() => onOffset(last)} title={tr("Last page")}>»</button>
         </span>
       )}
     </div>
@@ -533,7 +533,7 @@ export function RequirementIssues({ entries }: { entries?: any[] }) {
   if (!entries?.length) return null;
   return (
     <div className="requirement-issues small">
-      <strong>Issues</strong>
+      <strong>{tr("Issues")}</strong>
       {entries.map((e) => (
         <div key={e.issue.key}><IssueChip issue={e.issue} via={e.via} /> {e.issue.title} <span className="muted">({(e.via || []).join(", ")})</span></div>
       ))}

@@ -34,30 +34,31 @@ import { IssuesForm } from "./IssuesForm";
 import { WorkspaceTag } from "./workspace";
 import { NewFileDialog } from "./wizards";
 import { CollapseButton, PanelRail, usePanel } from "./panels";
+import { tr, trx } from "../i18n";
 
 const KIND_LABELS: [string, string, string][] = [
-  ["inventory", "Lab inventory", "Stages, ad hoc components and their variables (Ansible YAML inventory)."],
-  ["library", "Lab roles and classes", "Roles: the commands a component offers. Classes: how they implement them, status probe and self-test."],
-  ["testdef", "Test definitions", "A test: its setup configuration, key files and pipeline."],
-  ["setup", "Setups", "Slots and their inputs, slot classes, and the configurations tests choose from."],
-  ["subpipelines", "Shared sub-pipelines", "Groups of steps used by several test definitions (pipeline.include)."],
-  ["dictionary", "Key files", "Keys used by the templates (dictionaries)."],
-  ["template", "Templates", "Input files rendered with the keys (Jinja2)."],
-  ["requirements", "Requirements", "requirements.yml: the requirements of the tests, or the sources they come from (Datapacks, Requirements)."],
-  ["issues", "Issues", "issues.yml: the GitLab, GitHub, Jira or Redmine projects the issues of the tests go to (Datapacks, Issues)."],
-  ["criteria", "Criteria (mexploit scenarios)", "The checks run on the results of a test: open them in the criteria editor for completion, checks and unit tests."],
-  ["utests", "Unit tests of criteria", "Small data cases, each with the status expected of each check (mxp utest)."],
-  ["yaml", "Other YAML", ""],
-  ["other", "Other files", ""],
+  ["inventory", tr("Lab inventory"), tr("Stages, ad hoc components and their variables (Ansible YAML inventory).")],
+  ["library", tr("Lab roles and classes"), tr("Roles: the commands a component offers. Classes: how they implement them, status probe and self-test.")],
+  ["testdef", tr("Test definitions"), tr("A test: its setup configuration, key files and pipeline.")],
+  ["setup", tr("Setups"), tr("Slots and their inputs, slot classes, and the configurations tests choose from.")],
+  ["subpipelines", tr("Shared sub-pipelines"), tr("Groups of steps used by several test definitions (pipeline.include).")],
+  ["dictionary", tr("Key files"), tr("Keys used by the templates (dictionaries).")],
+  ["template", tr("Templates"), tr("Input files rendered with the keys (Jinja2).")],
+  ["requirements", tr("Requirements"), tr("requirements.yml: the requirements of the tests, or the sources they come from (Datapacks, Requirements).")],
+  ["issues", tr("Issues"), tr("issues.yml: the GitLab, GitHub, Jira or Redmine projects the issues of the tests go to (Datapacks, Issues).")],
+  ["criteria", tr("Criteria (mexploit scenarios)"), tr("The checks run on the results of a test: open them in the criteria editor for completion, checks and unit tests.")],
+  ["utests", tr("Unit tests of criteria"), tr("Small data cases, each with the status expected of each check (mxp utest).")],
+  ["yaml", tr("Other YAML"), ""],
+  ["other", tr("Other files"), ""],
 ];
 
 const SCHEMA_OF: Record<string, string> = { inventory: "inventory", library: "library", setup: "setup", testdef: "testdef", subpipelines: "subpipelines", requirements: "requirements" };
 
 // what one file of a kind is called, shown on the header of the open file
 const KIND_NAME: Record<string, string> = {
-  inventory: "Lab inventory", library: "Roles and classes", testdef: "Test definition", setup: "Setup",
-  subpipelines: "Sub-pipelines", dictionary: "Key file", template: "Template", yaml: "YAML", other: "File",
-  criteria: "Criteria", utests: "Unit tests of criteria", requirements: "Requirements", issues: "Issues",
+  inventory: tr("Lab inventory"), library: tr("Roles and classes"), testdef: tr("Test definition"), setup: tr("Setup"),
+  subpipelines: tr("Sub-pipelines"), dictionary: tr("Key file"), template: tr("Template"), yaml: "YAML", other: tr("File"),
+  criteria: tr("Criteria"), utests: tr("Unit tests of criteria"), requirements: tr("Requirements"), issues: tr("Issues"),
 };
 
 /** The folder (with its trailing slash) and the name of a path. */
@@ -80,13 +81,13 @@ function FileTree({ files, current, problems, onNew, onCollapse }: { files: File
   }, [problems]);
   return (
     <div className="file-tree">
-      <div className="file-tree-new"><button className="primary small wide" onClick={onNew}>+ New…</button><CollapseButton label="Files" side="left" onCollapse={onCollapse} /></div>
+      <div className="file-tree-new"><button className="primary small wide" onClick={onNew}>{tr("+ New…")}</button><CollapseButton label={tr("Files")} side="left" onCollapse={onCollapse} /></div>
       {KIND_LABELS.map(([kind, label, help]) => {
         const list = files.filter((f) => f.kind === kind);
         const hasCurrent = list.some((f) => f.path === current);
         if (!list.length || (kind === "other" && !showOther && !hasCurrent)) {
           return kind === "other" && list.length ? (
-            <div key={kind} className={`tree-group kind-${kind}`}><button className="link small tree-more" onClick={() => setShowOther(true)}>{list.length} other files…</button></div>
+            <div key={kind} className={`tree-group kind-${kind}`}><button className="link small tree-more" onClick={() => setShowOther(true)}>{trx("{0} other files…", list.length)}</button></div>
           ) : null;
         }
         return (
@@ -112,7 +113,7 @@ function FileTree({ files, current, problems, onNew, onCollapse }: { files: File
 }
 
 function Problems({ problems, onPick }: { problems: Problem[]; onPick: (p: Problem) => void }) {
-  if (!problems.length) return <div className="problems ok">No problem found.</div>;
+  if (!problems.length) return <div className="problems ok">{tr("No problem found.")}</div>;
   return (
     <div className="problems">
       {problems.map((p, i) => (
@@ -131,10 +132,10 @@ function DocView({ session, doc, view, setView, api, revealLine }: {
   const hasForm = ["inventory", "library", "setup", "testdef", "requirements", "issues"].includes(doc.kind);
   const hasPipeline = ["testdef", "subpipelines"].includes(doc.kind);
   const views: [string, string][] = [
-    ...(hasForm ? [["form", "Form"] as [string, string]] : []),
-    ...(hasPipeline ? [["pipeline", "Pipeline"] as [string, string]] : []),
-    ...(doc.kind === "template" ? [["template", "Template and preview"] as [string, string]] : []),
-    ["yaml", doc.kind === "template" || doc.kind === "other" ? "Text" : "YAML"],
+    ...(hasForm ? [["form", tr("Form")] as [string, string]] : []),
+    ...(hasPipeline ? [["pipeline", tr("Pipeline")] as [string, string]] : []),
+    ...(doc.kind === "template" ? [["template", tr("Template and preview")] as [string, string]] : []),
+    ["yaml", doc.kind === "template" || doc.kind === "other" ? tr("Text") : "YAML"],
   ];
   const current = views.some(([v]) => v === view) ? view : views[0][0];
   const parsed = doc.data !== undefined && doc.data !== null;
@@ -169,31 +170,30 @@ function DocView({ session, doc, view, setView, api, revealLine }: {
         </div>
         {current !== "yaml" && current !== "template" && (
           <span className="undo">
-            <button className="small" onClick={api.undo} disabled={!api.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
-            <button className="small" onClick={api.redo} disabled={!api.canRedo} title="Redo (Ctrl+Shift+Z or Ctrl+Y)">↷ Redo</button>
+            <button className="small" onClick={api.undo} disabled={!api.canUndo} title={tr("Undo (Ctrl+Z)")}>{tr("↶ Undo")}</button>
+            <button className="small" onClick={api.redo} disabled={!api.canRedo} title={tr("Redo (Ctrl+Shift+Z or Ctrl+Y)")}>{tr("↷ Redo")}</button>
           </span>
         )}
         {(doc.kind === "criteria" || doc.kind === "utests") && (
           <button className="small primary" onClick={() => navigate(`criteria/${session.sid}`, { file: doc.path })}
-            title="Completion of the criteria and their fields, checks as you type, unit tests and their coverage">Open in the criteria editor</button>
+            title={tr("Completion of the criteria and their fields, checks as you type, unit tests and their coverage")}>{tr("Open in the criteria editor")}</button>
         )}
-        <span className={classes("save-state", api.state)}>{{ saved: "saved in the session", pending: "editing…", saving: "saving…", error: "not saved", conflict: "not saved: changed elsewhere" }[api.state]}</span>
-        {doc.aliases && current !== "yaml" && <span className="badge info" title="This file uses YAML aliases (*name). A form change to an aliased part gives that place a copy of its own.">aliases</span>}
+        <span className={classes("save-state", api.state)}>{{ saved: tr("saved in the session"), pending: "editing…", saving: "saving…", error: tr("not saved"), conflict: tr("not saved: changed elsewhere") }[api.state]}</span>
+        {doc.aliases && current !== "yaml" && <span className="badge info" title={tr("This file uses YAML aliases (*name). A form change to an aliased part gives that place a copy of its own.")}>{tr("aliases")}</span>}
       </div>
       {showYaml && sections.length > 1 && (
-        <nav className="section-bar" aria-label="Sections of the file">
-          <span className="section-bar-title">Sections</span>
-          {sections.map((sec) => <button key={sec.line} className="section-chip" onClick={() => setJump({ line: sec.line })} title={`Go to line ${sec.line}`}>{sec.key}</button>)}
+        <nav className="section-bar" aria-label={tr("Sections of the file")}>
+          <span className="section-bar-title">{tr("Sections")}</span>
+          {sections.map((sec) => <button key={sec.line} className="section-chip" onClick={() => setJump({ line: sec.line })} title={tr("Go to line {0}", sec.line)}>{sec.key}</button>)}
         </nav>
       )}
       {api.error && <div className="error-box">{api.error}</div>}
       {api.external && <div className="banner warn">
-        <span>{api.external.deleted ? "This file was deleted elsewhere" : "This file was changed elsewhere"} since you opened it (in another browser, by a pull or by hand).
-          {api.state === "conflict" ? " Your last changes are not saved." : ""} Which version do you keep?</span>
-        {!api.external.deleted && <button className="small" onClick={api.loadTheirs} title={api.state === "conflict" ? "Show the file as it is now; your changes not saved are dropped" : "Show the file as it is now"}>Load that version</button>}
-        <button className="small" onClick={api.overwrite} title="Write what this page shows over the file as it is now">{api.external.deleted ? "Save mine again" : "Overwrite it with mine"}</button>
+        <span>{trx("{0} since you opened it (in another browser, by a pull or by hand).{1} Which version do you keep?", api.external.deleted ? tr("This file was deleted elsewhere") : tr("This file was changed elsewhere"), api.state === "conflict" ? tr(" Your last changes are not saved.") : "")}</span>
+        {!api.external.deleted && <button className="small" onClick={api.loadTheirs} title={api.state === "conflict" ? tr("Show the file as it is now; your changes not saved are dropped") : tr("Show the file as it is now")}>{tr("Load that version")}</button>}
+        <button className="small" onClick={api.overwrite} title={tr("Write what this page shows over the file as it is now")}>{api.external.deleted ? tr("Save mine again") : tr("Overwrite it with mine")}</button>
       </div>}
-      {!parsed && current !== "yaml" && current !== "template" && <div className="banner warn">The file does not parse as YAML: fix it in the YAML view first.</div>}
+      {!parsed && current !== "yaml" && current !== "template" && <div className="banner warn">{tr("The file does not parse as YAML: fix it in the YAML view first.")}</div>}
       <div className="doc-body">{body}</div>
     </div>
   );
@@ -265,8 +265,8 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
   }, []);
   // the browser tab says what it edits (the Lab page and the Datapacks page open the Editor in a tab of its own)
   const repoOf = session?.info.repo;
-  useTabTitle(!repoOf ? "Editor" : repoOf === "lab" ? "Edit Lab" : `Edit Datapacks · ${repoOf}`);
-  if (!session) return <div className="page"><Spinner className="block" text="Opening the session: reading its files, the lab and the schemas…" /></div>;
+  useTabTitle(!repoOf ? tr("Editor") : repoOf === "lab" ? tr("Edit Lab") : tr("Edit Datapacks · {0}", repoOf));
+  if (!session) return <div className="page"><Spinner className="block" text={tr("Opening the session: reading its files, the lab and the schemas…")} /></div>;
   const doc = api.doc;
   const validateAll = async () => {
     setChecking(true);
@@ -274,7 +274,7 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
     setChecking(false);
     if (result) {
       setAllProblems(result.problems);
-      notify(result.ok ? `no error${result.problems.length ? `, ${result.problems.length} warning(s)` : ""}` : `${result.problems.filter((p: Problem) => p.severity === "error").length} error(s)`, result.ok ? "ok" : "error");
+      notify(result.ok ? tr("no error{0}", result.problems.length ? `, ${result.problems.length} warning(s)` : "") : tr("{0} error(s)", result.problems.filter((p: Problem) => p.severity === "error").length), result.ok ? "ok" : "error");
     }
   };
   // the problems of the open file, then the others (once: saving a file can report problems of another one)
@@ -282,7 +282,7 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
     && !doc.problems.some((d) => d.file === p.file && d.line === p.line && d.message === p.message))] : allProblems;
   const info = session.info;
   // where a session belongs: the Lab page for the lab, the Datapacks page (on its repository) for tests
-  const back = info.repo === "lab" ? { path: "lab", label: "Infra" } : { path: "datapacks", label: "Datapacks", query: { repo: info.repo } };
+  const back = info.repo === "lab" ? { path: "lab", label: tr("Infra") } : { path: "datapacks", label: tr("Datapacks"), query: { repo: info.repo } };
   // leaving a lab session offers to reload the lab, so that tsqd runs what was edited: the folder as it is
   // (in place), or the latest pushed commit (a clone on a branch, once pushed)
   // closing the session (closeTab) in a tab the Lab or Datapacks page opened closes that tab and refreshes the
@@ -294,12 +294,12 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
   // browser then picks the tab itself.
   const leave = async (closeTab = false, work?: () => Promise<unknown>) => {
     const reloadLab = info.repo === "lab" && window.confirm(info.local
-      ? "Reload the lab now, so that the sequencer uses the files as they are?"
-      : "Reload the lab now from its latest pushed commit (tsq lab reload --pull)?");
+      ? tr("Reload the lab now, so that the sequencer uses the files as they are?")
+      : tr("Reload the lab now from its latest pushed commit (tsq lab reload --pull)?"));
     const opener = closeTab && openerOfThisApp() ? window.opener as Window : null;
     opener?.focus();
     if (work) await work();
-    if (reloadLab) await attempt(() => post("lab/reload", { pull: !info.local, revision: null }), "lab reloaded");
+    if (reloadLab) await attempt(() => post("lab/reload", { pull: !info.local, revision: null }), tr("lab reloaded"));
     if (opener && !opener.closed) {
       opener.location.reload();
       window.close();
@@ -313,34 +313,34 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
         {(topic) => (
           <div className="session">
             <div className="session-bar">
-              <button className="link muted" onClick={() => leave()} title={`Back to the ${back.label} page`}>{back.label}</button>
-              {info.repo === "lab" ? <strong>Lab</strong> : <WorkspaceSwitch current={session.ctx.repository} local={info.local} />}
-              {info.local && <span className="badge info" title={`Files are saved directly in ${info.source}, where the sequencer reads them. Closing the session keeps them.`}>in place</span>}
-              {!can(info.repo === "lab" ? "admin" : "editor") && <span className="badge warn" title={`Your role cannot save here: ${info.repo === "lab" ? "the lab is edited by admins" : "the workspaces are edited by editors and admins"}. You can read everything and run the checks.`}>read only</span>}
-              {info.git === false ? <span className="muted">not a git work tree: files only</span> : (
-                <span className="muted">branch <code>{info.branch || "detached"}</code>{!info.changed && " · no change yet"}</span>
+              <button className="link muted" onClick={() => leave()} title={tr("Back to the {0} page", back.label)}>{back.label}</button>
+              {info.repo === "lab" ? <strong>{tr("Lab")}</strong> : <WorkspaceSwitch current={session.ctx.repository} local={info.local} />}
+              {info.local && <span className="badge info" title={tr("Files are saved directly in {0}, where the sequencer reads them. Closing the session keeps them.", info.source)}>{tr("in place")}</span>}
+              {!can(info.repo === "lab" ? "admin" : "editor") && <span className="badge warn" title={tr("Your role cannot save here: {0}. You can read everything and run the checks.", info.repo === "lab" ? "the lab is edited by admins" : "the workspaces are edited by editors and admins")}>{tr("read only")}</span>}
+              {info.git === false ? <span className="muted">{tr("not a git work tree: files only")}</span> : (
+                <span className="muted">{tr("branch")}{" "}<code>{info.branch || "detached"}</code>{!info.changed && tr(" · no change yet")}</span>
               )}
               {info.git !== false && info.changed > 0 && (
-                <span className="banner warn inline" title="Changed in this session and not pushed yet: Review and push… commits and pushes them">
-                  {info.changed} changed file{info.changed > 1 ? "s" : ""}{info.local ? "" : ", not pushed"}
+                <span className="banner warn inline" title={tr("Changed in this session and not pushed yet: Review and push… commits and pushes them")}>
+                  {info.changed}{" "}{tr("changed file")}{info.changed > 1 ? "s" : ""}{info.local ? "" : tr(", not pushed")}
                 </span>
               )}
-              {session.ctx.lab_error && <span className="badge bad" title={session.ctx.lab_error}>the lab files do not load as they are (see the problems)</span>}
+              {session.ctx.lab_error && <span className="badge bad" title={session.ctx.lab_error}>{tr("the lab files do not load as they are (see the problems)")}</span>}
               <span className="spacer" />
-              <button onClick={validateAll} disabled={checking} title="Check every file, as tsq lab reload and tsq validate would">{checking ? <><span className="spinner" aria-hidden="true" />Checking…</> : "Check everything"}</button>
-              {info.kind === "workspace" && <button onClick={() => setDialog("generate")} title="Run the datapack tool on a test definition, as datapack <testdef> would">Generate a datapack</button>}
-              {info.git !== false && <button className="primary" onClick={() => setDialog("publish")}>Review and push…</button>}
+              <button onClick={validateAll} disabled={checking} title={tr("Check every file, as tsq lab reload and tsq validate would")}>{checking ? <>{trx("{0}Checking…", <span className="spinner" aria-hidden="true" />)}</> : tr("Check everything")}</button>
+              {info.kind === "workspace" && <button onClick={() => setDialog("generate")} title={tr("Run the datapack tool on a test definition, as datapack <testdef> would")}>{tr("Generate a datapack")}</button>}
+              {info.git !== false && <button className="primary" onClick={() => setDialog("publish")}>{tr("Review and push…")}</button>}
               <button onClick={async () => {
-                if (!info.local && info.changed && !window.confirm("Close the session and drop the changes that were not pushed?")) return;
+                if (!info.local && info.changed && !window.confirm(tr("Close the session and drop the changes that were not pushed?"))) return;
                 await leave(true, () => attempt(() => del(`edit/sessions/${id}`)));
-              }} title={`Close the session and this tab, back to the ${back.label} page`}>Close</button>
+              }} title={tr("Close the session and this tab, back to the {0} page", back.label)}>{tr("Close")}</button>
             </div>
             <div className={classes("session-main", treeHidden && "tree-collapsed", sideHidden && "side-collapsed")}>
-              {treeHidden ? <PanelRail label="Files" side="left" onExpand={toggleTree} />
+              {treeHidden ? <PanelRail label={tr("Files")} side="left" onExpand={toggleTree} />
                 : <FileTree files={session.files} current={path} problems={problems} onNew={() => setDialog("new")} onCollapse={toggleTree} />}
               <div className="session-center">
                 {!path && <SessionWelcome session={session} />}
-                {path && !doc && !api.error && <div className="pad"><Spinner text={`Loading and checking ${path}…`} /></div>}
+                {path && !doc && !api.error && <div className="pad"><Spinner text={tr("Loading and checking {0}…", path)} /></div>}
                 {path && api.error && !doc && <div className="error-box">{api.error}</div>}
                 {doc && (
                   <KeysProvider keys={runtimeKeyItems(session.ctx)}>
@@ -348,10 +348,10 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
                   </KeysProvider>
                 )}
               </div>
-              {sideHidden ? <PanelRail label={problems.length ? `Help and problems (${problems.length})` : "Help and problems"} side="right" onExpand={toggleSide} /> : <div className="session-side">
-                <CollapseButton label="Help and problems" side="right" onCollapse={toggleSide} />
+              {sideHidden ? <PanelRail label={problems.length ? tr("Help and problems ({0})", problems.length) : tr("Help and problems")} side="right" onExpand={toggleSide} /> : <div className="session-side">
+                <CollapseButton label={tr("Help and problems")} side="right" onCollapse={toggleSide} />
                 <HelpPanel topic={topic} fallback={<KindHelp kind={doc?.kind} />} />
-                <h4>Problems</h4>
+                <h4>{tr("Problems")}</h4>
                 <Problems problems={problems} onPick={(p) => {
                   openFile(p.file, p.line);
                   setQuery("view", "yaml");
@@ -375,17 +375,17 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
 }
 
 const KIND_HELP: Record<string, string> = {
-  inventory: "**Lab inventory.** Stages are groups with `tsq_stage_type`: datapacks ask for a stage by type and get any free one. Each component extends a component class (`tsq_extends`, from the lab library), which implements the commands of a lab role; it has the role of that class, or picks one of its roles with `tsq_role`. Datapacks bind by role. Hosts directly under `all` are **ad hoc** components (simulations, the sequencer host). Pick an item on the left of the form to edit it.",
-  library: "**Lab roles and classes.** A **role** is abstract: the commands a lab component offers (`do: <command>` in pipelines), each with what it does; datapacks bind to it. A **class** (component class) is concrete: the roles it supports, how it implements their commands, its status probe and its self-test; the lab components of the inventory extend one (`tsq_extends`) and have its role, or pick one of its roles (`tsq_role`). Both `extend` another and redefine only what differs: start from `linux_system` for anything reachable over SSH.",
-  setup: "**Setup.** A configuration lists the slots a test needs, each bound at run time to a lab component of its role (a lab role, which gives its commands), and the stage slots that group slots in one lab stage (by stage type). A slot's class says which input files it gets. Use **Add from the lab** to create slots for every role of a lab stage type.",
-  testdef: "**Test definition.** It picks a setup configuration and gives the pipeline: phases that lock stage slots and slots, and steps linked by `needs`. Open the **Pipeline** view to edit it as a graph.",
-  subpipelines: "**Shared sub-pipelines.** Steps grouped under a name, used with `uses: <name>` by several test definitions that list this file in `pipeline.include`.",
-  template: "**Template.** Rendered with the datapack keys when the datapack is generated. Type `{{` to get the keys, and look at the preview.",
-  dictionary: "**Key file.** Its keys are available to every template and command: `{{ section.key }}`.",
+  inventory: tr("**Lab inventory.** Stages are groups with `tsq_stage_type`: datapacks ask for a stage by type and get any free one. Each component extends a component class (`tsq_extends`, from the lab library), which implements the commands of a lab role; it has the role of that class, or picks one of its roles with `tsq_role`. Datapacks bind by role. Hosts directly under `all` are **ad hoc** components (simulations, the sequencer host). Pick an item on the left of the form to edit it."),
+  library: tr("**Lab roles and classes.** A **role** is abstract: the commands a lab component offers (`do: <command>` in pipelines), each with what it does; datapacks bind to it. A **class** (component class) is concrete: the roles it supports, how it implements their commands, its status probe and its self-test; the lab components of the inventory extend one (`tsq_extends`) and have its role, or pick one of its roles (`tsq_role`). Both `extend` another and redefine only what differs: start from `linux_system` for anything reachable over SSH."),
+  setup: tr("**Setup.** A configuration lists the slots a test needs, each bound at run time to a lab component of its role (a lab role, which gives its commands), and the stage slots that group slots in one lab stage (by stage type). A slot's class says which input files it gets. Use **Add from the lab** to create slots for every role of a lab stage type."),
+  testdef: tr("**Test definition.** It picks a setup configuration and gives the pipeline: phases that lock stage slots and slots, and steps linked by `needs`. Open the **Pipeline** view to edit it as a graph."),
+  subpipelines: tr("**Shared sub-pipelines.** Steps grouped under a name, used with `uses: <name>` by several test definitions that list this file in `pipeline.include`."),
+  template: tr("**Template.** Rendered with the datapack keys when the datapack is generated. Type `{{` to get the keys, and look at the preview."),
+  dictionary: tr("**Key file.** Its keys are available to every template and command: `{{ section.key }}`."),
 };
 
 function KindHelp({ kind }: { kind?: string }) {
-  return <Markdown text={(kind && KIND_HELP[kind]) || "Pick a file on the left, or create one with **+ New…**. Every field shows its help here when you point at it."} />;
+  return <Markdown text={(kind && KIND_HELP[kind]) || tr("Pick a file on the left, or create one with **+ New…**. Every field shows its help here when you point at it.")} />;
 }
 
 function SessionWelcome({ session }: { session: Session }) {
@@ -394,22 +394,22 @@ function SessionWelcome({ session }: { session: Session }) {
   const inventory = ctx.inventory;
   return (
     <div className="welcome pad">
-      <h3>{lab ? "Editing the lab" : "Editing the tests"}</h3>
+      <h3>{lab ? tr("Editing the lab") : tr("Editing the tests")}</h3>
       {lab ? (
         <>
-          <p>This session edits {session.info.local ? <>the lab folder in place (<code>{session.info.source}</code>)</> : "a clone of the lab repository"}. Start with:</p>
+          <p>{trx("This session edits {0}. Start with:", session.info.local ? <>{trx("the lab folder in place ({0})", <code>{session.info.source}</code>)}</> : tr("a clone of the lab repository"))}</p>
           <ul>
-            {inventory && <li><button className="link" onClick={() => open(inventory)}>the inventory ({inventory})</button>: stages, components, roles</li>}
-            {files.filter((f) => f.kind === "library").map((f) => <li key={f.path}><button className="link" onClick={() => open(f.path)}>{f.path}</button>: lab roles and classes</li>)}
+            {inventory && <li><button className="link" onClick={() => open(inventory)}>{trx("the inventory ({0})", inventory)}</button>{tr(": stages, components, roles")}</li>}
+            {files.filter((f) => f.kind === "library").map((f) => <li key={f.path}><button className="link" onClick={() => open(f.path)}>{f.path}</button>{tr(": lab roles and classes")}</li>)}
           </ul>
         </>
       ) : (
         <>
-          <p>This session edits {session.info.local ? <>the tests folder in place (<code>{session.info.source}</code>)</> : "a clone of a tests repository"}. Test definitions:</p>
+          <p>{trx("This session edits {0}. Test definitions:", session.info.local ? <>{trx("the tests folder in place ({0})", <code>{session.info.source}</code>)}</> : tr("a clone of a tests repository"))}</p>
           <ul>
             {(ctx.workspace?.testdefs || []).map((t: any) => <li key={t.path}><button className="link" onClick={() => open(t.path)}>{t.name || t.id}</button> <span className="muted">{t.path}</span></li>)}
           </ul>
-          <p>Use <strong>+ New…</strong> to create a test definition from a setup configuration, with a starting pipeline built from the slots it uses.</p>
+          <p>{trx("Use {0} to create a test definition from a setup configuration, with a starting pipeline built from the slots it uses.", <strong>{tr("+ New…")}</strong>)}</p>
         </>
       )}
     </div>
@@ -438,8 +438,8 @@ function WorkspaceSwitch({ current, local }: { current: any; local: boolean }) {
       <WorkspaceTag repository={current} />
       {others.length > 1 && (
         <select value={current?.id || ""} disabled={busy} onChange={(e) => open(e.target.value)}
-                title={`Edit another workspace (${local ? "in place" : "in a scratch clone"}). This session stays open.`}>
-          {others.map((r) => <option key={r.id} value={r.id}>{r.id === current?.id ? `${r.id} (this one)` : `switch to ${r.id}`}</option>)}
+                title={tr("Edit another workspace ({0}). This session stays open.", local ? "in place" : "in a scratch clone")}>
+          {others.map((r) => <option key={r.id} value={r.id}>{r.id === current?.id ? tr("{0} (this one)", r.id) : tr("switch to {0}", r.id)}</option>)}
         </select>
       )}
     </>

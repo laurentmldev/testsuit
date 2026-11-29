@@ -22,17 +22,18 @@ import { createFile } from "../editor/Session";
 import { IssueBadge, IssueIcon, RequirementIssues } from "./Issues";
 import { attempt, classes, Markdown, notify, openInNewTab, Spinner } from "../util";
 import { NavIcon } from "../navicons";
+import { tr, trx } from "../i18n";
 
 export const STATUSES = ["passed", "failed", "error", "partial", "skipped", "not run", "uncovered"];
 const MARK: Record<string, string> = { passed: "✓", failed: "✗", error: "!", partial: "◐", skipped: "–", "not run": "·", uncovered: "∅" };
 const HELP: Record<string, string> = {
-  passed: "Every link passed: its checks met (or accepted on review), the run succeeded for a link of the test definition",
-  failed: "A link failed: a check not met (or rejected on review), or the run failed for a link of the test definition",
-  error: "A link in error (a check, its exploit step or the run), none failed",
-  partial: "Some links passed, the others were skipped or did not run",
-  skipped: "No link passed, and one was skipped (its exploit step did not run)",
-  "not run": "Linked, but no result yet: a test definition not run, or a run that did not reach it",
-  uncovered: "No test definition or check lists it",
+  passed: tr("Every link passed: its checks met (or accepted on review), the run succeeded for a link of the test definition"),
+  failed: tr("A link failed: a check not met (or rejected on review), or the run failed for a link of the test definition"),
+  error: tr("A link in error (a check, its exploit step or the run), none failed"),
+  partial: tr("Some links passed, the others were skipped or did not run"),
+  skipped: tr("No link passed, and one was skipped (its exploit step did not run)"),
+  "not run": tr("Linked, but no result yet: a test definition not run, or a run that did not reach it"),
+  uncovered: tr("No test definition or check lists it"),
 };
 
 export function CoverageBadge({ status, changed }: { status?: string | null; changed?: boolean }) {
@@ -40,7 +41,7 @@ export function CoverageBadge({ status, changed }: { status?: string | null; cha
   return (
     <span className="cov-cell">
       <span className={classes("cov-badge", status.replace(" ", "-"))} title={HELP[status]}>{MARK[status]} {status}</span>
-      {changed && <span className="cov-changed" title="Changed since: the requirement changed since the version this test verified">⟳</span>}
+      {changed && <span className="cov-changed" title={tr("Changed since: the requirement changed since the version this test verified")}>⟳</span>}
     </span>
   );
 }
@@ -61,7 +62,7 @@ export function CoverageTiles({ rows }: { rows: any[] }) {
   const c = counts(rows);
   return (
     <div className="cov-tiles">
-      <div className="cov-tile"><b>{rows.length}</b>requirements</div>
+      <div className="cov-tile">{trx("{0}requirements", <b>{rows.length}</b>)}</div>
       {STATUSES.filter((s) => c[s]).map((s) => <div key={s} className={classes("cov-tile", s.replace(" ", "-"))} title={HELP[s]}><b>{c[s]}</b>{s}</div>)}
     </div>
   );
@@ -75,20 +76,20 @@ function RequirementDetail({ req: row, sid, colors = {} }: { req: any; sid?: str
   const req = { ...row, ...(full.data?.requirement || {}), version: row.version };
   return (
     <div className="req-detail">
-      {full.loading && !full.data && <Spinner text="Reading it in full…" />}
-      {(full.data?.error || full.error) && <div className="warn small">Not read in full: {full.data?.error || full.error}</div>}
+      {full.loading && !full.data && <Spinner text={tr("Reading it in full…")} />}
+      {(full.data?.error || full.error) && <div className="warn small">{trx("Not read in full: {0}", full.data?.error || full.error)}</div>}
       {req.title && <strong>{req.title}</strong>}
       <RichText text={req.description} />
-      {req.rationale && <div className="small req-long"><span className="muted">Rationale</span><RichText text={req.rationale} /></div>}
-      {req.comments && <div className="small req-long"><span className="muted">Comments</span><RichText text={req.comments} /></div>}
+      {req.rationale && <div className="small req-long"><span className="muted">{tr("Rationale")}</span><RichText text={req.rationale} /></div>}
+      {req.comments && <div className="small req-long"><span className="muted">{tr("Comments")}</span><RichText text={req.comments} /></div>}
       <div className="small muted req-facts">
-        {req.source && <span>source <code>{req.source}</code></span>}
-        {req.version && <span>version <code>{req.version}</code></span>}
-        {req.pinned && <span>pinned <code>{req.pinned}</code></span>}
-        {req.status && <span>status {req.status}</span>}
+        {req.source && <span>{trx("source {0}", <code>{req.source}</code>)}</span>}
+        {req.version && <span>{trx("version {0}", <code>{req.version}</code>)}</span>}
+        {req.pinned && <span>{trx("pinned {0}", <code>{req.pinned}</code>)}</span>}
+        {req.status && <span>{trx("status {0}", req.status)}</span>}
         {(req.tags || []).length > 0 && <span>{req.tags.map((t: string) => <span key={t} className="chip">{t}</span>)}</span>}
-        {(req.dynamic_tags || []).length > 0 && <span>{req.dynamic_tags.map((t: string) => <span key={t} className="dyn-tag" style={tagStyle(colors[t])} title="dynamic tag: its texts hold one of its words">⚑ {t}</span>)}</span>}
-        {req.url && <a href={req.url} target="_blank" rel="noreferrer">open in its tool ↗</a>}
+        {(req.dynamic_tags || []).length > 0 && <span>{req.dynamic_tags.map((t: string) => <span key={t} className="dyn-tag" style={tagStyle(colors[t])} title={tr("dynamic tag: its texts hold one of its words")}>⚑ {t}</span>)}</span>}
+        {req.url && <a href={req.url} target="_blank" rel="noreferrer">{tr("open in its tool ↗")}</a>}
       </div>
     </div>
   );
@@ -155,35 +156,35 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
     <div className="coverage">
       <CoverageTiles rows={rows} />
       <div className="cov-tags small">
-        <input type="search" className="cov-search" placeholder="Search the requirements: id, title, text, path, tag…" value={search}
-          onChange={(e) => setSearch(e.target.value)} title="Only the requirements holding all these words" />
-        {search && <span className="muted">{rows.length} of {inNode.length}</span>}
+        <input type="search" className="cov-search" placeholder={tr("Search the requirements: id, title, text, path, tag…")} value={search}
+          onChange={(e) => setSearch(e.target.value)} title={tr("Only the requirements holding all these words")} />
+        {search && <span className="muted">{rows.length}{" "}{tr("of")}{" "}{inNode.length}</span>}
         {withIssues > 0 && <button className={classes("dyn-tag", onlyIssues && "selected")} onClick={() => setOnlyIssues(!onlyIssues)}
-          title="Only the requirements an open issue is about: by the failure it is bound to, or naming them (issues.yml)"><IssueIcon state="open" size={12} /> with open issues {withIssues}</button>}
+          title={tr("Only the requirements an open issue is about: by the failure it is bound to, or naming them (issues.yml)")}>{trx("{0} with open issues {1}", <IssueIcon state="open" size={12} />, withIssues)}</button>}
       {tagCounts.length > 0 && (<>
-          <select value={tag} onChange={(e) => setTag(e.target.value)} title="Only the requirements with this tag (⚑: a dynamic tag, found in their texts)">
-            <option value="">All tags</option>
+          <select value={tag} onChange={(e) => setTag(e.target.value)} title={tr("Only the requirements with this tag (⚑: a dynamic tag, found in their texts)")}>
+            <option value="">{tr("All tags")}</option>
             {tagCounts.map(([t, c]) => <option key={t} value={t}>{c.dynamic ? `⚑ ${t.slice(1)}` : t} ({c.n})</option>)}
           </select>
           {tagCounts.filter(([, c]) => c.dynamic).map(([t, c]) => (
             <button key={t} className={classes("dyn-tag", tag === t && "selected")} style={tagStyle(colors[t.slice(1)])} onClick={() => setTag(tag === t ? "" : t)}
-              title="A dynamic tag: requirements whose texts hold one of its words. Click to show only them.">⚑ {t.slice(1)} {c.n}</button>
+              title={tr("A dynamic tag: requirements whose texts hold one of its words. Click to show only them.")}>⚑ {t.slice(1)} {c.n}</button>
           ))}
       </>)}
       </div>
       {(data.problems || []).length > 0 && <ul className="warn-list">{data.problems.map((p: string) => <li key={p}>{p}</li>)}</ul>}
-      {rows.length === 0 ? <p className="muted">No requirement here.</p> : (
+      {rows.length === 0 ? <p className="muted">{tr("No requirement here.")}</p> : (
         <div className="scroll">
           <table className="grid compact cov-matrix">
             <thead>
               <tr>
-                <th>Requirement</th><th>Title</th><th>Tags</th><th>Coverage</th>
+                <th>{tr("Requirement")}</th><th>{tr("Title")}</th><th>{tr("Tags")}</th><th>{tr("Coverage")}</th>
                 {tests.map((t) => {
                   const href = testHref(t);
                   return (
                     <th key={t.key} title={t.origin}>
                       {href ? <a href={href}>{t.testdef || t.key}</a> : t.testdef || t.key}
-                      {t.context && <div className="muted small mono" title="The context of its requirements: the mandatory variables of their sources">{contextText(t.context)}</div>}
+                      {t.context && <div className="muted small mono" title={tr("The context of its requirements: the mandatory variables of their sources")}>{contextText(t.context)}</div>}
                       <div className="muted small mono">{t.run || "not run"}</div>
                     </th>
                   );
@@ -196,15 +197,15 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
                 return (
                   <Fragment key={path}>
                     <tr className="cov-node" onClick={() => setToggled({ ...toggled, [path]: !isFolded(path, reqs) })}
-                      title={isFolded(path, reqs) ? `Show its ${reqs.length} requirements` : "Fold it"}>
+                      title={isFolded(path, reqs) ? tr("Show its {0} requirements", reqs.length) : tr("Fold it")}>
                       <td colSpan={4 + tests.length}><span className="fold">{isFolded(path, reqs) ? "▸" : "▾"}</span> <code>{path || "(no path)"}</code> <span className="muted small">{reqs.length} · {STATUSES.filter((s) => c[s]).map((s) => `${s} ${c[s]}`).join(" · ")}</span></td></tr>
                     {!isFolded(path, reqs) && reqs.map((r) => (
                       <Fragment key={r.key}>
-                        <tr className={classes("cov-row", open === r.key && "open")} onClick={() => setOpen(open === r.key ? null : r.key)} title="Show the requirement">
+                        <tr className={classes("cov-row", open === r.key && "open")} onClick={() => setOpen(open === r.key ? null : r.key)} title={tr("Show the requirement")}>
                           <td className="mono nowrap">{r.key}</td>
                           {(() => { const title = r.title || htmlToText(String(r.description || "")).split("\n")[0];
                             return <td className="cov-title" title={title}><IssueBadge entries={issues?.[r.key]} /> {title}</td>; })()}
-                          <td className="cov-tags-cell">{(r.dynamic_tags || []).map((t: string) => <span key={t} className="dyn-tag" style={tagStyle(colors[t])} title="dynamic tag: its texts hold one of its words">⚑ {t}</span>)}
+                          <td className="cov-tags-cell">{(r.dynamic_tags || []).map((t: string) => <span key={t} className="dyn-tag" style={tagStyle(colors[t])} title={tr("dynamic tag: its texts hold one of its words")}>⚑ {t}</span>)}
                             {(r.tags || []).map((t: string) => <span key={t} className="tag">{t}</span>)}</td>
                           <td><CoverageBadge status={r.coverage} /></td>
                           {tests.map((t) => <td key={t.key} className="c"><CoverageBadge status={r.tests?.[t.key]?.status} changed={r.tests?.[t.key]?.changed} /></td>)}
@@ -222,10 +223,10 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
       )}
       {showTests && tests.length > 0 && (
         <>
-          <h4>Tests × requirements</h4>
+          <h4>{tr("Tests × requirements")}</h4>
           <div className="scroll">
           <table className="grid compact cov-tests">
-            <thead><tr><th>Test</th><th>Verified by</th><th>Requirements</th></tr></thead>
+            <thead><tr><th>{tr("Test")}</th><th>{tr("Verified by")}</th><th>{tr("Requirements")}</th></tr></thead>
             <tbody>
               {tests.map((t) => {
                 const byWhere: [string, any[]][] = [];
@@ -240,8 +241,8 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
                 return (
                   <Fragment key={t.key}>
                     <tr className="cov-node">
-                      <td colSpan={2}>{href ? <a href={href}>{t.testdef || t.key}</a> : t.testdef || t.key} <span className="muted small mono">{t.run || t.origin}</span>{t.context && <span className="muted small mono" title="The context of its requirements"> · {contextText(t.context)}</span>}</td>
-                      <td>{t.run ? <CoverageBadge status={{ succeeded: "passed", failed: "failed", error: "error" }[t.verdict as string] || "not run"} /> : <span className="muted small">not run</span>}</td>
+                      <td colSpan={2}>{href ? <a href={href}>{t.testdef || t.key}</a> : t.testdef || t.key} <span className="muted small mono">{t.run || t.origin}</span>{t.context && <span className="muted small mono" title={tr("The context of its requirements")}> · {contextText(t.context)}</span>}</td>
+                      <td>{t.run ? <CoverageBadge status={{ succeeded: "passed", failed: "failed", error: "error" }[t.verdict as string] || "not run"} /> : <span className="muted small">{tr("not run")}</span>}</td>
                     </tr>
                     {byWhere.map(([where, links]) => {
                       const report = t.run && links[0].step && t.reports?.[links[0].step];
@@ -249,9 +250,9 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
                         <tr key={where}>
                           <td />
                           <td>{t.run && links[0].level === "input" && links[0].file
-                            ? <a href={inputHref(t.run, links[0].file, links[0].line)} title="Open the file of the datapack at this line (Files tab of the run)"><code className="small">{where}</code></a>
+                            ? <a href={inputHref(t.run, links[0].file, links[0].line)} title={tr("Open the file of the datapack at this line (Files tab of the run)")}><code className="small">{where}</code></a>
                             : <code className="small">{where}</code>}
-                            {report && <> · <a href={url(`runs/${encodeURIComponent(t.run)}/files/${report}`)} target="_blank" rel="noreferrer">exploit report</a></>}</td>
+                            {report && <> · <a href={url(`runs/${encodeURIComponent(t.run)}/files/${report}`)} target="_blank" rel="noreferrer">{tr("exploit report")}</a></>}</td>
                           <td className="cov-links">{links.map((lk, i) => <span key={i}><span className="mono">{lk.req}</span> <CoverageBadge status={lk.status} changed={lk.changed} /></span>)}</td>
                         </tr>
                       );
@@ -273,15 +274,15 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
 export function RunsCoverage({ path, events, title }: { path: string; events: string[]; title?: string }) {
   const res = useResource<any>(path, events);
   if (res.error) return <div className="error-box">{res.error}</div>;
-  if (!res.data) return <Spinner className="block" text="Reading the requirements…" />;
-  if (!res.data.linked) return <p className="muted">No requirement is linked: the test definition and the checks of its criteria list none (<code>reqs</code>).</p>;
+  if (!res.data) return <Spinner className="block" text={tr("Reading the requirements…")} />;
+  if (!res.data.linked) return <p className="muted">{trx("No requirement is linked: the test definition and the checks of its criteria list none ({0}).", <code>reqs</code>)}</p>;
   return (
     <div className="pad">
       <div className="cov-actions">
         {title && <span className="muted">{title}</span>}
         <span className="spacer" />
-        <a className="button small" href={url(`${path}/report`)} target="_blank" rel="noreferrer" title="Both matrices as a page of their own">Report</a>
-        <a className="button small" href={url(`${path}/report?download=true`)} title="Both matrices as a self-contained HTML file">Download</a>
+        <a className="button small" href={url(`${path}/report`)} target="_blank" rel="noreferrer" title={tr("Both matrices as a page of their own")}>{tr("Report")}</a>
+        <a className="button small" href={url(`${path}/report?download=true`)} title={tr("Both matrices as a self-contained HTML file")}>{tr("Download")}</a>
       </div>
       <CoverageView data={res.data} />
     </div>
@@ -302,7 +303,7 @@ function TreeNode({ node, prefix, rows, selected, onSelect, depth, unfolded, onF
       <button className={classes("req-tree-item", selected === path && "active")} style={{ paddingLeft: 8 + (depth - 1) * 14 }} onClick={() => onSelect(path)}
         title={`${path}: ${STATUSES.filter((s) => c[s]).map((s) => `${s} ${c[s]}`).join(", ") || "no requirement"}`}>
         <span className="req-tree-fold" onClick={(e) => { if (kids.length) { e.stopPropagation(); onFold(path); } }}
-          title={kids.length ? (open ? "Fold it" : `Unfold it: ${kids.length} below`) : undefined}>{kids.length ? (open ? "▾" : "▸") : ""}</span>
+          title={kids.length ? (open ? tr("Fold it") : tr("Unfold it: {0} below", kids.length)) : undefined}>{kids.length ? (open ? "▾" : "▸") : ""}</span>
         <span>{node.label && node.label !== node.id ? node.label : node.id}</span>
         <span className="muted small">{mine.length}</span>
         {worst && <span className={classes("cov-dot", worst.replace(" ", "-"))} />}
@@ -329,14 +330,14 @@ function ReadingProgress({ sid }: { sid: string }) {
   if (!p || p.done || (!p.steps.length && !p.calls)) return null;
   return (
     <div className="req-progress small">
-      <Spinner text={`Reading the requirements: ${p.seconds} s, ${p.calls} call(s) to the servers`} />
+      <Spinner text={tr("Reading the requirements: {0} s, {1} call(s) to the servers", p.seconds, p.calls)} />
       <ul className="muted">{p.steps.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul>
       {p.last_call && <div className="mono muted req-progress-call" title={p.last_call}>{p.last_call}</div>}
     </div>
   );
 }
 
-const INTRO = `The requirements of this repository (\`requirements.yml\`), and how its test definitions cover them: each test definition by its latest run on this sequencer, else as linked. Test definitions and the checks of their criteria list the requirements they verify with \`reqs\`.`;
+const INTRO = tr("The requirements of this repository (`requirements.yml`), and how its test definitions cover them: each test definition by its latest run on this sequencer, else as linked. Test definitions and the checks of their criteria list the requirements they verify with `reqs`.");
 
 /** Datapacks, Requirements: the tree of the requirements of the repository, and their coverage. */
 const STARTER = `# Requirements of the tests (built-in YAML source 'reqs', sequencer README section 10.3).
@@ -366,13 +367,13 @@ export function RequirementsTab({ sid, ctx }: { sid: string; ctx: any }) {
   const refresh = async () => {
     setRefreshing(true);
     try { res.setData(await get(`${path}${path.includes("?") ? "&" : "?"}refresh=true`)); }
-    catch (e: any) { notify(`The refresh failed: ${e.message}`, "error"); }
+    catch (e: any) { notify(tr("The refresh failed: {0}", e.message), "error"); }
     finally { setRefreshing(false); }
   };
   const refreshButton = (
     <button disabled={refreshing || res.loading} onClick={refresh}
-      title="Read the sources again now, without the cache of the rest sources (even the answers still within their cache time)">
-      {refreshing ? "Refreshing…" : "↻ Refresh"}</button>
+      title={tr("Read the sources again now, without the cache of the rest sources (even the answers still within their cache time)")}>
+      {refreshing ? tr("Refreshing…") : tr("↻ Refresh")}</button>
   );
   const campaigns: any[] = ctx?.workspace?.campaigns || [];
   const d = res.data;
@@ -382,18 +383,18 @@ export function RequirementsTab({ sid, ctx }: { sid: string; ctx: any }) {
   const picker = cards.length > 0 && (
     <div className="req-sources">
       {cards.length > 1 && (
-        <button className={classes("testdef-item", !d.source && "active")} onClick={() => pick(null)} title="The requirements of every source">
-          <strong>All sources</strong>
-          <span className="muted small">{cards.length} sources</span>
+        <button className={classes("testdef-item", !d.source && "active")} onClick={() => pick(null)} title={tr("The requirements of every source")}>
+          <strong>{tr("All sources")}</strong>
+          <span className="muted small">{trx("{0} sources", cards.length)}</span>
         </button>
       )}
       {cards.map((c: any) => (
         <button key={c.name} className={classes("testdef-item", c.name === d.source && "active")}
           onClick={() => pick(c.name === d.source && cards.length > 1 ? null : c.name)}
-          title={c.name === d.source && cards.length > 1 ? "Show every source again" : `Only the requirements of the source '${c.name}'`}>
+          title={c.name === d.source && cards.length > 1 ? tr("Show every source again") : tr("Only the requirements of the source '{0}'", c.name)}>
           <strong>{c.label || c.name}</strong>
           <span className="muted small mono">{c.label && c.label !== c.name ? `${c.name} · ` : ""}{c.backend}</span>
-          {c.default && <span className="muted small" title="A reference with no source prefix (REQ-1, not reqs:REQ-1) is to this source">default source</span>}
+          {c.default && <span className="muted small" title={tr("A reference with no source prefix (REQ-1, not reqs:REQ-1) is to this source")}>{tr("default source")}</span>}
         </button>
       ))}
     </div>
@@ -401,8 +402,8 @@ export function RequirementsTab({ sid, ctx }: { sid: string; ctx: any }) {
   // a button to edit the source shown in the Editor (its YAML requirements, or its entry in the sources file)
   const edit = d?.edit && (
     <button className="edit-testdef" onClick={() => openInNewTab({ path: `edit/${sid}`, query: { file: d.edit.file, ...(d.edit.source ? { source: d.edit.source } : {}) } })}
-      title={d.edit.source ? `Edit the source '${d.edit.source}' (its backend, options, credentials) in the Editor, in a new browser tab`
-        : d.source ? `Edit the requirements of '${d.source}' (${d.edit.file}) in the Editor, in a new browser tab` : `Edit the sources (${d.edit.file}) in the Editor, in a new browser tab`}><NavIcon name="edit" size={16} />Edit</button>
+      title={d.edit.source ? tr("Edit the source '{0}' (its backend, options, credentials) in the Editor, in a new browser tab", d.edit.source)
+        : d.source ? tr("Edit the requirements of '{0}' ({1}) in the Editor, in a new browser tab", d.source, d.edit.file) : tr("Edit the sources ({0}) in the Editor, in a new browser tab", d.edit.file)}>{trx("{0}Edit", <NavIcon name="edit" size={16} />)}</button>
   );
   // the report shows what the page shows: the source (or every source), the campaign, and the node picked
   const rq = new URLSearchParams(q);
@@ -413,15 +414,15 @@ export function RequirementsTab({ sid, ctx }: { sid: string; ctx: any }) {
     <div className="requirements-tab">
       <Markdown text={INTRO} className="intro" />
       {res.error && <div className="error-box">{res.error}</div>}
-      {!d && !res.error && <Spinner className="block" text="Reading the requirements…" />}
+      {!d && !res.error && <Spinner className="block" text={tr("Reading the requirements…")} />}
       {(res.loading || refreshing) && <ReadingProgress sid={sid} />}
       {d && !d.sources_file && (
         <div className="muted">
-          <p>No <code>requirements.yml</code> in this repository: write one at its root, with the requirements themselves (<code>requirements:</code>) or the sources they come from (<code>sources:</code>). See the sequencer README, section 10.3.</p>
+          <p>{trx("No {0} in this repository: write one at its root, with the requirements themselves ({1}) or the sources they come from ({2}). See the sequencer README, section 10.3.", <code>requirements.yml</code>, <code>requirements:</code>, <code>sources:</code>)}</p>
           <button className="primary" onClick={async () => {
-            const ok = await attempt(() => createFile(sid, "requirements.yml", undefined, STARTER), "requirements.yml created");
+            const ok = await attempt(() => createFile(sid, "requirements.yml", undefined, STARTER), tr("requirements.yml created"));
             if (ok !== undefined) { res.refresh(); openInNewTab({ path: `edit/${sid}`, query: { file: "requirements.yml" } }); }
-          }}>Create requirements.yml…</button>
+          }}>{tr("Create requirements.yml…")}</button>
         </div>
       )}
       {d?.error && (
@@ -437,41 +438,41 @@ export function RequirementsTab({ sid, ctx }: { sid: string; ctx: any }) {
         <div className="requirements-layout">
           <nav className="req-tree">
             {picker}
-            <div className="req-tree-head muted small">{d.source ? <>Tree of <code>{d.source}</code></> : "Tree of every source"}
+            <div className="req-tree-head muted small">{d.source ? <>{trx("Tree of {0}", <code>{d.source}</code>)}</> : tr("Tree of every source")}
               <span className="grow" />
-              <button className="link small" title="Unfold every node" onClick={() => setUnfolded(new Set(allPaths(d.tree)))}>unfold all</button>
-              <button className="link small" title="Fold every node" onClick={() => setUnfolded(new Set())}>fold all</button></div>
+              <button className="link small" title={tr("Unfold every node")} onClick={() => setUnfolded(new Set(allPaths(d.tree)))}>{tr("unfold all")}</button>
+              <button className="link small" title={tr("Fold every node")} onClick={() => setUnfolded(new Set())}>{tr("fold all")}</button></div>
             <button className={classes("req-tree-item", node === "" && "active")} onClick={() => setNode("")}>
-              <span>All requirements</span><span className="muted small">{rows.length}</span>
+              <span>{tr("All requirements")}</span><span className="muted small">{rows.length}</span>
             </button>
             {d.tree.map((n: any) => <TreeNode key={n.id} node={n} prefix="" rows={rows} selected={node} onSelect={setNode} depth={1}
               unfolded={unfolded} onFold={(p) => setUnfolded((u) => { const n2 = new Set(u); if (n2.has(p)) n2.delete(p); else n2.add(p); return n2; })} />)}
-            <p className="muted small">From <code>{d.sources_file}</code>
-              {!d.sources_file.startsWith("/") && <> <button className="link small" title="Edit the sources and the requirements in the Editor, in a new browser tab"
-                onClick={() => openInNewTab({ path: `edit/${sid}`, query: { file: d.sources_file } })}>✎ Edit…</button></>}</p>
+            <p className="muted small">{tr("From")}{" "}<code>{d.sources_file}</code>
+              {!d.sources_file.startsWith("/") && <> <button className="link small" title={tr("Edit the sources and the requirements in the Editor, in a new browser tab")}
+                onClick={() => openInNewTab({ path: `edit/${sid}`, query: { file: d.sources_file } })}>{tr("✎ Edit…")}</button></>}</p>
           </nav>
           <div className="req-main">
             <div className="synthesis-head">
               <div>
-                <h3 className={node ? "mono" : undefined}>{node || "All requirements"}</h3>
-                <div className="muted small">{d.source ? <>source <code>{d.source}</code></> : "every source"}{d.edit && <> · <code>{d.edit.file}</code></>}</div>
+                <h3 className={node ? "mono" : undefined}>{node || tr("All requirements")}</h3>
+                <div className="muted small">{d.source ? <>{trx("source {0}", <code>{d.source}</code>)}</> : tr("every source")}{d.edit && <> · <code>{d.edit.file}</code></>}</div>
               </div>
               <span className="spacer" />
               <div className="synthesis-actions">
                 {refreshButton}
                 {edit}
                 <a className="button primary" href={url(`edit/sessions/${sid}/requirements/report?${reportQuery}`)} target="_blank" rel="noreferrer"
-                  title="Both matrices of what is shown here (the source, the campaign and the node picked) as a page of their own, in a new browser tab"><NavIcon name="requirements" size={16} />Report</a>
+                  title={tr("Both matrices of what is shown here (the source, the campaign and the node picked) as a page of their own, in a new browser tab")}>{trx("{0}Report", <NavIcon name="requirements" size={16} />)}</a>
               </div>
             </div>
             <div className="cov-actions">
-              <label title="Only the test definitions of a campaign">Tests <select value={campaign} onChange={(e) => setCampaign(e.target.value)}>
-                <option value="">every test definition</option>
-                {campaigns.map((c) => <option key={c.path} value={c.path}>campaign {c.name || c.id || c.path}</option>)}
+              <label title={tr("Only the test definitions of a campaign")}>{tr("Tests")}{" "}<select value={campaign} onChange={(e) => setCampaign(e.target.value)}>
+                <option value="">{tr("every test definition")}</option>
+                {campaigns.map((c) => <option key={c.path} value={c.path}>{tr("campaign")}{" "}{c.name || c.id || c.path}</option>)}
               </select></label>
-              {node && <label title="The requirements of the descendants of the node too"><input type="checkbox" checked={children} onChange={(e) => setChildren(e.target.checked)} /> with sub-nodes</label>}
+              {node && <label title={tr("The requirements of the descendants of the node too")}><input type="checkbox" checked={children} onChange={(e) => setChildren(e.target.checked)} />{" "}{tr("with sub-nodes")}</label>}
             </div>
-            {Object.entries(d.issues_errors || {}).map(([n, e]: any) => <div key={n} className="warn small">issues of {n} not read: {e}</div>)}
+            {Object.entries(d.issues_errors || {}).map(([n, e]: any) => <div key={n} className="warn small">{trx("issues of {0} not read: {1}", n, e)}</div>)}
             <CoverageView data={d.coverage} node={node} children={node ? children : true} sid={sid} issues={d.issues} />
           </div>
         </div>

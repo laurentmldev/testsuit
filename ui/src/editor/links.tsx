@@ -18,6 +18,7 @@ import { Fragment, useEffect, type ReactNode } from "react";
 import { KindIcon, nameClass, type Kind } from "../kinds";
 import { setQuery, useRoute } from "../util";
 import { hostLabel, useSession, type Session } from "./state";
+import { tr } from "../i18n";
 
 export type ItemKind = "role" | "component" | "host" | "stage";
 
@@ -51,12 +52,12 @@ export function ItemLink({ kind, name, label }: { kind: ItemKind; name: string; 
   const session = useSession();
   if (!name) return null;
   const text = label ?? (kind === "host" ? hostLabel(session.ctx, name) : name);
-  const what = kind === "host" ? "inventory component" : kind === "component" ? "class" : kind;
+  const what = kind === "host" ? tr("inventory component") : kind === "component" ? "class" : kind;
   const file = itemFile(session, kind, name);
   if (!file) return <code className={nameClass(ITEM_KIND[kind]) || undefined} title={`${what} ${name}`}><KindIcon kind={ITEM_KIND[kind]} title={`${what} ${name}`} />{text}</code>;
   return (
-    <button type="button" className="link item-link" title={`Edit the ${what} ${name} (${file})`}
-      onClick={(e) => { e.stopPropagation(); goTo(session, file, kind, name); }}><code className={nameClass(ITEM_KIND[kind]) || undefined}><KindIcon kind={ITEM_KIND[kind]} title={`Edit the ${what} ${name}`} />{text}</code></button>
+    <button type="button" className="link item-link" title={tr("Edit the {0} {1} ({2})", what, name, file)}
+      onClick={(e) => { e.stopPropagation(); goTo(session, file, kind, name); }}><code className={nameClass(ITEM_KIND[kind]) || undefined}><KindIcon kind={ITEM_KIND[kind]} title={tr("Edit the {0} {1}", what, name)} />{text}</code></button>
   );
 }
 
@@ -67,10 +68,10 @@ export function OriginLink({ name, command }: { name: string; command?: string }
   if (!name) return null;
   const kind = extendsKind(session, name);
   const file = itemFile(session, kind, name);
-  const what = kind === "host" ? "inventory component" : "class";
+  const what = kind === "host" ? tr("inventory component") : "class";
   if (!file) return <code className={nameClass(ITEM_KIND[kind]) || undefined} title={`${what} ${name}`}>{name}</code>;
   return (
-    <button type="button" className="link item-link" title={command ? `Edit ${command} in the ${what} ${name} (${file})` : `Edit the ${what} ${name} (${file})`}
+    <button type="button" className="link item-link" title={command ? tr("Edit {0} in the {1} {2} ({3})", command, what, name, file) : tr("Edit the {0} {1} ({2})", what, name, file)}
       onClick={(e) => { e.stopPropagation(); goTo(session, file, kind, name, command); }}><code className={nameClass(ITEM_KIND[kind]) || undefined}>{name}</code></button>
   );
 }

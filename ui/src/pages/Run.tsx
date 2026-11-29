@@ -28,6 +28,7 @@ import { Interventions, PauseBanners, StepActions, StepModeControl } from "./Ope
 import { abort, ACTIVE, PriorityInput, repost, RunStateBadge } from "./Queue";
 import { ExportButton, ReviewButtons, ReviewedVerdict, ReviewNotes, ReviewStateBadge, RunReviewTab } from "./Review";
 import { RunIssuesTab, TargetIssues, useRunIssues } from "./Issues";
+import { tr, trx } from "../i18n";
 
 const ENDED = ["succeeded", "failed", "error", "skipped"];
 /** The id of a phase's finally lane in the graph (after "phase:<id>/"), a name no step or sub-pipeline can take. */
@@ -80,16 +81,16 @@ function StepNode({ data }: NodeProps) {
       <Handle type="target" position={Position.Left} />
       <div className="step-id">{d.label}</div>
       {(d.items || []).some((i: any) => i.state === "running" && i.manual && !i.manual.outcome)
-        ? <div className="step-action step-manual" title="Waits for a manual operation: open it from the banner above">✋ waits for you</div>
+        ? <div className="step-action step-manual" title={tr("Waits for a manual operation: open it from the banner above")}>{tr("✋ waits for you")}</div>
         : <div className="step-action">{d.action}</div>}
       {uploading && <UploadBar progress={uploading.progress} compact />}
-      {vias.length > 0 && <div className="step-via">{vias.map((v) => <ViaTag key={v} via={v} title={`its command runs on ${v}, which reaches the component of its slot`} />)}</div>}
+      {vias.length > 0 && <div className="step-via">{vias.map((v) => <ViaTag key={v} via={v} title={tr("its command runs on {0}, which reaches the component of its slot", v)} />)}</div>}
       {d.items?.length > 1 && (
         <div className="step-items nowheel" style={{ maxHeight: SLOT_ROWS_SHOWN * SLOT_ROW }}>
           {/* each slot of the step is picked here, its log then shown aside (no tabs there: they overflowed with many slots) */}
           {d.items.map((i: any) => (
             <span key={slotOf(i)} className={classes("chip", "slot-pick", STATE_COLORS[i.state] || "muted", d.selected && d.selectedSlot === slotOf(i) && "picked")}
-              title={`${slotOf(i)}: ${i.state} (click to see its log)`}
+              title={tr("{0}: {1} (click to see its log)", slotOf(i), i.state)}
               onClick={(e) => { e.stopPropagation(); d.onPickSlot?.(slotOf(i)); }}>{slotOf(i)}</span>
           ))}
         </div>
@@ -109,7 +110,7 @@ function sizeText(n: number): string {
 /** The progress of a file a step sends (a REST API call's body file), as the sequencer last told it. */
 export function UploadBar({ progress, compact }: { progress: { sent: number; total: number }; compact?: boolean }) {
   const pct = progress.total > 0 ? Math.min(100, Math.floor((progress.sent * 100) / progress.total)) : 100;
-  const text = `${sizeText(progress.sent)} of ${sizeText(progress.total)} sent (${pct}%)`;
+  const text = tr("{0} of {1} sent ({2}%)", sizeText(progress.sent), sizeText(progress.total), pct);
   return (
     <div className={classes("upload-progress", compact && "compact")} title={text}>
       <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div style={{ width: `${pct}%` }} /></div>
@@ -233,9 +234,9 @@ export function RunGraph({ pipeline, records, selected, onSelect, focus }: {
         if (rest.length === 1 && rest[0] === STEPS_LANE) {
           list.push({ ...base, type: "frame", data: { label: "steps", kind: "steps", phase: phaseId }, style: { width: p.width, height: p.height }, selectable: false });
         } else if (rest.length === 1 && rest[0] === FINALLY_LANE) {
-          list.push({ ...base, type: "frame", data: { label: "finally · always runs", kind: "finally", phase: phaseId }, style: { width: p.width, height: p.height }, selectable: false });
+          list.push({ ...base, type: "frame", data: { label: tr("finally · always runs"), kind: "finally", phase: phaseId }, style: { width: p.width, height: p.height }, selectable: false });
         } else if (isFrame) {
-          const label = rest.length ? `${rest[0]} (sub-pipeline${rest[1] === "finally" ? ", finally" : ""})` : `phase ${phaseId}`;
+          const label = rest.length ? tr("{0} (sub-pipeline{1})", rest[0], rest[1] === "finally" ? ", finally" : "") : tr("phase {0}", phaseId);
           list.push({ ...base, type: "frame", data: { label, kind: rest.length ? "sub" : "phase", phase: phaseId }, style: { width: p.width, height: p.height }, selectable: false });
         } else {
           const step = pipeline.phases.find((ph: any) => ph.id === phaseId).steps.find((s: any) => s.id === rest.join("/"));
@@ -308,7 +309,7 @@ export function RunGraph({ pipeline, records, selected, onSelect, focus }: {
     const target = step.slot || (Array.isArray(step.for_each) ? step.for_each.join(", ") : step.for_each) || "";
     // an exploit step: how many of its checks are met, once it has run
     const checks: any[] | undefined = step.action === "exploit" ? items[0]?.exploit?.checks : undefined;
-    const met = checks ? `${checks.filter(checkMet).length}/${checks.length} checks` : "";
+    const met = checks ? tr("{0}/{1} checks", checks.filter(checkMet).length, checks.length) : "";
     // a do: step's command parameters, once it has run (the values it ran with)
     const params: Record<string, any> | undefined = items.find((i: any) => i.lab_command?.params)?.lab_command?.params;
     const paramText = params ? Object.entries(params).map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ") : "";
@@ -318,7 +319,7 @@ export function RunGraph({ pipeline, records, selected, onSelect, focus }: {
         state, items, part: step.part, selected: isOfStep(selected, phase, step.id),
         selectedSlot: isOfStep(selected, phase, step.id) ? (selected!.match(/\[(.*)\]$/)?.[1] ?? slotOf(items[0])) : null,
         onPickSlot: (slot: string) => onSelect(stepKey(phase, step.id, slot), step, phase),
-        title: `${phase}:${step.id}\n${step.action}${step.do ? " " + step.do : ""}${paramText ? `\nparameters: ${paramText}` : ""}${step.if ? `\nif ${step.if}` : ""}\nneeds: ${step.needs.join(", ") || "-"}\n${items.map((i: any) => `${slotOf(i) || "-"}: ${i.state}${i.reason ? " (" + i.reason + ")" : ""}`).join("\n")}`,
+        title: tr("{0}:{1}\n{2}{3}{4}{5}\nneeds: {6}\n{7}", phase, step.id, step.action, step.do ? " " + step.do : "", paramText ? `\nparameters: ${paramText}` : "", step.if ? `\nif ${step.if}` : "", step.needs.join(", ") || "-", items.map((i: any) => `${slotOf(i) || "-"}: ${i.state}${i.reason ? " (" + i.reason + ")" : ""}`).join("\n")),
       },
     };
   });
@@ -444,14 +445,14 @@ export function LogTail({ runId, step, live }: { runId: string; step: string; li
     <div className="log-tail">
       <div className="file-view-head">
         <code className="log-step" title={step}>{step}</code>
-        {loaded && offset.current > 0 && <span className="muted small" title={`The size of the log: ${total.toLocaleString()} lines`}>{logSize(offset.current)}</span>}
-        <label className="toggle" title="Show the end of the log, as it grows"><input type="checkbox" checked={follow} onChange={(e) => followNow(e.target.checked)} /> follow</label>
-        <a className="button small" href={url(`runs/${runId}/logs/${encodeURIComponent(step)}`)} target="_blank" rel="noreferrer">raw</a>
+        {loaded && offset.current > 0 && <span className="muted small" title={tr("The size of the log: {0} lines", total.toLocaleString())}>{logSize(offset.current)}</span>}
+        <label className="toggle" title={tr("Show the end of the log, as it grows")}><input type="checkbox" checked={follow} onChange={(e) => followNow(e.target.checked)} />{" "}{tr("follow")}</label>
+        <a className="button small" href={url(`runs/${runId}/logs/${encodeURIComponent(step)}`)} target="_blank" rel="noreferrer">{tr("raw")}</a>
       </div>
       {error && <div className="error-box">{error}</div>}
       <pre className="log" ref={box} onScroll={onScroll}>
         {start > 0 && <div className="log-more">{start.toLocaleString()} lines above: scroll up to show them</div>}
-        {text ? shown : error ? "" : loaded ? "(no output yet)" : <Spinner text="Loading the log…" />}
+        {text ? shown : error ? "" : loaded ? "(no output yet)" : <Spinner text={tr("Loading the log…")} />}
         {end < total && <div className="log-more">{(total - end).toLocaleString()} lines below: scroll down to show them</div>}
       </pre>
     </div>
@@ -460,14 +461,14 @@ export function LogTail({ runId, step, live }: { runId: string; step: string; li
 
 /** A size in bytes, for a person. */
 function logSize(bytes: number): string {
-  return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} kB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? tr("{0} kB", (bytes / 1024).toFixed(0)) : tr("{0} MB", (bytes / 1024 / 1024).toFixed(1));
 }
 
 /** In: "in 42 s", "in 2 min", or "now". */
 function inTime(iso?: string | null): string {
   if (!iso) return "";
   const s = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
-  return s <= 0 ? "now" : s < 90 ? `in ${s} s` : `in ${Math.round(s / 60)} min`;
+  return s <= 0 ? "now" : s < 90 ? tr("in {0} s", s) : tr("in {0} min", Math.round(s / 60));
 }
 
 const clock = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString() : "");
@@ -480,27 +481,27 @@ function WaitBanner({ run, onRetry }: { run: any; onRetry: () => void }) {
   const [busy, setBusy] = useState(false);
   const retry = async () => {
     setBusy(true);
-    await attempt(() => post(`runs/${run.id}/retry`), "Checking again now");
+    await attempt(() => post(`runs/${run.id}/retry`), tr("Checking again now"));
     setBusy(false);
     window.setTimeout(onRetry, 600);
   };
-  const what = w.phase ? <>Phase <strong>{w.phase}</strong> could not start yet</> : <>The run has not started yet</>;
-  const tries = w.max_attempts && w.attempts ? ` (failed ${w.attempts} of ${w.max_attempts} allowed times: the run ends in error at the ${w.max_attempts}${w.max_attempts === 2 ? "nd" : w.max_attempts === 3 ? "rd" : "th"})` : "";
+  const what = w.phase ? <>{trx("Phase {0} could not start yet", <strong>{w.phase}</strong>)}</> : <>{tr("The run has not started yet")}</>;
+  const tries = w.max_attempts && w.attempts ? tr(" (failed {0} of {1} allowed times: the run ends in error at the {2}{3})", w.attempts, w.max_attempts, w.max_attempts, w.max_attempts === 2 ? "nd" : w.max_attempts === 3 ? "rd" : "th") : "";
   let when: ReactNode;
-  if (w.cause === "selftest_running") when = <><Spinner /> Self-testing what it needs before it takes it…</>;
-  else if (w.cause === "selftest" && w.every >= 30) when = <>A self-test failed{tries}. What failed is given back and tried again at {clock(w.next_check)} ({inTime(w.next_check)}), or now with Retry.</>;
-  else if (w.cause === "selftest") when = <>A self-test failed{tries}. What failed is out of service until a self-test passes: by itself when it turns idle again (at most once a minute), or now with Retry, which tests it again. Other resources are checked every {w.every} s.</>;
-  else if (w.cause === "requeued") when = <>The self-test failed{tries}: the run is back at the head of the queue, and is checked on any lab change or every {w.every} s (next {inTime(w.next_check)}).</>;
-  else when = <>Checked again every {w.every} s, and at once when the lab changes: it starts as soon as what it needs is free.</>;
+  if (w.cause === "selftest_running") when = <>{trx("{0} Self-testing what it needs before it takes it…", <Spinner />)}</>;
+  else if (w.cause === "selftest" && w.every >= 30) when = <>{trx("A self-test failed{0}. What failed is given back and tried again at {1} ({2}), or now with Retry.", tries, clock(w.next_check), inTime(w.next_check))}</>;
+  else if (w.cause === "selftest") when = <>{trx("A self-test failed{0}. What failed is out of service until a self-test passes: by itself when it turns idle again (at most once a minute), or now with Retry, which tests it again. Other resources are checked every {1} s.", tries, w.every)}</>;
+  else if (w.cause === "requeued") when = <>{trx("The self-test failed{0}: the run is back at the head of the queue, and is checked on any lab change or every {1} s (next {2}).", tries, w.every, inTime(w.next_check))}</>;
+  else when = <>{trx("Checked again every {0} s, and at once when the lab changes: it starts as soon as what it needs is free.", w.every)}</>;
   return (
     <div className="banner info wait-banner">
       <div className="wait-head">
-        <span>{what}{w.since && <span className="muted"> · waiting since {clock(w.since)} (<Elapsed from={w.since} />)</span>}</span>
+        <span>{what}{w.since && <span className="muted">{" "}{trx("· waiting since {0} ({1})", clock(w.since), <Elapsed from={w.since} />)}</span>}</span>
         <span className="spacer" />
-        {w.cause !== "selftest_running" && <button className="small" disabled={busy} onClick={retry} title="Check now whether it can start, instead of at the next check">{busy ? "Checking…" : "Retry now"}</button>}
+        {w.cause !== "selftest_running" && <button className="small" disabled={busy} onClick={retry} title={tr("Check now whether it can start, instead of at the next check")}>{busy ? tr("Checking…") : tr("Retry now")}</button>}
       </div>
       {w.reasons?.length > 0 && <ul className="wait-reasons">{w.reasons.map((x: string) => <li key={x}>{x}</li>)}</ul>}
-      <div className="small">{when}{w.checked_at && <span className="muted"> Last check {clock(w.checked_at)}.</span>}</div>
+      <div className="small">{when}{w.checked_at && <span className="muted">{" "}{trx("Last check {0}.", clock(w.checked_at))}</span>}</div>
     </div>
   );
 }
@@ -544,13 +545,13 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
   const logRecord = selected ? recordFor(selected) || records.find((s) => selected === `${s.phase}:${s.id}`) : null;
   const logKey = logRecord ? stepKey(logRecord.phase, logRecord.id, slotOf(logRecord)) : null;
   if (run.error) return <div className="page"><div className="error-box">{run.error}</div></div>;
-  if (!r) return <div className="page muted">Loading…</div>;
-  const tabs: [string, string][] = [["pipeline", "Pipeline"], ["steps", `Steps (${records.length})`], ["files", "Files"], ["resources", "Resources"]];
-  tabs.push(["requirements", "Requirements"]);
+  if (!r) return <div className="page muted">{tr("Loading…")}</div>;
+  const tabs: [string, string][] = [["pipeline", tr("Pipeline")], ["steps", tr("Steps ({0})", records.length)], ["files", tr("Files")], ["resources", tr("Resources")]];
+  tabs.push(["requirements", tr("Requirements")]);
   const ended = ["done", "cancelled"].includes(r.state);
-  if (ended) tabs.push(["review", r.review?.state === "open" ? "Review (open)" : "Review"]);
+  if (ended) tabs.push(["review", r.review?.state === "open" ? tr("Review (open)") : tr("Review")]);
   const knownIssues = (known.data?.targets || []).reduce((n: number, t: any) => n + (t.issues?.length || 0), 0);
-  if (ended && (known.data?.sources?.length || known.data?.bindings?.length)) tabs.push(["issues", knownIssues ? `Issues (${knownIssues})` : "Issues"]);
+  if (ended && (known.data?.sources?.length || known.data?.bindings?.length)) tabs.push(["issues", knownIssues ? tr("Issues ({0})", knownIssues) : tr("Issues")]);
   // the steps and checks as reviewed (SPEC §11.1): the run's own records stay as they ran
   const reviewedState = (s: any) => r.review?.steps?.find((x: any) => x.step === stepKey(s.phase, s.id, slotOf(s)));
   return (
@@ -560,35 +561,34 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         <RunStateBadge run={r} />
         <ReviewedVerdict verdict={r.review?.verdict ?? r.verdict} raw={r.review?.raw_verdict} />
         <ReviewStateBadge review={r.review} />
-        {ended && <TargetIssues runId={r.id} known={known.data} target={{ kind: "run" }} label="the verdict" onChanged={known.refresh} />}
+        {ended && <TargetIssues runId={r.id} known={known.data} target={{ kind: "run" }} label={tr("the verdict")} onChanged={known.refresh} />}
         <span className="spacer" />
-        {r.state === "queued" || r.state === "waiting_resources" ? <>priority <PriorityInput run={r} onDone={run.refresh} /></> : null}
+        {r.state === "queued" || r.state === "waiting_resources" ? <>{trx("priority {0}", <PriorityInput run={r} onDone={run.refresh} />)}</> : null}
         {live && <StepModeControl run={r} onChanged={run.refresh} />}
-        {live && <button onClick={() => abort(r, "cancel")} {...needs("editor")}>Cancel</button>}
-        {live && <button className="danger" onClick={() => abort(r, "kill")} {...needs("editor")}>Kill</button>}
-        {["done", "cancelled"].includes(r.state) && r.campaign_run && <button title="Run its datapack again in its campaign, unchanged: a new run, this one kept as an earlier attempt"
-          onClick={() => rerun(r).then((n: any) => { if (n?.id) window.location.hash = `#/runs/${n.id}`; })}>Run again</button>}
-        {["done", "cancelled"].includes(r.state) && !r.campaign_run && <button title="Clean its outputs and put the datapack back in the queue" onClick={() => repost(r).then(() => { run.refresh(); pipeline.refresh(); })}>Re-post</button>}
-        {r.results && <a className="button" href={url(`runs/${r.id}/files/results.zip?results=true`)}>Results zip</a>}
+        {live && <button onClick={() => abort(r, "cancel")} {...needs("editor")}>{tr("Cancel")}</button>}
+        {live && <button className="danger" onClick={() => abort(r, "kill")} {...needs("editor")}>{tr("Kill")}</button>}
+        {["done", "cancelled"].includes(r.state) && r.campaign_run && <button title={tr("Run its datapack again in its campaign, unchanged: a new run, this one kept as an earlier attempt")}
+          onClick={() => rerun(r).then((n: any) => { if (n?.id) window.location.hash = `#/runs/${n.id}`; })}>{tr("Run again")}</button>}
+        {["done", "cancelled"].includes(r.state) && !r.campaign_run && <button title={tr("Clean its outputs and put the datapack back in the queue")} onClick={() => repost(r).then(() => { run.refresh(); pipeline.refresh(); })}>{tr("Re-post")}</button>}
+        {r.results && <a className="button" href={url(`runs/${r.id}/files/results.zip?results=true`)}>{tr("Results zip")}</a>}
         {ended && <ExportButton kind="run" id={r.id} />}
       </div>
       <div className="run-facts">
-        <span>run <code>{r.id}</code></span>
-        <span title={r.name}>datapack <code>{r.name}</code></span>
-        <span title={time(r.submitted_at)}>submitted {ago(r.submitted_at)}</span>
-        {r.activated_at && <span>{ENDED.includes(r.verdict) || r.ended_at ? "ran" : "running for"} <Elapsed from={r.activated_at} to={r.ended_at} /></span>}
-        {r.phase && <span>phase <strong>{r.phase}</strong></span>}
-        {r.binding && <span className="run-binding">on {Object.entries(r.binding.stage_slots || r.binding.realms || r.binding.stages || {}).map(([l, c]) => <span key={"s" + l}><Named kind="stage_slot" name={l} />=<Named kind="stage" name={c as string} /></span>)}
+        <span>{trx("run {0}", <code>{r.id}</code>)}</span>
+        <span title={r.name}>{trx("datapack {0}", <code>{r.name}</code>)}</span>
+        <span title={time(r.submitted_at)}>{trx("submitted {0}", ago(r.submitted_at))}</span>
+        {r.activated_at && <span>{ENDED.includes(r.verdict) || r.ended_at ? "ran" : tr("running for")} <Elapsed from={r.activated_at} to={r.ended_at} /></span>}
+        {r.phase && <span>{trx("phase {0}", <strong>{r.phase}</strong>)}</span>}
+        {r.binding && <span className="run-binding">{tr("on")}{" "}{Object.entries(r.binding.stage_slots || r.binding.realms || r.binding.stages || {}).map(([l, c]) => <span key={"s" + l}><Named kind="stage_slot" name={l} />=<Named kind="stage" name={c as string} /></span>)}
           {Object.entries(r.binding.slots || r.binding.components || {}).map(([l, c]) => <span key={l}><Named kind="slot" name={l} />=<Named kind="component" name={c as string}>{labelOf(c as string)}</Named></span>)}</span>}
         <Badge value={r.conform ? "conform" : "non-conform"} />
       </div>
-      {r.campaign_run && <div className="muted small">part of campaign run <a href={`#/campaigns/${r.campaign_run}`}>{r.campaign_run}</a>
-        {r.rerun_of && <> · runs again the datapack of run <a href={`#/runs/${r.rerun_of}`}>{r.rerun_of}</a></>}</div>}
+      {r.campaign_run && <div className="muted small">{trx("part of campaign run {0}{1}", <a href={`#/campaigns/${r.campaign_run}`}>{r.campaign_run}</a>, r.rerun_of && <>{" "}{trx("· runs again the datapack of run {0}", <a href={`#/runs/${r.rerun_of}`}>{r.rerun_of}</a>)}</>)}</div>}
       <ManualOperations runId={r.id} records={records} onAnswered={run.refresh} />
       <PauseBanners run={r} onChanged={run.refresh} />
       {r.reason && <div className="banner warn">{r.reason}</div>}
-      {r.wait ? <WaitBanner run={r} onRetry={run.refresh} /> : r.waiting_for && <div className="banner info">Waiting for: {r.waiting_for}</div>}
-      {(r.nonconform || []).length > 0 && <details className="small"><summary>Why it is non-conform</summary><ul>{r.nonconform.map((n: string) => <li key={n}>{n}</li>)}</ul></details>}
+      {r.wait ? <WaitBanner run={r} onRetry={run.refresh} /> : r.waiting_for && <div className="banner info">{trx("Waiting for: {0}", r.waiting_for)}</div>}
+      {(r.nonconform || []).length > 0 && <details className="small"><summary>{tr("Why it is non-conform")}</summary><ul>{r.nonconform.map((n: string) => <li key={n}>{n}</li>)}</ul></details>}
       {(r.warnings || []).length > 0 && <ul className="warn-list">{r.warnings.map((w: string) => <li key={w}>{w}</li>)}</ul>}
       <Interventions items={r.interventions} />
       <div className="tabs">
@@ -599,13 +599,13 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
           <div className="split-main">
             {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => pick(k)}
               focus={!pinned && running ? `${running.phase}:${running.id}` : null} />
-              : <p className="muted">{pipeline.error || "Loading the pipeline…"}</p>}
+              : <p className="muted">{pipeline.error || tr("Loading the pipeline…")}</p>}
           </div>
           <div className="split-side">
             {selected ? (
               <>
-                {live && pinned && <button className="small" onClick={followRunning} title="Select the step running now, and keep following the steps as they run (clicking a running step does it too)">Follow the running step</button>}
-                {live && !pinned && runningKey && <p className="muted small">Following the running step: click another to stop, a running one to follow again.</p>}
+                {live && pinned && <button className="small" onClick={followRunning} title={tr("Select the step running now, and keep following the steps as they run (clicking a running step does it too)")}>{tr("Follow the running step")}</button>}
+                {live && !pinned && runningKey && <p className="muted small">{tr("Following the running step: click another to stop, a running one to follow again.")}</p>}
                 <StepActions run={r} record={logRecord} part={finals.has(`${logRecord?.phase}:${logRecord?.id}`) ? "finally" : undefined} onChanged={run.refresh} />
                 <StepFacts record={logRecord} records={records.filter((s) => isOfStep(selected, s.phase, s.id))} />
                 {editor && logRecord && <EditLabCommand record={logRecord} />}
@@ -613,7 +613,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
                 {ended && logRecord && <StepReview run={r} record={logRecord} onDone={run.refresh} known={known.data} onIssues={known.refresh} />}
                 {logKey && <LogTail key={logKey} runId={r.id} step={logKey} live={!!live && !ENDED.includes(logRecord?.state)} />}
               </>
-            ) : <p className="muted">Click a step to see its log. Colors: green succeeded, blue pulsing running, red failed or error, grey pending or skipped; the finally steps, in their dashed lane after the steps, always run at the end, cancel and kill included.</p>}
+            ) : <p className="muted">{tr("Click a step to see its log. Colors: green succeeded, blue pulsing running, red failed or error, grey pending or skipped; the finally steps, in their dashed lane after the steps, always run at the end, cancel and kill included.")}</p>}
           </div>
         </div>
       )}
@@ -621,13 +621,13 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         <div className="split run-split">
           <div className="split-main scroll">
             <table className="grid compact">
-              <thead><tr><th>Step</th><th>State</th><th>Started</th><th>Duration</th><th>Exit</th><th>Tries</th><th>Reason</th></tr></thead>
+              <thead><tr><th>{tr("Step")}</th><th>{tr("State")}</th><th>{tr("Started")}</th><th>{tr("Duration")}</th><th>{tr("Exit")}</th><th>{tr("Tries")}</th><th>{tr("Reason")}</th></tr></thead>
               <tbody>
                 {records.map((s) => {
                   const key = stepKey(s.phase, s.id, slotOf(s));
                   return (
                     <tr key={key} className={classes("clickable", selected === key && "selected")} onClick={() => pick(key)}>
-                      <td><code>{key}</code>{finals.has(`${s.phase}:${s.id}`) && <> <span className="chip finally-tag" title="a finally step: it runs at the end of its phase whatever happened">finally</span></>}{s.via && <> <ViaTag via={s.via} title={`its command ran on ${s.via}, which reaches the component of slot ${slotOf(s)}`} /></>}</td><td><ReviewedVerdict verdict={reviewedState(s)?.state ?? s.state} raw={reviewedState(s)?.raw_state} /></td><td>{s.started ? time(s.started) : ""}</td>
+                      <td><code>{key}</code>{finals.has(`${s.phase}:${s.id}`) && <> <span className="chip finally-tag" title={tr("a finally step: it runs at the end of its phase whatever happened")}>{tr("finally")}</span></>}{s.via && <> <ViaTag via={s.via} title={tr("its command ran on {0}, which reaches the component of slot {1}", s.via, slotOf(s))} /></>}</td><td><ReviewedVerdict verdict={reviewedState(s)?.state ?? s.state} raw={reviewedState(s)?.raw_state} /></td><td>{s.started ? time(s.started) : ""}</td>
                       <td>{s.started ? <Elapsed from={s.started} to={s.ended || (live ? null : r.ended_at)} /> : ""}</td><td>{s.exit_status ?? ""}</td><td>{s.attempts || ""}</td>
                       <td className="reason">{s.reason}</td>
                     </tr>
@@ -635,7 +635,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
                 })}
               </tbody>
             </table>
-            {records.length === 0 && <p className="muted">No step has started yet.</p>}
+            {records.length === 0 && <p className="muted">{tr("No step has started yet.")}</p>}
           </div>
           <div className="split-side">
             {ended && logRecord && <StepReview run={r} record={logRecord} onDone={run.refresh} known={known.data} onIssues={known.refresh} />}
@@ -647,7 +647,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
       {tab === "files" && <FileBrowser base={`runs/${r.id}/files`} plot={editor ? `plot/runs/${r.id}` : undefined}
         initial={file || undefined} line={line} />}
       {tab === "resources" && <ResourcesTab runId={r.id} ended={!live} />}
-      {tab === "requirements" && <RunsCoverage path={`runs/${r.id}/requirements`} events={["run", "step"]} title="The requirements this test and its checks verify, by this run" />}
+      {tab === "requirements" && <RunsCoverage path={`runs/${r.id}/requirements`} events={["run", "step"]} title={tr("The requirements this test and its checks verify, by this run")} />}
       {tab === "review" && ended && <RunReviewTab run={r} onChanged={run.refresh} />}
       {tab === "issues" && ended && <RunIssuesTab runId={r.id} known={known.data} onChanged={known.refresh} />}
     </div>
@@ -672,7 +672,7 @@ function commandPlace(ctx: any, lc: { name: string; component: string; source: s
 function EditLabCommand({ record }: { record: any }) {
   const lc = record?.lab_command;
   if (!lc || !["failed", "error"].includes(record.state)) return null;
-  const where = lc.source ? `defined in ${lc.source}` : `not defined for ${lc.component}`;
+  const where = lc.source ? tr("defined in {0}", lc.source) : tr("not defined for {0}", lc.component);
   const edit = () => openInNewTab((async () => {
     const s = await attempt(() => post("edit/sessions", { repo: "lab", local: true }));
     if (!s) return null;
@@ -681,10 +681,10 @@ function EditLabCommand({ record }: { record: any }) {
   })());
   return (
     <div className="edit-lab-command small">
-      <span>lab command <code>{lc.name}</code> of <code>{lc.component}</code> <span className="muted">({where})</span></span>
+      <span>{trx("lab command {0} of {1} {2}", <code>{lc.name}</code>, <code>{lc.component}</code>, <span className="muted">({where})</span>)}</span>
       <button className="small" onClick={edit}
-        title={`Open the lab config in the Editor (in place), in a new browser tab, on the command '${lc.name}' ${lc.source ? `of ${lc.source}` : `(to implement it on ${lc.component})`}`}>
-        Edit the command
+        title={tr("Open the lab config in the Editor (in place), in a new browser tab, on the command '{0}' {1}", lc.name, lc.source ? `of ${lc.source}` : `(to implement it on ${lc.component})`)}>
+        {tr("Edit the command")}
       </button>
     </div>
   );
@@ -713,26 +713,26 @@ function ExploitChecks({ runId, record, run, onReviewed, known, onIssues }: { ru
   return (
     <div className="exploit-checks small">
       <div>
-        <strong>{checks.length - bad.length} of {checks.length}</strong> check(s) met{review?.checks?.some((c: any) => c.raw_status) ? " (as reviewed)" : ""}
-        {x.report && <> · <a href={url(`runs/${runId}/exploit/${encodeURIComponent(`${record.phase}:${record.id}`)}/report`)} target="_blank" rel="noreferrer">open the report</a></>}
-        {x.folder && <span className="muted"> · results in <code>{x.folder}</code></span>}
+        <strong>{checks.length - bad.length}{" "}{tr("of")}{" "}{checks.length}</strong>{" "}{tr("check(s) met")}{review?.checks?.some((c: any) => c.raw_status) ? tr(" (as reviewed)") : ""}
+        {x.report && <> · <a href={url(`runs/${runId}/exploit/${encodeURIComponent(`${record.phase}:${record.id}`)}/report`)} target="_blank" rel="noreferrer">{tr("open the report")}</a></>}
+        {x.folder && <span className="muted">{" "}{trx("· results in {0}", <code>{x.folder}</code>)}</span>}
       </div>
       {checks.length > 0 && (
         <table className="grid compact">
-          <thead><tr><th>Criteria</th><th>Check</th><th>Status</th></tr></thead>
+          <thead><tr><th>{tr("Criteria")}</th><th>{tr("Check")}</th><th>{tr("Status")}</th></tr></thead>
           <tbody>
             {[...bad, ...checks.filter(checkMet)].map((c, i) => (
               <tr key={i}>
                 <td><code>{c.criteria}</code>{c.scenario && !String(c.criteria).endsWith(c.scenario) && <span className="muted"> · {c.scenario}</span>}</td>
-                <td>{c.check || <span className="muted">the whole scenario</span>}
+                <td>{c.check || <span className="muted">{tr("the whole scenario")}</span>}
                   <ReviewNotes notes={review?.targets?.[checkKey(step, c)]} />
                   {ended && <ReviewButtons runId={runId} review={review} raw={c.raw_status || c.status} current={c.status}
                     target={{ kind: "check", step, criteria: c.criteria || "", scenario: c.scenario || "", check: c.check || "" }}
-                    label={`check ${c.check || c.scenario}`} onDone={() => onReviewed?.()} />}
-                  {ended && !checkMet(c) && <TargetIssues runId={runId} known={known} label={`check ${c.check || c.scenario}`} onChanged={() => onIssues?.()}
+                    label={tr("check {0}", c.check || c.scenario)} onDone={() => onReviewed?.()} />}
+                  {ended && !checkMet(c) && <TargetIssues runId={runId} known={known} label={tr("check {0}", c.check || c.scenario)} onChanged={() => onIssues?.()}
                     target={{ kind: "check", step, criteria: c.criteria || "", scenario: c.scenario || "", check: c.check || "" }} />}</td>
                 <td><span className={classes("badge", checkMet(c) ? "ok" : "bad")}>{String(c.status).toLowerCase()}</span>
-                  {c.raw_status && <div className="muted" title="as the run gave it">raw {String(c.raw_status).toLowerCase()} <span className="reviewed-mark">✎</span></div>}</td>
+                  {c.raw_status && <div className="muted" title={tr("as the run gave it")}>{tr("raw")}{" "}{String(c.raw_status).toLowerCase()} <span className="reviewed-mark">✎</span></div>}</td>
               </tr>
             ))}
           </tbody>
@@ -749,35 +749,35 @@ function StepReview({ run, record, onDone, known, onIssues }: { run: any; record
   if (!["succeeded", "failed", "error"].includes(record.state)) return null;
   return (
     <div className="step-review small">
-      {reviewed?.raw_state && <div>As reviewed: <ReviewedVerdict verdict={reviewed.state} raw={reviewed.raw_state} />{reviewed.reviewed === "checks" && <span className="muted"> (by its checks)</span>}</div>}
+      {reviewed?.raw_state && <div>{trx("As reviewed: {0}{1}", <ReviewedVerdict verdict={reviewed.state} raw={reviewed.raw_state} />, reviewed.reviewed === "checks" && <span className="muted">{" "}{tr("(by its checks)")}</span>)}</div>}
       <ReviewNotes notes={run.review?.targets?.[`step|${key}`]} />
       <ReviewButtons runId={run.id} review={run.review} raw={record.state} current={reviewed?.state ?? record.state}
-        target={{ kind: "step", step: key }} label={`step ${key}`} onDone={onDone} />
+        target={{ kind: "step", step: key }} label={tr("step {0}", key)} onDone={onDone} />
       {["failed", "error"].includes(reviewed?.state ?? record.state) &&
-        <TargetIssues runId={run.id} known={known} target={{ kind: "step", step: key }} label={`step ${key}`} onChanged={() => onIssues?.()} />}
+        <TargetIssues runId={run.id} known={known} target={{ kind: "step", step: key }} label={tr("step {0}", key)} onChanged={() => onIssues?.()} />}
     </div>
   );
 }
 
 function StepFacts({ record, records }: { record: any; records: any[] }) {
-  if (!record && !records.length) return <p className="muted">This step has not started.</p>;
+  if (!record && !records.length) return <p className="muted">{tr("This step has not started.")}</p>;
   return (
     <div className="step-facts">
       {records.length > 1 && record && (
         <div className="small">
-          slot <code>{slotOf(record)}</code> <span className="muted">· {records.length} slots: click a slot name on the step to see its log</span>
+          {tr("slot")}{" "}<code>{slotOf(record)}</code> <span className="muted">{trx("· {0} slots: click a slot name on the step to see its log", records.length)}</span>
         </div>
       )}
       {record && (
         <div className="small">
           <Badge value={record.state} /> {record.reason}
-          {record.exit_status !== null && record.exit_status !== undefined && <> · exit {record.exit_status}</>}
-          {record.attempts > 1 && <> · {record.attempts} tries</>}
+          {record.exit_status !== null && record.exit_status !== undefined && <>{" "}{trx("· exit {0}", record.exit_status)}</>}
+          {record.attempts > 1 && <>{" "}{trx("· {0} tries", record.attempts)}</>}
           {record.started && <> · <Elapsed from={record.started} to={record.ended || null} /></>}
           {record.state === "running" && record.progress && <UploadBar progress={record.progress} />}
           {record.via && (
             <div className="step-via-note">
-              <ViaTag via={record.via} title={`its command ran on ${record.via}, not on the component of its slot`}>run on</ViaTag>
+              <ViaTag via={record.via} title={tr("its command ran on {0}, not on the component of its slot", record.via)}>{tr("run on")}</ViaTag>
             </div>
           )}
         </div>
@@ -790,20 +790,20 @@ function StepFacts({ record, records }: { record: any; records: any[] }) {
 
 function needStatus(need: any): [string, string] {
   if (need.bound) return ["bound", "ok"];
-  if (need.problem || !need.candidates.length) return ["missing in lab", "bad"];
+  if (need.problem || !need.candidates.length) return [tr("missing in lab"), "bad"];
   if (need.candidates.some((c: any) => !c.why)) return ["available", "ok"];
   return ["unavailable", "bad"];
 }
 
 function CandidateState({ c }: { c: any }) {
-  if (c.bound) return <span className="chip ok">bound</span>;
-  if (!c.why) return <span className="chip ok">available</span>;
-  return <span className="chip bad">unavailable</span>;
+  if (c.bound) return <span className="chip ok">{tr("bound")}</span>;
+  if (!c.why) return <span className="chip ok">{tr("available")}</span>;
+  return <span className="chip bad">{tr("unavailable")}</span>;
 }
 
 function CompChip({ c, logical }: { c: any; logical?: string }) {
   const labelOf = useLabels();
-  const notes = [c.role && `role ${c.role}`, c.extends && `extends ${c.extends}`, `lock ${c.lock}`, c.maintenance && "in maintenance", c.held_by?.length && `held by ${c.held_by.join(", ")}`];
+  const notes = [c.role && tr("role {0}", c.role), c.extends && tr("extends {0}", c.extends), tr("lock {0}", c.lock), c.maintenance && tr("in maintenance"), c.held_by?.length && tr("held by {0}", c.held_by.join(", "))];
   const color = c.maintenance || ["broken", "offline"].includes(c.state) ? "bad" : c.held_by?.length ? "wait" : STATE_COLORS[c.state] || "muted";
   return (
     <span className={classes("chip", color)} title={notes.filter(Boolean).join(" · ")}>
@@ -817,41 +817,41 @@ function ResourcesTab({ runId, ended }: { runId: string; ended: boolean }) {
   const res = useResource<any>(`runs/${runId}/resources`, ["run", "component", "resource", "lab"]);
   const d = res.data;
   if (res.error) return <div className="error-box">{res.error}</div>;
-  if (!d) return <p className="muted">Loading…</p>;
+  if (!d) return <p className="muted">{tr("Loading…")}</p>;
   const needs = [...d.stage_slots, ...d.slots];
   const ok = needs.filter((n) => needStatus(n)[1] === "ok").length;
   return (
     <div className="scroll resources-tab">
       <div className={classes("banner", ok === needs.length ? "" : "warn")}>
-        <strong>{ok} of {needs.length}</strong> needed resources {d.state === "running" || d.state === "reserved" ? "bound or available" : "available now"}.
-        {d.waiting_for && <span>Waiting for: {d.waiting_for}</span>}
-        {d.reserve === "all" ? <span className="muted">Everything is reserved when the run starts.</span>
-          : <span className="muted">Each phase reserves what it needs when it starts.</span>}
-        {ended && <span className="muted">The run has ended: availability is the lab's as it is now.</span>}
+        <strong>{ok}{" "}{tr("of")}{" "}{needs.length}</strong>{" "}{tr("needed resources")}{" "}{d.state === "running" || d.state === "reserved" ? tr("bound or available") : tr("available now")}.
+        {d.waiting_for && <span>{trx("Waiting for: {0}", d.waiting_for)}</span>}
+        {d.reserve === "all" ? <span className="muted">{tr("Everything is reserved when the run starts.")}</span>
+          : <span className="muted">{tr("Each phase reserves what it needs when it starts.")}</span>}
+        {ended && <span className="muted">{tr("The run has ended: availability is the lab's as it is now.")}</span>}
       </div>
       {d.problems.length > 0 && (
         <div className="banner warn list">
-          <strong>The lab cannot provide:</strong>
+          <strong>{tr("The lab cannot provide:")}</strong>
           <ul className="problems">{d.problems.map((p: string) => <li key={p}>{p}</li>)}</ul>
         </div>
       )}
-      {d.stage_slots.length > 0 && <h3>Stage slots</h3>}
+      {d.stage_slots.length > 0 && <h3>{tr("Stage slots")}</h3>}
       {d.stage_slots.map((s: any) => {
         const [label, color] = needStatus(s);
         return (
           <div key={s.logical} className="need">
             <div className="need-head">
-              <code><Named kind="stage_slot" name={s.logical} /></code> <span className="muted">stage slot, on a lab stage of type</span> <code><Named kind="stage_type" name={s.type} /></code>
-              <span className={classes("chip", color)}>{label}{s.bound && <> on {s.bound}</>}</span>
+              <code><Named kind="stage_slot" name={s.logical} /></code> <span className="muted">{tr("stage slot, on a lab stage of type")}</span> <code><Named kind="stage_type" name={s.type} /></code>
+              <span className={classes("chip", color)}>{label}{s.bound && <>{" "}{trx("on {0}", s.bound)}</>}</span>
               <span className="spacer" />
-              <span className="muted small">{s.phases.length ? `phases ${s.phases.join(", ")}` : "used by no phase"}</span>
+              <span className="muted small">{s.phases.length ? tr("phases {0}", s.phases.join(", ")) : tr("used by no phase")}</span>
             </div>
             {s.slots.length > 0 && (
-              <div className="small muted">slots {s.slots.map((c: any, i: number) => <span key={c.logical}>{i > 0 && ", "}<Named kind="slot" name={c.logical} /> (<Named kind="role" name={c.role} />, {c.slot_class ? <Named kind="slot_class" name={c.slot_class} /> : "any class"})</span>)}</div>
+              <div className="small muted">{trx("slots {0}", s.slots.map((c: any, i: number) => <span key={c.logical}>{i > 0 && ", "}<Named kind="slot" name={c.logical} /> (<Named kind="role" name={c.role} />, {c.slot_class ? <Named kind="slot_class" name={c.slot_class} /> : tr("any class")})</span>))}</div>
             )}
             {s.problem ? <div className="small bad-text">{s.problem}</div> : (
               <table className="grid compact">
-                <thead><tr><th>Lab stage</th><th>State</th><th>Why not</th><th>Components</th></tr></thead>
+                <thead><tr><th>{tr("Lab stage")}</th><th>{tr("State")}</th><th>{tr("Why not")}</th><th>{tr("Components")}</th></tr></thead>
                 <tbody>
                   {s.candidates.map((c: any) => {
                     const logicalOf = Object.fromEntries(Object.entries(c.roles).map(([l, id]) => [id, l]));
@@ -870,21 +870,21 @@ function ResourcesTab({ runId, ended }: { runId: string; ended: boolean }) {
           </div>
         );
       })}
-      {d.slots.length > 0 && <h3>Ad hoc slots</h3>}
+      {d.slots.length > 0 && <h3>{tr("Ad hoc slots")}</h3>}
       {d.slots.map((n: any) => {
         const [label, color] = needStatus(n);
         return (
           <div key={n.logical} className="need">
             <div className="need-head">
-              <code><Named kind="slot" name={n.logical} /></code> <span className="muted">role</span> <code><Named kind="role" name={n.role} /></code>
-              {n.slot_class && <><span className="muted">class</span> <code><Named kind="slot_class" name={n.slot_class} /></code></>}
-              <span className={classes("chip", color)}>{label}{n.bound && <> on {labelOf(n.bound)}</>}</span>
+              <code><Named kind="slot" name={n.logical} /></code> <span className="muted">{tr("role")}</span> <code><Named kind="role" name={n.role} /></code>
+              {n.slot_class && <><span className="muted">{tr("class")}</span> <code><Named kind="slot_class" name={n.slot_class} /></code></>}
+              <span className={classes("chip", color)}>{label}{n.bound && <>{" "}{trx("on {0}", labelOf(n.bound))}</>}</span>
               <span className="spacer" />
-              <span className="muted small">{n.phases.length ? `phases ${n.phases.join(", ")}` : "used by no phase"}</span>
+              <span className="muted small">{n.phases.length ? tr("phases {0}", n.phases.join(", ")) : tr("used by no phase")}</span>
             </div>
             {n.problem ? <div className="small bad-text">{n.problem}</div> : (
               <table className="grid compact">
-                <thead><tr><th>Lab component</th><th>State</th><th>Why not</th><th>Component</th></tr></thead>
+                <thead><tr><th>{tr("Lab component")}</th><th>{tr("State")}</th><th>{tr("Why not")}</th><th>{tr("Component")}</th></tr></thead>
                 <tbody>
                   {n.candidates.map((c: any) => (
                     <tr key={c.id}>
@@ -900,7 +900,7 @@ function ResourcesTab({ runId, ended }: { runId: string; ended: boolean }) {
           </div>
         );
       })}
-      {needs.length === 0 && <p className="muted">This datapack needs no lab resource.</p>}
+      {needs.length === 0 && <p className="muted">{tr("This datapack needs no lab resource.")}</p>}
     </div>
   );
 }

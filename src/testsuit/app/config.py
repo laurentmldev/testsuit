@@ -25,6 +25,7 @@ One file names the modes to turn on and has one section per mode::
     base_path = "/testsuit"            # behind a reverse proxy that passes its sub-path on (default: none)
     public_url = "https://lab.example.org/testsuit"   # the URL users open, printed and shown
     trusted_proxies = ["127.0.0.1"]    # whose X-Forwarded-For and X-Forwarded-Proto are believed
+    theme = "teal"                     # the color theme: blue (default), teal, forest, violet, copper, graphite
 
     [ui.splash]                        # the splash screen: once per login session (with [auth]), else once a day
     enabled = true
@@ -197,12 +198,17 @@ class HomeSettings(_Model):
     bullets: list[HomeBullet] | None = None   # None: one for each top-level tab and each tool
 
 
+# the color themes of the UI (ui.theme): its accent color and a tint of its background, light and dark
+THEMES = ("blue", "teal", "forest", "violet", "copper", "graphite")
+
+
 class UiSettings(_Model):
     listen: str = "127.0.0.1:8650"
     browser: bool = True
     base_path: str = ""                       # behind a reverse proxy that keeps its sub-path: "/testsuit"
     public_url: str | None = None             # the URL users open (behind a reverse proxy), printed and shown
     trusted_proxies: list[str] = Field(default_factory=list)   # their X-Forwarded-For/-Proto are believed
+    theme: Literal[THEMES] = "blue"           # the color theme of the UI, the same for every user
     splash: SplashSettings = Field(default_factory=SplashSettings)
     home: HomeSettings = Field(default_factory=HomeSettings)
 

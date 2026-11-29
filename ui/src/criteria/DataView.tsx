@@ -15,6 +15,7 @@
 // glance what the case feeds the checks with.
 import { useMemo, useState } from "react";
 import { classes } from "../util";
+import { tr, trx } from "../i18n";
 
 export interface Table {
   header: string[];
@@ -44,7 +45,7 @@ function xValues(rows: string[][]): { xs: number[]; label: string } {
   const first = rows.map((r) => r[0]);
   if (first.every((v) => v !== "" && !isNaN(Number(v)))) return { xs: first.map(Number), label: "" };
   const dates = first.map((v) => Date.parse(v));
-  if (dates.every((d) => !isNaN(d))) return { xs: dates.map((d) => (d - dates[0]) / 1000), label: " (s from the first row)" };
+  if (dates.every((d) => !isNaN(d))) return { xs: dates.map((d) => (d - dates[0]) / 1000), label: tr(" (s from the first row)") };
   return { xs: first.map((_, i) => i), label: " (row)" };
 }
 
@@ -59,16 +60,16 @@ export function DataView({ text }: { text: string }) {
   }, [table]);
   const [shown, setShown] = useState<number[] | null>(null);
   const [view, setView] = useState<"plot" | "table">("plot");
-  if (!table) return <div className="banner warn">Not a table this view can read (a header line, then values separated by ; , or tabs).</div>;
+  if (!table) return <div className="banner warn">{tr("Not a table this view can read (a header line, then values separated by ; , or tabs).")}</div>;
   const cols = shown ?? numeric.slice(0, 3);
   return (
     <div className="data-view">
       <div className="data-bar">
         <div className="segmented">
-          <button className={view === "plot" ? "selected" : ""} onClick={() => setView("plot")}>Plot</button>
-          <button className={view === "table" ? "selected" : ""} onClick={() => setView("table")}>Table</button>
+          <button className={view === "plot" ? "selected" : ""} onClick={() => setView("plot")}>{tr("Plot")}</button>
+          <button className={view === "table" ? "selected" : ""} onClick={() => setView("table")}>{tr("Table")}</button>
         </div>
-        <span className="muted small">{table.rows.length} rows, {table.header.length} columns, separated by “{table.delimiter === "\t" ? "tab" : table.delimiter}”</span>
+        <span className="muted small">{trx("{0} rows, {1} columns, separated by “{2}”", table.rows.length, table.header.length, table.delimiter === "\t" ? "tab" : table.delimiter)}</span>
       </div>
       {table.comments.filter((c) => c.trim()).length > 0 && <pre className="data-comments">{table.comments.join("\n").trim()}</pre>}
       {view === "plot" ? (
@@ -89,7 +90,7 @@ export function DataView({ text }: { text: string }) {
             <thead><tr>{table.header.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
             <tbody>{table.rows.slice(0, MAX_ROWS).map((r, i) => <tr key={i}>{table.header.map((_, c) => <td key={c}>{r[c]}</td>)}</tr>)}</tbody>
           </table>
-          {table.rows.length > MAX_ROWS && <p className="muted small">First {MAX_ROWS} rows of {table.rows.length}: the text view shows them all.</p>}
+          {table.rows.length > MAX_ROWS && <p className="muted small">{trx("First {0} rows of {1}: the text view shows them all.", MAX_ROWS, table.rows.length)}</p>}
         </div>
       )}
     </div>
@@ -102,7 +103,7 @@ function Plot({ table, cols, colorOf }: { table: Table; cols: number[]; colorOf:
   const W = 800, H = 260, L = 50, R = 10, T = 10, B = 28;
   const series = cols.map((c) => ({ c, ys: rows.map((r) => (r[c] === undefined || r[c] === "" ? NaN : Number(r[c]))) }));
   const all = series.flatMap((s) => s.ys.filter((y) => !isNaN(y)));
-  if (!xs.length || !all.length) return <p className="muted">Choose a column to plot.</p>;
+  if (!xs.length || !all.length) return <p className="muted">{tr("Choose a column to plot.")}</p>;
   let [ymin, ymax] = [Math.min(...all), Math.max(...all)];
   if (ymin === ymax) [ymin, ymax] = [ymin - 1, ymax + 1];
   const [xmin, xmax] = [Math.min(...xs), Math.max(...xs) === Math.min(...xs) ? Math.min(...xs) + 1 : Math.max(...xs)];
@@ -110,7 +111,7 @@ function Plot({ table, cols, colorOf }: { table: Table; cols: number[]; colorOf:
   const sy = (y: number) => T + (1 - (y - ymin) / (ymax - ymin)) * (H - T - B);
   const fmt = (v: number) => (Math.abs(v) >= 1000 || (Math.abs(v) < 0.01 && v !== 0) ? v.toExponential(1) : String(Math.round(v * 1000) / 1000));
   return (
-    <svg className="data-plot" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="plot of the data">
+    <svg className="data-plot" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={tr("plot of the data")}>
       <line x1={L} y1={H - B} x2={W - R} y2={H - B} className="axis" />
       <line x1={L} y1={T} x2={L} y2={H - B} className="axis" />
       {[ymin, (ymin + ymax) / 2, ymax].map((v) => <text key={v} x={L - 4} y={sy(v) + 4} textAnchor="end" className="tick">{fmt(v)}</text>)}

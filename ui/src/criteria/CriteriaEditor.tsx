@@ -27,9 +27,10 @@ import { setCriteriaContext } from "./expressions";
 import { entries, entryAt, fieldsOf, freeEntryName, templateEntryName, templateNamed, type Entry } from "./scenario";
 import { UnitTests } from "./UnitTests";
 import { UTESTS_SCHEMA } from "./utestsSchema";
+import { tr, trx } from "../i18n";
 
 type SaveState = "saved" | "pending" | "saving" | "error" | "conflict";
-const SAVE_LABEL: Record<SaveState, string> = { saved: "saved", pending: "editing…", saving: "saving…", error: "not saved", conflict: "not saved: changed elsewhere" };
+const SAVE_LABEL: Record<SaveState, string> = { saved: "saved", pending: "editing…", saving: "saving…", error: tr("not saved"), conflict: tr("not saved: changed elsewhere") };
 
 const isScenarioFile = (p: string) => /\.mexploit\.ya?ml$/.test(p);
 const isUtestsFile = (p: string) => /(^|\/)(utests|[^/]+\.utests)\.ya?ml$/.test(p);
@@ -173,7 +174,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
     adapter.params(scenarioPath).then((p) => current && setParams(p.params)).catch(() => {});
     adapter.keys(scenarioPath).then((k) => {
       if (!current) return;
-      setKeys(k.keys.map((x) => ({ label: x.key, detail: x.value, doc: `from ${x.origin}` })));
+      setKeys(k.keys.map((x) => ({ label: x.key, detail: x.value, doc: tr("from {0}", x.origin) })));
       setKeysInfo({ origin: k.origin, error: k.error, count: k.keys.length });
     }).catch(() => {});
     return () => { current = false; };
@@ -266,7 +267,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
   };
   const [creating, setCreating] = useState<null | { title: string; path: string; content: string; help: string }>(null);
   const create = async (path: string, content: string) => {
-    const done = await attempt(() => adapter.write(path, content, null, true), `${path} created`);
+    const done = await attempt(() => adapter.write(path, content, null, true), tr("{0} created", path));
     if (done) {
       setCreating(null);
       await reload();
@@ -289,18 +290,18 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
       <div className="crit-main">
         <aside className="file-tree crit-tree">
           {ovError && <div className="error-box">{ovError}</div>}
-          {!ov && !ovError && <Spinner text="Reading the folder…" />}
-          {ov && !scenarios.length && <p className="muted crit-empty">No scenario here: a scenario is a folder of <code>*.mexploit.yml</code> files (usually <code>criteria/&lt;name&gt;/</code> in a test definition).</p>}
+          {!ov && !ovError && <Spinner text={tr("Reading the folder…")} />}
+          {ov && !scenarios.length && <p className="muted crit-empty">{trx("No scenario here: a scenario is a folder of {0} files (usually {1} in a test definition).", <code>*.mexploit.yml</code>, <code>criteria/&lt;name&gt;/</code>)}</p>}
           {scenarios.map((s) => (
             <ScenarioTree key={s.path} s={s} utests={utestsOf(s)} current={file} problems={s.path === scenarioPath ? problems : []} open={open}
-              onNewFile={() => setCreating({ title: "New scenario file", path: `${s.path}/${s.name}_more.mexploit.yml`, help: "Scenario files of a folder run in the order of their names.",
+              onNewFile={() => setCreating({ title: tr("New scenario file"), path: `${s.path}/${s.name}_more.mexploit.yml`, help: tr("Scenario files of a folder run in the order of their names."),
                 content: `# More checks of the ${s.name} scenario (mexploit).\n` })}
               onNewUtests={() => {
                 const dir = /(^|\/)criteria\/[^/]+$/.test(s.path) ? s.path.replace(/(^|\/)criteria\/([^/]+)$/, "$1criteria_utests/$2") : `${dirOf(s.path) ? dirOf(s.path) + "/" : ""}criteria_utests/${s.name}`;
                 const path = `${dir}/utests.yml`;
-                setCreating({ title: "Unit tests of the scenario", path, help: "Next to criteria/, in criteria_utests/: never copied into a datapack.", content: utestsSkeleton(s, path) });
+                setCreating({ title: tr("Unit tests of the scenario"), path, help: tr("Next to criteria/, in criteria_utests/: never copied into a datapack."), content: utestsSkeleton(s, path) });
               }}
-              onNewData={(dataDir) => setCreating({ title: "New data file of the case", path: `${dataDir.replace(/\/$/, "")}/data.csv`, help: "A table made by hand: a header line, then a value per column, separated by ; (a first column of times).",
+              onNewData={(dataDir) => setCreating({ title: tr("New data file of the case"), path: `${dataDir.replace(/\/$/, "")}/data.csv`, help: tr("A table made by hand: a header line, then a value per column, separated by ; (a first column of times)."),
                 content: "Time;value\n0;0\n1;0\n" })} />
           ))}
         </aside>
@@ -308,11 +309,11 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
         <section className="crit-center">
           {file ? (
             <div className={classes("doc-head", isScenarioDoc(file) || isUtestsFile(file) ? "kind-criteria" : "kind-other")}>
-              <span className="kind-chip">{isScenarioFile(file) ? "Scenario" : isScenarioDoc(file) ? "Included" : isUtestsFile(file) ? "Unit tests" : isTable(file) ? "Data" : /\.py$/.test(file) ? "Library of criteria" : "File"}</span>
+              <span className="kind-chip">{isScenarioFile(file) ? tr("Scenario") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
               <span className="doc-path" title={file}>{dirOf(file) && <span className="doc-dir">{dirOf(file)}/</span>}<span className="doc-base">{base(file)}</span></span>
               {isTable(file) && <div className="segmented">
-                <button className={view === "data" ? "selected" : ""} onClick={() => setView("data")}>Table and plot</button>
-                <button className={view === "text" ? "selected" : ""} onClick={() => setView("text")}>Text</button>
+                <button className={view === "data" ? "selected" : ""} onClick={() => setView("data")}>{tr("Table and plot")}</button>
+                <button className={view === "text" ? "selected" : ""} onClick={() => setView("text")}>{tr("Text")}</button>
               </div>}
               <span className={classes("save-state", state)}>{doc ? SAVE_LABEL[state] : ""}</span>
               {linting && <Spinner />}
@@ -321,9 +322,9 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
           {loadError && <div className="error-box">{loadError}</div>}
           {external && (
             <div className="banner warn">
-              <span>{external.current ? "This file was changed elsewhere" : "This file was deleted elsewhere"} since you opened it.{state === "conflict" ? " Your last changes are not saved." : ""} Which version do you keep?</span>
-              {external.current && <button className="small" onClick={loadTheirs}>Load that version</button>}
-              <button className="small" onClick={() => save(true)}>{external.current ? "Overwrite it with mine" : "Save mine again"}</button>
+              <span>{trx("{0} since you opened it.{1} Which version do you keep?", external.current ? tr("This file was changed elsewhere") : tr("This file was deleted elsewhere"), state === "conflict" ? tr(" Your last changes are not saved.") : "")}</span>
+              {external.current && <button className="small" onClick={loadTheirs}>{tr("Load that version")}</button>}
+              <button className="small" onClick={() => save(true)}>{external.current ? tr("Overwrite it with mine") : tr("Save mine again")}</button>
             </div>
           )}
           <div className="crit-doc">
@@ -331,11 +332,11 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
               <CodeEditor uri={uri} value={text} onChange={setText} schema={schema} keys={keys} markers={markers}
                 onSave={() => save()} reveal={reveal} onCursor={setCursor} sections={isScenarioDoc(file)} />
             ))}
-            {!doc && file && !loadError && <Spinner text="Loading…" />}
+            {!doc && file && !loadError && <Spinner text={tr("Loading…")} />}
           </div>
           {scenario && (
             <div className={classes("crit-utests", !utestsOpen && "folded")}>
-              <button className="fold" onClick={() => setUtestsOpen(!utestsOpen)} title={utestsOpen ? "Fold" : "Unfold"}>{utestsOpen ? "▾" : "▸"}</button>
+              <button className="fold" onClick={() => setUtestsOpen(!utestsOpen)} title={utestsOpen ? tr("Fold") : tr("Unfold")}>{utestsOpen ? "▾" : "▸"}</button>
               {scenarioUtests.length > 1 && (
                 <select value={shownUtests?.path || ""} onChange={(e) => setUtestsPick(e.target.value)}>
                   {scenarioUtests.map((u) => <option key={u.path} value={u.path}>{u.path}</option>)}
@@ -344,8 +345,8 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
               {utestsOpen && (shownUtests ? (
                 <UnitTests adapter={adapter} utests={shownUtests} onOpen={open} locate={locate} scenarioChecks={scenarioChecks} onRan={reload} />
               ) : (
-                <div className="utests"><div className="utests-bar"><strong>Unit tests</strong>
-                  <span className="muted small">None for this scenario yet: small data cases, each with the status expected of each check.</span></div></div>
+                <div className="utests"><div className="utests-bar"><strong>{tr("Unit tests")}</strong>
+                  <span className="muted small">{tr("None for this scenario yet: small data cases, each with the status expected of each check.")}</span></div></div>
               ))}
             </div>
           )}
@@ -354,7 +355,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
         <aside className="session-side crit-side">
           <EntryHelp entry={entry} desc={desc} open={open} />
           <Palette desc={desc} error={descError} canAdd={isScenarioDoc(file) && !!doc} onAdd={addCheck} onRefresh={refreshDescribe} />
-          <h4>Problems {scenario && <span className="muted small">of {scenario.name}</span>}</h4>
+          <h4>{trx("Problems {0}", scenario && <span className="muted small">{trx("of {0}", scenario.name)}</span>)}</h4>
           {notes.map((n, i) => <div key={i} className="banner info small">{n}</div>)}
           {scenario ? (problems.length ? (
             <div className="problems">
@@ -364,13 +365,13 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
                 </div>
               ))}
             </div>
-          ) : <div className="problems ok">No problem found.</div>) : <p className="muted small">Open a scenario file.</p>}
+          ) : <div className="problems ok">{tr("No problem found.")}</div>) : <p className="muted small">{tr("Open a scenario file.")}</p>}
           {keysInfo && (
             <details className="crit-keys">
-              <summary>Keys ({keysInfo.count}) <span className="muted small">{keysInfo.origin}</span></summary>
+              <summary>{tr("Keys (")}{keysInfo.count}) <span className="muted small">{keysInfo.origin}</span></summary>
               {keysInfo.error && <div className="error-box">{keysInfo.error}</div>}
               <table className="kv small"><tbody>{keys.slice(0, 200).map((k) => <tr key={k.label}><td><code>{k.label}</code></td><td>{k.detail}</td></tr>)}</tbody></table>
-              <p className="muted small">Type <code>{"{{"}</code> in a file to insert one.</p>
+              <p className="muted small">{trx("Type {0} in a file to insert one.", <code>{"{{"}</code>)}</p>
             </details>
           )}
         </aside>
@@ -415,35 +416,35 @@ function ScenarioTree({ s, utests, current, problems, open, onNewFile, onNewUtes
       <div className="tree-group-title" title={s.path}>
         <span>{s.name}</span>
         {last && <span className={classes("badge", last.ok && last.fully_covered ? "ok" : last.ok ? "warn" : "bad")}
-          title={`${last.cases_ok}/${last.cases} case(s) as expected; ${last.fully_covered ? "every check covered" : "some checks not covered"}`}>
-          {last.ok ? (last.fully_covered ? "covered" : "partly covered") : "failing"}</span>}
+          title={tr("{0}/{1} case(s) as expected; {2}", last.cases_ok, last.cases, last.fully_covered ? "every check covered" : "some checks not covered")}>
+          {last.ok ? (last.fully_covered ? "covered" : tr("partly covered")) : "failing"}</span>}
         {s.used_by && (s.used_by.length
-          ? <span className="badge info" title={`Checked by: ${s.used_by.map((u) => `${u.testdef}, ${u.subpipeline ? `sub-pipeline ${u.subpipeline}` : `phase ${u.phase}`}, step ${u.id}`).join("; ")}`}>
-            used by {s.used_by.length} step{s.used_by.length > 1 ? "s" : ""}</span>
-          : s.testdef && <span className="badge" title={`No exploit step of ${s.testdef} (nor of another test definition here) names it: no datapack holds it`}>unused</span>)}
+          ? <span className="badge info" title={tr("Checked by: {0}", s.used_by.map((u) => tr("{0}, {1}, step {2}", u.testdef, u.subpipeline ? `sub-pipeline ${u.subpipeline}` : `phase ${u.phase}`, u.id)).join("; "))}>
+            {trx("used by {0} step{1}", s.used_by.length, s.used_by.length > 1 ? "s" : "")}</span>
+          : s.testdef && <span className="badge" title={tr("No exploit step of {0} (nor of another test definition here) names it: no datapack holds it", s.testdef)}>{tr("unused")}</span>)}
       </div>
-      <div className="tree-sub muted small">{s.testdef ? `test ${s.testdef.split("/").slice(-2, -1)[0] || s.testdef}` : s.path}</div>
+      <div className="tree-sub muted small">{s.testdef ? tr("test {0}", s.testdef.split("/").slice(-2, -1)[0] || s.testdef) : s.path}</div>
       {s.files.map((f) => row(f, base(f), count(f)))}
-      {s.critlibs.map((f) => row(f, base(f), <span className="badge">library</span>))}
+      {s.critlibs.map((f) => row(f, base(f), <span className="badge">{tr("library")}</span>))}
       {(s.included || []).map((f) => row(f, f.startsWith(`${s.path}/`) ? f.slice(s.path.length + 1) : base(f),
-        <>{count(f)}<span className="badge" title="Included by a scenario file ({% include %}): its entries run where it is included">included</span></>))}
-      <button className="link small tree-more" onClick={onNewFile}>+ scenario file</button>
+        <>{count(f)}<span className="badge" title={tr("Included by a scenario file ({% include %}): its entries run where it is included")}>{tr("included")}</span></>))}
+      <button className="link small tree-more" onClick={onNewFile}>{tr("+ scenario file")}</button>
       {utests.map((u) => (
         <div key={u.path}>
-          {row(u.path, `unit tests · ${base(u.path)}`, u.error ? <span className="count bad">!</span> : null)}
+          {row(u.path, tr("unit tests · {0}", base(u.path)), u.error ? <span className="count bad">!</span> : null)}
           {(u.cases || []).map((c) => (
             <div key={c.name}>
               <div className="tree-row case-row" style={{ paddingLeft: 20 }} title={c.description}>
                 <span className="tree-name muted">{c.name}</span>
-                {c.data_elsewhere && <span className="muted small" title={c.data.join(", ")}>data outside</span>}
-                {c.data[0] && c.data_files.length === 0 && !c.data_elsewhere && <button className="link small" onClick={(e) => { e.stopPropagation(); onNewData(c.data[0]); }}>+ data</button>}
+                {c.data_elsewhere && <span className="muted small" title={c.data.join(", ")}>{tr("data outside")}</span>}
+                {c.data[0] && c.data_files.length === 0 && !c.data_elsewhere && <button className="link small" onClick={(e) => { e.stopPropagation(); onNewData(c.data[0]); }}>{tr("+ data")}</button>}
               </div>
               {c.data_files.slice(0, 8).map((f) => row(f, base(f), null, 2))}
             </div>
           ))}
         </div>
       ))}
-      {!utests.length && <button className="link small tree-more" onClick={onNewUtests}>+ unit tests</button>}
+      {!utests.length && <button className="link small tree-more" onClick={onNewUtests}>{tr("+ unit tests")}</button>}
     </div>
   );
 }
@@ -452,26 +453,24 @@ function EntryHelp({ entry, desc, open }: { entry: Entry | null; desc: Descripti
   if (!entry) {
     return (
       <div className="help-panel">
-        <h4>Criteria</h4>
-        <p className="muted">Put the cursor in an entry to see its criterion and fields. In a value, Ctrl+Space completes: the
-          helpers and computed parameters in expressions, the parameters of the data in parameter names, <code>{"{{"}</code> the keys, and the requirements of the repository in
-          a check's <code>reqs</code> (by id, title or path).</p>
+        <h4>{tr("Criteria")}</h4>
+        <p className="muted">{trx("Put the cursor in an entry to see its criterion and fields. In a value, Ctrl+Space completes: the helpers and computed parameters in expressions, the parameters of the data in parameter names, {0} the keys, and the requirements of the repository in a check's {1} (by id, title or path).", <code>{"{{"}</code>, <code>reqs</code>)}</p>
       </div>
     );
   }
   const crit = entry.type ? desc?.criteria[entry.type] : undefined;
   if (!crit) {
-    return <div className="help-panel"><h4>{entry.name}</h4><p className="muted">{entry.type ? `Unknown criterion “${entry.type}”.` : "Give it a type: the criterion it runs."}</p></div>;
+    return <div className="help-panel"><h4>{entry.name}</h4><p className="muted">{entry.type ? tr("Unknown criterion “{0}”.", entry.type) : tr("Give it a type: the criterion it runs.")}</p></div>;
   }
   const fields = fieldsOf(crit);
   return (
     <div className="help-panel crit-help">
       <h4>{entry.name} <span className="muted">· {entry.type}</span></h4>
       <div className="crit-badges">
-        <span className="badge" title="Where the criterion comes from">{crit.source}</span>
+        <span className="badge" title={tr("Where the criterion comes from")}>{crit.source}</span>
         {crit.source_file && <button className="link small" onClick={() => open(crit.source_file!)}>{crit.source_file.split("/").pop()}</button>}
-        <span className={classes("badge", crit.asserts ? "info" : "")}>{crit.asserts ? "can fail" : crit.defines_cp ? "computes cp." + entry.name : "computes or plots"}</span>
-        {!crit.declared && <span className="badge warn" title="Its fields are read from its docstring: not checked">fields not declared</span>}
+        <span className={classes("badge", crit.asserts ? "info" : "")}>{crit.asserts ? tr("can fail") : crit.defines_cp ? tr("computes cp.") + entry.name : tr("computes or plots")}</span>
+        {!crit.declared && <span className="badge warn" title={tr("Its fields are read from its docstring: not checked")}>{tr("fields not declared")}</span>}
       </div>
       <Markdown text={crit.doc} />
       {fields.length > 0 && (
@@ -507,10 +506,10 @@ function Palette({ desc, error, canAdd, onAdd, onRefresh }: {
   }, [desc, filter]);
   return (
     <div className="crit-palette">
-      <h4>Add a check <button className="link small" onClick={onRefresh} title="Read the criteria again (a library of criteria changed)">↻</button></h4>
+      <h4>{tr("Add a check")}{" "}<button className="link small" onClick={onRefresh} title={tr("Read the criteria again (a library of criteria changed)")}>↻</button></h4>
       {error && <div className="error-box">{error}</div>}
-      <input type="search" placeholder="Filter the criteria" value={filter} onChange={(e) => setFilter(e.target.value)} />
-      {!canAdd && <p className="muted small">Open a scenario file to add a check to it.</p>}
+      <input type="search" placeholder={tr("Filter the criteria")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+      {!canAdd && <p className="muted small">{tr("Open a scenario file to add a check to it.")}</p>}
       {groups.map(([source, list]) => (
         <div key={source} className="crit-pal-group">
           <div className="crit-pal-title">{source === "builtin" ? "testsuit" : source}</div>
@@ -531,10 +530,10 @@ function CreateDialog({ title, path, content, help, onClose, onCreate }: {
   const [value, setValue] = useState(path);
   return (
     <Dialog title={title} onClose={onClose} footer={<>
-      <button onClick={onClose}>Cancel</button>
-      <button className="primary" disabled={!value.trim()} onClick={() => onCreate(value.trim(), content)}>Create</button>
+      <button onClick={onClose}>{tr("Cancel")}</button>
+      <button className="primary" disabled={!value.trim()} onClick={() => onCreate(value.trim(), content)}>{tr("Create")}</button>
     </>}>
-      <label className="field-label">File</label>
+      <label className="field-label">{tr("File")}</label>
       <input className="wide" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
       <p className="muted small">{help}</p>
     </Dialog>

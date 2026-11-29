@@ -18,6 +18,7 @@ import { useState } from "react";
 import { post, send, useResource } from "../api";
 import { Dialog, Field } from "../fields";
 import { ago, attempt, Badge, Elapsed, navigate } from "../util";
+import { tr, trx } from "../i18n";
 
 export const ACTIVE = ["reserved", "selftest", "running", "cleaning"];
 
@@ -34,7 +35,7 @@ export function runState(run: any): string {
 export function RunStateBadge({ run }: { run: any }) {
   const state = runState(run);
   const why = run?.wait?.reasons?.length ? run.wait.reasons.join("\n") : run?.waiting_for || "";
-  return <Badge value={state} title={state === WAITING_RESOURCES ? `${run.state === "waiting_resources" ? "The run" : `Phase ${run.wait?.phase || run.phase || ""}`.trim()} waits for:\n${why}` : undefined} />;
+  return <Badge value={state} title={state === WAITING_RESOURCES ? tr("{0} waits for:\n{1}", run.state === "waiting_resources" ? "The run" : `Phase ${run.wait?.phase || run.phase || ""}`.trim(), why) : undefined} />;
 }
 
 export function PriorityInput({ run, onDone }: { run: any; onDone?: () => void }) {
@@ -42,26 +43,26 @@ export function PriorityInput({ run, onDone }: { run: any; onDone?: () => void }
   const save = async () => {
     const n = Number(value);
     if (n === run.priority || Number.isNaN(n)) return;
-    await attempt(() => send("PATCH", `runs/${run.id}`, { priority: n }), `priority of ${run.id}: ${n}`);
+    await attempt(() => send("PATCH", `runs/${run.id}`, { priority: n }), tr("priority of {0}: {1}", run.id, n));
     onDone?.();
   };
   return (
-    <input className="priority" type="number" min={0} max={100} value={value} title="0 to 100: higher runs first. Enter to apply."
+    <input className="priority" type="number" min={0} max={100} value={value} title={tr("0 to 100: higher runs first. Enter to apply.")}
       onChange={(e) => setValue(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
   );
 }
 
 export async function abort(run: any, mode: "cancel" | "kill") {
   const text = mode === "cancel"
-    ? `Cancel run ${run.id}? Running steps are stopped (stop command), then the finally steps run and the outputs are collected.`
-    : `Kill run ${run.id}? Every process it started is killed at once (kill command); the finally steps still run.`;
+    ? tr("Cancel run {0}? Running steps are stopped (stop command), then the finally steps run and the outputs are collected.", run.id)
+    : tr("Kill run {0}? Every process it started is killed at once (kill command); the finally steps still run.", run.id);
   if (!window.confirm(text)) return;
-  await attempt(() => post(`runs/${run.id}/${mode}`), `${mode} requested for ${run.id}`);
+  await attempt(() => post(`runs/${run.id}/${mode}`), tr("{0} requested for {1}", mode, run.id));
 }
 
 export async function repost(run: any) {
-  if (!window.confirm(`Post run ${run.id} again? Its outputs (run folder, results zip) are removed and the datapack goes back to the queue.`)) return;
-  await attempt(() => post(`runs/${run.id}/repost`), `run ${run.id} back in the queue`);
+  if (!window.confirm(tr("Post run {0} again? Its outputs (run folder, results zip) are removed and the datapack goes back to the queue.", run.id))) return;
+  await attempt(() => post(`runs/${run.id}/repost`), tr("run {0} back in the queue", run.id));
 }
 
 function PostDialog({ onClose }: { onClose: () => void }) {
@@ -88,19 +89,19 @@ function PostDialog({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <Dialog title="Post a datapack" onClose={onClose} footer={
-      result ? <button className="primary" onClick={() => navigate(`runs/${result.id}`)}>Follow the run</button>
-        : <button className="primary" disabled={!file || busy || !can("editor")} onClick={submit} {...needs("editor")}>{busy ? "Checking…" : "Post to the queue"}</button>
+    <Dialog title={tr("Post a datapack")} onClose={onClose} footer={
+      result ? <button className="primary" onClick={() => navigate(`runs/${result.id}`)}>{tr("Follow the run")}</button>
+        : <button className="primary" disabled={!file || busy || !can("editor")} onClick={submit} {...needs("editor")}>{busy ? tr("Checking…") : tr("Post to the queue")}</button>
     }>
       {!result && (
         <>
-          <Field label="Datapack" help="The zip made by the datapack tool (`datapack <testdef.yml>`), or by **Generate** in the Editor. It is verified (bag checksums), unpacked and checked against the lab before it is queued.">
+          <Field label={tr("Datapack")} help={tr("The zip made by the datapack tool (`datapack <testdef.yml>`), or by **Generate** in the Editor. It is verified (bag checksums), unpacked and checked against the lab before it is queued.")}>
             <input type="file" accept=".zip" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           </Field>
-          <Field label="Priority" help="0 to 100, default from the configuration (`queue.default_priority`). Higher runs first; equal priorities run in submission order. It can be changed while the run waits.">
+          <Field label={tr("Priority")} help={tr("0 to 100, default from the configuration (`queue.default_priority`). Higher runs first; equal priorities run in submission order. It can be changed while the run waits.")}>
             <input type="number" min={0} max={100} value={priority} placeholder="default" onChange={(e) => setPriority(e.target.value)} />
           </Field>
-          <Field label="Expected baseline" help="Optional: the campaign's expected baseline (YAML). The datapack is checked against it: a mismatch does not refuse the run, it makes it non-conform.">
+          <Field label={tr("Expected baseline")} help={tr("Optional: the campaign's expected baseline (YAML). The datapack is checked against it: a mismatch does not refuse the run, it makes it non-conform.")}>
             <input type="file" accept=".yml,.yaml" onChange={(e) => setBaseline(e.target.files?.[0] || null)} />
           </Field>
           {error && <pre className="error-box">{error}</pre>}
@@ -109,7 +110,7 @@ function PostDialog({ onClose }: { onClose: () => void }) {
       {result && (
         <div className="post-result">
           <p>
-            Queued as <strong>{result.id}</strong> with priority {result.priority}. <Badge value={result.conform ? "conform" : "non-conform"} />
+            {trx("Queued as {0} with priority {1}. {2}", <strong>{result.id}</strong>, result.priority, <Badge value={result.conform ? "conform" : "non-conform"} />)}
           </p>
           {(result.nonconform || []).length > 0 && (
             <ul className="warn-list">{result.nonconform.map((n: string) => <li key={n}>{n}</li>)}</ul>
@@ -130,19 +131,19 @@ export function QueuePage() {
   return (
     <div className="page">
       <div className="page-head">
-        <button className="primary" onClick={() => setPosting(true)} {...needs("editor")}>Post a datapack</button>
+        <button className="primary" onClick={() => setPosting(true)} {...needs("editor")}>{tr("Post a datapack")}</button>
       </div>
       {runs.error && <div className="error-box">{runs.error}</div>}
-      <h3>Running ({active.length})</h3>
-      {active.length === 0 && <p className="muted">Nothing is running.</p>}
+      <h3>{trx("Running ({0})", active.length)}</h3>
+      {active.length === 0 && <p className="muted">{tr("Nothing is running.")}</p>}
       <div className="cards">
         {active.map((r) => <ActiveCard key={r.id} run={r} />)}
       </div>
-      <h3>Waiting ({queued.length})</h3>
-      {queued.length === 0 ? <p className="muted">The queue is empty. Post a datapack, or generate one from the Editor.</p> : (
+      <h3>{trx("Waiting ({0})", queued.length)}</h3>
+      {queued.length === 0 ? <p className="muted">{tr("The queue is empty. Post a datapack, or generate one from the Editor.")}</p> : (
         <table className="grid">
           <thead>
-            <tr><th>#</th><th>Run</th><th>Test</th><th title="0 to 100, higher first">Priority</th><th>Waiting</th><th>Waits for</th><th>Conform</th><th /></tr>
+            <tr><th>#</th><th>{tr("Run")}</th><th>{tr("Test")}</th><th title={tr("0 to 100, higher first")}>{tr("Priority")}</th><th>{tr("Waiting")}</th><th>{tr("Waits for")}</th><th>{tr("Conform")}</th><th /></tr>
           </thead>
           <tbody>
             {queued.map((r, i) => (
@@ -152,9 +153,9 @@ export function QueuePage() {
                 <td title={r.name}>{r.testdef}</td>
                 <td><PriorityInput run={r} onDone={runs.refresh} /></td>
                 <td>{ago(r.submitted_at)}</td>
-                <td className="waits">{r.waiting_for || (r.state === "queued" ? "its turn" : "")}</td>
+                <td className="waits">{r.waiting_for || (r.state === "queued" ? tr("its turn") : "")}</td>
                 <td><Badge value={r.conform ? "conform" : "non-conform"} title={(r.nonconform || []).join("\n")} /></td>
-                <td><button className="small" onClick={() => abort(r, "cancel").then(runs.refresh)} {...needs("editor")}>Cancel</button></td>
+                <td><button className="small" onClick={() => abort(r, "cancel").then(runs.refresh)} {...needs("editor")}>{tr("Cancel")}</button></td>
               </tr>
             ))}
           </tbody>
@@ -179,17 +180,17 @@ function ActiveCard({ run }: { run: any }) {
         <a href={`#/runs/${run.id}`}><strong>{run.testdef}</strong></a>
         <RunStateBadge run={detail.data || run} />
       </div>
-      <div className="muted small">{run.id} · priority {run.priority} · started {ago(run.activated_at)} · <Elapsed from={run.activated_at} /></div>
-      {run.binding && <div className="small">on {Object.values(run.binding.stage_slots || run.binding.realms || run.binding.stages || {}).join(", ")} {Object.values(run.binding.slots || run.binding.components || {}).length} slots</div>}
+      <div className="muted small">{run.id}{" "}{tr("· priority")}{" "}{run.priority}{" "}{tr("· started")}{" "}{ago(run.activated_at)} · <Elapsed from={run.activated_at} /></div>
+      {run.binding && <div className="small">{trx("on {0} {1} slots", Object.values(run.binding.stage_slots || run.binding.realms || run.binding.stages || {}).join(", "), Object.values(run.binding.slots || run.binding.components || {}).length)}</div>}
       {steps.length > 0 && (
-        <div className="progress" title={`${done} of ${steps.length} steps ended`}>
+        <div className="progress" title={tr("{0} of {1} steps ended", done, steps.length)}>
           <div style={{ width: `${(100 * done) / steps.length}%` }} />
         </div>
       )}
-      {runningSteps.length > 0 && <div className="small">now: {runningSteps.map((s) => `${s.phase}:${s.id}${(s.slot ?? s.component) ? `[${s.slot ?? s.component}]` : ""}`).join(", ")}</div>}
+      {runningSteps.length > 0 && <div className="small">{trx("now: {0}", runningSteps.map((s) => `${s.phase}:${s.id}${(s.slot ?? s.component) ? `[${s.slot ?? s.component}]` : ""}`).join(", "))}</div>}
       <div className="card-actions">
-        <button className="small" onClick={() => abort(run, "cancel")} {...needs("editor")}>Cancel</button>
-        <button className="small danger" onClick={() => abort(run, "kill")} {...needs("editor")}>Kill</button>
+        <button className="small" onClick={() => abort(run, "cancel")} {...needs("editor")}>{tr("Cancel")}</button>
+        <button className="small danger" onClick={() => abort(run, "kill")} {...needs("editor")}>{tr("Kill")}</button>
       </div>
     </div>
   );

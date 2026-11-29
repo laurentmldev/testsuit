@@ -22,16 +22,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
 import { classes, MenuButton, notify, setQuery, useRoute } from "../util";
+import { tr, trx } from "../i18n";
 
 const BASE = "plot";
 const STORE = "mxp.plot";
 
 // plotly's default colors: a new trace takes the first one no trace uses
 export const PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"];
-const LINES: [string, string][] = [["solid", "Solid"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["dashdot", "Dash-dot"], ["", "No line"]];
-const MARKERS: [string, string][] = [[",", "None"], [".", "Dot"], ["o", "Circle"], ["x", "Cross"], ["d", "Diamond"], ["*", "Star"], ["2", "Triangle"], ["_", "Horizontal bar"], ["|", "Vertical bar"]];
-const DRAWS: [string, string][] = [["default", "Straight"], ["steps-post", "Steps (post)"], ["steps-pre", "Steps (pre)"], ["steps-mid", "Steps (mid)"]];
-const FILLS: [string, string][] = [["none", "None"], ["solid", "Solid"], ["gradient", "Gradient"]];
+const LINES: [string, string][] = [["solid", tr("Solid")], ["dashed", tr("Dashed")], ["dotted", tr("Dotted")], ["dashdot", tr("Dash-dot")], ["", tr("No line")]];
+const MARKERS: [string, string][] = [[",", tr("None")], [".", tr("Dot")], ["o", tr("Circle")], ["x", tr("Cross")], ["d", tr("Diamond")], ["*", tr("Star")], ["2", tr("Triangle")], ["_", tr("Horizontal bar")], ["|", tr("Vertical bar")]];
+const DRAWS: [string, string][] = [["default", tr("Straight")], ["steps-post", tr("Steps (post)")], ["steps-pre", tr("Steps (pre)")], ["steps-mid", tr("Steps (mid)")]];
+const FILLS: [string, string][] = [["none", tr("None")], ["solid", tr("Solid")], ["gradient", tr("Gradient")]];
 // plotly.js config: drag pans (the wheel zooms), and nothing may leave the page: plotly.js 3 shows a
 // "Share to Plotly Cloud" button by default, uploading the figure (plotlyBackend.PRIVATE_CONFIG)
 export const CONFIG = { responsive: true, scrollZoom: true, displaylogo: false, showSendToCloud: false,
@@ -77,7 +78,7 @@ export function plotly(): Promise<any> {
     const s = document.createElement("script");
     s.src = url(`${BASE}/plotly.js`);
     s.onload = () => resolve(w.Plotly);
-    s.onerror = () => { plotlyLoading = null; reject(new Error("plotly.js could not be loaded")); };
+    s.onerror = () => { plotlyLoading = null; reject(new Error(tr("plotly.js could not be loaded"))); };
     document.head.appendChild(s);
   });
   return plotlyLoading;
@@ -256,7 +257,7 @@ export function PlotPage() {
         const [P, answer] = await Promise.all([plotly(), post<{ figure: any; traces: TraceReport[] }>(`${BASE}/figure`, JSON.parse(specText))]);
         if (stale) return;
         setReports(Object.fromEntries(answer.traces.map((r) => [r.id, r])));
-        if (!answer.figure) { setEmpty(true); setFigError("No trace could be drawn: see the traces."); P.purge(plotBox.current); return; }
+        if (!answer.figure) { setEmpty(true); setFigError(tr("No trace could be drawn: see the traces.")); P.purge(plotBox.current); return; }
         const { data, layout } = themed(answer.figure, uirevision);
         await P.react(plotBox.current, data, layout, CONFIG);
         setEmpty(false); setFigError(null);
@@ -346,7 +347,7 @@ export function PlotPage() {
           shapes: [{ type: "line", xref: "x", yref: "y", x0: x, x1: x, y0: ya, y1: yb, line: { color: text, width: 2, dash: "dot" } }],
           annotations: [{ name: "delta", xref: "x", yref: "y", x, y: (ya + yb) / 2, xanchor: "left", xshift: 8, showarrow: false,
             align: "left", bgcolor: panel, bordercolor: text, borderwidth: 1, borderpad: 4, font: { color: text, size: 12 },
-            text: `${name(b.trace)} − ${name(a.trace)}<br><b>Δ = ${fmt(yb - ya)}</b>` }],
+            text: tr("{0} − {1}<br><b>Δ = {2}</b>", name(b.trace), name(a.trace), fmt(yb - ya)) }],
         })).catch(() => undefined);
       });
     };
@@ -354,27 +355,27 @@ export function PlotPage() {
     gd.addEventListener("mouseleave", clear);
     return () => { gd.removeEventListener("mousemove", move); gd.removeEventListener("mouseleave", clear); clear(); };
   }, [delta, reports, empty, is3d, traces]);
-  const addLabel = is3d && picked.length === 3 ? "Plot X, Y, Z" : `Plot ${picked.length || ""}`;
+  const addLabel = is3d && picked.length === 3 ? tr("Plot X, Y, Z") : tr("Plot {0}", picked.length || "");
 
   return (
     <div className="plot-page">
       <aside className="plot-side">
         <section className="card plot-section">
-          <div className="card-head"><strong>1. Data</strong><span className="muted small">files or folders, any format</span>
-            <span style={{ flex: 1 }} /><button className="small" onClick={() => setPicker(true)}>Browse…</button></div>
-          <PathList paths={sources} roots={roots} onRemove={removeSource} empty="Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them, read as one source (a recording split in several files is merged in time)." />
-          {opening && <p className="muted small">Opening…</p>}
+          <div className="card-head"><strong>{tr("1. Data")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
+            <span style={{ flex: 1 }} /><button className="small" onClick={() => setPicker(true)}>{tr("Browse…")}</button></div>
+          <PathList paths={sources} roots={roots} onRemove={removeSource} empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them, read as one source (a recording split in several files is merged in time).")} />
+          {opening && <p className="muted small">{tr("Opening…")}</p>}
           {sourceError && <div className="banner error">{sourceError}</div>}
           {found?.sources.map((src) => (
             // a folder is one data source: a parameter of several of its files is one field, merged in time
             <details key={src.path} className="small plot-files" title={src.path}>
               <summary><span className="mono">{src.label}</span>{" "}
-                <span className="muted">{src.folder ? `folder of ${src.files.length} file${src.files.length > 1 ? "s" : ""}` : src.files[0]?.type}, {count(src.fields)} fields</span>
-                {src.files.some((f) => f.error) && <span className="badge bad">{src.files.filter((f) => f.error).length} unreadable</span>}</summary>
+                <span className="muted">{src.folder ? tr("folder of {0} file{1}", src.files.length, src.files.length > 1 ? "s" : "") : src.files[0]?.type}, {count(src.fields)}{" "}{tr("fields")}</span>
+                {src.files.some((f) => f.error) && <span className="badge bad">{trx("{0} unreadable", src.files.filter((f) => f.error).length)}</span>}</summary>
               <table className="plot-files-table"><tbody>
                 {src.files.map((f) => (
                   <tr key={f.path} title={f.path}><td className="mono">{f.name}</td><td><span className="badge">{f.type}</span></td>
-                    <td className={f.error ? "plot-file-error" : "muted"}>{f.error || [...(f.entries != null && f.entries > 1 ? [`${count(f.entries)} rows`] : []), ...f.info].join(", ")}</td></tr>
+                    <td className={f.error ? "plot-file-error" : "muted"}>{f.error || [...(f.entries != null && f.entries > 1 ? [tr("{0} rows", count(f.entries))] : []), ...f.info].join(", ")}</td></tr>
                 ))}
               </tbody></table>
             </details>
@@ -382,13 +383,13 @@ export function PlotPage() {
         </section>
 
         <section className="card plot-section plot-fields">
-          <div className="card-head"><strong>2. Fields</strong>
-            <span className="muted small">{found ? `${count(matching.length)} of ${count(found.total)}` : "of the data"}</span></div>
+          <div className="card-head"><strong>{tr("2. Fields")}</strong>
+            <span className="muted small">{found ? tr("{0} of {1}", count(matching.length), count(found.total)) : tr("of the data")}</span></div>
           <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} disabled={!found}
-            placeholder="filter: words or regex, source::param" title="Words found anywhere in the name (case ignored), or a regex. 'source::param' matches the source (file or folder) and the parameter apart. Double-click a field to plot it." />
+            placeholder={tr("filter: words or regex, source::param")} title={tr("Words found anywhere in the name (case ignored), or a regex. 'source::param' matches the source (file or folder) and the parameter apart. Double-click a field to plot it.")} />
           <div className="plot-field-list">
-            {!found && <p className="muted small">Pick data first.</p>}
-            {found && !matching.length && <p className="muted small">No field matches.</p>}
+            {!found && <p className="muted small">{tr("Pick data first.")}</p>}
+            {found && !matching.length && <p className="muted small">{tr("No field matches.")}</p>}
             {byFile.map(([file, fields]) => (
               <div key={file}>
                 {(found?.sources.length || 0) > 1 && <div className="plot-file-head muted small">{file}</div>}
@@ -402,57 +403,57 @@ export function PlotPage() {
                 ))}
               </div>
             ))}
-            {matching.length > MAX_LISTED && <p className="muted small">{count(matching.length - MAX_LISTED)} more: refine the filter.</p>}
+            {matching.length > MAX_LISTED && <p className="muted small">{trx("{0} more: refine the filter.", count(matching.length - MAX_LISTED))}</p>}
           </div>
           <div className="plot-field-actions">
             <button className="primary" disabled={!picked.length} onClick={() => add(picked)}
-              title={is3d ? "3 fields ticked: one 3D trace, X, Y and Z in the order ticked. Otherwise each field must have 3 columns." : "One trace per field"}>{addLabel}</button>
-            <button className="small" disabled={!matching.length || matching.length > 50} onClick={() => setPicked(matching.slice(0, 50))} title="Tick every field listed (50 at most)">Tick all</button>
-            {picked.length > 0 && <button className="small" onClick={() => setPicked([])}>Untick</button>}
+              title={is3d ? tr("3 fields ticked: one 3D trace, X, Y and Z in the order ticked. Otherwise each field must have 3 columns.") : tr("One trace per field")}>{addLabel}</button>
+            <button className="small" disabled={!matching.length || matching.length > 50} onClick={() => setPicked(matching.slice(0, 50))} title={tr("Tick every field listed (50 at most)")}>{tr("Tick all")}</button>
+            {picked.length > 0 && <button className="small" onClick={() => setPicked([])}>{tr("Untick")}</button>}
             <span style={{ flex: 1 }} />
             {found && !is3d && (
               <select className="small" value={options.index} onChange={(e) => setOptions({ index: e.target.value })}
-                title="The time of the values: as the format gives it (automatic), or another field">
-                <option value="">time: automatic</option>
-                {found.fields.map((f) => <option key={f} value={f}>time: {paramOf(f)}</option>)}
+                title={tr("The time of the values: as the format gives it (automatic), or another field")}>
+                <option value="">{tr("time: automatic")}</option>
+                {found.fields.map((f) => <option key={f} value={f}>{tr("time:")}{" "}{paramOf(f)}</option>)}
               </select>
             )}
           </div>
         </section>
 
         <section className="card plot-section">
-          <div className="card-head"><strong>3. Traces</strong><span className="muted small">{traces.length ? `${visibleCount} shown` : ""}</span>
-            <span style={{ flex: 1 }} />{traces.length > 0 && <button className="small" onClick={clear}>Clear</button>}</div>
-          {!traces.length && <p className="muted small">Tick fields and plot them, or double-click one.</p>}
+          <div className="card-head"><strong>{tr("3. Traces")}</strong><span className="muted small">{traces.length ? tr("{0} shown", visibleCount) : ""}</span>
+            <span style={{ flex: 1 }} />{traces.length > 0 && <button className="small" onClick={clear}>{tr("Clear")}</button>}</div>
+          {!traces.length && <p className="muted small">{tr("Tick fields and plot them, or double-click one.")}</p>}
           {traces.map((t) => {
             const r = reports[t.id];
             return (
               <div key={t.id} className={classes("plot-trace", t.hidden && "hidden", open === t.id && "open")}>
                 <div className="plot-trace-row">
-                  <input type="color" value={t.color} onChange={(e) => editTrace(t.id, { color: e.target.value })} title="Color" />
-                  <button className="link plot-trace-name" onClick={() => setOpen(open === t.id ? null : t.id)} title={`${t.fields.join("\n")}\nClick for its style`}>
+                  <input type="color" value={t.color} onChange={(e) => editTrace(t.id, { color: e.target.value })} title={tr("Color")} />
+                  <button className="link plot-trace-name" onClick={() => setOpen(open === t.id ? null : t.id)} title={tr("{0}\nClick for its style", t.fields.join("\n"))}>
                     {t.label || t.fields.map(paramOf).join(" / ")}
                   </button>
-                  {r?.error ? <span className="badge bad" title={r.error}>error</span>
-                    : r && r.shown < r.points ? <span className="muted small" title={`${count(r.points)} points, ${count(r.shown)} drawn (min and max kept)`}>{count(r.shown)}/{count(r.points)}</span>
-                    : r ? <span className="muted small">{count(r.points)} pts</span> : null}
+                  {r?.error ? <span className="badge bad" title={r.error}>{tr("error")}</span>
+                    : r && r.shown < r.points ? <span className="muted small" title={tr("{0} points, {1} drawn (min and max kept)", count(r.points), count(r.shown))}>{count(r.shown)}/{count(r.points)}</span>
+                    : r ? <span className="muted small">{trx("{0} pts", count(r.points))}</span> : null}
                   {!is3d && <button className={classes("icon", "plot-delta", delta.includes(t.id) && "on")} onClick={() => toggleDelta(t.id)}
-                    title="Delta: pick two traces, then move the mouse over the figure to see the difference between them">Δ</button>}
-                  <button className="icon" title={t.hidden ? "Show" : "Hide"} onClick={() => editTrace(t.id, { hidden: !t.hidden })}>{t.hidden ? "◌" : "●"}</button>
-                  <button className="icon" title="Remove" onClick={() => setTraces((all) => all.filter((x) => x.id !== t.id))}>×</button>
+                    title={tr("Delta: pick two traces, then move the mouse over the figure to see the difference between them")}>Δ</button>}
+                  <button className="icon" title={t.hidden ? tr("Show") : tr("Hide")} onClick={() => editTrace(t.id, { hidden: !t.hidden })}>{t.hidden ? "◌" : "●"}</button>
+                  <button className="icon" title={tr("Remove")} onClick={() => setTraces((all) => all.filter((x) => x.id !== t.id))}>×</button>
                 </div>
                 {r?.error && <div className="small plot-trace-error">{r.error}</div>}
                 {open === t.id && (
                   <div className="plot-trace-style">
-                    <label>Label<input value={t.label} placeholder={t.fields.map(paramOf).join(" / ")} onChange={(e) => editTrace(t.id, { label: e.target.value })} /></label>
-                    <label>Line<select value={t.linestyle} onChange={(e) => editTrace(t.id, { linestyle: e.target.value })}>{LINES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                    <label>Markers<select value={t.marker} onChange={(e) => editTrace(t.id, { marker: e.target.value })}>{MARKERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                    {!is3d && <label>Drawn<select value={t.drawstyle} onChange={(e) => editTrace(t.id, { drawstyle: e.target.value })}>{DRAWS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-                    <label>Line width<input type="number" min={0} max={20} step={0.5} value={t.width ?? ""} placeholder="2" onChange={(e) => editTrace(t.id, { width: e.target.value })} /></label>
-                    <label>Dot size<input type="number" min={1} max={40} step={1} value={t.size ?? ""} placeholder={is3d ? "3" : "6"} onChange={(e) => editTrace(t.id, { size: e.target.value })} /></label>
-                    {!is3d && <label title="Fill between the line and zero: plain, or fading from the line down">Fill<select value={t.fill || "none"} onChange={(e) => editTrace(t.id, { fill: e.target.value })}>{FILLS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-                    <label title="Added to the values: a number or expression ('-12', '1e3/2'), or 'autoz:XXs' to start from zero (minus the mean of the first XX seconds)">Offset
-                      <input className="mono" value={t.offset} placeholder="0, -12, autoz:2s" onChange={(e) => editTrace(t.id, { offset: e.target.value })} /></label>
+                    <label>{tr("Label")}<input value={t.label} placeholder={t.fields.map(paramOf).join(" / ")} onChange={(e) => editTrace(t.id, { label: e.target.value })} /></label>
+                    <label>{tr("Line")}<select value={t.linestyle} onChange={(e) => editTrace(t.id, { linestyle: e.target.value })}>{LINES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                    <label>{tr("Markers")}<select value={t.marker} onChange={(e) => editTrace(t.id, { marker: e.target.value })}>{MARKERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                    {!is3d && <label>{tr("Drawn")}<select value={t.drawstyle} onChange={(e) => editTrace(t.id, { drawstyle: e.target.value })}>{DRAWS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+                    <label>{tr("Line width")}<input type="number" min={0} max={20} step={0.5} value={t.width ?? ""} placeholder="2" onChange={(e) => editTrace(t.id, { width: e.target.value })} /></label>
+                    <label>{tr("Dot size")}<input type="number" min={1} max={40} step={1} value={t.size ?? ""} placeholder={is3d ? "3" : "6"} onChange={(e) => editTrace(t.id, { size: e.target.value })} /></label>
+                    {!is3d && <label title={tr("Fill between the line and zero: plain, or fading from the line down")}>{tr("Fill")}<select value={t.fill || "none"} onChange={(e) => editTrace(t.id, { fill: e.target.value })}>{FILLS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+                    <label title={tr("Added to the values: a number or expression ('-12', '1e3/2'), or 'autoz:XXs' to start from zero (minus the mean of the first XX seconds)")}>{tr("Offset")}
+                      <input className="mono" value={t.offset} placeholder={tr("0, -12, autoz:2s")} onChange={(e) => editTrace(t.id, { offset: e.target.value })} /></label>
                     <div className="muted small mono plot-trace-fields">{t.fields.join("\n")}</div>
                   </div>
                 )}
@@ -465,27 +466,27 @@ export function PlotPage() {
       <section className="plot-main">
         <div className="plot-toolbar">
           <div className="segmented">
-            <button className={classes(!is3d && "selected")} onClick={() => setOptions({ projection: "2d" })} title="Values against time">2D</button>
-            <button className={classes(is3d && "selected")} onClick={() => setOptions({ projection: "3d" })} title="Trajectories: X, Y, Z">3D</button>
+            <button className={classes(!is3d && "selected")} onClick={() => setOptions({ projection: "2d" })} title={tr("Values against time")}>2D</button>
+            <button className={classes(is3d && "selected")} onClick={() => setOptions({ projection: "3d" })} title={tr("Trajectories: X, Y, Z")}>3D</button>
           </div>
-          <input className="plot-title" value={options.title} onChange={(e) => setOptions({ title: e.target.value })} placeholder="Figure title" />
+          <input className="plot-title" value={options.title} onChange={(e) => setOptions({ title: e.target.value })} placeholder={tr("Figure title")} />
           <input className="plot-subtitle" value={options.subtitle} onChange={(e) => setOptions({ subtitle: e.target.value })} placeholder="subtitle" />
           <span style={{ flex: 1 }} />
-          {drawing && <span className="muted small">drawing…</span>}
-          <MenuButton label="Export" disabled={empty} items={[
-            { label: "PNG image", title: "The figure as it is shown, 1600×900", onClick: exportPng },
+          {drawing && <span className="muted small">{tr("drawing…")}</span>}
+          <MenuButton label={tr("Export")} disabled={empty} items={[
+            { label: tr("PNG image"), title: tr("The figure as it is shown, 1600×900"), onClick: exportPng },
             // the data itself (HTML holds the points, CSV is them): editors only, with login on
-            ...(can("editor") ? [{ label: "Interactive HTML", title: "A page of its own (works offline): zoom, hover, rotate", onClick: () => exportFile("html") }] : []),
-            ...(!is3d && can("editor") ? [{ label: "CSV of the view", title: "Every point inside the current zoom, all traces on one time column", onClick: () => exportFile("csv") }] : []),
+            ...(can("editor") ? [{ label: tr("Interactive HTML"), title: tr("A page of its own (works offline): zoom, hover, rotate"), onClick: () => exportFile("html") }] : []),
+            ...(!is3d && can("editor") ? [{ label: tr("CSV of the view"), title: tr("Every point inside the current zoom, all traces on one time column"), onClick: () => exportFile("csv") }] : []),
           ]} />
         </div>
         <div className="plot-toolbar plot-axes">
-          <label>X<input value={options.xLabel} onChange={(e) => setOptions({ xLabel: e.target.value })} placeholder={is3d ? "X" : "time range (automatic)"} /></label>
-          <label>Y<input value={options.yLabel} onChange={(e) => setOptions({ yLabel: e.target.value })} placeholder={is3d ? "Y" : "Values"} /></label>
+          <label>X<input value={options.xLabel} onChange={(e) => setOptions({ xLabel: e.target.value })} placeholder={is3d ? "X" : tr("time range (automatic)")} /></label>
+          <label>Y<input value={options.yLabel} onChange={(e) => setOptions({ yLabel: e.target.value })} placeholder={is3d ? "Y" : tr("Values")} /></label>
           {is3d && <label>Z<input value={options.zLabel} onChange={(e) => setOptions({ zLabel: e.target.value })} placeholder="Z" /></label>}
-          <label className="check"><input type="checkbox" checked={options.legend} onChange={(e) => setOptions({ legend: e.target.checked })} />Legend</label>
-          {!is3d && <label className="check" title="The x values are dates (seconds since 1970): shown as times of day"><input type="checkbox" checked={options.xTimestamp} onChange={(e) => setOptions({ xTimestamp: e.target.checked })} />Time axis</label>}
-          <label title="Points drawn per trace at most: beyond, the min and max of each slice are kept, so peaks stay. Exports to CSV take every point.">Points
+          <label className="check"><input type="checkbox" checked={options.legend} onChange={(e) => setOptions({ legend: e.target.checked })} />{tr("Legend")}</label>
+          {!is3d && <label className="check" title={tr("The x values are dates (seconds since 1970): shown as times of day")}><input type="checkbox" checked={options.xTimestamp} onChange={(e) => setOptions({ xTimestamp: e.target.checked })} />{tr("Time axis")}</label>}
+          <label title={tr("Points drawn per trace at most: beyond, the min and max of each slice are kept, so peaks stay. Exports to CSV take every point.")}>{tr("Points")}
             <select value={options.maxPoints} onChange={(e) => setOptions({ maxPoints: Number(e.target.value) })}>
               {POINTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></label>
@@ -495,14 +496,14 @@ export function PlotPage() {
           <div ref={plotBox} className="plot-canvas" />
           {empty && !figError && (
             <div className="plot-empty muted">
-              {!sources.length ? "1. Pick data files or folders." : !traces.length ? "2. Tick fields, then Plot (or double-click a field)." : "Every trace is hidden."}
-              <div className="small">{is3d ? "Drag to rotate, scroll to zoom" : "Drag to pan, scroll to zoom on a point, double-click to reset; Δ on two traces measures them"}.</div>
+              {!sources.length ? tr("1. Pick data files or folders.") : !traces.length ? tr("2. Tick fields, then Plot (or double-click a field).") : tr("Every trace is hidden.")}
+              <div className="small">{is3d ? tr("Drag to rotate, scroll to zoom") : tr("Drag to pan, scroll to zoom on a point, double-click to reset; Δ on two traces measures them")}.</div>
             </div>
           )}
         </div>
       </section>
 
-      {picker && <PathPicker remote="plot" title="Add data (files or folders)" pick="any" roots={roots}
+      {picker && <PathPicker remote="plot" title={tr("Add data (files or folders)")} pick="any" roots={roots}
         start={sources[0] ? sources[0].replace(/\/[^/]*$/, "") : roots.find((r) => r.kind === "data")?.path || null}
         onPick={addSources} onClose={() => setPicker(false)} />}
     </div>

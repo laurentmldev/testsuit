@@ -40,6 +40,8 @@ import { ExploitCriteriaPage, SessionCriteriaPage } from "./criteria/CriteriaPag
 import { AppStopped, currentWorkspace, FolderButton, FolderPickerPage, type ExploitMode } from "./criteria/FolderPicker";
 import { ExportsBadge } from "./pages/Review";
 import { needs, NoRole, SessionEnded, setAuth, UserMenu } from "./auth";
+import { LanguageMenu } from "./langs";
+import { tr, trx } from "./i18n";
 
 function LabBanner({ editor }: { editor: boolean }) {
   const lab = useResource<any>("lab", ["lab"]);
@@ -48,18 +50,16 @@ function LabBanner({ editor }: { editor: boolean }) {
   if (!d) return null;
   const reload = async () => {
     const revision = d.published?.tag || d.published?.commit;
-    const done = await attempt(() => post("lab/reload", { pull: true, revision }), `lab reloaded on ${revision?.slice(0, 12)}`);
+    const done = await attempt(() => post("lab/reload", { pull: true, revision }), tr("lab reloaded on {0}", revision?.slice(0, 12)));
     if (done) lab.refresh();
   };
   return (
     <>
       {d.published?.newer && (
         <div className="banner info">
-          A newer lab configuration was pushed from the Editor: <strong>{d.published.tag || d.published.commit.slice(0, 10)}</strong>{" "}
-          by {d.published.author}, “{d.published.message}”. The lab in use is{" "}
-          <code>{d.git?.tag || d.git?.commit?.slice(0, 10) || "not in git"}</code>.
-          <button className="primary small" onClick={reload} {...needs("admin")}>Reload the lab on it</button>
-          <span className="muted"> Running datapacks keep their components; the new lab applies to the next activations.</span>
+          {trx("A newer lab configuration was pushed from the Editor: {0} by {1}, “{2}”. The lab in use is {3}.", <strong>{d.published.tag || d.published.commit.slice(0, 10)}</strong>, d.published.author, d.published.message, <code>{d.git?.tag || d.git?.commit?.slice(0, 10) || "not in git"}</code>)}
+          <button className="primary small" onClick={reload} {...needs("admin")}>{tr("Reload the lab on it")}</button>
+          <span className="muted">{" "}{tr("Running datapacks keep their components; the new lab applies to the next activations.")}</span>
         </div>
       )}
       {(d.warnings || []).map((w: string) => (
@@ -68,9 +68,9 @@ function LabBanner({ editor }: { editor: boolean }) {
           {/* local changes of the lab folder: committed and pushed in the user's name, with their own credentials */}
           {/* a lab on a tag (detached HEAD) too: its changes are pushed to the upstream default branch */}
           {w.endsWith("has local changes") && d.git?.commit && !editor &&
-            <span className="muted"> To commit and push them from here, turn the Editor on (<code>server.editor: true</code>).</span>}
+            <span className="muted">{" "}{trx("To commit and push them from here, turn the Editor on ({0}).", <code>server.editor: true</code>)}</span>}
           {editor && w.endsWith("has local changes") && d.git?.commit &&
-            <button className="small" onClick={() => setPushing(true)} {...needs("admin", "Review the changes of the lab folder, then commit and push them in your name, with your own git credentials (used for this push only, never stored)")}>Commit and push…</button>}
+            <button className="small" onClick={() => setPushing(true)} {...needs("admin", tr("Review the changes of the lab folder, then commit and push them in your name, with your own git credentials (used for this push only, never stored)"))}>{tr("Commit and push…")}</button>}
         </div>
       ))}
       {pushing && <LabPushDialog onClose={() => { setPushing(false); lab.refresh(); }} />}
@@ -80,8 +80,8 @@ function LabBanner({ editor }: { editor: boolean }) {
 
 // The subtabs of the Runs tab: what is queued and running now, and the history of every run.
 const RUNS_SUBTABS: [string, string, string][] = [
-  ["queue", "Queue", "Runs waiting and running now: post a datapack, change priorities, cancel or kill"],
-  ["runs", "All runs", "Every run, past and present, filtered by state"],
+  ["queue", tr("Queue"), tr("Runs waiting and running now: post a datapack, change priorities, cancel or kill")],
+  ["runs", tr("All runs"), tr("Every run, past and present, filtered by state")],
 ];
 
 function RunsSubtabs({ page }: { page: string }) {
@@ -97,9 +97,9 @@ function RunsSubtabs({ page }: { page: string }) {
 // The subtabs of the Exploit tab: check the criteria (run exploit_runner), plot the data of the runs by hand, and the
 // tools on them (extract, inspect, delete database data).
 const EXPLOIT_SUBTABS: [string, string, string][] = [
-  ["exploit", "Criteria", "Check criteria: run exploit_runner on scenarios and the data of runs, open its reports"],
-  ["exploit/plot", "Plot", "Plot the parameters of the data of runs (or of the workspaces) by hand"],
-  ["exploit/tools", "Tools", "Extract, inspect the data of runs (or of the workspaces), delete data of databases"],
+  ["exploit", tr("Criteria"), tr("Check criteria: run exploit_runner on scenarios and the data of runs, open its reports")],
+  ["exploit/plot", tr("Plot"), tr("Plot the parameters of the data of runs (or of the workspaces) by hand")],
+  ["exploit/tools", tr("Tools"), tr("Extract, inspect the data of runs (or of the workspaces), delete data of databases")],
 ];
 
 function ExploitSubtabs({ sub }: { sub: string }) {
@@ -125,10 +125,10 @@ function RunsHome() {
 
 // The tabs of the exploit mode, on its folder
 const EXPLOIT_TABS = [
-  ["criteria", "Criteria", "Edit the scenarios of the folder (completion and checks) and their unit tests"],
-  ["exploit", "Exploit", "Run exploit_runner on scenarios and data, open its reports"],
-  ["plot", "Plot", "Plot the parameters of data files by hand"],
-  ["tools", "Tools", "Extract and inspect parameters of data files, delete data of databases"],
+  ["criteria", tr("Criteria"), tr("Edit the scenarios of the folder (completion and checks) and their unit tests")],
+  ["exploit", tr("Exploit"), tr("Run exploit_runner on scenarios and data, open its reports")],
+  ["plot", tr("Plot"), tr("Plot the parameters of data files by hand")],
+  ["tools", tr("Tools"), tr("Extract and inspect parameters of data files, delete data of databases")],
 ];
 
 /** app/info, again every few seconds while the sequencer's tsqd is not running (it may be starting). */
@@ -150,9 +150,9 @@ function SequencerBanner({ info }: { info: AppInfo }) {
   const starting = s.state === "starting" || s.state === "restarting";
   return (
     <div className={classes("banner", starting ? "info" : "warn")}>
-      {starting ? <>The sequencer is starting (tsqd{s.detail ? `, ${s.detail}` : ""}): its tabs fill in once it answers.</>
-        : <>The sequencer (tsqd at <code>{s.url}</code>) is <strong>{s.state}</strong>{s.detail ? `: ${s.detail}` : ""}.</>}
-      {" "}<a href="#/config">Configuration</a>
+      {starting ? <>{trx("The sequencer is starting (tsqd{0}): its tabs fill in once it answers.", s.detail ? `, ${s.detail}` : "")}</>
+        : <>{trx("The sequencer (tsqd at {0}) is {1}{2}.", <code>{s.url}</code>, <strong>{s.state}</strong>, s.detail ? `: ${s.detail}` : "")}</>}
+      {" "}<a href="#/config">{tr("Configuration")}</a>
     </div>
   );
 }
@@ -199,18 +199,18 @@ function App({ initial }: { initial: AppInfo }) {
   const plotting = page === "plot" || page === "tools" || (page === "exploit" && (route.parts[1] === "plot" || route.parts[1] === "tools"));
   useEffect(() => { setAppName(title); }, [title]);
   const seqNav: string[][] = seqOn ? [
-    ["runs", "Runs", "Runs waiting, running and done"], ...(editor ? [["datapacks", "Datapacks", "Test definitions, campaigns, requirements and issues: edit, generate, run"]] : []),
-    ["lab", "Infra", "The lab: its components, their state, the resources"],
+    ["runs", tr("Runs"), tr("Runs waiting, running and done")], ...(editor ? [["datapacks", tr("Datapacks"), tr("Test definitions, campaigns, requirements and issues: edit, generate, run")]] : []),
+    ["lab", tr("Infra"), tr("The lab: its components, their state, the resources")],
     // the sequencer's Exploit tab (on the data of its runs) when the exploit mode is off; with it on, its tabs serve
-    ...(editor && !xOn ? [["exploit", "Exploit", "Check criteria, plot the data of the runs, and the tools on them"]] : []),
+    ...(editor && !xOn ? [["exploit", tr("Exploit"), tr("Check criteria, plot the data of the runs, and the tools on them")]] : []),
   ] : [];
   const xNav = xOn ? EXPLOIT_TABS.filter(([key]) => key !== "criteria" || xCriteria) : [];
-  const nav = [...seqNav, ...xNav, ["config", "Configuration", "What this testsuit app runs: its modes, their settings, the plugins"]];
+  const nav = [...seqNav, ...xNav, ["config", tr("Configuration"), tr("What this testsuit app runs: its modes, their settings, the plugins")]];
   // the Runs tab groups the queue and the list of all runs as its subtabs
   const tabOf = (key: string) => (key === "queue" || key === "" || key === "campaigns" || key === "runs-home" ? "runs"
     : xOn && key === "exploit" && route.parts[1] ? route.parts[1] : key);
-  const tabLabel = page === "edit" ? "Editor" : nav.find(([key]) => key === tabOf(page))?.[1] ?? "Runs";
-  useTabTitle(editing ? undefined : isHome ? "Home" : tabLabel);
+  const tabLabel = page === "edit" ? tr("Editor") : nav.find(([key]) => key === tabOf(page))?.[1] ?? tr("Runs");
+  useTabTitle(editing ? undefined : isHome ? tr("Home") : tabLabel);
   if (stopped) return <div className="app"><main><AppStopped /></main></div>;
   if (isHome) return <><HomePage home={info.home!} ctx={{ tabs: nav, seqOn, xOn, tools: info.tools || [] }} /><Toasts /></>;
   let content;
@@ -224,7 +224,7 @@ function App({ initial }: { initial: AppInfo }) {
   else if (xPage && page === "tools") content = <ToolsPage base="tools" tool={route.parts[1] || ""} />;
   else if (page === "config") content = <ConfigPage info={info} editor={editor} refresh={refreshInfo} onStopped={() => setStopped(true)} />;
   else if (!seqOn) content = null;
-  else if (!seqUp) content = <div className="page"><p className="muted">Waiting for the sequencer…</p></div>;
+  else if (!seqUp) content = <div className="page"><p className="muted">{tr("Waiting for the sequencer…")}</p></div>;
   else if (page === "runs" && route.parts[1]) content = <RunPage id={route.parts[1]} tab={route.query.get("tab") || "pipeline"} editor={editor}
     file={route.query.get("file")} line={Number(route.query.get("line")) || null} />;
   else if (page === "runs") content = <RunsPage />;
@@ -241,7 +241,7 @@ function App({ initial }: { initial: AppInfo }) {
   return (
     <div className={classes("app", (editing || plotting) && !needsFolder && "full")}>
       <header className="topbar">
-        <a className="brand" href="#/" title={homeOn ? `${info.title}: Home` : info.title}>
+        <a className="brand" href="#/" title={homeOn ? tr("{0}: Home", info.title) : info.title}>
           {logo && <img src={logo} alt="" />}
           {title}
         </a>
@@ -257,9 +257,10 @@ function App({ initial }: { initial: AppInfo }) {
           {seqOn && <ExportsBadge />}
           {seqOn && <KindLegend />}
           <a href="https://github.com/laurentmldev/testsuit" target="_blank" rel="noreferrer"
-             title="testsuit is free software under the GNU AGPL, version 3 or later: get its source code (its version is in the Configuration tab)">source</a>
+             title={tr("testsuit is free software under the GNU AGPL, version 3 or later: get its source code (its version is in the Configuration tab)")}>{tr("source")}</a>
           {seqOn && <span className={classes("dot", connected && seqUp ? "on" : "off")}
-            title={!seqUp ? `the sequencer is ${info.sequencer?.state}` : connected ? "live updates on" : "no live updates (reconnecting)"} />}
+            title={!seqUp ? tr("the sequencer is {0}", info.sequencer?.state) : connected ? tr("live updates on") : tr("no live updates (reconnecting)")} />}
+          <LanguageMenu />
           <UserMenu />
         </div>
       </header>
@@ -276,20 +277,31 @@ function App({ initial }: { initial: AppInfo }) {
   );
 }
 
+// The color theme of testsuit.toml (ui.theme), on the root element (styles.css). The one of the last visit is put
+// back at once, before app/info answers, so that the page does not flash in another color.
+const THEME_STORE = "testsuit.theme";
+function setTheme(theme: string | undefined) {
+  const t = theme && theme !== "blue" ? theme : null;
+  if (t) document.documentElement.dataset.palette = t;
+  else delete document.documentElement.dataset.palette;
+  try { if (t) localStorage.setItem(THEME_STORE, t); else localStorage.removeItem(THEME_STORE); } catch { /* not kept */ }
+}
+try { const t = localStorage.getItem(THEME_STORE); if (t) document.documentElement.dataset.palette = t; } catch { /* no storage */ }
+
 // The app's modes come first (app/info): the tabs, and the APIs the pages call, follow them.
 function Root() {
   const [info, setInfo] = useState<AppInfo | null | undefined>(undefined);
   const [error, setError] = useState("");
   useEffect(() => {
     get<AppInfo>("app/info")
-      .then((i) => { setSequencerOn(i.available.includes("sequencer")); setAuth(i.auth); setInfo(i); })
+      .then((i) => { setTheme(i.theme); setSequencerOn(i.available.includes("sequencer")); setAuth(i.auth); setInfo(i); })
       .catch((e) => { setError(String(e.message || e)); setInfo(null); });
   }, []);
   if (info === undefined) return null;
-  if (info === null) return <div className="app"><main><div className="page"><h2>testsuit does not answer</h2><p className="muted">{error}</p></div></main></div>;
+  if (info === null) return <div className="app"><main><div className="page"><h2>{tr("testsuit does not answer")}</h2><p className="muted">{error}</p></div></main></div>;
   if (info.auth?.enabled && info.auth.user && !info.auth.user.role) return <div className="app"><main><NoRole info={info.auth} /></main></div>;
   if (!info.available.length) return <div className="app"><main><div className="page"><h2>{info.title}</h2>
-    <p className="muted">The modes of this testsuit app ({info.modes.join(", ")}) can be used only from the machine it runs on.</p></div></main></div>;
+    <p className="muted">{trx("The modes of this testsuit app ({0}) can be used only from the machine it runs on.", info.modes.join(", "))}</p></div></main></div>;
   return <><Splash info={info} /><App initial={info} /></>;
 }
 

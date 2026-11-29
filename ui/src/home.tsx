@@ -22,6 +22,7 @@ import { url } from "./api";
 import { UserMenu } from "./auth";
 import { hasNavIcon, NavIcon } from "./navicons";
 import { classes } from "./util";
+import { tr } from "./i18n";
 
 export type HomeBullet = { title: string; url: string; color: string | null; icon: string | null };
 export type HomeInfo = {
@@ -31,9 +32,9 @@ export type HomeInfo = {
 
 // the words of the page, in one place (to translate)
 const TEXT = {
-  newTab: "opens in a new browser tab",
-  missing: (path: string) => `No tab “${path}” in this app (ui.home.bullets of testsuit.toml)`,
-  home: "Home",
+  newTab: tr("opens in a new browser tab"),
+  missing: (path: string) => tr("No tab “{0}” in this app (ui.home.bullets of testsuit.toml)", path),
+  home: tr("Home"),
 };
 
 /** What the paths of the buttons resolve against: the tabs shown (key, label), the modes, the tools. */
@@ -109,7 +110,7 @@ export function HomePage({ home, ctx }: { home: HomeInfo; ctx: HomeContext }) {
           const body = <>
             {icon && (/^https?:/.test(icon) ? <img className="home-bullet-icon" src={icon} alt="" />
               : <span className="home-bullet-icon"><NavIcon name={icon} size={64} strokeWidth={2} /></span>)}
-            <span className="home-bullet-title">{b.title}</span>
+            <span className="home-bullet-title">{home.default ? tr(b.title) : b.title}</span>
           </>;
           const look = { background: color, color: b.color ? textOn(b.color) : "#fff" };
           if (!target) {
