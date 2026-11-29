@@ -458,7 +458,7 @@ class AppConfig(_Model):
         else:
             tabs += [("Exploit", "Exploit", "exploit"), ("Plot", "Exploit/Plot", "plot"), ("Tools", "Exploit/Tools", "tools")]
         tools_path = "Tools" if x else "Exploit/Tools"
-        tabs += [(TOOLS[t], f"{tools_path}/{t}", t) for t in self.tools.enabled]
+        tabs += [(TOOLS[t], f"{tools_path}/{t}", {"grafana": "gauge"}.get(t, t)) for t in self.tools.enabled]
         tabs += [("Configuration", "Configuration", "config")]
         palette = ["#2f6fde", "#22c55e", "#3fb3b3", "#a855f7", "#f97316", "#0ea5e9", "#e11d48", "#ca8a04", "#64748b"]
         return [HomeBullet(title=title, url=url, icon=icon, color=palette[i % len(palette)])
