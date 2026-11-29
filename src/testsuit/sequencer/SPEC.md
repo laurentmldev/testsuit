@@ -860,7 +860,7 @@ Enabled by `server.editor`. It edits the files the CLI reads and MUST NOT add se
 
 ### 12.5 The testsuit app
 
-`testsuit [start] [--config F] [--listen H:P] [--folder D] [--no-browser]`, `testsuit status [--json]`, `testsuit stop`. One server on one port (`ui.listen`, `127.0.0.1:8650`) serves the web UI and the APIs of the modes turned on; only that port is exposed. Its configuration, `testsuit.toml`, is located by `--config`, else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else the user's configuration folder (`%APPDATA%\testsuit`, `~/.config/testsuit`); none: the defaults. Relative paths are relative to the file; unknown keys are errors.
+`testsuit [start] [--config F] [--listen H:P] [--folder D] [--no-browser]`, `testsuit status [--json]`, `testsuit stop`. One server on one port (`ui.listen`, `127.0.0.1:8650`) serves the web UI and the APIs of the modes turned on; only that port is exposed. Its configuration, `testsuit.toml`, is located by `--config`, else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else the user's configuration folder (`%APPDATA%\testsuit`, `~/.config/testsuit`); none: the defaults. Relative paths are relative to the file; unknown keys are errors. A sample, `testsuit/app/samples/testsuit.toml` (packaged), MUST hold every key below commented out (`#key = value`, explained) and an example of every built-in source and destination type with all its fields; its variant `testsuit-local.toml` (`modes = ["exploit"]`, `ui.listen`, `ui.browser`, `exploit.remote = false`, `tools.enabled` set) is derived from it (`testsuit.app.sample_config`). The Windows installer copies that variant to `%APPDATA%\testsuit\testsuit.toml` when no file is there, never over one.
 
 | Key | Default | Meaning |
 |---|---|---|
