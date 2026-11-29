@@ -520,8 +520,18 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
     from testsuit.exploit.editor.routes import extract_routes
     # the databases of the Extract tab: the sources and destinations of testsuit.toml ($TESTSUIT_CONFIG, set by
     # the testsuit that started this tsqd, else ./testsuit.toml or the user's)
-    extracts = ExtractJobs(plots, seq.config.root / "extract", remote_files.catalog)
+    # the tools turned on: [tools] enabled of the same testsuit.toml
+    from testsuit.app.config import TOOLS, ConfigError, load_config
+    try:
+        tools = load_config().tools.enabled
+    except ConfigError:
+        tools = list(TOOLS)
+    extracts = ExtractJobs(plots, seq.config.root / "extract", remote_files.catalog, tools=tools)
     app.include_router(extract_routes(lambda: extracts), prefix="/extract")
+    from testsuit.exploit.editor.dbdelete import DeleteTool
+    from testsuit.exploit.editor.routes import tool_routes
+    deleter = DeleteTool(remote_files.catalog, served=True, tools=tools)
+    app.include_router(tool_routes(tools, lambda: deleter), prefix="/tools")
     from testsuit.exploit.editor.routes import source_routes
     app.include_router(source_routes(lambda: remote_files), prefix="/sources")
 

@@ -11,20 +11,26 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
-// The Extract page of the exploit mode (#/extract) and of the sequencer (#/exploit/extract): pick data files, folders or
-// databases, tick the parameters to keep (quick search, "select all" on what the search shows), and write them to an
-// HDF5 or CSV file, or into a database (the Data2Db implementations of data2db), with the modifiers of data2db (date
-// unit and offset, min/max date, vertical offset, timezone, renaming) (routes /extract, testsuit.exploit.editor.extract),
-// with a progress bar and Stop. The data are listed by the Plot routes (/plot/sources).
+// The Extract and Inspect tools of the Tools tab, in the exploit mode (#/tools/extract, #/tools/inspect) and in the
+// sequencer (#/exploit/tools/...): pick data files, folders or databases, tick the parameters to keep (quick search,
+// "select all" on what the search shows), add derived parameters (an expression on them), then
+// - Extract: write them to an HDF5 or CSV file, or into a database (the Data2Db implementations of data2db), within a
+//   time range on the source times, through a chain of steps (offsets, scale, downsampling, filters), renamed (the names
+//   as written shown on the parameters picked);
+// - Inspect: their statistics (rows, first and last time, sample rate, gaps, min, max, mean, std), copied as CSV;
+// with a progress bar and Stop (routes /extract, testsuit.exploit.editor.extract). The data are listed by the Plot
+// routes (/plot/sources).
 import { needs } from "../auth";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
 import { Dialog } from "../fields";
 import { classes, notify } from "../util";
+import { DerivedEditor, RenamePreview, StepsCheck, StepsEditor, type Derived, type Step, type StepSpec } from "./Modifiers";
 
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
-interface Job { id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string; size: number | null; skipped?: string[]; error: string | null }
+interface Stat { field: string; column: string; dtype: string; rows: number; missing: number; first: number | null; last: number | null; period: number | null; rate: number | null; gaps: number; largestGap: number | null; min: number | null; max: number | null; mean: number | null; std: number | null }
+interface Job { id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string; size: number | null; skipped?: string[]; error: string | null; stats?: Stat[] }
 /** A file output of the extraction (route /extract/outputs); the databases are the destinations declared. */
 interface OutFormat { type: string; label: string; kind: "file" }
 /** A source or destination declared in testsuit.toml (testsuit.datasources): fixed fields, and blank ones to fill. */
@@ -76,7 +82,10 @@ function matcher(filter: string): (field: string) => boolean {
   return (x) => x.toLowerCase().includes(low);
 }
 
-export function ExtractPage() {
+const RANGE_KEYS = ["dateUnit", "minDate", "maxDate"];
+
+export function ExtractPage({ mode = "extract" }: { mode?: "extract" | "inspect" }) {
+  const inspecting = mode === "inspect";
   const [info, setInfo] = useState<Info | null>(null);
   const [sources, setSources] = useState<string[]>([]);
   const [found, setFound] = useState<Sources | null>(null);
@@ -90,7 +99,9 @@ export function ExtractPage() {
   const [job, setJob] = useState<Job | null>(null);
   const [database, setDatabase] = useState(false);
   const [folder, setFolder] = useState<string | null>(null);      // set: the server decides where files are written (tsqd)
-  const [outputs, setOutputs] = useState<{ formats: OutFormat[]; destinations: Declared[]; modifiers: Modifier[]; error?: string | null }>({ formats: [], destinations: [], modifiers: [] });
+  const [outputs, setOutputs] = useState<{ formats: OutFormat[]; destinations: Declared[]; modifiers: Modifier[]; steps: StepSpec[]; error?: string | null }>({ formats: [], destinations: [], modifiers: [], steps: [] });
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [derived, setDerived] = useState<Derived[]>([]);
   const [format, setFormat] = useState("hdf5");
   const [db, setDb] = useState<Record<string, string>>({});
   const [mods, setMods] = useState<Record<string, string>>({});
@@ -108,7 +119,10 @@ export function ExtractPage() {
     else setDb(blanksOf(outputs.destinations.find((d) => d.name === type.slice(3))));
   };
   const dbReady = isFile || (!!dest && !dest.error && dest.needs.every((k) => (db[k] || "").trim()));
-  const modsGiven = Object.values(mods).filter((v) => v.trim()).length;
+  const shownMods = outputs.modifiers.filter((m) => !inspecting || RANGE_KEYS.includes(m.key));
+  const modsGiven = shownMods.filter((m) => (mods[m.key] || "").trim()).length;
+  const named = derived.filter((d) => d.name.trim() || d.expression.trim());
+  const picked = ticked.size + named.length;
   useEffect(() => {
     setFound(null); setError(null); setTicked(new Set());
     if (!sources.length) return;
@@ -125,7 +139,11 @@ export function ExtractPage() {
 
   const running = job?.state === "running";
   const start = async () => {
-    try { setJob(await post<Job>("extract/start", { paths: sources, fields: [...ticked], format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods })); }
+    try {
+      setJob(inspecting
+        ? await post<Job>("extract/inspect", { paths: sources, fields: [...ticked], derived: named, modifiers: Object.fromEntries(RANGE_KEYS.map((k) => [k, mods[k] || ""])) })
+        : await post<Job>("extract/start", { paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods, steps }));
+    }
     catch (e: any) { notify(e.message, "error"); }
   };
   useEffect(() => {
@@ -171,8 +189,35 @@ export function ExtractPage() {
             {ticked.size > 0 && <button className="small" disabled={running} onClick={() => setTicked(new Set())}>Clear</button>}
           </div>
         </section>
+        <section className="card plot-section">
+          <div className="card-head"><strong>Derived parameters</strong><span className="muted small">computed from those of the input</span></div>
+          <DerivedEditor derived={derived} onChange={setDerived} disabled={running || !found} />
+        </section>
       </aside>
-      <section className="plot-main">
+      {inspecting ? <section className="plot-main">
+        <div className="card plot-section">
+          <div className="card-head"><strong>3. Inspect</strong><span className="muted small">rows, times, sample rate, gaps and values of each parameter</span></div>
+          <div className="extract-grid">
+            {shownMods.map((m) => (
+              <label key={m.key} className="small field-col" title={m.hint}>{m.label}
+                {m.options ? <select value={mods[m.key] || ""} disabled={running} onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))}>
+                  <option value="">{m.default ? `${m.default} (default)` : "none"}</option>
+                  {m.options.filter((o) => o !== m.default).map((o) => <option key={o} value={o}>{o}</option>)}</select>
+                  : <input className="mono" value={mods[m.key] || ""} disabled={running} placeholder={m.hint || ""}
+                    onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))} />}
+              </label>))}
+          </div>
+          <div className="plot-field-actions">
+            <button className="primary" disabled={running || !picked} onClick={start}>Inspect {picked || ""} parameter{picked === 1 ? "" : "s"}</button>
+            {running && <button onClick={stop}>Stop</button>}
+            {!!job?.stats?.length && <button onClick={() => copyStats(job.stats!)} title="Copy the table as CSV">Copy as CSV</button>}
+          </div>
+          {job && <div className="small muted">{job.state === "running" ? `${percent}% · ${job.phase}` : job.state === "failed" ? "Failed" : `${count(job.done)} parameters inspected`}
+            {!!job.skipped?.length && <> · no data{modsGiven ? " within the dates" : ""}: <span className="mono">{job.skipped.join(", ")}</span></>}</div>}
+          {job?.error && <div className="banner error">{job.error}</div>}
+        </div>
+        {!!job?.stats?.length && <div className="card plot-section inspect-table-wrap"><StatsTable stats={job.stats} /></div>}
+      </section> :       <section className="plot-main">
         <div className="card plot-section">
           <div className="card-head"><strong>3. Output</strong>
             <span className="muted small">{isFile ? "a new file" : "written into the database (created when missing)"}</span></div>
@@ -194,10 +239,10 @@ export function ExtractPage() {
           </>}
           {!outputs.destinations.length && <p className="muted small">{CONFIG_HINT}</p>}
           <details className="extract-modifiers" open={modsGiven > 0 || undefined}>
-            <summary className="small"><strong>Modifiers</strong> <span className="muted">{modsGiven ? `${modsGiven} set` : "dates, offsets, renaming (data2db)"}</span></summary>
+            <summary className="small"><strong>Range and names</strong> <span className="muted">{modsGiven ? `${modsGiven} set` : "min/max date on the source times, renaming"}</span></summary>
             <div className="extract-grid">
-              {outputs.modifiers.map((m) => (
-                <label key={m.key} className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }} title={m.hint}>{m.label}
+              {shownMods.map((m) => (
+                <label key={m.key} className="small field-col" title={m.hint}>{m.label}
                   {m.options ? <select value={mods[m.key] || ""} disabled={running} onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))}>
                     <option value="">{m.default ? `${m.default} (default)` : "none"}</option>
                     {m.options.filter((o) => o !== m.default).map((o) => <option key={o} value={o}>{o}</option>)}</select>
@@ -205,10 +250,16 @@ export function ExtractPage() {
                       onChange={(e) => setMods((x) => ({ ...x, [m.key]: e.target.value }))} />}
                 </label>))}
             </div>
-            <p className="muted small">Min and max date go into the query of a database input (InfluxDB, ClickHouse); <code>autoz</code> zeroes each parameter on the mean of its first seconds within them.</p>
+            <p className="muted small">Min and max date apply to the times as read, before the steps, to the microsecond: they go into the query of a database input (InfluxDB, ClickHouse).</p>
+            <RenamePreview fields={[...ticked]} derived={named} modifiers={mods} format={isFile ? format : "database"} />
+          </details>
+          <details className="extract-modifiers" open={steps.length > 0 || undefined}>
+            <summary className="small"><strong>Steps</strong> <span className="muted">{steps.length ? `${steps.length} in the chain, applied in order` : "offsets, scale, downsampling, low-pass and high-pass filters"}</span></summary>
+            <StepsEditor specs={outputs.steps} steps={steps} onChange={setSteps} disabled={running} fields={found?.fields || []} />
+            <StepsCheck steps={steps} modifiers={mods} />
           </details>
           <div className="plot-field-actions">
-            <button className="primary" disabled={running || !ticked.size || (isFile && !output.trim()) || !dbReady} onClick={start} {...needs("editor")}>Extract {ticked.size || ""} parameter{ticked.size === 1 ? "" : "s"}</button>
+            <button className="primary" disabled={running || !picked || (isFile && !output.trim()) || !dbReady} onClick={start} {...needs("editor")}>Extract {picked || ""} parameter{picked === 1 ? "" : "s"}</button>
             {running && <button onClick={stop} title="Stops after the parameter being written (a database: after its current chunk)">Stop</button>}
           </div>
           {job && (
@@ -222,7 +273,7 @@ export function ExtractPage() {
             </div>
           )}
         </div>
-      </section>
+      </section>}
       {database && <DatabaseDialog onClose={() => setDatabase(false)}
         onAdd={(p) => setSources((s) => (s.includes(p) ? s : [...s, p]))} />}
       {picker && <PathPicker remote="extract" title="Pick the input (files or folders)" pick="any" roots={roots}
@@ -230,6 +281,38 @@ export function ExtractPage() {
         onPick={(p) => setSources((s) => [...s, ...p.filter((x) => !s.includes(x))])} onClose={() => setPicker(false)} />}
     </div>
   );
+}
+
+const when = (sec: number | null) => (sec == null ? "" : Math.abs(sec) > 1e8 ? new Date(sec * 1000).toISOString().replace("T", " ").replace("Z", "") : `${sec.toFixed(3)} s`);
+const num = (x: number | null, digits = 6) => (x == null ? "" : Number.isInteger(x) ? String(x) : x.toPrecision(digits));
+const span = (s: number | null) => (s == null ? "" : s < 1e-3 ? `${(s * 1e6).toPrecision(3)} µs` : s < 1 ? `${(s * 1e3).toPrecision(3)} ms` : s < 120 ? `${s.toPrecision(3)} s` : s < 7200 ? `${(s / 60).toPrecision(3)} min` : `${(s / 3600).toPrecision(3)} h`);
+const STAT_COLUMNS: [keyof Stat, string, (s: Stat) => string][] = [
+  ["rows", "Rows", (s) => count(s.rows)], ["missing", "Missing", (s) => (s.missing ? count(s.missing) : "")],
+  ["first", "First (UTC)", (s) => when(s.first)], ["last", "Last (UTC)", (s) => when(s.last)],
+  ["rate", "Rate", (s) => (s.rate == null ? "" : `${num(s.rate, 4)} Hz`)], ["gaps", "Gaps", (s) => (s.gaps ? count(s.gaps) : "")],
+  ["largestGap", "Largest gap", (s) => span(s.largestGap)], ["min", "Min", (s) => num(s.min)], ["max", "Max", (s) => num(s.max)],
+  ["mean", "Mean", (s) => num(s.mean)], ["std", "Std", (s) => num(s.std)],
+];
+
+function StatsTable({ stats }: { stats: Stat[] }) {
+  // the source of each, when several: the field is "<source>::<name>" then
+  const several = new Set(stats.map((s) => (s.field.includes("::") ? s.field.slice(0, s.field.indexOf("::")) : ""))).size > 1;
+  return (
+    <table className="inspect-table small">
+      <thead><tr><th>Parameter</th>{STAT_COLUMNS.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
+      <tbody>{stats.map((s) => (
+        <tr key={s.field + s.column} className={classes(s.gaps > 0 && "has-gaps")}>
+          <td className="mono cut-start" title={`${s.field} (${s.dtype})`}><bdi>{several && s.field.includes("::") ? `${s.field.slice(0, s.field.indexOf("::"))}::${s.column}` : s.column}</bdi></td>
+          {STAT_COLUMNS.map(([k, , f]) => <td key={k} className="mono">{f(s)}</td>)}</tr>))}
+      </tbody>
+    </table>
+  );
+}
+
+function copyStats(stats: Stat[]) {
+  const keys: (keyof Stat)[] = ["field", "column", "dtype", "rows", "missing", "first", "last", "period", "rate", "gaps", "largestGap", "min", "max", "mean", "std"];
+  const csv = [keys.join(","), ...stats.map((s) => keys.map((k) => { const v = s[k]; return typeof v === "string" && /[,"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v ?? ""; }).join(","))].join("\n");
+  navigator.clipboard.writeText(csv).then(() => notify(`${stats.length} rows copied`), () => notify("cannot copy to the clipboard", "error"));
 }
 
 /** A database source declared in testsuit.toml (route /extract/sources), its blank fields filled here, written to a

@@ -132,6 +132,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
                                             folders=configured,
                                             remember=True, data_roots=sequencer_data_roots(config, tsqd), log=log,
                                             catalog=(catalog := Catalog.from_config(config)),
+                                            tools=config.tools.enabled,
                                             files=RemoteFiles.from_config(config, catalog))
 
     client: httpx.AsyncClient | None = None
@@ -212,6 +213,8 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = logo_file()
         return f"app/logo{file.suffix}" if file and file.is_file() else None
 
+    from testsuit.app.config import TOOLS
+
     @app.get("/app/info")
     async def info(request: Request):
         """What the UI shows: the title and logo, the modes on (those this viewer can use: the exploit mode
@@ -222,7 +225,8 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         return {"app": "testsuit", "testsuit": __version__, "app_version": app_version(), "title": config.title, "logo": logo_url(),
                 "modes": config.modes, "available": [m for m in config.modes if m != "exploit" or local],
                 "local": local, "stoppable": stop is not None and local, "config": str(config.file) if config.file else None,
-                "url": config.public_url, "sequencer": sequencer, "auth": me(request)}
+                "url": config.public_url, "sequencer": sequencer, "auth": me(request),
+                "tools": [{"name": t, "label": TOOLS[t]} for t in config.tools.enabled]}
 
     @app.get("/app/config")
     async def settings():

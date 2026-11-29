@@ -27,4 +27,5 @@ export type AppInfo = {
   app_version?: string | null;   // the version of the app deployed with testsuit ($TESTSUIT_APP_VERSION), if set
   local: boolean; stoppable: boolean; config: string | null; url: string; sequencer: SequencerStatus | null;
   auth?: AuthInfo;          // login on ([auth] of testsuit.toml): who is logged in
+  tools?: { name: string; label: string }[];   // the tools of the Tools tab turned on ([tools] enabled)
 };

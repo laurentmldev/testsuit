@@ -487,10 +487,43 @@ def loadDataframeFromFile(sourceFolderOrFile: str,
     return dfListRst
 
 def addPoints(paramData: pd.Series | pd.DataFrame, newIndex: pd.Index) -> pd.Series | pd.DataFrame:
-    """Add the dates of newIndex to paramData, with values linearly interpolated on the index."""
-    result = paramData.reindex(paramData.index.union(newIndex))
+    """Add the dates of newIndex to paramData, with values linearly interpolated on the index (a date repeated in
+    paramData: its first value kept, as reindexing cannot handle repeated dates)."""
+    if paramData.index.has_duplicates:
+        paramData = paramData[~paramData.index.duplicated(keep="first")]
+    result = paramData.reindex(paramData.index.union(pd.Index(newIndex).unique()))
     result = result.loc[~result.index.isna()]
     return result.interpolate('index').sort_index()
+
+def applyClockDrift(dfParam: pd.Series | pd.DataFrame, drift: pd.Series | pd.DataFrame,
+                    inverted: bool = False) -> pd.Series | pd.DataFrame | None:
+    """The dates of dfParam shifted by a clock drift: a parameter whose value at each date is the offset (seconds)
+    to add there, interpolated linearly on the dates of dfParam. Only the dates within those of the drift are kept;
+    None when they do not overlap.
+
+    :param inverted: the drift is indexed by the reference (corrected) dates and holds the opposite correction: its
+        dates become date + value, its values -value, before being applied
+    """
+    if isinstance(drift, pd.Series):
+        drift = drift.to_frame()
+    col = drift.columns[0]
+    drift = drift[[col]].dropna()
+    if not len(drift) or not len(dfParam):
+        return None
+    if inverted:
+        drift = drift.copy()
+        drift.index = drift.index + drift[col].to_numpy()
+        drift[col] = -drift[col]
+    if not drift.index.is_monotonic_increasing:
+        drift = drift.sort_index(kind="stable")
+    if not dfParam.index.is_monotonic_increasing:
+        dfParam = dfParam.sort_index(kind="stable")
+    aligned, alignedDrift = overlap(dfParam, drift)
+    if aligned is None or not len(aligned):
+        return None
+    aligned = aligned.copy()
+    aligned.index = aligned.index + alignedDrift[col].to_numpy()
+    return aligned
 
 def overlap(mainData: pd.Series | pd.DataFrame, secondaryData: pd.Series | pd.DataFrame) -> tuple[pd.Series | pd.DataFrame | None, pd.Series | pd.DataFrame | None]:
     """Align indices of given data to the overlapping time range, interpolating values of secondary if timestamps are not matching."""
