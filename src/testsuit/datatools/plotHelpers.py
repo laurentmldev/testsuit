@@ -11,7 +11,7 @@
 # You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 # see <https://www.gnu.org/licenses/>.
 
-"""Plots of tests data, for Jupyter notebooks (interactive=True: the figure is returned) and mexploit
+"""Plots of tests data, for the Plot page of the exploit mode (interactive=True: the figure is returned) and mexploit
 reports (interactive=False: the figure is saved under <results>/<figuresRelPath>).
 
 Drawn by a plot backend, plotly (default) or matplotlib, selected per plot by critConf["rendering_engine"],

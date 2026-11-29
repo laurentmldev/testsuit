@@ -41,8 +41,6 @@ dependencies = [
     "pyarrow>=15",
     "Jinja2>=3.1",
     "pydantic>=2.5",
-    # plotly figures updated in place in Jupyter (FigureWidget)
-    "anywidget>=0.9",
     # the data file formats (InfluxDB, ClickHouse, TDMS, MDF); DXD (dwdatareader) is an extra
     "influxdb-client>=1.40",
     "influxdb3-python>=0.10",
@@ -61,13 +59,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# nbclassic: the GUIs drive cells through the classic notebook JavaScript API
-jupyter = ["ipython>=8", "ipywidgets>=8", "nbclassic>=1.0"]
 # DXD (Dewesoft) files: kept apart, its library is not available everywhere
 dwdatareader = ["dwdatareader>=1.3"]
-# plotly, file_formats and editor are core dependencies now: these extras stay empty, so that existing
-# "pip install testsuit[editor]" commands keep working
+# plotly, file_formats and editor are core dependencies now, and the Jupyter GUIs are gone: these extras
+# stay empty, so that existing "pip install testsuit[editor]" commands keep working
 plotly = []
+jupyter = []
 file_formats = []
 editor = []
 # what the test suite needs on top of the runtime deps: pip install -e ".[test]"
@@ -86,7 +83,6 @@ apply_clock_correction = "testsuit.cli.apply_clock_correction:main"
 mxp = "testsuit.cli.mxp:main"
 exploit_runner = "testsuit.cli.exploit_runner:main"
 datapack = "testsuit.cli.datapack:main"
-testsuit-notebooks = "testsuit.cli.notebooks:main"
 evalfile = "testsuit.cli.evalfile:main"
 tsq = "testsuit.cli.tsq:main"
 reqs = "testsuit.cli.reqs:main"
@@ -115,8 +111,6 @@ python_files = ["*_t.py"]
 
 # dynamic way of determining version using git tags (to confirm which version is being infered: "python3 -m setuptools_scm")
 [tool.setuptools.package-data]
-# starter notebooks copied by the testsuit-notebooks command
-"testsuit.jupytertools.notebooks" = ["*.ipynb"]
 # JS/CSS libraries embedded in the HTML report (offline, single file)
 "testsuit.exploit.runner" = ["report_libs/*"]
 # GitLab Custom executor scripts and the sequencer documentation

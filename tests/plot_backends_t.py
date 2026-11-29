@@ -11,7 +11,7 @@
 # You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 # see <https://www.gnu.org/licenses/>.
 
-"""Plot backends of plotHelpers: matplotlib (default) and plotly, interactive (Jupyter) and static (reports)."""
+"""Plot backends of plotHelpers: matplotlib (default) and plotly, interactive (the Plot page) and static (reports)."""
 import base64,gzip,json,os,re,shutil,logging
 from pathlib import Path
 
@@ -150,26 +150,21 @@ def test_histogram_same_bins(tmp_folder):
 
 def test_plotly_interactive_figure():
     backend=get_plot_backend("plotly")
-    critConf={"name":"gui","rendering_engine":"plotly"}
+    critConf={"name":"plot","rendering_engine":"plotly"}
     fig,ax,handles,labels=plotHelpers.plotData(critConf,_dataList()[:1])
     fig,ax,handles,labels=plotHelpers.plotData(critConf,_dataList()[1:2],fig=fig,ax=ax,dataHandles=handles,legendsLabels=labels)
     assert labels==["/grp/sin","a","b"] and len(handles)==3 and len(fig.data)==3
-    assert fig.layout.width is None   # fits the notebook cell
+    assert fig.layout.width is None   # fits the page
 
     backend.set_titles(fig,ax,"title","descr","x label","y label")
     assert (fig.layout.title.text,fig.layout.xaxis.title.text)==("title","x label")
-    backend.set_legend(fig,ax,handles,["s","A","B"],visible=False)
-    assert fig.layout.showlegend is False and [t.name for t in fig.data]==["s","A","B"]
 
     # CSV export of the zoomed area: dates back in seconds
     (x,y),*_=backend.lines_data(fig,ax)
     assert np.allclose(x,1.7e9+np.arange(100)/2)
-    fig.update_xaxes(range=["2023-11-14 22:13:30","2023-11-14 22:13:40"])   # as set by a zoom in the notebook
+    fig.update_xaxes(range=["2023-11-14 22:13:30","2023-11-14 22:13:40"])   # as set by a zoom on the page
     (xmin,xmax),(ymin,ymax)=backend.view_limits(fig,ax)
     assert (xmin,xmax)==(1.7e9+10,1.7e9+20) and ymin<=-0.99 and ymax>=1.99
-
-    backend.clear(fig,ax)
-    assert len(fig.data)==0
 
 
 ################### report ###################

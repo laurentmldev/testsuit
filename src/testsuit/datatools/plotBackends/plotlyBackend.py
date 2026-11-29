@@ -13,7 +13,7 @@
 
 """plotly plot backend (installed with testsuit).
 
-- interactive (Jupyter): figures are plotly FigureWidgets (with anywidget), updated in place
+- interactive (the Plot page of the exploit mode): plotly Figures, sent to the browser as JSON
 - static (reports): by default the figure is saved as plotly JSON (<name>.plotly.json), drawn by plotly.js
   in the exploit_runner HTML report, where it can be zoomed, hovered and rotated (3D). The report then embeds
   plotly.js (~2 MB gzipped and base64 encoded) to stay a single file working offline. figure_format svg
@@ -24,7 +24,6 @@ from __future__ import annotations
 import html
 import json
 import os
-from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -51,11 +50,8 @@ NO_LINE = ("None", "none", "", " ")
 
 
 def _keep_private(fig) -> None:
-    """No "Share to Plotly Cloud" on a figure shown in Jupyter: a FigureWidget takes its config from the
-    figure, a Figure from the plotly renderer that shows it."""
-    if isinstance(fig, go.FigureWidget):
-        fig._config = {**(fig._config or {}), **PRIVATE_CONFIG}
-        return
+    """No "Share to Plotly Cloud" on a figure shown by a plotly renderer (fig.show()): a Figure takes its
+    config from the renderer that shows it."""
     import plotly.io as pio
     for name in list(pio.renderers):
         config = getattr(pio.renderers[name], "config", None)
@@ -96,14 +92,7 @@ class PlotlyBackend(APlotBackend):
         return figure_format == "interactive"
 
     def _figure(self, spec: FigureSpec, interactive: bool):
-        fig = None
-        if interactive:
-            try:
-                fig = go.FigureWidget()  # updated in place in Jupyter, requires anywidget
-            except ImportError:
-                pass
-        if fig is None:
-            fig = go.Figure()
+        fig = go.Figure()
         _keep_private(fig)
         fig.update_layout(width=None if interactive else spec.figSize[0] * 100,
                           height=spec.figSize[1] * 100,
@@ -217,10 +206,6 @@ class PlotlyBackend(APlotBackend):
                                    f"(pip install kaleido; plotly_get_chrome), or figure_format: interactive: {e}") from e
         return filePath
 
-    ######## interactive figures (Jupyter) ########
-    def display(self, fig):
-        return fig
-
     @staticmethod
     def _is3d(fig) -> bool:
         return any(t.type == "scatter3d" for t in fig.data)
@@ -234,15 +219,7 @@ class PlotlyBackend(APlotBackend):
             fig.update_xaxes(title_text=xLabel)
         fig.update_yaxes(title_text=yLabel)
 
-    def set_legend(self, fig, ax, handles, labels, visible):
-        with fig.batch_update() if isinstance(fig, go.FigureWidget) else nullcontext():
-            fig.update_layout(showlegend=visible)
-            for trace, label in zip(fig.data, labels):
-                trace.name = label
-
-    def clear(self, fig, ax):
-        fig.data = ()
-
+    ######## figures returned by the drawing methods ########
     def _date_axis(self, fig) -> bool:
         return fig.layout.xaxis.type == "date"
 
@@ -269,12 +246,6 @@ class PlotlyBackend(APlotBackend):
         else:
             ylim = tuple(map(float, yRange))
         return xlim, ylim
-
-    def export_image(self, fig, filePath):
-        if filePath.lower().endswith((".html", ".htm")):
-            go.Figure(fig).write_html(filePath, include_plotlyjs=True, config=PRIVATE_CONFIG)
-        else:
-            go.Figure(fig).write_image(filePath)
 
 
 

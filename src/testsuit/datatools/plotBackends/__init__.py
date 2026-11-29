@@ -15,14 +15,14 @@
 
 A backend draws the figures described by plotBackends.common (FigureSpec), for two uses:
 
-- interactive: in Jupyter notebooks (PlotJupyterGui), the figure is returned to be displayed and updated
+- interactive: on the Plot page of the exploit mode (exploit/editor/plots.py), the figure is returned to be
+  decorated and sent to the browser
 - static: in mexploit reports, the figure is saved in a file embedded in the exploit_runner HTML report
 
 Built-in backends:
 
 - ``plotly`` (default): static figures are interactive by default (zoom, hover, 3D rotation in the HTML
-  report, which then embeds plotly.js, ~2 MB), or SVG/PNG images with kaleido. FigureWidgets in Jupyter
-  need anywidget (installed with testsuit)
+  report, which then embeds plotly.js, ~2 MB), or SVG/PNG images with kaleido
 - ``matplotlib``: static figures as SVG (or PNG)
 
 The backend of a plot is, by priority: the ``rendering_engine`` entry of its critConf (scenario YAML),
@@ -54,8 +54,8 @@ FORMAT_ENV_VAR = "PLOT_FIGURE_FORMAT"
 
 
 class APlotBackend:
-    """Draws FigureSpecs. Drawing methods return the backend's figure objects, the interactive
-    methods (used by the Jupyter GUI) take them back."""
+    """Draws FigureSpecs. Drawing methods return the backend's figure objects, the figure methods
+    (used by the Plot page) take them back."""
 
     name: str = ""
     # formats of static figures: {format: file suffix}, the first one is the default
@@ -90,31 +90,13 @@ class APlotBackend:
         """Save fig in filePath (with the format's suffix) and release it. :return: filePath"""
         raise NotImplementedError
 
-    ######## interactive figures (Jupyter) ########
-    def display(self, fig) -> object | None:
-        """Widget showing fig, to be displayed once when fig is created (None: the backend shows it itself)"""
-        return None
-
-    def set_titles(self, fig, ax, title: str, description: str, xLabel: str | None, yLabel: str) -> None:
-        raise NotImplementedError
-
-    def set_legend(self, fig, ax, handles: list, labels: list, visible: bool) -> None:
-        raise NotImplementedError
-
-    def clear(self, fig, ax) -> None:
-        """Remove all traces"""
-        raise NotImplementedError
-
+    ######## figures returned by the drawing methods ########
     def lines_data(self, fig, ax) -> list[tuple]:
         """(x, y) numpy arrays of each 2D trace, x dates as seconds"""
         raise NotImplementedError
 
     def view_limits(self, fig, ax) -> tuple[tuple[float, float], tuple[float, float]]:
         """((xmin, xmax), (ymin, ymax)) currently shown (zoom), x dates as seconds"""
-        raise NotImplementedError
-
-    def export_image(self, fig, filePath: str) -> None:
-        """Save fig as an image, format given by filePath extension"""
         raise NotImplementedError
 
 

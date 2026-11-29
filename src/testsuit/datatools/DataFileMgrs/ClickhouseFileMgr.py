@@ -181,13 +181,6 @@ class ClickhouseFileMgr(ADatabaseFileMgr):
                            f"Database: {self._database}",
                            self._tableInfo()]
 
-    def toHtmlTbl(self) -> str:
-        htmlTbl = AFileMgr.toHtmlTbl(self)
-        htmlTbl += f"<tr><th>Host</th><td>{self._host}:{self._port}</td></tr>"
-        htmlTbl += f"<tr><th>Database</th><td>{self._database}</td></tr>"
-        htmlTbl += f"<tr><th>Table</th><td>{self._tableInfo()[len('Table: '):]}</td></tr>"
-        return htmlTbl
-
     def _tableInfo(self) -> str:
         matching = self._get_matching_tables()
         table_info = f"Table: {self._table}"

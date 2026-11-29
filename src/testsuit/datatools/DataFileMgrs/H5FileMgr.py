@@ -86,34 +86,6 @@ class H5FileMgr(AFileMgr):
         except Exception:
             return False
         
-    def dumpTreeHtml(self,key: str | None=None,item: h5py.Group | h5py.Dataset | None=None,depth: int=0) -> str:
-
-        if item is None:
-            item=self.getH5FileRoot()
-            key=self.getBaseName()
-
-        htmlText="<ul>"      
-
-        if isinstance(item, h5py.Group):
-            htmlText+="<li><span style='font-weight:bold;color:blue'>"+key+"</span>"
-            if key.startswith("_"):
-                htmlText+="<ul><li><span style='color:grey;font-style:italic'>[...] (truncated)</span></li></ul>"
-            else:
-                for subkey, childItem in item.items():
-                    htmlText+=H5FileMgr.dumpTreeHtml(self,subkey,childItem,depth+1)                
-                htmlText+="</li>"
-        elif isinstance(item, h5py.Dataset) and item.dtype.kind == 'V': # Compound type
-            htmlText+="<li><span style='font-weight:bold;color:green'>"+key+"</span><ul>"
-            for colName in item.dtype.fields.keys():
-                htmlText+="<li>"+colName+"</li>"
-            htmlText+="</ul></li>"
-        else:
-            htmlText+="<li>"+key+"</li>"
-
-        htmlText+="</ul>"
-
-        return htmlText
-
     def dumpTreeTxt(self,key: str | None=None,
                     item: h5py.Group | h5py.Dataset | None=None,
                     depth: int=0,
@@ -175,11 +147,6 @@ class H5FileMgr(AFileMgr):
             strText+=path+"/"+key+"\n"
 
         return strText
-
-    def toHtmlTbl(self) -> str:
-        htmlTbl = "<tr><th>"+"Nb Fields"+"</th><td>"+str(len(self.getFieldNames()))+"</td></tr>"
-        htmlTbl += "<tr><th>"+"Type"+"</th><td>"+str(self.getH5FileType())+"</td></tr>"
-        return htmlTbl
 
     def getFieldNames(self) -> list:
         if self._fieldNamesList is None:
