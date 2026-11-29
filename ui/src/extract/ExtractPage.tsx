@@ -38,6 +38,8 @@ interface Job {
   elapsed?: number; phaseElapsed?: number; step?: number | null; merged?: number; stopping?: boolean;
   // the parameters that failed alone (their loader, a step that does not fit them): the others went on
   errors?: { field: string; error: string }[];
+  // waiting its turn (the jobs ahead of it: [tools] max_jobs at once), or for memory to load the next parameter
+  queued?: number | null; waiting?: string | null;
 }
 /** A file output of the extraction (route /extract/outputs); the databases are the destinations declared. */
 interface OutFormat { type: string; label: string; kind: "file" }
@@ -266,6 +268,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
             <input className="mono" value={output} onChange={(e) => setOutput(e.target.value)} disabled={running} placeholder={`/path/to/params${SUFFIX[format] || ""}`} />
             <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => setOverwrite(e.target.checked)} /> Overwrite if it exists</label>
             {format === "csv" && <p className="muted small">One file: a Timestamps column (seconds since 1970), then a column per parameter, merged in time.</p>}
+            {format === "hdf5" && <p className="muted small">A group per source, a dataset per parameter; the dates, steps, renaming and derived expressions applied are written as attributes (ExtractSteps, ExtractSource…).</p>}
           </> : dest && <>
             {dest.error ? <div className="banner error">{dest.error}</div>
               : <DeclaredFields entry={dest} values={db} disabled={running} onChange={(k, v) => setDb((d) => ({ ...d, [k]: v }))} />}
@@ -336,13 +339,14 @@ function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; d
   return (
     <div style={{ marginTop: 10 }}>
       <progress value={Math.round(100 * ratio)} max={100} style={{ width: "100%" }} />
-      {running && (job.step != null ? <progress className="step-progress" value={Math.round(100 * job.step)} max={100} />
-        : long ? <progress className="step-progress" /> : null)}
+      {running && (job.step != null && !job.waiting ? <progress className="step-progress" value={Math.round(100 * job.step)} max={100} />
+        : long || job.waiting || job.queued != null ? <progress className="step-progress" /> : null)}
       <div className="small muted">
         {running ? <>
-          {merging ? `merging in time: ${Math.round(100 * ratio)}% of the time span` : `${count(job.done)} of ${count(job.total)} parameters`}
+          {job.queued != null ? "Queued" : merging ? `merging in time: ${Math.round(100 * ratio)}% of the time span` : `${count(job.done)} of ${count(job.total)} parameters`}
           {` · ${duration(elapsed)}`}{left != null && ` · about ${duration(left)} left`}
-          {job.stopping ? " · stopping after the current step…" : <> · {job.phase}{long && ` (${duration(job.phaseElapsed!)})`}</>}
+          {job.stopping ? " · stopping after the current step…" : job.waiting ? <> · <strong>{job.waiting}</strong></>
+            : <> · {job.phase}{long && job.queued == null && ` (${duration(job.phaseElapsed!)})`}</>}
         </> : job.state === "failed" ? "Failed" : <>{job.state === "stopped" ? "Stopped: " : "Done: "}{count(job.done)} parameter{job.done === 1 ? "" : "s"} {verb}</>}
         {children}{!running && elapsed > 0 && ` · in ${duration(elapsed)}`}</div>
       {!!skipped.length && <div className="small muted">No data{dated ? " within the dates" : ""}, left out ({count(skipped.length)}): <span className="mono">

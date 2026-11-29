@@ -96,6 +96,12 @@ modes = ["exploit"]
 # chain of steps, with derived parameters), inspect (statistics, rate, gaps), delete (Delete DB data). Default: all.
 #[tools]
 #enabled = ["extract", "inspect", "delete"]
+# Extract and Inspect jobs running at once in a process (testsuit, and tsqd for its Exploit tab): the others wait,
+# queued, so that a few heavy extractions do not slow the server down for everyone. Default: 2.
+#max_jobs = 2
+# The memory a job keeps free: before loading a parameter, a job waits while what it would need leaves less than
+# this available (the machine's, or its container's cgroup limit), and fails after 5 minutes. Default: 1GB.
+#memory_reserve = "1GB"
 
 # ── [sequencer]: the test sequencer (modes = [..., "sequencer"]) ─────────────────────────────────────────────
 # testsuit starts tsqd as a child process, watches it and stops it with itself. Its own settings are in tsq.yml

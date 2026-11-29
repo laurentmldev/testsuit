@@ -272,7 +272,15 @@ on in `testsuit.toml` (all by default):
 ```toml
 [tools]
 enabled = ["extract", "inspect", "delete"]   # any of them, shown in this order
+max_jobs = 2                                 # Extract and Inspect jobs running at once, the others queued
+memory_reserve = "1GB"                       # memory kept free: a job waits before a parameter that would take it
 ```
+
+Extract and Inspect jobs run in the server: at most `max_jobs` at once (per process: testsuit, and tsqd for its
+Exploit tab), the others queued with their place shown, so that a few heavy extractions do not slow the server
+down for everyone. Before loading a parameter, a job waits while it would leave less than `memory_reserve`
+available (the machine's memory, or its container's limit: cgroup v2), and fails after 5 minutes, rather than
+have the server killed.
 
 - **Extract** writes parameters of data files or databases to HDF5, CSV or a database destination. Its *Range and
   names* keeps the min and max dates (on the times of the source, as stored, so that a database source applies them
@@ -291,6 +299,11 @@ enabled = ["extract", "inspect", "delete"]   # any of them, shown in this order
     `moving-average` (a window); zero-phase (forward and backward) or causal. Each continuous segment is filtered
     apart (a gap longer than 5 times the median period splits them), and an irregularly sampled parameter is refused
     (downsample it with `bucket` first).
+
+  An HDF5 output records what was done from the original data: its root has `ExtractedBy` (testsuit version, date,
+  user), `ExtractInputs`, `ExtractRange`, `ExtractSteps` (the chain in order, with its parameters), `ExtractRename`
+  and `ExtractDerived`; each dataset has `ExtractSource` (the parameter read, or the expression of a derived one),
+  and those of `ExtractRange`, `ExtractSteps` and `ExtractRenamed` that apply to it.
 
   The server checks the chain as it is edited (a wrong value, or an order to reconsider, such as a filter after a
   downsampling). The former *date offset* and *vertical offset* modifiers are still read, as first steps.

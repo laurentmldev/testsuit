@@ -523,10 +523,12 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
     # the tools turned on: [tools] enabled of the same testsuit.toml
     from testsuit.app.config import TOOLS, ConfigError, load_config
     try:
-        tools = load_config().tools.enabled
+        tool_settings = load_config().tools
+        tools = tool_settings.enabled
+        limits = {"max_jobs": tool_settings.max_jobs, "memory_reserve": tool_settings.memory_reserve}
     except ConfigError:
-        tools = list(TOOLS)
-    extracts = ExtractJobs(plots, seq.config.root / "extract", remote_files.catalog, tools=tools)
+        tools, limits = list(TOOLS), {}
+    extracts = ExtractJobs(plots, seq.config.root / "extract", remote_files.catalog, tools=tools, **limits)
     app.include_router(extract_routes(lambda: extracts), prefix="/extract")
     from testsuit.exploit.editor.dbdelete import DeleteTool
     from testsuit.exploit.editor.routes import tool_routes
