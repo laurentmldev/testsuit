@@ -156,18 +156,6 @@ class FolderParamMgr(AFileMgr):
             
         return rst
     
-    def toHtmlTbl(self) -> str:
-        """See AFileMgr."""
-        htmlTbl=""        
-        if len(self.getFileMgrs())==1:
-            htmlTbl+=self.getFileMgrs()[0].toHtmlTbl()
-        else:            
-            for fileMgr in self.getFileMgrs():
-                htmlTbl += "</table><table style='width:30%;margin-top:1rem' ><tr><th class='secondary' style='width:20%' >"+"Folder File"+"</th><td class='secondary'>"+fileMgr.getBaseName()+"</td></tr>"
-                htmlTbl+=fileMgr.toHtmlTbl()
-
-        return htmlTbl
-    
     def getNbEntries(self) -> int | None:
         """Cumulate nb entries of each file."""
         rst=0
@@ -183,22 +171,6 @@ class FolderParamMgr(AFileMgr):
         """File manager of each file, in the order the files were found."""
         return self.__fileMgrs
     
-    def dumpTreeHtml(self) -> str:
-        """See AFileMgr."""
-        rst=""
-        for fileMgr in self.getFileMgrs():
-            rst+=fileMgr.dumpTreeHtml()
-        return rst
-    
-    def getSelectedFieldsNames(self) -> list:
-        """See AFileMgr."""
-        rst=[]
-        for fileMgr in self.getFileMgrs():
-            fileNameStr=fileMgr.getBaseName()+"::" if len(self.getFileMgrs())>0 else ""
-            for fieldName in fileMgr.getSelectedFieldsNames() :
-                rst.append(fileNameStr+fieldName)
-        return rst
-    
     def getFieldNames(self) -> list:
         """See AFileMgr."""
         rst=[]
@@ -210,30 +182,6 @@ class FolderParamMgr(AFileMgr):
         return rst
     
 
-    def getSelectedFieldsIdx(self) -> list:
-        """See AFileMgr."""
-        rst=[]
-        curFieldIdxOffset=0
-        for fileMgr in self.getFileMgrs():
-            for idx in fileMgr.getSelectedFieldsIdx():
-                rst+=[idx+curFieldIdxOffset]
-            curFieldIdxOffset+=len(fileMgr.getFieldNames())
-    
-        return rst
-     
-    def addSelectedFieldIdx(self,fieldIdx: int) -> None:
-        """See AFileMgr."""
-        curFieldIdxOffset=0
-        for fileMgr in self.getFileMgrs():
-            if fieldIdx-curFieldIdxOffset<len(fileMgr.getFieldNames()) and fieldIdx>=curFieldIdxOffset:
-                fileMgr.addSelectedFieldIdx(fieldIdx-curFieldIdxOffset)            
-            curFieldIdxOffset+=len(fileMgr.getFieldNames())        
-    
-    def clearSelectedFieldsIdx(self) -> None:
-        """See AFileMgr."""
-        for fileMgr in self.getFileMgrs():
-            fileMgr.clearSelectedFieldsIdx()
-        
     def getFilesList(self) -> list[str]:
         """Paths of the data files found."""
         if self.__filesList is None:

@@ -118,12 +118,6 @@ class UdbfFileMgr(AFileMgr):
             "Timestamp column: " + self._channelNames[self._timestampColIdx],
         ]
 
-    def toHtmlTbl(self) -> str:
-        htmlTbl = super().toHtmlTbl()
-        htmlTbl += '<tr><th>Sample Rate</th><td>' + str(self._sampleRate) + ' Hz</td></tr>'
-        htmlTbl += '<tr><th>Timestamp Column</th><td>' + self._channelNames[self._timestampColIdx] + '</td></tr>'
-        return htmlTbl
-
     def getFieldNames(self) -> list[str]:
         """Return data channel names (excludes the timestamp column)."""
         if self._fieldNamesList is None:

@@ -121,11 +121,6 @@ class TdmsFileMgr(AFileMgr):
             
         return self._nbEntries
 
-    def toHtmlTbl(self) -> str:
-        htmlTbl=super().toHtmlTbl()
-        
-        return htmlTbl
-
     def getFieldNames(self) -> list[str]:
         if self._fieldNamesList is None:
             self._fieldNamesList=[]

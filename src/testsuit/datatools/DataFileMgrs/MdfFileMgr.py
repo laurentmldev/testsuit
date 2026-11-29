@@ -49,12 +49,6 @@ class MdfFileMgr(AFileMgr):
             
         return self._nbEntries
 
-    def toHtmlTbl(self) -> str:
-        htmlTbl=super().toHtmlTbl()
-        htmlTbl += "<tr><th>"+"Date Origin (from file name)"+"</th><td>'"+self.__mdfile.start_time.isoformat()+"'</td></tr>"
-        
-        return htmlTbl
-
     def getFieldNames(self) -> list[str]:
         if self._fieldNamesList is None:
             self._fieldNamesList=[]

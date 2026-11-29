@@ -78,14 +78,6 @@ class DxdFileMgr(AFileMgr):
                     "Start:"+str(self.__dxdfile.info.start_store_time)]
         return rst
     
-    def toHtmlTbl(self) -> str:
-        htmlTbl=super().toHtmlTbl()
-        with self.__lock:
-            htmlTbl += "<tr><th>"+"Sample Rate"+"</th><td>"+str(math.floor(self.__dxdfile.info.sample_rate))+" Hz"+"</td></tr>"
-            htmlTbl += "<tr><th>"+"Duration"+"</th><td>"+str(self.__dxdfile.info.duration)+" s"+"</td></tr>"
-            htmlTbl += "<tr><th>"+"Start Recording Time"+"</th><td>"+str(self.__dxdfile.info.start_store_time)+"</td></tr>"
-        return htmlTbl
-
     def getFieldNames(self) -> list[str]:
         with self.__lock:                   
             if self._fieldNamesList is None:

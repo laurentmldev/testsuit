@@ -218,22 +218,6 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
                             f"Database: {self._database}",
                             table_info]
 
-    def toHtmlTbl(self) -> str:
-        htmlTbl = AFileMgr.toHtmlTbl(self)
-        htmlTbl += f"<tr><th>Host</th><td>{self._host}</td></tr>"
-        htmlTbl += f"<tr><th>Org</th><td>{self._org}</td></tr>"
-        htmlTbl += f"<tr><th>Database</th><td>{self._database}</td></tr>"
-        
-        matching = self._get_matching_tables()
-        if len(matching) > 1:
-            htmlTbl += f"<tr><th>Measurement</th><td>{self._table} (matches {len(matching)})</td></tr>"
-        elif len(matching) == 1:
-            htmlTbl += f"<tr><th>Measurement</th><td>{self._table} (resolved to: {matching[0]})</td></tr>"
-        else:
-            htmlTbl += f"<tr><th>Measurement</th><td>{self._table} (no matches)</td></tr>"
-        
-        return htmlTbl
-
     def _query_to_dataframe(self, query: str) -> pd.DataFrame | None:
         """
         Execute query using InfluxDB V3 query API and convert result to pandas DataFrame.
@@ -681,17 +665,6 @@ class InfluxDbV2FileMgr(ADatabaseFileMgr):
                             f"Org: {self._org}",
                             f"Bucket: {self._bucket}",
                             f"Measurement: {self._measurement}"]
-
-    def toHtmlTbl(self) -> str:
-        htmlTbl = AFileMgr.toHtmlTbl(self)
-        htmlTbl += f"<tr><th>Host</th><td>{self._host}</td></tr>"
-        htmlTbl += f"<tr><th>Org</th><td>{self._org}</td></tr>"
-        htmlTbl += f"<tr><th>Bucket</th><td>{self._bucket}</td></tr>"
-        htmlTbl += f"<tr><th>Measurement</th><td>{self._measurement}</td></tr>"
-        
-        return htmlTbl
-
-
 
     def getNbEntries(self) -> int:
         """
