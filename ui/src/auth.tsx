@@ -27,8 +27,8 @@ export type AuthInfo = { enabled: boolean; user: AuthUser | null; sources?: Allo
 const RANK: Record<string, number> = { guest: 1, editor: 2, admin: 3 };
 const WHAT: Record<Role, string> = {
   guest: "sees runs, the lab and the workspaces, plots data and checks criteria; gets no data file and changes nothing",
-  editor: "edits the workspaces, adds and removes their own personal workspaces, generates and posts datapacks, extracts and downloads data, puts components on hold or in maintenance",
-  admin: "adds and removes shared workspaces, edits the lab, restarts the sequencer, stops testsuit",
+  editor: "edits the workspaces, adds and removes their own personal workspaces, generates and posts datapacks, extracts and downloads data, deletes parameters of databases (roles_delete), puts components on hold or in maintenance",
+  admin: "adds and removes shared workspaces, edits the lab, drops databases and tables (roles_delete), restarts the sequencer, stops testsuit",
 };
 
 let auth: AuthInfo = { enabled: false, user: null };

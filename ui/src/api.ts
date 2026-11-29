@@ -15,9 +15,9 @@
 // server is one level up; in development, Vite proxies /api to a running testsuit. Behind the one server:
 //   app/...  the app itself (its modes, title, logo, settings, stop)
 //   seq/...  the sequencer mode: the tsqd REST API (sequencer README, section 13), passed through
-//   x/...    the exploit mode: the criteria editor, exploit_runner, Plot and Extract on a folder
+//   x/...    the exploit mode: the criteria editor, exploit_runner, Plot and the Tools on a folder
 // The pages call the paths of their own API ("runs", "exploit/runs"...): url() puts the prefix of the mode the
-// page shown belongs to (setApiScope), since the Exploit, Plot and Extract pages serve both modes.
+// page shown belongs to (setApiScope), since the Exploit, Plot and Tools pages serve both modes.
 import { useEffect, useRef, useState } from "react";
 
 export const API = import.meta.env.DEV ? "/api/" : new URL("../", window.location.href).toString();
@@ -26,7 +26,7 @@ export type ApiScope = "seq" | "x";
 let scope: ApiScope = "seq";
 let sequencerOn = true;
 // the routes of the exploit mode (testsuit.exploit.editor.standalone): the others are always the sequencer's
-const EXPLOIT_ROUTES = new Set(["criteria", "exploit", "plot", "extract", "mode", "folder", "folders", "plugins", "config", "sources", "workspaces"]);
+const EXPLOIT_ROUTES = new Set(["criteria", "exploit", "plot", "extract", "tools", "mode", "folder", "folders", "plugins", "config", "sources", "workspaces"]);
 // those of one of its workspaces: x/w/<id>/criteria..., the workspace this browser works on (setExploitWorkspace)
 const WORKSPACE_ROUTES = new Set(["criteria", "exploit"]);
 let exploitWorkspace: string | null = null;

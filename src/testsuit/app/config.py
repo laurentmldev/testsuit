@@ -43,6 +43,10 @@ One file names the modes to turn on and has one section per mode::
     [destinations.lab-clickhouse]
     type = "clickhouse"
 
+    [tools]                            # the tools of the Tools tab (default: all of them)
+    enabled = ["extract", "inspect", "delete"]   # Extract (its modifier chain, derived parameters), Inspect
+                                       # (stats, rate, gaps of parameters), Delete DB data
+
     [auth]                             # optional: login with an OIDC provider (Keycloak...), app roles (testsuit.auth)
     issuer = "https://sso.example.org/realms/LAB"
     client_id = "testsuit"
@@ -170,6 +174,22 @@ class CacheSettings(_Model):
         return v
 
 
+# the tools of the Tools tab (exploit mode, and the Exploit tab of the sequencer), in their order: name -> label
+TOOLS = {"extract": "Extract", "inspect": "Inspect", "delete": "Delete DB data"}
+
+
+class ToolsSettings(_Model):
+    enabled: list[str] = Field(default_factory=lambda: list(TOOLS))
+
+    @field_validator("enabled")
+    @classmethod
+    def _enabled(cls, v):
+        unknown = [t for t in v if t not in TOOLS]
+        if unknown:
+            raise ValueError(f"tools.enabled: unknown tool '{unknown[0]}' (known: {', '.join(TOOLS)})")
+        return [t for t in TOOLS if t in v]
+
+
 class AppConfig(_Model):
     modes: list[Literal["sequencer", "exploit"]] = Field(default_factory=lambda: ["exploit"])
     title: str = "testsuit"
@@ -180,6 +200,7 @@ class AppConfig(_Model):
     # the data sources and destinations, by name: {type, label, roles, ...the fields of the type}, checked against
     # their type by testsuit.datasources (types may come from plugins, loaded after this file)
     cache: CacheSettings = Field(default_factory=CacheSettings)
+    tools: ToolsSettings = Field(default_factory=ToolsSettings)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)
     # login with an OIDC provider and the app roles (testsuit.auth); None: no login, everything open

@@ -370,44 +370,30 @@ class AFileMgr(metaclass=abc.ABCMeta):
                 
                 # if it's a DataFrame, than apply time drift to each index value (interpolating)
                 # The DataFrame containing date correction has been previously loaded by FolderParamMgr typically.
+                if isinstance(shiftDateSec,pd.Series):     # a drift parameter given as a Series: the same
+                    shiftDateSec=shiftDateSec.to_frame()
                 if isinstance(shiftDateSec,pd.DataFrame):
-                    #not silent and get_logger().info(f"\n[applying clock drift correction to '{name}':\n---------------------------\nOriginal:\n{dfParam}\nClock Drift:\n{shiftDateSec}")
-                                        
-                    # we need to get index of shiftDateSec to be matching dates of dfParam, to compute overlaping segment
-                    # to do so we inverse index/valye
-                    if shiftDateInverted:
-                        shiftDateSec=shiftDateSec.copy()
-                        # align index range to opposite side
-                        shiftDateSec.index+=shiftDateSec[shiftDateSec.columns[0]]    
-                        # opposite clock compensation value
-                        shiftDateSec[shiftDateSec.columns[0]]=-shiftDateSec[shiftDateSec.columns[0]]
-                        
-                        #get_logger().info(f"\n#### Inverted Clock\n{shiftDateSec}")                    
-
-                    #get_logger().info(f"\n#### PARAM before:\n{dfParam}")
-                    alignedDfParam,alignedDatesDriftSec=datatoolbox.overlap(dfParam,shiftDateSec)
-                    if alignedDfParam is None:
+                    # the drift interpolated on the dates of the parameter (datatoolbox.applyClockDrift), within the
+                    # dates both have; the drift has typically been loaded by FolderParamMgr
+                    corrected=datatoolbox.applyClockDrift(dfParam,shiftDateSec,bool(shiftDateInverted))
+                    if corrected is None:
                         if 'timestamp' in name.lower():
                             get_logger().info(f"[skipped clock correction of param {name} (it is itself a timestamp)]")
                             return dfParam
                         msg=f"clock data is not overlapping dates of param {name}, unable to apply clock correction"
-                        print(f"\n{pretty_str(dfParam)}\n{pretty_str(shiftDateSec)}")
                         if self._continueOnError:
                             monitorProgress.msg(msg=msg,msgSeverity="error")
                             return None
                         raise Exception(msg)
-                        
-                    dfParam=alignedDfParam
-                    dfParam.index+=alignedDatesDriftSec[alignedDatesDriftSec.columns[0]]
+                    dfParam=corrected
                     dfParam.attrs["clock corrected"]=getDfName(shiftDateSec)+f" avg={shiftDateSec.mean().iloc[0]:.6f}"
-                    
-                    #not silent and get_logger().info(f"applied clock drift correction to '{name}':\nFinal:\n{dfParam}\n---------------------------]")
-                    
+
                 # else, constant add to each index value
                 else:
                     not silent and get_logger().info(f"[applying clock offset (constant) correction to '{name}' ({shiftDateSec}s)]")
                     if shiftDateInverted==True: shiftDateSec=-shiftDateSec
-                    dfParam.index+=shiftDateSec
+                    dfParam=dfParam.copy()      # the loader's frame is not changed in place
+                    dfParam.index=dfParam.index+shiftDateSec
                     dfParam.attrs["clock corrected"]=f"{shiftDateSec}"
 
         # apply min/max date if requested

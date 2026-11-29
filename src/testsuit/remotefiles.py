@@ -69,6 +69,8 @@ from xml.etree import ElementTree
 from testsuit.datasources import Catalog, EntryType, SourceAccessError, SourceError, register_source_type
 
 MAX_ENTRIES = 2000                 # entries of a folder listed
+MAX_FOUND = 2000                   # files a find by pattern gives at most
+MAX_FIND_FOLDERS = 5000            # folders a find by pattern lists at most
 DEFAULT_RETENTION = "90d"
 DEFAULT_RESERVE = "1GB"
 CHUNK = 1 << 20
@@ -218,11 +220,30 @@ class RemoteEntry:
     etag: str | None = None
 
 
+def name_matches(name: str, pattern: str) -> bool:
+    """Whether a file name matches a glob pattern (*toto.h5, run_??.csv, [ab]*.tdms), case ignored."""
+    import fnmatch
+    return fnmatch.fnmatchcase(name.lower(), pattern.lower())
+
+
 class Backend:
     """What a file source does: list one folder, tell what one path is, download one file."""
 
     def list(self, rel: str) -> list[RemoteEntry]:
         raise NotImplementedError
+
+    def walk(self, rel: str) -> Iterator[RemoteEntry]:
+        """Every file under a folder, its subfolders included (by default: listed one folder at a time, at most
+        MAX_FIND_FOLDERS of them)."""
+        todo, seen = [rel], 0
+        while todo and seen < MAX_FIND_FOLDERS:
+            folder = todo.pop(0)
+            seen += 1
+            for e in self.list(folder):
+                if e.dir:
+                    todo.append(e.rel)
+                else:
+                    yield e
 
     def stat(self, rel: str) -> RemoteEntry | None:
         raise NotImplementedError
@@ -272,6 +293,20 @@ class S3Backend(Backend):
         except Exception as e:
             raise SourceError(f"cannot list '{prefix or '/'}' of bucket '{self.bucket}': {e}") from e
         return dirs + files
+
+    def walk(self, rel: str) -> Iterator[RemoteEntry]:
+        """Every object under the prefix of a folder, in one listing (no delimiter)."""
+        prefix = self._key(rel)
+        prefix = prefix + "/" if prefix else ""
+        try:
+            for page in self.client.get_paginator("list_objects_v2").paginate(
+                    Bucket=self.bucket, Prefix=prefix, PaginationConfig={"PageSize": 1000}):
+                for obj in page.get("Contents", []):
+                    if not obj["Key"].endswith("/"):
+                        yield RemoteEntry(obj["Key"].rsplit("/", 1)[-1], self._rel(obj["Key"]), False, obj["Size"],
+                                          obj["LastModified"].timestamp(), obj.get("ETag", "").strip('"'))
+        except Exception as e:
+            raise SourceError(f"cannot list '{prefix or '/'}' of bucket '{self.bucket}': {e}") from e
 
     def stat(self, rel: str) -> RemoteEntry | None:
         from botocore.exceptions import ClientError
@@ -579,6 +614,29 @@ class RemoteFiles:
         return {"source": name, "path": rel, "parent": None if not rel else posixpath.dirname(rel),
                 "entries": [{"name": e.name, "path": e.rel, "dir": e.dir, "size": e.size, "mtime": e.mtime,
                              "cached": (not e.dir) and self.fresh(name, e)} for e in entries]}
+
+    def find(self, name: str, paths: list[str], pattern: str, user: Any = None) -> dict:
+        """The files whose name matches pattern (name_matches) in the folders paths of a source and their subfolders
+        (none: its root): {source, pattern, entries (as browse), truncated: more than MAX_FOUND matched}."""
+        pattern = str(pattern or "").strip()
+        if not pattern:
+            raise SourceError("give a pattern for the file names: *toto.h5")
+        backend = self.backend(name, "browse", user)
+        found: dict[str, RemoteEntry] = {}
+        truncated = False
+        for rel in [clean_rel(p) for p in paths or []] or [""]:
+            for e in backend.walk(rel):
+                if name_matches(e.name, pattern):
+                    found.setdefault(e.rel, e)
+                    if len(found) >= MAX_FOUND:
+                        truncated = True
+                        break
+            if truncated:
+                break
+        entries = sorted(found.values(), key=lambda e: e.rel.lower())
+        return {"source": name, "pattern": pattern, "truncated": truncated,
+                "entries": [{"name": e.name, "path": e.rel, "dir": False, "size": e.size, "mtime": e.mtime,
+                             "cached": self.fresh(name, e)} for e in entries]}
 
     # ── syncing ─────────────────────────────────────────────────────────────────────────────────────
 
