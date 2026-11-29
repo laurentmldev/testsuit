@@ -11,7 +11,8 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import "@fontsource-variable/playfair-display/wght-italic.css";
 import type { AppInfo } from "./appinfo";
 import { url } from "./api";
 
@@ -24,6 +25,8 @@ export type SplashInfo = { duration: number; image: string | null; session: stri
 
 const STORE = "testsuit.splash";
 const FADE = 100;   // ms
+const TITLE_WIDTH = 0.4;    // of the window: the title is drawn as wide as that, whatever its length
+const TITLE_HEIGHT = 0.3;   // at most this much of the window's height (a very short title)
 
 function today(): string {
   const d = new Date();
@@ -59,6 +62,24 @@ export function Splash({ info }: { info: AppInfo }) {
     return () => clearTimeout(t);
   }, [phase, key, splash]);
 
+  // the title fitted to 40% of the window's width: measured at 100px, then scaled
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const [fontSize, setFontSize] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "100px";
+      const width = el.getBoundingClientRect().width || 1;
+      setFontSize(Math.min(100 * TITLE_WIDTH * window.innerWidth / width, TITLE_HEIGHT * window.innerHeight));
+      el.style.fontSize = "";
+    };
+    fit();
+    document.fonts?.ready.then(fit).catch(() => {});
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [phase === "gone", info.title]);
+
   if (!splash || phase === "gone") return null;
   const logo = info.logo ? (/^https?:/.test(info.logo) ? info.logo : url(info.logo)) : null;
   const image = splash.image ? (/^https?:/.test(splash.image) ? splash.image : url(splash.image)) : null;
@@ -66,7 +87,8 @@ export function Splash({ info }: { info: AppInfo }) {
     <div className={`splash${phase === "on" ? " shown" : ""}`} style={{ transitionDuration: `${FADE}ms` }}
          onClick={() => setPhase("out")} role="presentation" aria-hidden="true">
       {image ? <img className="splash-image" src={image} alt="" />
-        : <div className="splash-brand">{logo && <img src={logo} alt="" />}<span>{info.title}</span></div>}
+        : <div className="splash-brand">{logo && <img src={logo} alt="" />}<span ref={titleRef} className="splash-title"
+              style={fontSize ? { fontSize } : { visibility: "hidden" }}>{info.title}</span></div>}
     </div>
   );
 }

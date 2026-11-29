@@ -161,7 +161,8 @@ browser = true                     # open the browser at the start
 [ui.splash]                        # the splash screen at the opening of the UI, faded in and out (0.1 s)
 enabled = true                     # shown once per login session with [auth], else once a day in a browser
 duration = 1.0                     # seconds it stays; 0 turns it off
-image = "splash.png"               # instead of the logo and title: an image file (png, svg...) or an http(s) URL
+image = "splash.png"               # instead of the logo and title (40% of the width, Playfair Display): an image
+                                   # file (png, svg...) or an http(s) URL
 
 [exploit]
 folder = "~/tests"                 # the default workspace (default: the one of the last launch)

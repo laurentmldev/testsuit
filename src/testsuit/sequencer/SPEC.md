@@ -870,7 +870,7 @@ Enabled by `server.editor`. It edits the files the CLI reads and MUST NOT add se
 | `ui.base_path` | none | a sub-path a reverse proxy passes on: everything is served under it (root_path), anything else redirected to `<base_path>/ui/` |
 | `ui.public_url` | none | the URL users open, printed and in `/app/info` (`url`) |
 | `ui.trusted_proxies` | `[]` | addresses whose `X-Forwarded-For`/`-Proto` are believed |
-| `ui.splash.enabled`, `ui.splash.duration`, `ui.splash.image` | `true`, `1.0`, none | the splash screen of the UI: seconds it stays (0 to 60; 0: off), faded in and out in 0.1 s; an image (a file or an http(s) URL) instead of the logo and title. Shown once per login session with `auth` (a click hides it), else once a day per browser |
+| `ui.splash.enabled`, `ui.splash.duration`, `ui.splash.image` | `true`, `1.0`, none | the splash screen of the UI: seconds it stays (0 to 60; 0: off), faded in and out in 0.1 s; an image (a file or an http(s) URL) instead of the logo and title (the title 40% of the window's width, at most 30% of its height). Shown once per login session with `auth` (a click hides it), else once a day per browser |
 | `exploit.folder`, `exploit.folders`, `exploit.results` | the default workspace of the last launch, `[]`, `<folder>/exploit_results` | the exploit mode's default workspace, more shared workspaces, the exploit_runner runs of shared workspaces |
 | `exploit.remote` | `false` | the exploit mode and stop answer every request, not only local ones |
 | `cache.folder`, `cache.reserve` | the user's cache folder (`~/.cache/testsuit/sources`), `1GB` | where the file sources are downloaded; free space a sync must leave |
