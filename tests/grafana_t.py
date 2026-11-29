@@ -301,7 +301,7 @@ def test_the_tools_tab_offers_it_only_with_grafana():
     fake = FakeGrafana()
     for t, offered in ((tool(fake), True), (GrafanaTool(Catalog(None, DESTS)), False)):
         app = FastAPI()
-        app.include_router(tool_routes(list(TOOLS), lambda: DeleteTool(t.catalog), lambda: t), prefix="/tools")
+        app.include_router(tool_routes(list(TOOLS), lambda t=t: DeleteTool(t.catalog), lambda t=t: t), prefix="/tools")
         client = TestClient(app)
         names = [x["name"] for x in client.get("/tools").json()["tools"]]
         assert ("grafana" in names) is offered
