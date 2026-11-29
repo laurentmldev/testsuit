@@ -49,8 +49,16 @@ One file names the modes to turn on and has one section per mode::
     type = "clickhouse"
 
     [tools]                            # the tools of the Tools tab (default: all of them)
-    enabled = ["extract", "inspect", "delete"]   # Extract (its modifier chain, derived parameters), Inspect
-                                       # (stats, rate, gaps of parameters), Delete DB data
+    enabled = ["extract", "inspect", "delete", "grafana"]   # Extract (its modifier chain, derived parameters),
+                                       # Inspect (stats, rate, gaps of parameters), Delete DB data, Grafana
+                                       # datasource (only with [grafana])
+
+    [grafana]                          # optional: the Grafana of the Grafana datasource tool (testsuit.datatools.grafana)
+    url = "https://grafana.lab"
+    user = "testsuit"                  # a Grafana server admin (any org), or token_file: a service account (one org)
+    password_file = "/run/secrets/grafana"
+    [grafana.orgs.lab]                 # an organization datasources may go to (name: its Grafana name, or id)
+    roles = ["lab-data"]
 
     [auth]                             # optional: login with an OIDC provider (Keycloak...), app roles (testsuit.auth)
     issuer = "https://sso.example.org/realms/LAB"
@@ -198,7 +206,7 @@ class CacheSettings(_Model):
 
 
 # the tools of the Tools tab (exploit mode, and the Exploit tab of the sequencer), in their order: name -> label
-TOOLS = {"extract": "Extract", "inspect": "Inspect", "delete": "Delete DB data"}
+TOOLS = {"extract": "Extract", "inspect": "Inspect", "delete": "Delete DB data", "grafana": "Grafana datasource"}
 
 
 class ToolsSettings(_Model):
@@ -211,6 +219,51 @@ class ToolsSettings(_Model):
         if unknown:
             raise ValueError(f"tools.enabled: unknown tool '{unknown[0]}' (known: {', '.join(TOOLS)})")
         return [t for t in TOOLS if t in v]
+
+
+class GrafanaOrg(_Model):
+    """An organization of Grafana the datasources may be created in ([grafana.orgs.<key>])."""
+    name: str | None = None                   # its name in Grafana (default: the key), or:
+    id: int | None = None                     # its id in Grafana (wins over the name)
+    label: str | None = None                  # shown in the page (default: the name)
+    roles: list[str] = Field(default_factory=list)   # with [auth]: the OIDC roles that may create there (empty: all)
+
+
+class GrafanaSettings(_Model):
+    """The Grafana the Grafana datasource tool creates datasources in ([grafana]; testsuit.datatools.grafana)."""
+    url: str                                  # Grafana's address, as testsuit reaches it
+    public_url: str | None = None             # its address for the users' browsers (links; default: url)
+    # a Grafana server admin (user, password): it creates datasources in any organization; or a service-account
+    # token: only in its own organization (used when no user is given). Secrets: <key>_file (a file of the host,
+    # before <key>), or "env:VAR"
+    user: str | None = None
+    password: str | None = None
+    password_file: str | None = None
+    token: str | None = None
+    token_file: str | None = None
+    ca_file: str | None = None                # the CA of Grafana, when not a public one (TLS always checked)
+    timeout: float = 10.0                     # seconds for each call of its API
+    orgs: dict[str, GrafanaOrg] = Field(default_factory=dict)
+
+    @field_validator("url", "public_url")
+    @classmethod
+    def _url(cls, v):
+        if v is not None and not v.startswith(("http://", "https://")):
+            raise ValueError("grafana.url: expected an http(s) URL")
+        return v.rstrip("/") if v else v
+
+    @field_validator("orgs")
+    @classmethod
+    def _orgs(cls, v):
+        if not v:
+            raise ValueError("grafana.orgs: list at least one organization ([grafana.orgs.<key>])")
+        return v
+
+    def model_post_init(self, _ctx) -> None:
+        # the server admin when a user is given (its password_file before its password), else the token
+        if not ((self.user and (self.password or self.password_file)) or self.token or self.token_file):
+            raise ValueError("grafana: give user and password (or password_file) of a Grafana server admin, or "
+                             "token (or token_file) of a service account")
 
 
 class AppConfig(_Model):
@@ -226,6 +279,8 @@ class AppConfig(_Model):
     tools: ToolsSettings = Field(default_factory=ToolsSettings)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    # the Grafana the Grafana datasource tool creates datasources in; None: no Grafana, the tool is not offered
+    grafana: GrafanaSettings | None = None
     # login with an OIDC provider and the app roles (testsuit.auth); None: no login, everything open
     auth: AuthSettings | None = None
 
@@ -313,7 +368,11 @@ class AppConfig(_Model):
                                  str(self.file) if isinstance(given, dict) and name in given else "default"))
                     continue
                 value = getattr(model, name)
-                if name == "client_secret" and value and not str(value).startswith(("env:", "file:")):
+                if name == "orgs" and isinstance(value, dict):   # [grafana.orgs]: their keys and roles
+                    value = ", ".join(f"{k}{' (' + ', '.join(o.roles) + ')' if o.roles else ''}"
+                                      for k, o in value.items())
+                if name in ("client_secret", "password", "token") and value \
+                        and not str(value).startswith(("env:", "file:")):
                     value = "(set)"                         # a secret given as it is: never shown
                 if isinstance(value, BaseModel):
                     walk(f"{prefix}{name}.", value, given.get(name) if isinstance(given, dict) else None)

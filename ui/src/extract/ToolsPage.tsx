@@ -12,17 +12,20 @@
 // see <https://www.gnu.org/licenses/>.
 
 // The Tools tab (#/tools/<tool> in the exploit mode, #/exploit/tools/<tool> in the sequencer): the tools turned on in
-// testsuit.toml ([tools] enabled; route /tools), as subtabs: Extract, Inspect, Delete DB data.
+// testsuit.toml ([tools] enabled; route /tools), as subtabs: Extract, Inspect, Delete DB data, Grafana datasource
+// (only with [grafana]).
 import { useEffect, useState } from "react";
 import { get } from "../api";
 import { classes } from "../util";
 import { DeletePage } from "./DeletePage";
 import { ExtractPage } from "./ExtractPage";
+import { GrafanaPage } from "./GrafanaPage";
 
 const HINTS: Record<string, string> = {
   extract: "Write parameters to an HDF5 or CSV file, or into a database: within a time range, through a chain of steps, renamed",
   inspect: "The rows, times, sample rate, gaps and values of parameters",
   delete: "Delete data of a destination of testsuit.toml (its roles_delete)",
+  grafana: "Create the Grafana datasource of a database of a destination of testsuit.toml (its [grafana])",
 };
 
 export function ToolsPage({ base, tool }: { base: string; tool: string }) {
@@ -45,6 +48,7 @@ export function ToolsPage({ base, tool }: { base: string; tool: string }) {
       {current?.name === "extract" && <ExtractPage key="extract" mode="extract" />}
       {current?.name === "inspect" && <ExtractPage key="inspect" mode="inspect" extractAt={tools.some((t) => t.name === "extract") ? `#/${base}/extract` : undefined} />}
       {current?.name === "delete" && <DeletePage />}
+      {current?.name === "grafana" && <GrafanaPage />}
     </div>
   );
 }

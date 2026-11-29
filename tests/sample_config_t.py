@@ -45,9 +45,13 @@ def model_paths(model: type[BaseModel], prefix: str = "") -> list[str]:
     for name, field in model.model_fields.items():
         if name in INTERNAL:
             continue
-        sub = next((a for a in (field.annotation, *getattr(field.annotation, "__args__", ()))
-                    if isinstance(a, type) and issubclass(a, BaseModel)), None)
-        if sub is not None:
+        args = (field.annotation, *getattr(field.annotation, "__args__", ()))
+        sub = next((a for a in args if isinstance(a, type) and issubclass(a, BaseModel)), None)
+        keyed = next((a.__args__[1] for a in args if getattr(a, "__origin__", None) is dict
+                      and isinstance(a.__args__[1], type) and issubclass(a.__args__[1], BaseModel)), None)
+        if keyed is not None:          # a table of tables of a model ([grafana.orgs.<key>]): in one of them
+            paths += model_paths(keyed, f"{prefix}{name}.*.")
+        elif sub is not None:
             paths += model_paths(sub, f"{prefix}{name}.")
         else:
             paths.append(f"{prefix}{name}")
@@ -55,11 +59,12 @@ def model_paths(model: type[BaseModel], prefix: str = "") -> list[str]:
 
 
 def has(data: dict, path: str) -> bool:
-    for part in path.split("."):
-        if not isinstance(data, dict) or part not in data:
-            return False
-        data = data[part]
-    return True
+    part, _, rest = path.partition(".")
+    if not isinstance(data, dict):
+        return False
+    if part == "*":                    # any key of the table
+        return any(has(v, rest) for v in data.values())
+    return part in data and (not rest or has(data[part], rest))
 
 
 def test_the_sample_as_it_is_is_valid(tmp_path):

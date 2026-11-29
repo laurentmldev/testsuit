@@ -277,7 +277,7 @@ def test_config_tools(tmp_path):
     from testsuit.app.config import ConfigError, load_config
     f = tmp_path / "testsuit.toml"
     f.write_text('title = "x"\n')
-    assert load_config(f).tools.enabled == ["extract", "inspect", "delete"]             # default: all
+    assert load_config(f).tools.enabled == ["extract", "inspect", "delete", "grafana"]  # default: all
     f.write_text('[tools]\nenabled = ["delete", "extract"]\n')
     assert load_config(f).tools.enabled == ["extract", "delete"]                       # in the tab's order
     f.write_text('[tools]\nenabled = ["shredder"]\n')
