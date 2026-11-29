@@ -15,6 +15,7 @@
 // testsuit.toml, those this viewer can use (the exploit mode only from the machine testsuit runs on), and
 // the state of the sequencer's tsqd.
 import type { AuthInfo } from "./auth";
+import type { HomeInfo } from "./home";
 import type { SplashInfo } from "./splash";
 
 export type SequencerStatus = {
@@ -30,4 +31,5 @@ export type AppInfo = {
   auth?: AuthInfo;          // login on ([auth] of testsuit.toml): who is logged in
   tools?: { name: string; label: string }[];   // the tools of the Tools tab turned on ([tools] enabled)
   splash?: SplashInfo | null;   // the splash screen (ui.splash of testsuit.toml); null: off
+  home?: HomeInfo | null;       // the Home page (ui.home of testsuit.toml), the buttons of this user; null: none
 };
