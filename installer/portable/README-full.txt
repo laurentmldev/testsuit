@@ -2,6 +2,8 @@ testsuit, portable edition
 ==========================
 
 Nothing to install, no administrator right needed: this folder is the whole program, with its own Python.
+It comes in two zips (part1-of-2 and part2-of-2) to stay under the download limits: unzip the first, then the
+second in the same folder, merging when Windows asks. Without part 2 only tsdata.cmd works (no plots, S3 or filters).
 Keep it anywhere you can write to (your Documents, not C:\Program Files), and delete it to remove it.
 
   testsuit.cmd               starts the testsuit app (its server and web UI) and opens it in the browser

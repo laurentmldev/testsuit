@@ -16,7 +16,8 @@
 # Builds a portable Windows edition of testsuit: a zip to unzip in any folder, with its own Python, nothing to install,
 # no admin right, no registry, no installer .exe for Windows to block. In installer-out/:
 #   EDITION=lite (default)  testsuit-data-<version>-Windows-x86_64.zip   the tsdata command alone (about 45 MB)
-#   EDITION=full            testsuit-<version>-Windows-x86_64.zip         the whole testsuit app and its tools
+#   EDITION=full            testsuit-<version>-Windows-x86_64-part1-of-2.zip and -part2-of-2.zip   the whole testsuit app and
+#                           its tools, in two zips under 115 MB each, unzipped one after the other in the same folder
 # Run on Windows (Git Bash) with Python 3.12 (64-bit), from the root of the repository; the .github/workflows/portable.yml
 # jobs run it (the full one after `npm run build` of ui/, so that the wheel carries the web UI). What it does:
 #   1. the wheel of testsuit (its version from the git tags: setuptools-scm)
@@ -90,17 +91,41 @@ cp "$ROOT/LICENSE" "$BUILD/LICENSE.txt"
 cp "$HERE/README-$EDITION.txt" "$BUILD/README.txt"
 du -sh "$BUILD"
 
-# one folder in the zip: nothing to install, so nothing for Windows to ask (unzip anywhere writable)
+# one folder in the zip: nothing to install, so nothing for Windows to ask (unzip anywhere writable). The full edition
+# is two zips of that same folder, each under MAX_PART_MB (a download limit: companies' proxies cap what a file may weigh):
+# part 1 is the program (Python, testsuit, its web UI, the libraries of the data formats: it also runs tsdata alone),
+# part 2 the heavy libraries of the plots, filters and S3 (scipy, matplotlib, plotly, boto3...), unzipped over it.
 TSVERSION="${VERSION//+/_}"
-OUT="installer-out/$NAME-$TSVERSION-Windows-x86_64.zip"
-rm -f "$OUT"
-python - "$BUILD" "$OUT" "$FOLDER" <<'PY'
-import sys, zipfile
+MAX_PART_MB="${MAX_PART_MB:-115}"
+rm -f installer-out/"$NAME"-*.zip
+python - "$BUILD" "installer-out/$NAME-$TSVERSION-Windows-x86_64" "$FOLDER" "$EDITION" "$MAX_PART_MB" <<'PY'
+import re, sys, zipfile
 from pathlib import Path
-src, out, folder = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for f in sorted(src.rglob("*")):
-        if f.is_file():
-            z.write(f, folder + "/" + f.relative_to(src).as_posix())
+src, stem, folder, edition, limit = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+# the top-level names of Lib/site-packages that go to part 2 (normalized: their dist-info and .libs follow)
+HEAVY = {"scipy", "matplotlib", "mpl_toolkits", "plotly", "pillow", "pil", "boto3", "botocore", "s3transfer", "lxml",
+         "fonttools", "contourpy", "kiwisolver", "cycler", "narwhals", "jmespath", "pyparsing"}
+
+
+def part_of(rel: Path) -> int:
+    parts = rel.parts
+    if edition != "full" or parts[:2] != ("Lib", "site-packages") or len(parts) < 3:
+        return 1
+    name = re.split(r"[-.]", parts[2], maxsplit=1)[0].lower().replace("_", "")
+    return 2 if name in {h.replace("_", "") for h in HEAVY} else 1
+
+
+names = [f"{stem}.zip"] if edition != "full" else [f"{stem}-part1-of-2.zip", f"{stem}-part2-of-2.zip"]
+zips = [zipfile.ZipFile(n, "w", zipfile.ZIP_DEFLATED, compresslevel=9) for n in names]
+for f in sorted(src.rglob("*")):
+    if f.is_file():
+        rel = f.relative_to(src)
+        zips[part_of(rel) - 1].write(f, folder + "/" + rel.as_posix())
+for z, n in zip(zips, names):
+    z.close()
+    size = Path(n).stat().st_size / 1e6
+    print(f"{n}: {size:.0f} MB")
+    if size > limit:
+        sys.exit(f"{n} is {size:.0f} MB, over {limit} MB: move a library to the other part (HEAVY in build.sh)")
 PY
 ls -l installer-out
