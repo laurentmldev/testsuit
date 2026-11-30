@@ -64,6 +64,21 @@ jobs:
           $exe = (Get-ChildItem installer-out\testsuit-data-*.exe | Select-Object -First 1).FullName
           ./installer/lite/smoke.ps1 -Installer $exe
 
+      - name: Check the portable zip, unzipped and run
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem installer-out\testsuit-data-*-portable.zip | Select-Object -First 1).FullName
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\portable"
+          & "$env:RUNNER_TEMP\portable\testsuit-data\tsdata.cmd" --version
+          if ($LASTEXITCODE -ne 0) { throw "tsdata.cmd of the portable zip failed" }
+
+      - name: Keep the portable zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: installer-out/*-portable.zip
+          archive: false
+          retention-days: 90
+
       # the .exe as is, not zipped (archive: false): the artifact is named after it
       - name: Keep the installer
         uses: actions/upload-artifact@v7

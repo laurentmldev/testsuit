@@ -125,7 +125,11 @@ Exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters fai
 `tsdata` command with its own Python and no web app, scipy or other database than InfluxDB 3 and ClickHouse). Get it from
 the `lite-installer` workflow (artifact of a run, on each `v*` tag or by hand from the Actions tab). It installs per user in
 `%LOCALAPPDATA%\Programs\testsuit-data` (no admin rights), can add the folder to the user's `PATH`, and is removed
-from Windows' *Installed apps*. It leaves the full installer and any Python of the machine alone. Plugins are installed
+from Windows' *Installed apps*. It leaves the full installer and any Python of the machine alone. If Windows still asks for an administrator or
+blocks an unsigned `.exe` (SmartScreen, Smart App Control, an antivirus or a company policy: that comes from the system,
+not from the installer), take the **portable zip** of the same run instead: `testsuit-data-<version>-Windows-x86_64-portable.zip`
+needs no installation, so unzip it in any folder you can write to (your Documents, not `C:\Program Files`) and run
+`testsuit-data\tsdata.cmd` there (its `python.exe` is the signed one of python.org). Plugins are installed
 with its own Python: `"%LOCALAPPDATA%\Programs\testsuit-data\python.exe" -m pip install <plugin>`. It is built by
 [installer/lite/build.sh](installer/lite/build.sh) (the embeddable Python of python.org, the libraries of
 [requirements.txt](installer/lite/requirements.txt), Inno Setup), and the workflow installs it and runs every command
