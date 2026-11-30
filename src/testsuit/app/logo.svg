@@ -13,7 +13,7 @@
   You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
   see <https://www.gnu.org/licenses/>.
 
-  The icon of testsuit in Anaconda Navigator: a measured curve under its limit, checked (icon.png: rendered from it at 256x256).
+  The icon of testsuit: a measured curve under its limit, checked.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <!-- a measured curve that stays under its limit, and the check that says so -->

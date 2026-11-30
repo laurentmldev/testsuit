@@ -15,39 +15,33 @@
 
 # Builds a portable Windows edition of testsuit: a zip to unzip in any folder, with its own Python, nothing to install,
 # no admin right, no registry, no installer .exe for Windows to block. In installer-out/:
-#   EDITION=lite (default)  testsuit-data-<version>-Windows-x86_64.zip   the tsdata command alone (about 45 MB)
-#   EDITION=full            two layers, unzipped in the same folder:
-#                           testsuit-<version>-Windows-x86_64-app.zip   the testsuit code and web UI, the launchers (about 4 MB)
-#                           testsuit-deps-<id>-Windows-x86_64-part1-of-2.zip and -part2-of-2.zip   the Python and all the
-#                           libraries, two zips under 115 MB. <id> is the hash of what testsuit requires: a new version of
-#                           testsuit is the small app zip alone, unzipped over the folder, as long as the id stays the same
-#                           (the app zip says which one it needs, app/deps-needed.txt, and the launchers check it)
+# two layers, unzipped in the same folder:
+#   testsuit-<version>-Windows-x86_64-app.zip   the testsuit code and web UI, the launchers (about 4 MB)
+#   testsuit-deps-<id>-Windows-x86_64-part1-of-2.zip and -part2-of-2.zip   the Python and all the libraries, two zips
+#                           under 115 MB. <id> is the hash of what testsuit requires: a new version of testsuit is the
+#                           small app zip alone, unzipped over the folder, as long as the id stays the same (the app zip
+#                           says which one it needs, app/deps-needed.txt, and the launchers check it)
 # Run on Windows (Git Bash) with Python 3.12 (64-bit), from the root of the repository; the .github/workflows/portable.yml
-# jobs run it (the full one after `npm run build` of ui/, so that the wheel carries the web UI). What it does:
+# job runs it (after `npm run build` of ui/, so that the wheel carries the web UI). What it does:
 #   1. the wheel of testsuit (its version from the git tags: setuptools-scm)
 #   2. the embeddable Python of python.org, with its site-packages turned on (python312._pth)
 #   3. the libraries, then the wheel, put in Lib/site-packages of that Python:
-#        lite: requirements-lite.txt, and the wheel without its dependencies (what only the web app or the tests use is left out)
-#        full: the wheel with its dependencies (pyproject.toml) and the dwdatareader extra
-#   4. the launchers (tsdata.cmd, and for the full edition testsuit.cmd), the license and a README.txt, zipped
+#        the wheel with its dependencies (pyproject.toml) and the dwdatareader extra
+#   4. the launchers (testsuit.cmd, tsdata.cmd), the license and a README.txt, zipped
 set -euo pipefail
 
-EDITION="${EDITION:-lite}"
+EDITION=full
 PY_VERSION="${PY_VERSION:-3.12.10}"
 PY_EMBED_SHA256="${PY_EMBED_SHA256:-}"     # when given, the download is checked against it
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 BUILD="$ROOT/build/$EDITION"
-case "$EDITION" in
-  lite) FOLDER="testsuit-data"; NAME="testsuit-data" ;;
-  full) FOLDER="testsuit";      NAME="testsuit" ;;
-  *) echo "EDITION: lite or full" >&2; exit 2 ;;
-esac
+FOLDER="testsuit"; NAME="testsuit"
 rm -rf "$BUILD" "$ROOT/build/wheel-$EDITION"
 mkdir -p "$BUILD" "$ROOT/build/wheel-$EDITION" "$ROOT/installer-out"
 cd "$ROOT"
 
-if [ "$EDITION" = full ] && [ ! -f src/testsuit/app/ui/index.html ]; then
+if [ ! -f src/testsuit/app/ui/index.html ]; then
   echo "the web UI is not built: cd ui && npm ci && npm run build" >&2; exit 1
 fi
 
@@ -74,25 +68,15 @@ printf 'python%s.zip\n.\napp\nLib\\site-packages\nimport site\n' "$MINOR" > "$BU
 
 SITE="$BUILD/Lib/site-packages"
 mkdir -p "$SITE"
-if [ "$EDITION" = lite ]; then
-  python -m pip install --quiet --target "$SITE" --only-binary=:all: --no-compile -r "$HERE/requirements-lite.txt"
-  python -m pip install --quiet --target "$SITE" --no-deps --no-compile "$WHEEL"
-  # what the small edition does not use: the tests of the libraries, the web UI and the report scripts of testsuit,
-  # the C++ headers and import libraries of pyarrow and numpy, the scripts pip puts in bin/
-  find "$SITE" -type d \( -name tests -o -name test -o -name __pycache__ \) -prune -exec rm -rf {} +
-  rm -rf "$SITE/testsuit/app/ui" "$SITE/testsuit/exploit/runner/report_libs" "$SITE/pyarrow/include" "$SITE/bin"
-  find "$SITE" -name "*.lib" -delete
-  cp "$HERE/tsdata.cmd" "$BUILD/tsdata.cmd"
-else
-  python -m pip install --quiet --target "$SITE" --only-binary=:all: --no-compile "$WHEEL[dwdatareader]" pip
-  find "$SITE" -type d -name __pycache__ -prune -exec rm -rf {} +
-  rm -rf "$SITE/pyarrow/include" "$SITE/bin"
-  find "$SITE" -name "*.lib" -delete
-  # testsuit itself apart in app\ (the small layer), its libraries in Lib\site-packages (the heavy one)
-  mkdir -p "$BUILD/app"
-  mv "$SITE/testsuit" "$SITE"/testsuit-*.dist-info "$BUILD/app/"
-  # what the libraries are: the hash of what the wheel requires (not of the versions pip found today), and of the Python
-  DEPS_ID="$(python - "$WHEEL" "$PY_VERSION" <<'PY'
+python -m pip install --quiet --target "$SITE" --only-binary=:all: --no-compile "$WHEEL[dwdatareader]" pip
+find "$SITE" -type d -name __pycache__ -prune -exec rm -rf {} +
+rm -rf "$SITE/pyarrow/include" "$SITE/bin"
+find "$SITE" -name "*.lib" -delete
+# testsuit itself apart in app\ (the small layer), its libraries in Lib\site-packages (the heavy one)
+mkdir -p "$BUILD/app"
+mv "$SITE/testsuit" "$SITE"/testsuit-*.dist-info "$BUILD/app/"
+# what the libraries are: the hash of what the wheel requires (not of the versions pip found today), and of the Python
+DEPS_ID="$(python - "$WHEEL" "$PY_VERSION" <<'PY'
 import hashlib, sys, zipfile
 wheel = zipfile.ZipFile(sys.argv[1])
 meta = wheel.read(next(n for n in wheel.namelist() if n.endswith(".dist-info/METADATA"))).decode()
@@ -100,15 +84,14 @@ requires = sorted(line for line in meta.splitlines() if line.startswith("Require
 print(hashlib.sha256("\n".join([sys.argv[2], "dwdatareader", "pip", *requires]).encode()).hexdigest()[:10])
 PY
 )"
-  echo "libraries id: $DEPS_ID"
-  printf '%s\n' "$DEPS_ID" > "$BUILD/app/deps-needed.txt"
-  printf 'The libraries (Python and Lib\\site-packages) of this folder, id %s: see app\\deps-needed.txt.\n' "$DEPS_ID" > "$BUILD/deps-$DEPS_ID.txt"
-  cp "$HERE/tsdata.cmd" "$HERE/testsuit.cmd" "$BUILD/"
-  # the settings for a personal local use, copied to %APPDATA%\testsuit\testsuit.toml by testsuit.cmd when there is none
-  cp "$ROOT/src/testsuit/app/samples/testsuit-local.toml" "$BUILD/testsuit-local.toml"
-fi
+echo "libraries id: $DEPS_ID"
+printf '%s\n' "$DEPS_ID" > "$BUILD/app/deps-needed.txt"
+printf 'The libraries (Python and Lib\\site-packages) of this folder, id %s: see app\\deps-needed.txt.\n' "$DEPS_ID" > "$BUILD/deps-$DEPS_ID.txt"
+cp "$HERE/tsdata.cmd" "$HERE/testsuit.cmd" "$BUILD/"
+# the settings for a personal local use, copied to %APPDATA%\testsuit\testsuit.toml by testsuit.cmd when there is none
+cp "$ROOT/src/testsuit/app/samples/testsuit-local.toml" "$BUILD/testsuit-local.toml"
 cp "$ROOT/LICENSE" "$BUILD/LICENSE.txt"
-cp "$HERE/README-$EDITION.txt" "$BUILD/README.txt"
+cp "$HERE/README.txt" "$BUILD/README.txt"
 du -sh "$BUILD"
 
 # one folder in the zip: nothing to install, so nothing for Windows to ask (unzip anywhere writable). The full edition is
@@ -119,7 +102,7 @@ du -sh "$BUILD"
 TSVERSION="${VERSION//+/_}"
 MAX_PART_MB="${MAX_PART_MB:-115}"
 rm -f installer-out/"$NAME"-*.zip
-if [ "$EDITION" = full ]; then STEM="installer-out/$NAME-deps-$DEPS_ID-Windows-x86_64"; else STEM="installer-out/$NAME-$TSVERSION-Windows-x86_64"; fi
+STEM="installer-out/$NAME-deps-$DEPS_ID-Windows-x86_64"
 python - "$BUILD" "$STEM" "installer-out/$NAME-$TSVERSION-Windows-x86_64-app.zip" "$FOLDER" "$EDITION" "$MAX_PART_MB" <<'PY'
 import re, sys, zipfile
 from pathlib import Path

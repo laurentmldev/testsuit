@@ -54,7 +54,7 @@ The first run also gives the user a `testsuit.toml` for a **personal local use**
 [sample](#the-testsuit-app)'s, [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml)). A `testsuit.toml`
 already there is kept, so a new version leaves the user's own settings alone. The file is also in the unzipped folder,
 as `testsuit-local.toml`. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
-[the testsuit app](#the-testsuit-app); `tsdata.cmd` is [tsdata](#tsdata-and-its-small-windows-zip). To run them from any
+[the testsuit app](#the-testsuit-app); `tsdata.cmd` is [tsdata](#tsdata). To run them from any
 terminal, add the folder to your `PATH`; for a shortcut, right-click `testsuit.cmd`, *Send to*, *Desktop*.
 
 Plugins (entry points of the `testsuit.plugins` group) are installed with the Python of the folder, from a terminal:
@@ -67,20 +67,20 @@ python.exe -m pip install <plugin, wheel or git URL>
 launch. A new folder starts without them: install them again. The embeddable Python of the zip ignores `PYTHONPATH`, so a
 plugin is installed with pip rather than declared by `TESTSUIT_PLUGINS` and a folder.
 
-It is built by [installer/portable/build.sh](installer/portable/build.sh) (`EDITION=full`: the embeddable Python of
+It is built by [installer/portable/build.sh](installer/portable/build.sh) (the embeddable Python of
 python.org, the wheel of testsuit with its web UI and its dependencies), on Windows, by the `portable` workflow, which
 unzips it elsewhere, runs `tsdata` on samples and starts the app before keeping it:
 
 ```bash
 (cd ui && npm ci && npm run build)
-EDITION=full bash installer/portable/build.sh      # installer-out/: the app zip and testsuit-deps-<id>-...-part1-of-2.zip, -part2-of-2.zip
+bash installer/portable/build.sh      # installer-out/: the app zip and testsuit-deps-<id>-...-part1-of-2.zip, -part2-of-2.zip
 ```
 
-### tsdata and its small Windows zip
+### tsdata
 
 `tsdata` is the Inspect and Extract tools of [the Tools tab](#the-tools-tab) on the command line, without the web
-server or a `testsuit.toml`. It is part of every install of testsuit (`pip install testsuit`, the conda package, the
-[Windows zip](#windows)), and also has a portable zip of its own, much smaller. It runs the jobs of the
+server or a `testsuit.toml`. It is part of every install of testsuit (`pip install testsuit`, the
+[Windows zip](#windows), as `tsdata.cmd`). It runs the jobs of the
 app: same loaders (CSV, HDF5, TDMS, MDF, Dewesoft, InfluxDB 3 and ClickHouse description files, and those of the
 [plugins](#the-testsuit-app) found as the other commands do), same steps, same outputs.
 
@@ -94,7 +94,7 @@ tsdata extract run12.csv -o out.csv --from "2026-11-12 08:00" --to "2026-11-12 0
 
 `--match GLOB` and `--match-re REGEX` pick parameters by name (any case, repeatable), `--from`, `--to` and `--date-unit` give the time range, `--rename MATCH REPLACE` renames parameters with a regex, and
 `--step` repeats the steps of the app in the order given: `toffset`, `voffset`, `scale`, `downsample` and
-`lowpass` / `highpass` (Butterworth and Bessel need scipy, which the small zip leaves out; `moving-average` does
+`lowpass` / `highpass` (Butterworth and Bessel need scipy; `moving-average` does
 not). `tsdata --help` explains the files it reads, among them the **description files of the databases**
 (`*.influxdbV3.yml` with `host`, `token`, `database`, `table`, `paramNamesKey`... (no organization: InfluxDB 3 reads without; an `org:` of an older file is ignored) and `*.clickhouse.yml` with
 `host`, `database`, `table`, `user`, `password`...: `table` is a regex on the table names; a secret can be `env:<VARIABLE>` or `file:<path>`), and the CSV and HDF5
@@ -127,71 +127,6 @@ when the output is redirected; `-q` and `--no-progress` turn it off):
 
 Exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters failed (listed at the end), 130 stopped
 (Ctrl+C: the parameters already written stay in an HDF5 file, a CSV file is not written).
-
-**The small Windows zip**, `testsuit-data-<version>-Windows-x86_64.zip` (about 45 MB to download, 220 MB unzipped: the
-`tsdata` command with its own Python and no web app, scipy or other database than InfluxDB 3 and ClickHouse). Get it from
-the `portable` workflow (artifact of a run, on each `v*` tag or by hand from the Actions tab). As the full zip
-([Windows](#windows)) there is nothing to install and no administrator right is needed, so Windows has nothing to ask or
-block: unzip it in a folder you can write to and run `tsdata.cmd` there (its `python.exe` is the signed one of python.org;
-add the folder to your `PATH` to run `tsdata` from any terminal). Plugins are installed with its own Python:
-`python.exe -m pip install <plugin>` in that folder. It is built by
-[installer/portable/build.sh](installer/portable/build.sh) (`EDITION=lite`: the embeddable Python of python.org, the libraries of
-[requirements-lite.txt](installer/portable/requirements-lite.txt)), and the workflow unzips it elsewhere and runs every command
-of `tsdata` on samples before keeping it.
-
-### From Anaconda Navigator
-
-Installed with conda, testsuit shows in Anaconda Navigator as the **testsuit** app (its tile runs [the testsuit app](#the-testsuit-app)). The package is not published to
-any channel: it is installed from a local folder. Get that folder from the `conda` workflow (artifact
-`testsuit-conda-channel` of a run, on each `v*` tag or by hand from the Actions tab: unzip it anywhere), or build it
-yourself (recipe in [conda/](conda/meta.yaml)):
-
-```bash
-cd ui && npm ci && npm run build && cd ..
-python -m build --sdist                    # dist/testsuit-<version>.tar.gz, with the web UI
-TESTSUIT_VERSION=<version> TESTSUIT_SDIST=$PWD/dist/testsuit-<version>.tar.gz conda build conda -c conda-forge --output-folder testsuit-conda-channel
-```
-
-Unzip or build that folder somewhere it stays (`C:\conda-channels\testsuit-conda-channel` below), then install it
-in either of two ways.
-
-**In Navigator**: on the *Home* page, *Channels*, *Add*: `file:///C:/conda-channels/testsuit-conda-channel` (forward
-slashes, also on Windows), and *Add* `conda-forge` too (the dependencies come from there); *Update channels*.
-**testsuit** shows on *Home*: *Install*, then *Launch* (installing it also adds a **testsuit** shortcut to the
-Start menu, which runs the same). To upgrade, unzip the new version into the same folder, then
-*Update channels*: the tile offers the new version.
-
-> **Tips for the Channels dialog.** There is no *Browse* button: the field takes a name or a URL only, so a plain
-> path (`C:\...`) is refused as you type. Type or paste the folder as `file:///` (three slashes) followed by its path
-> with forward slashes, then press **Enter**: Navigator checks that the folder exists, and only then enables
-> *Update channels* (a tooltip says why when it refuses). The folder is the one holding `noarch\` (with
-> `repodata.json` in it): a zip unzipped into a folder of its own often adds one level too many.
->
-> **Anaconda installed by an administrator**: adding a channel needs no rights (it goes to your own
-> `C:\Users\<you>\.condarc`), but the `base` environment (`C:\ProgramData\anaconda3`) cannot be written to. Create an
-> environment of your own (*Environments*, *Create*: it goes to `C:\Users\<you>\.conda\envs`), select it in
-> *Applications on* on the *Home* page, then *Install*. An administrator may also restrict the channels for everyone
-> (`allowlist_channels` in the system `.condarc`): then only they can allow this one.
-
-**In a terminal** on the environment Navigator shows (*Anaconda Prompt* on Windows), its dependencies from conda-forge:
-
-```bash
-conda install -c C:/conda-channels/testsuit-conda-channel -c conda-forge testsuit
-```
-
-then restart Navigator (or *Refresh* its *Home* page): **testsuit** is there, installed. The same command upgrades it
-from a newer folder. Upgrade testsuit in that environment with conda, not `pip install -U`, which would leave conda
-and Navigator on the old version.
-
-*Launch* runs `testsuit`: with no `testsuit.toml`, the exploit mode on the folder opened last, or a folder picker the
-first time; *Change folder…* in the top bar opens another one, and *Stop testsuit…* in its Configuration tab stops it
-(launching it again while it runs only opens the browser on it). Plugins
-(entry points of the `testsuit.plugins` group) must be installed in the same environment: `pip install` them from a
-terminal on it (*Environments*, ▶, *Open Terminal* in Navigator); upgrading testsuit keeps them.
-
-Navigator shows no console: when *Launch* seems to do nothing, open http://127.0.0.1:8650 (the server may be running
-already), and read `testsuit\testsuit.log` in `%APPDATA%` (`~/.config/testsuit/testsuit.log` elsewhere), which
-tells what each launch did: the configuration, the folder, the address, whether the browser opened.
 
 ## The testsuit app
 
@@ -252,12 +187,13 @@ browser = true                     # open the browser at the start
 theme = "teal"                     # the color theme: blue (default), teal, forest, violet, copper, graphite
 # base_path, public_url, trusted_proxies: behind a reverse proxy, see below
 
-[ui.splash]                        # the splash screen at the opening of the UI, faded in and out (0.1 s)
+[ui.splash]                        # the splash screen at the opening of the UI, on a blank background, faded in and out
 enabled = true                     # shown once per login session with [auth], else once a day in a browser
 duration = 1.0                     # seconds it stays; 0 turns it off
 image = "splash.png"               # instead of the logo and title: an image file (png, svg...) or an http(s) URL
 text = "Lab bench 3"               # instead of the title of the app (default: the title)
 font = "Verdana, Geneva, sans-serif"   # its CSS font-family (default: Verdana)
+font_size = "48px"                 # its CSS size (default: fitted to 40% of the window's width)
 color = "#1d4ed8"                  # its color (default: the text color of the theme)
 color_dark = "#93c5fd"             # the one of the dark theme (default: color)
 
@@ -761,7 +697,7 @@ Installing the package puts these commands on your `PATH`. Each prints its full 
 | `testsuit`               | [the testsuit app](#the-testsuit-app): the web UI, with its exploit and sequencer modes (`testsuit status`, `testsuit stop`) |
 | `mxp`                    | run a mexploit scenario folder against data folders; `mxp describe`, `mxp lint`, `mxp utest`, `mxp vscode` help to write and test scenarios ([Writing criteria](#writing-criteria)) |
 | `exploit_runner`         | run mexploit over whole test sessions from a YAML config          |
-| `tsdata`                 | [Inspect and Extract](#tsdata-and-its-small-windows-zip) of the app, from the command line: parameters of files and databases, statistics, HDF5 or CSV output |
+| `tsdata`                 | [Inspect and Extract](#tsdata) of the app, from the command line: parameters of files and databases, statistics, HDF5 or CSV output |
 | `datapack`               | generate a datapack from a test definition file                   |
 | `reqs`                   | requirements coverage: browse the requirements sources, coverage matrices of tests, results and campaigns, uncovered requirements |
 | `tsq`                    | test sequencer client: submit datapacks, follow runs, manage the lab (`pip install "testsuit[sequencer]"`) |

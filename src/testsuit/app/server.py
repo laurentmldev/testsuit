@@ -236,7 +236,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
             sid = cookie_of(request.scope, COOKIE)
             session = hashlib.sha256(sid.encode()).hexdigest()[:16] if sid else None
         return {"duration": settings.duration, "image": image, "session": session, "text": settings.text,
-                "font": settings.font, "color": settings.color, "color_dark": settings.color_dark or settings.color}
+                "font": settings.font, "font_size": settings.font_size, "color": settings.color, "color_dark": settings.color_dark or settings.color}
 
     def bullet_of(index: int, bullet) -> dict:
         """A button as the UI gets it: an icon that is an image file is served at app/home/icon/<position><suffix>."""

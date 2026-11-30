@@ -14,10 +14,10 @@
 # The check of a portable edition of testsuit, run by .github/workflows/portable.yml once it is built: unzips it in a
 # folder of the runner (not where it was built), runs the commands of tsdata (and, for the full edition, the app) on the
 # sample files of the repository.
-param([Parameter(Mandatory = $true)][string[]]$Zip, [ValidateSet("lite", "full")][string]$Edition = "lite")
+param([Parameter(Mandatory = $true)][string[]]$Zip)
 $ErrorActionPreference = "Stop"
-$Out = Join-Path $env:RUNNER_TEMP "portable-$Edition"
-$Work = Join-Path $env:RUNNER_TEMP "portable-work-$Edition"
+$Out = Join-Path $env:RUNNER_TEMP "portable"
+$Work = Join-Path $env:RUNNER_TEMP "portable-work"
 Remove-Item -Recurse -Force $Out, $Work -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 
@@ -29,7 +29,7 @@ function Run([string]$What, [scriptblock]$Command, [int]$Expect = 0) {
     if ($code -ne $Expect) { throw "$What : exit status $code, $Expect expected" }
 }
 
-# the zips of one edition (the full one has three: its libraries, then its app) are unzipped in the same folder, the app last
+# the zips (three: the libraries, then the app) are unzipped in the same folder, the app last
 foreach ($z in ($Zip | Sort-Object { if ($_ -like "*-app.zip") { 1 } else { 0 } })) { Expand-Archive -Path $z -DestinationPath $Out -Force }
 $Dir = (Get-ChildItem $Out -Directory | Select-Object -First 1).FullName
 if (-not (Test-Path "$Dir\tsdata.cmd")) { throw "tsdata.cmd is not in the zip" }
@@ -53,31 +53,27 @@ Run "sample config, then a job from it" {
 Run "the libraries of every format import" { & $py -c "import h5py, pyarrow, yaml, psutil, requests, nptdms, asammdf, dwdatareader, influxdb_client_3, clickhouse_driver, unidecode; print('ok')" }
 Run "pip is there, for plugins" { & $py -m pip --version }
 
-if ($Edition -eq "lite") {
-    Run "filter needing scipy is refused" { & $ts extract $csv -o "$Work\x.h5" --step "lowpass:method=butterworth,cutoff=5" } 2
-} else {
-    Run "filter needing scipy works" { & $ts extract $csv -o "$Work\x.h5" --overwrite --step "lowpass:method=butterworth,cutoff=5" }
-    Run "the launchers refuse libraries that are not the ones needed" {
-        $need = (Get-Content "$Dir\app\deps-needed.txt").Trim()
-        Rename-Item "$Dir\deps-$need.txt" "deps-$need.off"
-        try { & $ts --version; $c = $LASTEXITCODE; & "$Dir\testsuit.cmd" status; $d = $LASTEXITCODE } finally { Rename-Item "$Dir\deps-$need.off" "deps-$need.txt" }
-        if ($c -ne 3 -or $d -ne 3) { throw "exit status $c and $d, 3 and 3 expected" }
-        $global:LASTEXITCODE = 0
+Run "filter needing scipy works" { & $ts extract $csv -o "$Work\x.h5" --overwrite --step "lowpass:method=butterworth,cutoff=5" }
+Run "the launchers refuse libraries that are not the ones needed" {
+    $need = (Get-Content "$Dir\app\deps-needed.txt").Trim()
+    Rename-Item "$Dir\deps-$need.txt" "deps-$need.off"
+    try { & $ts --version; $c = $LASTEXITCODE; & "$Dir\testsuit.cmd" status; $d = $LASTEXITCODE } finally { Rename-Item "$Dir\deps-$need.off" "deps-$need.txt" }
+    if ($c -ne 3 -or $d -ne 3) { throw "exit status $c and $d, 3 and 3 expected" }
+    $global:LASTEXITCODE = 0
+}
+Run "the app imports, with its web UI" { & $py -c "import fastapi, uvicorn, scipy, matplotlib, plotly, boto3, testsuit.app.server as s; assert (s.UI_DIR / 'index.html').is_file(), 'no web UI'; print('ok')" }
+Run "the app starts and answers" {
+    $env:APPDATA = Join-Path $Work "appdata"
+    $proc = Start-Process -FilePath "$Dir\testsuit.cmd" -ArgumentList "--no-browser" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\app.out" -RedirectStandardError "$Work\app.err"
+    $ok = $false
+    foreach ($i in 1..60) {
+        Start-Sleep -Seconds 2
+        try { Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8650/" -TimeoutSec 5 | Out-Null; $ok = $true; break } catch { }
     }
-    Run "the app imports, with its web UI" { & $py -c "import fastapi, uvicorn, scipy, matplotlib, plotly, boto3, testsuit.app.server as s; assert (s.UI_DIR / 'index.html').is_file(), 'no web UI'; print('ok')" }
-    Run "the app starts and answers" {
-        $env:APPDATA = Join-Path $Work "appdata"
-        $proc = Start-Process -FilePath "$Dir\testsuit.cmd" -ArgumentList "--no-browser" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\app.out" -RedirectStandardError "$Work\app.err"
-        $ok = $false
-        foreach ($i in 1..60) {
-            Start-Sleep -Seconds 2
-            try { Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8650/" -TimeoutSec 5 | Out-Null; $ok = $true; break } catch { }
-        }
-        & "$Dir\testsuit.cmd" stop | Out-Null
-        if (-not $ok) { Get-Content "$Work\app.out", "$Work\app.err" -ErrorAction SilentlyContinue; throw "the app does not answer on 127.0.0.1:8650" }
-        if (-not (Test-Path "$env:APPDATA\testsuit\testsuit.toml")) { throw "testsuit.toml of the local use not created" }
-        $global:LASTEXITCODE = 0
-    }
+    & "$Dir\testsuit.cmd" stop | Out-Null
+    if (-not $ok) { Get-Content "$Work\app.out", "$Work\app.err" -ErrorAction SilentlyContinue; throw "the app does not answer on 127.0.0.1:8650" }
+    if (-not (Test-Path "$env:APPDATA\testsuit\testsuit.toml")) { throw "testsuit.toml of the local use not created" }
+    $global:LASTEXITCODE = 0
 }
 
 $size = (Get-ChildItem -Recurse -File $Dir | Measure-Object Length -Sum).Sum / 1MB

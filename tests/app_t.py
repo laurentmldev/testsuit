@@ -179,7 +179,7 @@ def test_splash_screen(tmp_path, home):
     # on by default: 1 s, the logo and title, once a day without a login (no session)
     with TestClient(create_app(AppConfig(), plugins=False)) as client:
         assert client.get("/app/info").json()["splash"] == {
-            "duration": 1.0, "image": None, "session": None, "text": None, "color": None, "color_dark": None,
+            "duration": 1.0, "image": None, "session": None, "text": None, "font_size": None, "color": None, "color_dark": None,
             "font": "Verdana, Geneva, 'DejaVu Sans', sans-serif"}
         assert client.get("/app/splash.png").status_code == 404
     # an image file of its own, another duration
@@ -211,6 +211,13 @@ def test_splash_screen(tmp_path, home):
         splash = client.get("/app/info").json()["splash"]
         assert (splash["text"], splash["font"], splash["color"], splash["color_dark"]) == (
             "Bench 3", "Georgia, serif", "#123456", "white")
+    file.write_text('[ui.splash]\nfont_size = "6vw"')
+    with TestClient(create_app(load_config(file), plugins=False)) as client:
+        assert client.get("/app/info").json()["splash"]["font_size"] == "6vw"
+    for size in ("big", "12", "1px; color: red"):
+        file.write_text(f'[ui.splash]\nfont_size = "{size}"')
+        with pytest.raises(ConfigError, match="ui.splash.font_size"):
+            load_config(file)
     file.write_text('[ui.splash]\ncolor = "#123456"')           # no dark color: the same one
     with TestClient(create_app(load_config(file), plugins=False)) as client:
         assert client.get("/app/info").json()["splash"]["color_dark"] == "#123456"

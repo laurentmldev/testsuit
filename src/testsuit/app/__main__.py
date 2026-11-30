@@ -11,7 +11,7 @@
 # You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 # see <https://www.gnu.org/licenses/>.
 
-"""python -m testsuit.app: the testsuit command (the shortcuts of the conda package run it with pythonw)."""
+"""python -m testsuit.app: the testsuit command."""
 import sys
 
 from testsuit.app.cli import main

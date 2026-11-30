@@ -1613,11 +1613,14 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 .job-errors ul { max-height: 160px; overflow: auto; margin: 4px 0; padding-left: 18px; }
 
 /* the splash screen (splash.tsx): over everything at the opening of the UI, faded in and out */
+/* opaque from its first paint (the app under it never shows), its content faded in, then the whole of it faded out */
 .splash {
   position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
-  background: var(--bg); opacity: 0; transition-property: opacity; transition-timing-function: ease; cursor: pointer;
+  background: var(--bg); opacity: 1; transition: opacity var(--splash-fade-out, 400ms) ease; cursor: pointer;
 }
-.splash.shown { opacity: 1; }
+.splash > * { opacity: 0; transition: opacity var(--splash-fade-in, 400ms) ease; }
+.splash.in > *, .splash.out > * { opacity: 1; }
+.splash.out { opacity: 0; pointer-events: none; }
 .splash-brand { display: flex; flex-direction: column; align-items: center; gap: 3vh; color: var(--text); text-align: center; }
 .splash-brand img { height: 18vh; max-width: 40vw; object-fit: contain; }
 /* the title: 40% of the window's width (splash.tsx fits its size), in the font of ui.splash (Verdana or similar by

@@ -69,7 +69,8 @@ browser = true
 #theme = "blue"
 
 # ── [ui.splash]: the splash screen ───────────────────────────────────────────────────────────────────────────
-# The logo and title (or an image) shown at the opening of the UI, faded in and out in 0.1 s: once per login
+# The logo and title (or an image) shown at the opening of the UI, on a blank background: its content fades in (0.4 s), stays, then all of it
+# fades out (0.4 s) to the app: once per login
 # session with [auth], else once a day in a browser.
 #[ui.splash]
 #enabled = true
@@ -81,6 +82,8 @@ browser = true
 # (any CSS color; default: the text color of the theme), and the one of the dark theme (default: color).
 #text = "Lab bench 3"
 #font = "Verdana, Geneva, sans-serif"
+# Its size: a CSS size, such as "48px", "3em" or "6vw" (default: fitted to 40% of the window's width).
+#font_size = "48px"
 #color = "#1d4ed8"
 #color_dark = "#93c5fd"
 
