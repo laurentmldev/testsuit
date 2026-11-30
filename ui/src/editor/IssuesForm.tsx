@@ -270,7 +270,7 @@ function SpecFields({ name, spec, backends, onChange }: { name: string; spec: Da
           hint={optionChoices.length > 0 && optionChoices.some((c) => !(c.value in options)) && <span className="small muted">{optionChoices.filter((c) => !(c.value in options)).map((c) => c.value).join(", ")}{optionChoices.some((c) => !(c.value in options)) ? tr(": other options of this backend") : ""}</span>}>
           <KeyValues value={options} known={optionChoices} exclude={["verify"]} keyPlaceholder={tr("new option (url, project…)")} onChange={(v) => set("options", v)} />
         </Field>
-        <Field label="TLS" help={tr("How the server's certificate is checked: against the usual authorities; against a CA bundle (a file on the sequencer host, relative to tsq.yml's folder: your company's CA); or not at all (a self-signed certificate: anyone on the way could read the token).")}>
+        <Field label="TLS" help={tr("How the server's certificate is checked: against the usual authorities; against a CA bundle (a file on the sequencer host, relative to testsuit.toml's folder: your company's CA); or not at all (a self-signed certificate: anyone on the way could read the token).")}>
           <Tls value={options.verify} onChange={(v) => set("options", pruned({ ...options, verify: v }))} />
         </Field>
         {methods.length > 1 && (

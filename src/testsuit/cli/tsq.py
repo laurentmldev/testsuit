@@ -13,7 +13,7 @@
 
 """tsq: the sequencer command line (sequencer README, section 13).
 
-Most commands are clients of a tsqd daemon (--server, $TSQ_SERVER, or server.listen of tsq.yml).
+Most commands are clients of a tsqd daemon (--server, $TSQ_SERVER, or sequencer.listen of testsuit.toml).
 ``run --local``, ``validate``, ``config`` and ``lab status`` work without a daemon.
 
 Exit codes: with --wait (and for run --local) the run verdict, 0 succeeded, 1 failed, 2 error;
@@ -790,8 +790,8 @@ def cmd_run_local(args, client: Client | None) -> int:
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="tsq", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--server", help="sequencer URL (default: $TSQ_SERVER, then server.listen of tsq.yml)")
-    p.add_argument("--config", help="tsq.yml (default: $TSQ_CONFIG, then /etc/testsuit/tsq.yml)")
+    p.add_argument("--server", help="sequencer URL (default: $TSQ_SERVER, then sequencer.listen of testsuit.toml)")
+    p.add_argument("--config", help="testsuit.toml, [sequencer] (default: $TESTSUIT_CONFIG, ./testsuit.toml, then the user's configuration folder)")
     sub = p.add_subparsers(dest="command", required=True)
 
     s = sub.add_parser("submit", help="queue a datapack")
@@ -821,7 +821,7 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("validate", help="resources, pipeline and commands of a datapack against the lab")
     s.add_argument("file", help="datapack zip, or test definition YAML (a draft datapack is built)")
-    s.add_argument("--lab", help="lab inventory file, instead of the one of tsq.yml")
+    s.add_argument("--lab", help="lab inventory file, instead of the one of testsuit.toml")
     s.add_argument("--setup-config", help="setup configuration, for a test definition")
     s.set_defaults(fn=cmd_validate, local=True)
 

@@ -45,7 +45,7 @@ def build(config_path: str | None = None):
     install()                                   # from the first line: the log of the Lab page
     config = load_config(config_path)
     log.info(f"tsqd: configuration {config.file}" if config.file else
-             "tsqd: no configuration file (no --config, no $TSQ_CONFIG, no /etc/testsuit/tsq.yml): defaults used")
+             "tsqd: no testsuit.toml (no --config, no $TESTSUIT_CONFIG, no ./testsuit.toml, none in the user's configuration folder): defaults used")
     load_config_plugins(config)
     seq = Sequencer(config)
     # login on ([auth] of testsuit.toml: $TESTSUIT_CONFIG, set by the testsuit that started this tsqd): every route
@@ -84,7 +84,7 @@ def build(config_path: str | None = None):
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="tsqd", description="testsuit sequencer daemon (REST API on server.listen)")
-    parser.add_argument("--config", help="tsq.yml (default: $TSQ_CONFIG, then /etc/testsuit/tsq.yml)")
+    parser.add_argument("--config", help="testsuit.toml, [sequencer] (default: $TESTSUIT_CONFIG, ./testsuit.toml, then the user's configuration folder)")
     parser.add_argument("--listen", help="host:port, instead of server.listen")
     parser.add_argument("--log-level", default="info")
     args = parser.parse_args(argv)

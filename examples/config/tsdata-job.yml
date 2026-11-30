@@ -1,0 +1,39 @@
+# tsdata job file: tsdata extract -c job.yml   (also: inspect, fields)
+# The keys are the long options of the command line; what the command line gives wins over this file.
+# Relative paths are relative to this file. Keys a command does not use are ignored.
+
+inputs:                             # files, folders, database description files
+  - lab/run12.csv
+  - lab/pressure.influxdbV3.yml     # *.influxdbV3.yml or *.clickhouse.yml: see tsdata --help
+
+# Which parameters (none of these: all of them). They add up.
+#param: ["run12.csv::Speed"]        # exact names
+match: ["Temp*"]                    # globs, any case
+match_re: ['Pressure_(in|out)_\d+'] # regexes the whole name must match
+
+# The time range, on the times of the source: dates or numbers; date_unit says what a number is (s, ms, us, ns)
+from: 2026-11-12 08:00:00
+to: 2026-11-12 09:30:00
+#date_unit: s
+
+# Rename the parameters: [regex, replacement]
+#rename: ['.*/([^/]+)$', '\1']
+
+# Steps, applied in order: toffset, voffset, scale, downsample, lowpass, highpass (see tsdata --help)
+step:
+  - scale:1e-3
+  - {type: downsample, method: bucket, period: 1s, aggregate: mean}
+
+# extract
+output: run12.csv                   # .csv or .h5, or set format: csv | hdf5
+#format: csv
+overwrite: false
+
+# inspect
+#csv: stats.csv                     # the statistics to a CSV file
+#json: false
+
+#memory_reserve: 1GB
+#quiet: false
+#no_progress: false
+#verbose: false

@@ -12,7 +12,7 @@
 // see <https://www.gnu.org/licenses/>.
 
 // The Configuration tab of the testsuit app: the app itself (testsuit.toml), then a section per mode on: the
-// exploit mode's folder, the sequencer's tsqd (its state, its log) and its own configuration (tsq.yml, the
+// exploit mode's folder, the sequencer's tsqd (its state, its log) and its own configuration (the [sequencer] settings of testsuit.toml, the
 // settings in use with where each value comes from, as tsq config prints them); the plugins of each process.
 import { can, needs } from "../auth";
 import { useState } from "react";

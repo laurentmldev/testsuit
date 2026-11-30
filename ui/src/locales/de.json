@@ -844,7 +844,6 @@
  "1gs4vya": "das Urteil des Laufs",
  "1gswfvk": "Die Labordateien haben sich seit dem Laden des Labors geändert ({0}): neu laden, um sie zu verwenden.",
  "1gtb60p": "Seine Felder werden aus seinem Docstring gelesen: nicht geprüft",
- "1gtv8jg": "Wie das Zertifikat des Servers geprüft wird: gegen die üblichen Zertifizierungsstellen; gegen ein CA-Bundle (eine Datei auf dem Sequencer-Host, relativ zum Ordner von tsq.yml: die CA Ihres Unternehmens); oder gar nicht (ein selbstsigniertes Zertifikat: jeder auf dem Weg könnte das Token lesen).",
  "1gvcv40": "Felder anhaken und plotten, oder auf eines doppelklicken.",
  "1gviu50": "In der Tabelle zeigen",
  "1gvr0k5": "anderswo nicht definiert: {0}",
@@ -2899,7 +2898,6 @@
  "rt2as9": "Schlüssel, die die Befehle der Schritte lesen und die weder ein Wörterbuch noch ein Laufzeitschlüssel definiert: der Schritt würde daran scheitern",
  "rt7gb7": "Pfad der Logdatei auf der Komponente (Vorlagen erlaubt).",
  "rvi3ox": "Wird gelöscht…",
- "rwg79r": "Dieser Arbeitsbereich ist in der Serverkonfiguration gesetzt (server.workspaces in tsq.yml): dort entfernen. Nur mit Repository hinzufügen… hinzugefügte Repositorys werden hier entfernt.",
  "ry3oxy": "{0}\n\nangeboten von {1}{2}",
  "rymrg7": "Diesen Fehlschlag als neues Ticket melden (vorausgefüllt) oder ein bestehendes Ticket daran binden: es wird dann ein bekanntes Ticket jedes Laufs dieser Testdefinition, der hier fehlschlägt",
  "ryujwg": "Netzwerk-Tap",
@@ -3286,5 +3284,7 @@
  "zutmt0": "die Sonde der anderen Komponente oder einige ihrer Befehle laufen über diese (via)",
  "zwysz7": "Dynamische Tags",
  "zz4lgd": "Eintrag {0}",
- "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt"
+ "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt",
+ "1v3uo6v": "Wie das Zertifikat des Servers geprüft wird: gegen die üblichen Zertifizierungsstellen; gegen ein CA-Bundle (eine Datei auf dem Sequencer-Host, relativ zum Ordner von testsuit.toml: die CA Ihres Unternehmens); oder gar nicht (ein selbstsigniertes Zertifikat: jeder auf dem Weg könnte das Token lesen).",
+ "1cxmrg6": "Dieser Arbeitsbereich ist in der Serverkonfiguration gesetzt (server.workspaces in [sequencer] von testsuit.toml): dort entfernen. Nur mit Repository hinzufügen… hinzugefügte Repositorys werden hier entfernt."
 }

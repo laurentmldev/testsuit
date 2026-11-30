@@ -1,0 +1,35 @@
+# The testsuit app of the toy-train lab, on lab-srv: the sequencer mode (sequencer README, section 4.1), installed as
+# /etc/testsuit/testsuit.toml or given by --config / $TESTSUIT_CONFIG. Every setting not given here has its default.
+modes = ["sequencer"]
+title = "Toy train lab"
+
+[sequencer]
+listen = "127.0.0.1:8640"            # its UI and API, behind the lab's authenticating reverse proxy
+plugins = ["toytrain"]
+
+[sequencer.lab]
+folder = "/srv/tsq/toytrain-lab"     # git clone of the lab repository: this example's lab/ folder
+inventory = "toytrain_lab.yml"
+require_tag = true                   # warn unless the clone is on a clean tag
+
+[sequencer.storage]
+root = "/srv/tsq"
+min_free_space = "20GB"
+max_run_output = "5GB"               # telemetry and simulation records are small
+
+[sequencer.storage.large_files]
+threshold = "200MB"
+mode = "zip"
+
+[sequencer.storage.retention]
+runs = "30d"
+results = "forever"
+
+[sequencer.server]
+editor = true                        # behind the lab's authenticating reverse proxy
+workspaces = ["/srv/tsq/toytrain-tests"]   # git clone of the tests repository: this example's datapack/ folder
+
+[sequencer.selftest]
+before_each_run = true
+timeout = "60s"
+max_attempts = 3

@@ -844,7 +844,6 @@
  "1gs4vya": "el veredicto de la ejecución",
  "1gswfvk": "Los archivos del laboratorio cambiaron desde que se cargó el laboratorio ({0}): recarga para usarlos.",
  "1gtb60p": "Sus campos se leen de su docstring: no se comprueban",
- "1gtv8jg": "Cómo se comprueba el certificado del servidor: contra las autoridades habituales; contra un bundle de CA (un archivo en el host del secuenciador, relativo a la carpeta de tsq.yml: la CA de tu empresa); o en absoluto (un certificado autofirmado: cualquiera en el camino podría leer el token).",
  "1gvcv40": "Marca campos y grafícalos, o haz doble clic en uno.",
  "1gviu50": "Mostrar en la tabla",
  "1gvr0k5": "no definida en otro lugar: {0}",
@@ -2899,7 +2898,6 @@
  "rt2as9": "Claves que leen los comandos de los pasos y que ningún diccionario ni clave de ejecución define: el paso fallaría por ellas",
  "rt7gb7": "Ruta del archivo de registro en el componente (se admiten plantillas).",
  "rvi3ox": "Eliminando…",
- "rwg79r": "Este espacio de trabajo está definido en la configuración del servidor (server.workspaces de tsq.yml): quítalo allí. Solo los repositorios añadidos con Añadir repositorio… se quitan desde aquí.",
  "ry3oxy": "{0}\n\nofrecido por {1}{2}",
  "rymrg7": "Notificar este fallo como una nueva incidencia (prerrellenada), o vincularle una incidencia existente: pasa a ser una incidencia conocida de cada ejecución de esta definición de prueba que falla aquí",
  "ryujwg": "Tap de red",
@@ -3286,5 +3284,7 @@
  "zutmt0": "la sonda del otro componente o algunos de sus comandos pasan por este (via)",
  "zwysz7": "Etiquetas dinámicas",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación"
+ "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación",
+ "1v3uo6v": "Cómo se comprueba el certificado del servidor: contra las autoridades habituales; contra un bundle de CA (un archivo en el host del secuenciador, relativo a la carpeta de testsuit.toml: la CA de tu empresa); o en absoluto (un certificado autofirmado: cualquiera en el camino podría leer el token).",
+ "1cxmrg6": "Este espacio de trabajo está definido en la configuración del servidor (server.workspaces del [sequencer] de testsuit.toml): quítalo allí. Solo los repositorios añadidos con Añadir repositorio… se quitan desde aquí."
 }

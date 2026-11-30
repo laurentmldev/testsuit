@@ -93,7 +93,7 @@ export function DatapacksPage({ route }: { route: Route }) {
              title={tr("Download this workspace's folder as it is now, local changes included, as a zip (without its git history)")}>{tr("Download files")}</a>}
           {current.added
             ? <button className="small" onClick={() => setRemoving(true)} {...needsWorkspace(current.owner, tr("Remove this repository, added from its URL: its clone on the sequencer host. Only once it is clean (nothing to commit or push)."))}>{tr("Remove…")}</button>
-            : <button className="small" disabled title={tr("This workspace is set in the server configuration (server.workspaces of tsq.yml): remove it there. Only the repositories added with Add repository… are removed from here.")}>{tr("Remove…")}</button>}
+            : <button className="small" disabled title={tr("This workspace is set in the server configuration (server.workspaces of [sequencer] in testsuit.toml): remove it there. Only the repositories added with Add repository… are removed from here.")}>{tr("Remove…")}</button>}
           <span className="repo-sync-slot" ref={setSyncSlot} />
           <button className="small edit-workspace" disabled={!sid} onClick={() => openInNewTab({ path: `edit/${sid}` })} title={tr("Open this workspace's test definitions, setups, dictionaries and templates in the Editor, in a new browser tab")}>
             {trx("{0}Edit workspace files…", <NavIcon name="edit" size={14} />)}</button>

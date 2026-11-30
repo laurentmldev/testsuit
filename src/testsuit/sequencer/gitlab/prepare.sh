@@ -12,9 +12,9 @@
 # You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 # see <https://www.gnu.org/licenses/>.
 
-# gitlab-runner Custom executor, prepare stage: the sequencer must be reachable ($TSQ_SERVER or tsq.yml).
+# gitlab-runner Custom executor, prepare stage: the sequencer must be reachable ($TSQ_SERVER or testsuit.toml).
 if ! tsq queue >/dev/null; then
     echo "the sequencer is not reachable (TSQ_SERVER=${TSQ_SERVER:-unset})" >&2
     exit "${SYSTEM_FAILURE_EXIT_CODE:-1}"
 fi
-echo "sequencer reachable: ${TSQ_SERVER:-from tsq.yml}"
+echo "sequencer reachable: ${TSQ_SERVER:-from testsuit.toml}"

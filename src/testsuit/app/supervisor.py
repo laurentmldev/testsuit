@@ -73,7 +73,7 @@ class Tsqd:
     def __init__(self, url: str, listen: str | None, config: Path | None, log: Path, restart: bool = True,
                  command: list[str] | None = None) -> None:
         """:param listen: host:port of the tsqd to start (None: a tsqd running elsewhere, at url)
-        :param config: its tsq.yml (None: its own lookup, $TSQ_CONFIG then /etc/testsuit/tsq.yml)
+        :param config: the testsuit.toml it reads its [sequencer] settings from (None: its own lookup)
         :param command: the command starting tsqd (tests), its --listen and --config added"""
         self.url = url
         self.listen = listen

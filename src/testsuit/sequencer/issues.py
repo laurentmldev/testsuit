@@ -169,7 +169,7 @@ class Issues:
             found = None
             if data is not None:
                 try:
-                    # file: credentials relative to tsq.yml's folder (on the sequencer's host)
+                    # file: credentials relative to testsuit.toml's folder (on the sequencer's host)
                     found = IssueSources(yaml.safe_load(data) or {}, self.seq.config.base_dir,
                                           f"run {run['id']}: definition/{SNAPSHOT}")
                 except (IssueError, yaml.YAMLError) as e:

@@ -61,7 +61,7 @@ DONE_STATES = ("done", "cancelled")
 
 
 def load_config_plugins(config: Config) -> list[str]:
-    """The installed plugins, and the ones tsq.yml names (added to TESTSUIT_PLUGINS, for child processes too)."""
+    """The installed plugins, and the ones testsuit.toml names ([sequencer] plugins) (added to TESTSUIT_PLUGINS, for child processes too)."""
     from testsuit.plugins import ENV_VAR, load_plugins
     if config.plugins:
         current = [p for p in os.environ.get(ENV_VAR, "").split(",") if p.strip()]
@@ -129,11 +129,11 @@ class Sequencer:
             try:
                 folder.mkdir(parents=True, exist_ok=True)
             except OSError as e:
-                where = (f"storage.root in {config.file}" if config.file else
-                         "no configuration file found (no --config, no $TSQ_CONFIG, no /etc/testsuit/tsq.yml), "
+                where = (f"sequencer.storage.root in {config.file}" if config.file else
+                         "no testsuit.toml found (no --config, no $TESTSUIT_CONFIG, no ./testsuit.toml), "
                          "so the default storage.root")
                 raise SequencerError(f"cannot create the storage folder '{folder}': {e.strerror} ({where}). "
-                                     f"Create it for this user, or point storage.root elsewhere.") from e
+                                     f"Create it for this user, or point sequencer.storage.root elsewhere.") from e
         self.store = store or Store(config.storage_path("database"))
         self.lab: Lab = load_lab(config.lab_folder, config.inventory_file, config.lab.require_tag)
         self.monitor = Monitor(self.store, config.monitor.interval, self.notify)

@@ -14,6 +14,7 @@
 """Sequencer kernel: a small bench of local processes run end to end (queue, locks, phases, abort, results)."""
 import asyncio
 import copy
+import json
 import socket
 import time
 import zipfile
@@ -1924,6 +1925,38 @@ def test_restart_recovery_does_not_block(tmp_path, no_git):
     assert {s["id"]: s["state"] for s in record["steps"]}["collect"] == "succeeded"
 
 
+def toml_value(v) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, (list, tuple)):
+        return "[" + ", ".join(toml_value(x) for x in v) + "]"
+    return json.dumps(str(v))
+
+
+def write_toml_config(path: Path, config: Config) -> Path:
+    """A testsuit.toml holding the sequencer settings of a Config, as the [sequencer] table."""
+    data = config.model_dump(exclude={"file", "given"})
+    data["listen"] = data["server"].pop("listen")
+    lines = ["[sequencer]"]
+    tables: list[tuple[str, dict]] = []
+
+    def walk(prefix: str, table: dict, out: list[str]):
+        for key, value in table.items():
+            if isinstance(value, dict):
+                tables.append((f"{prefix}.{key}", value))
+            elif value is not None:
+                out.append(f"{key} = {toml_value(value)}")
+
+    walk("sequencer", data, lines)
+    while tables:
+        name, table = tables.pop(0)
+        lines.append(f"[{name}]")
+        walk(name, table, lines)
+    return write(path, "\n".join(lines) + "\n")
+
+
 # ── daemon, REST API and tsq ─────────────────────────────────────────────────
 
 @pytest.fixture
@@ -1936,8 +1969,7 @@ def daemon(tmp_path, no_git):
     from testsuit.sequencer.daemon import build, server as tsqd_server
 
     bench = Bench(tmp_path, stages=1)
-    config = bench.config.model_dump(exclude={"file", "given"})
-    config_file = write(tmp_path / "tsq.yml", yaml.safe_dump(config))
+    config_file = write_toml_config(tmp_path / "testsuit.toml", bench.config)
     seq, app = build(str(config_file))
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -2152,7 +2184,7 @@ def test_daemon_stops_with_an_event_stream_open(tmp_path, no_git):
     import sys
 
     bench = Bench(tmp_path, stages=1)
-    config_file = write(tmp_path / "tsq.yml", yaml.safe_dump(bench.config.model_dump(exclude={"file", "given"})))
+    config_file = write_toml_config(tmp_path / "testsuit.toml", bench.config)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -2181,7 +2213,7 @@ def test_daemon_stops_with_an_event_stream_open(tmp_path, no_git):
 def test_cli_without_daemon(tmp_path, no_git, capsys):
     from testsuit.cli.tsq import main as tsq
     bench = Bench(tmp_path, stages=1)
-    config_file = write(tmp_path / "tsq.yml", yaml.safe_dump(bench.config.model_dump(exclude={"file", "given"})))
+    config_file = write_toml_config(tmp_path / "testsuit.toml", bench.config)
     zip_path = bench.build()
     assert tsq(["--config", str(config_file), "validate", str(zip_path)]) == 0
     out = capsys.readouterr().out
