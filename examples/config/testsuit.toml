@@ -93,7 +93,7 @@ modes = ["exploit"]
 #label = "Production"
 #label_color = "#c8372d"
 # One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab except Tools, and one
-# for each tool; "Tools/extract" or just "extract" points to the Extract tool).
+# for each tool; "Tools/extract" points to the Extract tool).
 # url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",
 # "Tools/Extract", "Exploit/Plot". color: any CSS color (default: a palette). icon: one of home, runs,
 # datapacks, lab, exploit, config, criteria, plot, tools, extract, inspect, delete, chart, database, file, eye,

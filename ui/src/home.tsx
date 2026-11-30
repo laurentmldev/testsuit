@@ -53,11 +53,6 @@ export function resolveTarget(target: string, ctx: HomeContext): { href: string;
   if (!parts.length) return { href: "#/", external: false, tab: "home" };
   const labels = new Map(ctx.tabs.map(([key, label]) => [norm(label), key]));
   let [first, ...rest] = parts;
-  // a tool by its name or label alone ("Extract", "Delete DB data") is the same as "Tools/Extract"
-  if (!labels.has(first) && !(first in ALIASES) && ctx.tools.some((t) => t.name === first || norm(t.label) === first)) {
-    rest = [first, ...rest];
-    first = "tools";
-  }
   first = ALIASES[first] ?? labels.get(first) ?? first;
   if (first === "") return { href: "#/", external: false, tab: "home" };
   // Plot and Tools are subtabs of the sequencer's Exploit tab without the exploit mode, top-level tabs with it
