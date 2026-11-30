@@ -77,6 +77,12 @@ browser = true
 #duration = 1.0
 # An image instead of the logo and title: a file (png, svg...) or an http(s) URL (default: none).
 #image = "splash.png"
+# The text instead of the title, its font (any CSS font-family; default: Verdana, with fallbacks) and its color
+# (any CSS color; default: the text color of the theme), and the one of the dark theme (default: color).
+#text = "Lab bench 3"
+#font = "Verdana, Geneva, sans-serif"
+#color = "#1d4ed8"
+#color_dark = "#93c5fd"
 
 # ── [ui.home]: the Home page ─────────────────────────────────────────────────────────────────────────────────
 # The page at the opening of the UI (and a click on the title): a background image, the user menu at the top
@@ -92,11 +98,13 @@ browser = true
 # color (any CSS color; default: none, and the muted text color).
 #label = "Production"
 #label_color = "#c8372d"
-# One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab and each tool).
+# One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab except Tools, and one
+# for each tool; "Tools/extract" or just "extract" points to the Extract tool).
 # url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",
 # "Tools/Extract", "Exploit/Plot". color: any CSS color (default: a palette). icon: one of home, runs,
 # datapacks, lab, exploit, config, criteria, plot, tools, extract, inspect, delete, chart, database, file, eye,
-# link, book, terminal, gauge, or an http(s) URL of an image (default: the icon of the tab). roles: with
+# link, book, terminal, gauge; an http(s) URL of an image (an icon library file, for instance); or a picture of
+# your own: a file (svg, png, jpg, gif, webp, ico) next to this file (default: the icon of the tab). roles: with
 # [auth], the OIDC roles or app roles (guest, editor, admin: that role or a higher one) that see it (default:
 # everybody).
 #[[ui.home.bullets]]

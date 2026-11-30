@@ -29,8 +29,8 @@ function Run([string]$What, [scriptblock]$Command, [int]$Expect = 0) {
     if ($code -ne $Expect) { throw "$What : exit status $code, $Expect expected" }
 }
 
-# the zips of one edition (the full one has two) are unzipped one after the other in the same folder
-foreach ($z in $Zip) { Expand-Archive -Path $z -DestinationPath $Out }
+# the zips of one edition (the full one has three: its libraries, then its app) are unzipped in the same folder, the app last
+foreach ($z in ($Zip | Sort-Object { if ($_ -like "*-app.zip") { 1 } else { 0 } })) { Expand-Archive -Path $z -DestinationPath $Out -Force }
 $Dir = (Get-ChildItem $Out -Directory | Select-Object -First 1).FullName
 if (-not (Test-Path "$Dir\tsdata.cmd")) { throw "tsdata.cmd is not in the zip" }
 $ts = "$Dir\tsdata.cmd"
@@ -57,6 +57,13 @@ if ($Edition -eq "lite") {
     Run "filter needing scipy is refused" { & $ts extract $csv -o "$Work\x.h5" --step "lowpass:method=butterworth,cutoff=5" } 2
 } else {
     Run "filter needing scipy works" { & $ts extract $csv -o "$Work\x.h5" --overwrite --step "lowpass:method=butterworth,cutoff=5" }
+    Run "the launchers refuse libraries that are not the ones needed" {
+        $need = (Get-Content "$Dir\app\deps-needed.txt").Trim()
+        Rename-Item "$Dir\deps-$need.txt" "deps-$need.off"
+        try { & $ts --version; $c = $LASTEXITCODE; & "$Dir\testsuit.cmd" status; $d = $LASTEXITCODE } finally { Rename-Item "$Dir\deps-$need.off" "deps-$need.txt" }
+        if ($c -ne 3 -or $d -ne 3) { throw "exit status $c and $d, 3 and 3 expected" }
+        $global:LASTEXITCODE = 0
+    }
     Run "the app imports, with its web UI" { & $py -c "import fastapi, uvicorn, scipy, matplotlib, plotly, boto3, testsuit.app.server as s; assert (s.UI_DIR / 'index.html').is_file(), 'no web UI'; print('ok')" }
     Run "the app starts and answers" {
         $env:APPDATA = Join-Path $Work "appdata"

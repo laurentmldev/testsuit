@@ -2,8 +2,12 @@ testsuit, portable edition
 ==========================
 
 Nothing to install, no administrator right needed: this folder is the whole program, with its own Python.
-It comes in two zips (part1-of-2 and part2-of-2) to stay under the download limits: unzip the first, then the
-second in the same folder, merging when Windows asks. Without part 2 only tsdata.cmd works (no plots, S3 or filters).
+It comes in layers, all unzipped in the same folder (merge when Windows asks): the libraries, testsuit-deps-ID-...-part1-of-2.zip
+then part2-of-2.zip (two zips to stay under the download limits; without part 2 only tsdata.cmd works: no plots, S3 or
+filters), then the app, testsuit-VERSION-...-app.zip (testsuit itself, a few MB).
+A new version of testsuit is the app zip alone: delete the app folder here and unzip the new app zip. If it needs other
+libraries (the ID in its app\deps-needed.txt, the file deps-ID.txt here), testsuit.cmd says so: unzip the new libraries
+into a new folder with the app zip, and install your plugins again.
 Keep it anywhere you can write to (your Documents, not C:\Program Files), and delete it to remove it.
 
   testsuit.cmd               starts the testsuit app (its server and web UI) and opens it in the browser

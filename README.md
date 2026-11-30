@@ -32,16 +32,21 @@ The web UI is [the testsuit app](#the-testsuit-app): `testsuit`.
 ### Windows
 
 For a Windows machine with no Python (or with another Python, or Anaconda, which it leaves alone): a **portable zip**,
-`testsuit-<version>-Windows-x86_64-part1-of-2.zip` and `-part2-of-2.zip` (together about 170 MB, in two files each
-under 115 MB, for the download limits of some companies), with its own Python, testsuit and all its dependencies: part 1
-is the program, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...). There is nothing to install: unzip
-the first, then the second **in the same folder** (merge when Windows asks), in any folder you can write to (your Documents, not `C:\Program Files`), and run `testsuit.cmd`,
-which starts [the testsuit app](#the-testsuit-app) and opens it in the browser. Nothing is written outside that folder
+two layers of one folder: the **app zip**, `testsuit-<version>-Windows-x86_64-app.zip` (about 4 MB: testsuit, its web UI and the
+launchers), and the **libraries**, `testsuit-deps-<id>-Windows-x86_64-part1-of-2.zip` and `-part2-of-2.zip` (about 170 MB, in two
+files each under 115 MB, for the download limits of some companies): its own Python and all the dependencies, part 1 the
+data formats, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...). There is nothing to install: unzip
+the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks), in any folder you can write to
+(your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
+the new one over it. The `<id>` of the libraries changes only when what testsuit requires does, and the app zip says which it
+needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` refuse to start, with a message naming the zips to unzip, when
+the folder has not got them. Run `testsuit.cmd`:
+it starts [the testsuit app](#the-testsuit-app) and opens it in the browser. Nothing is written outside that folder
 except the configuration below, so no administrator right is needed and there is no installer `.exe` for Windows
 (SmartScreen, Smart App Control, an antivirus or a company policy) to block; delete the folder to remove it. Get it from
-the `portable` workflow (the two artifacts `testsuit-<version>-Windows-x86_64-part…-of-2.zip` of a run, on each `v*` tag or by hand from
+the `portable` workflow (the three artifacts of a run, the app zip and the two library zips; attach the library zips to a release only when their `<id>` differs from the previous one, on each `v*` tag or by hand from
 the Actions tab). Windows 10 or later, 64-bit. If Windows warns about the downloaded zip, right-click it, *Properties*,
-*Unblock*, before unzipping. A new version is a new folder: unzip it beside the old one, then delete that.
+*Unblock*, before unzipping.
 
 The first run also gives the user a `testsuit.toml` for a **personal local use**, `%APPDATA%\testsuit\testsuit.toml` (where
 `testsuit` reads it): the exploit mode alone, its UI on `127.0.0.1:8650` and its workspaces for this machine only
@@ -68,7 +73,7 @@ unzips it elsewhere, runs `tsdata` on samples and starts the app before keeping 
 
 ```bash
 (cd ui && npm ci && npm run build)
-EDITION=full bash installer/portable/build.sh      # installer-out/testsuit-<version>-Windows-x86_64-part1-of-2.zip and -part2-of-2.zip
+EDITION=full bash installer/portable/build.sh      # installer-out/: the app zip and testsuit-deps-<id>-...-part1-of-2.zip, -part2-of-2.zip
 ```
 
 ### tsdata and its small Windows zip
@@ -250,8 +255,11 @@ theme = "teal"                     # the color theme: blue (default), teal, fore
 [ui.splash]                        # the splash screen at the opening of the UI, faded in and out (0.1 s)
 enabled = true                     # shown once per login session with [auth], else once a day in a browser
 duration = 1.0                     # seconds it stays; 0 turns it off
-image = "splash.png"               # instead of the logo and title (40% of the width, Playfair Display): an image
-                                   # file (png, svg...) or an http(s) URL
+image = "splash.png"               # instead of the logo and title: an image file (png, svg...) or an http(s) URL
+text = "Lab bench 3"               # instead of the title of the app (default: the title)
+font = "Verdana, Geneva, sans-serif"   # its CSS font-family (default: Verdana)
+color = "#1d4ed8"                  # its color (default: the text color of the theme)
+color_dark = "#93c5fd"             # the one of the dark theme (default: color)
 
 [ui.home]                          # the Home page: see "The Home page" below
 enabled = true                     # default: on in the exploit mode alone, off with the sequencer
@@ -259,11 +267,11 @@ background = "home.svg"            # its background image (a file, or an http(s)
 background_dark = "home-dark.svg"
 label = "Production"               # a vertical text along the left edge, to tell the instances apart
 
-[[ui.home.bullets]]                # its buttons (default: one for each top-level tab and each tool)
+[[ui.home.bullets]]                # its buttons (default: one for each top-level tab but Tools, and each tool)
 title = "Grafana"
 url = "https://grafana.example.org"   # another app (a new browser tab), or a tab of the app: "Plot", "Tools/Extract"
 color = "#a855f7"
-icon = "chart"
+icon = "chart"                    # a built-in icon, an http(s) URL of an image (an icon library), or a picture file
 roles = ["lab-viewer", "editor"]   # with [auth]: who sees it (OIDC roles or app roles); default everybody
 
 [exploit]

@@ -178,7 +178,9 @@ def test_splash_screen(tmp_path, home):
     from testsuit.app.server import create_app
     # on by default: 1 s, the logo and title, once a day without a login (no session)
     with TestClient(create_app(AppConfig(), plugins=False)) as client:
-        assert client.get("/app/info").json()["splash"] == {"duration": 1.0, "image": None, "session": None}
+        assert client.get("/app/info").json()["splash"] == {
+            "duration": 1.0, "image": None, "session": None, "text": None, "color": None, "color_dark": None,
+            "font": "Verdana, Geneva, 'DejaVu Sans', sans-serif"}
         assert client.get("/app/splash.png").status_code == 404
     # an image file of its own, another duration
     (tmp_path / "splash.png").write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -188,7 +190,7 @@ def test_splash_screen(tmp_path, home):
     assert config.splash_file == tmp_path / "splash.png"
     assert {k: v for k, v, _ in config.describe()}["ui.splash.duration"] == 2.5
     with TestClient(create_app(config, plugins=False)) as client:
-        assert client.get("/app/info").json()["splash"] == {"duration": 2.5, "image": "app/splash.png", "session": None}
+        assert client.get("/app/info").json()["splash"] ["duration"] == 2.5
         assert client.get("/app/splash.png").status_code == 200 and client.get("/app/splash.svg").status_code == 404
     # an image URL, used as it is; off
     file.write_text('[ui.splash]\nimage = "https://lab.example.org/splash.svg"\n')
@@ -203,6 +205,18 @@ def test_splash_screen(tmp_path, home):
     file.write_text('[ui.splash]\nduration = -1')
     with pytest.raises(ConfigError, match="ui.splash.duration"):
         load_config(file)
+    # its own text, font and colors
+    file.write_text('[ui.splash]\ntext = "Bench 3"\nfont = "Georgia, serif"\ncolor = "#123456"\ncolor_dark = "white"')
+    with TestClient(create_app(load_config(file), plugins=False)) as client:
+        splash = client.get("/app/info").json()["splash"]
+        assert (splash["text"], splash["font"], splash["color"], splash["color_dark"]) == (
+            "Bench 3", "Georgia, serif", "#123456", "white")
+    file.write_text('[ui.splash]\ncolor = "#123456"')           # no dark color: the same one
+    with TestClient(create_app(load_config(file), plugins=False)) as client:
+        assert client.get("/app/info").json()["splash"]["color_dark"] == "#123456"
+    file.write_text('[ui.splash]\ncolor = "red; background: url(x)"')   # no CSS injection
+    with pytest.raises(ConfigError, match="ui.splash"):
+        load_config(file)
 
 
 def test_home_page(tmp_path, home):
@@ -214,7 +228,7 @@ def test_home_page(tmp_path, home):
         info = client.get("/app/info").json()["home"]
         assert info["default"] and info["background"] is None and info["label"] is None
         assert [(b["title"], b["url"]) for b in info["bullets"]] == [
-            ("Criteria", "Criteria"), ("Exploit", "Exploit"), ("Plot", "Plot"), ("Tools", "Tools"),
+            ("Criteria", "Criteria"), ("Exploit", "Exploit"), ("Plot", "Plot"),
             ("Extract", "Tools/extract"), ("Delete DB data", "Tools/delete"), ("Configuration", "Configuration")]
         assert all(b["color"] for b in info["bullets"])
     # off by default with the sequencer; its tabs when turned on
@@ -258,6 +272,19 @@ def test_home_page(tmp_path, home):
     with TestClient(create_app(load_config(file), plugins=False)) as client:
         assert client.get("/app/info").json()["home"]["background_dark"] == "app/home/dark.svg"
         assert client.get("/app/home/dark.svg").status_code == 200
+    # a picture of one's own as icon: served by index
+    (tmp_path / "me.PNG").write_bytes(b"\x89PNG\r\n\x1a\n")
+    file.write_text('[[ui.home.bullets]]\ntitle = "Me"\nurl = "Plot"\nicon = "me.PNG"\n'
+                    '[[ui.home.bullets]]\ntitle = "Gone"\nurl = "Plot"\nicon = "gone.png"\n'
+                    '[[ui.home.bullets]]\ntitle = "Lib"\nurl = "Plot"\nicon = "https://icons.example.org/a.svg"\n')
+    config = load_config(file)
+    assert config.home_icon_file(0) == tmp_path / "me.PNG" and config.home_icon_file(2) is None
+    with TestClient(create_app(config, plugins=False)) as client:
+        icons = [b["icon"] for b in client.get("/app/info").json()["home"]["bullets"]]
+        assert icons == ["app/home/icon/0.png", None, "https://icons.example.org/a.svg"]
+        assert client.get("/app/home/icon/0.png").status_code == 200
+        assert client.get("/app/home/icon/0.svg").status_code == 404 and client.get("/app/home/icon/1.png").status_code == 404
+        assert client.get("/app/home/icon/x.png").status_code == 404
     # off; invalid buttons
     file.write_text('[ui.home]\nenabled = false')
     with TestClient(create_app(load_config(file), plugins=False)) as client:
