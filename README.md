@@ -94,6 +94,22 @@ not). `tsdata --help` explains the files it reads, among them the **description 
 it accepts. The CSV it writes is the generic one the loaders read back: comma separated, a `Timestamps` column in
 seconds since 1970, then a column per parameter, merged in time.
 
+Instead of all the arguments, `-c FILE` reads the options from a YAML, JSON or TOML file (`inputs`, `match_re`, `from`, `to`,
+`rename`, `step`, `output`, `overwrite`... the long option names, dashes or underscores). What the command line gives wins over the
+file; relative paths are relative to the file; the keys a command does not use are ignored, so one file serves `fields`, `inspect`
+and `extract`:
+
+```yaml
+inputs: [lab/run12.csv, lab/pressure.influxdbV3.yml]
+match_re: ['Temp_(in|out)_\d+', Speed]
+from: 2026-11-12 08:00:00
+step: ["scale:1e-3", {type: downsample, method: bucket, period: 1s, aggregate: mean}]
+output: run12.csv
+```
+
+`tsdata extract -c job.yml`. In the web app, the Database dialog and the parameter filter of Extract and Inspect show the same
+matching rules in their contextual help.
+
 While it runs, `tsdata` draws two lines on the console, in plain ASCII, rewritten in place (a line per parameter done
 when the output is redirected; `-q` and `--no-progress` turn it off):
 

@@ -200,3 +200,41 @@ def test_plugins_are_loaded(capsys, work, monkeypatch):
         formats._formats[:] = [f for f in formats._formats if f.name != "zzz-test"]
         if "zzz" in formats.SUPPORTED_DATAFILE_EXTENSIONS:
             formats.SUPPORTED_DATAFILE_EXTENSIONS.remove("zzz")
+
+
+def test_config_file_replaces_the_arguments(capsys, work):
+    shutil.copy(SAMPLE, work / "in.csv")
+    (work / "job.yml").write_text(textwrap.dedent("""\
+        inputs: in.csv
+        match_re: "param[13]"
+        step:
+          - scale:2
+          - {type: scale, factor: 0.5}
+        output: out.csv
+        overwrite: true
+        """))
+    # relative paths are the config file's, wherever the command runs
+    code, _, err = run(capsys, "extract", "-c", work / "job.yml", "--no-progress")
+    assert code == 0, err
+    assert (work / "out.csv").exists()
+    head = (work / "out.csv").read_text().splitlines()[0]
+    assert "Param1" in head and "Param3" in head and "Param2" not in head
+    # the same file serves fields and inspect (output ignored), and the command line wins
+    assert run(capsys, "fields", "-c", work / "job.yml", "-q")[1].split() == ["in.csv::Param1", "in.csv::Param3"] \
+        or len(run(capsys, "fields", "-c", work / "job.yml", "-q")[1].split()) == 2
+    code, out, _ = run(capsys, "fields", "-c", work / "job.yml", "--match-re", "param2", "-q")
+    assert code == 0 and len(out.split()) == 1 and out.split()[0].endswith("Param2")
+    assert run(capsys, "inspect", "-c", work / "job.yml", "--json", "--no-progress")[0] == 0
+
+
+def test_config_file_errors_and_toml(capsys, work):
+    (work / "bad.yml").write_text("inputs: [a.csv]\nnonsense: 1\n")
+    code, _, err = run(capsys, "fields", "-c", work / "bad.yml")
+    assert code == 2 and "nonsense" in err
+    assert run(capsys, "fields", "-c", work / "missing.yml")[0] == 2
+    assert run(capsys, "extract", SAMPLE)[0] == 2                      # no output
+    (work / "j.toml").write_text(f'inputs = ["{SAMPLE.as_posix()}"]\nmatch = ["param1"]\n')
+    assert run(capsys, "fields", "-c", work / "j.toml", "-q")[1].split() == [f"{SAMPLE.name}::Param1"]
+    assert tsdata.step_of({"type": "downsample", "method": "bucket", "period": "1s"})["period"] == "1s"
+    with pytest.raises(tsdata.UsageError):
+        tsdata.step_of({"type": "scale", "bogus": 1})

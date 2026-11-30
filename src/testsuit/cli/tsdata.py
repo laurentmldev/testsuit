@@ -111,6 +111,23 @@ dates and steps
   Butterworth and Bessel filters (method=butterworth|bessel,cutoff=5,order=4) need scipy, not in the small
   installer.
 
+config file  (-c FILE, YAML, JSON or TOML: the options of the command line, by their long names)
+  The options of the command line are all the file holds; what the command line gives wins over the file (a list
+  there replaces the one of the file). Relative paths of inputs, output and csv are relative to the file. Keys that a
+  command does not use are ignored, so one file can serve inspect and extract. Example, job.yml:
+        inputs: [lab/run12.csv, lab/pressure.influxdbV3.yml]
+        match_re: ['Temp_(in|out)_\\d+', Speed]
+        from: 2026-11-12 08:00:00           # or seconds since 1970
+        to: 2026-11-12 09:30:00
+        rename: ['.*/([^/]+)$', '\\1']     # match, replace
+        step:                               # strings as --step, or mappings
+          - scale:1e-3
+          - {type: downsample, method: bucket, period: 1s, aggregate: mean}
+        output: run12.csv                   # extract; format from the suffix, or format: hdf5
+        overwrite: true
+  other keys: param, match, date_unit, memory_reserve, quiet, no_progress, verbose, csv, json (inspect).
+  Then:  tsdata extract -c job.yml     tsdata inspect -c job.yml --csv stats.csv     tsdata fields -c job.yml
+
 exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters failed, 130 stopped (Ctrl+C: the
 parameters already written stay in an HDF5 file; a CSV file is not written).
 """
@@ -118,6 +135,23 @@ parameters already written stay in an HDF5 file; a CSV file is not written).
 
 class UsageError(Exception):
     """A wrong argument: said as is, exit status 2."""
+
+
+CONFIG_HELP = "read the options from a YAML, JSON or TOML file (see 'config file' below); the command line wins"
+# the keys of a config file: the options by their long names (dashes or underscores), and for each command those it
+# uses: the other keys are ignored, so that one file can serve inspect and extract
+CONFIG_KEYS = {"inputs": "inputs", "input": "inputs", "param": "param", "params": "param", "match": "match",
+               "match_re": "match_re", "from": "date_from", "to": "date_to", "date_unit": "date_unit", "rename": "rename",
+               "step": "step", "steps": "step", "quiet": "quiet", "no_progress": "no_progress",
+               "memory_reserve": "memory_reserve", "verbose": "verbose", "csv": "csv", "json": "json", "output": "output",
+               "format": "format", "overwrite": "overwrite"}
+CONFIG_USED = {"fields": {"inputs", "match", "match_re", "quiet"},
+               "inspect": {"inputs", "param", "match", "match_re", "date_from", "date_to", "date_unit", "rename", "step", "quiet",
+                           "no_progress", "memory_reserve", "verbose", "csv", "json"},
+               "extract": {"inputs", "param", "match", "match_re", "date_from", "date_to", "date_unit", "rename", "step", "quiet",
+                           "no_progress", "memory_reserve", "verbose", "output", "format", "overwrite"}}
+CONFIG_LISTS = {"inputs", "param", "match", "match_re", "step"}
+CONFIG_PATHS = {"inputs", "output", "csv"}      # relative to the folder of the config file, not to the current one
 
 
 # ── the progress drawn on the console ───────────────────────────────────────────────────────────────
@@ -258,6 +292,30 @@ def _file_size(output: str | None) -> int | None:
 
 # ── the arguments ──────────────────────────────────────────────────────────────────────────────────
 
+def step_of(item) -> dict:
+    """A step of the request: a --step text, or a mapping of a config file ({type: scale, factor: 1e-3})."""
+    if isinstance(item, str):
+        return parse_step(item)
+    if isinstance(item, dict) and item.get("type") is not None:
+        from testsuit.datatools.processing import STEPS
+        step_type = STEP_ALIASES.get(str(item["type"]).strip().lower())
+        if step_type is None:
+            raise UsageError(f"step '{item['type']}': unknown step (known: toffset, voffset, scale, downsample, lowpass, highpass)")
+        keys = [p["key"] for p in next(s for s in STEPS if s["type"] == step_type)["params"]]
+        bad = [k for k in item if k != "type" and k not in keys]
+        if bad:
+            raise UsageError(f"step {step_type}: '{bad[0]}' is not one of {', '.join(keys)}")
+        return {"type": step_type, **{k: _text(v) for k, v in item.items() if k != "type"}}
+    raise UsageError(f"step {item!r}: give a text (scale:1e-3) or a mapping with a type")
+
+
+def _text(value) -> str:
+    """A value of a config file as the text the command line would give: YAML reads dates and numbers as such."""
+    if isinstance(value, datetime):
+        return value.isoformat(sep=" ")
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
 def parse_step(text: str) -> dict:
     """A --step: "scale:1e-3", "downsample:method=bucket,period=100ms" (see the help) as a step of the request."""
     from testsuit.datatools.processing import STEPS
@@ -292,6 +350,76 @@ def check_scipy(steps: list[dict]) -> None:
                 and importlib.util.find_spec("scipy") is None:
             raise UsageError(f"step {i} ({s['type']}): {s.get('method', 'butterworth')} needs scipy, which this "
                              "install does not have: use method=moving-average,window=<duration>")
+
+
+def load_config(path: str) -> dict:
+    """The options of a config file (YAML, JSON or TOML by its suffix), by the names of the arguments."""
+    file = Path(os.path.expanduser(path))
+    try:
+        if file.suffix.lower() == ".toml":
+            try:
+                import tomllib
+            except ImportError:     # Python 3.10
+                import tomli as tomllib
+            data = tomllib.loads(file.read_text(encoding="utf-8"))
+        else:
+            import yaml
+            data = yaml.safe_load(file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise UsageError(f"--config: no file '{path}'") from None
+    except Exception as e:      # a syntax error: its line is in the message
+        raise UsageError(f"--config '{path}': {short(e)}") from e
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise UsageError(f"--config '{path}': a mapping of options is expected (inputs: [...], output: ...)")
+    out = {}
+    for key, value in data.items():
+        name = CONFIG_KEYS.get(str(key).strip().lower().replace("-", "_"))
+        if name is None:
+            known = sorted({k for k in CONFIG_KEYS if k not in ("input", "params", "steps")})
+            raise UsageError(f"--config '{path}': unknown option '{key}' (known: {', '.join(known)})")
+        out[name] = value
+    return out
+
+
+def apply_config(args) -> None:
+    """Fills the arguments the command line left out from its config file, then the defaults, then checks that the
+    inputs (and the output of extract) are there."""
+    if getattr(args, "config", None):
+        base = Path(os.path.expanduser(args.config)).resolve().parent
+        for name, value in load_config(args.config).items():
+            if name not in CONFIG_USED[args.command] or getattr(args, name, None) not in (None, [], False):
+                continue
+            if name in CONFIG_LISTS:
+                value = [value] if not isinstance(value, list) else value
+                value = [v if name == "step" else _text(v) for v in value]
+            elif name == "rename":
+                if isinstance(value, dict):
+                    value = [value.get("match"), value.get("replace", "")]
+                if not isinstance(value, (list, tuple)) or len(value) != 2:
+                    raise UsageError("--config: rename: [MATCH, REPLACE] is expected")
+                value = [_text(v) for v in value]
+            elif name in ("quiet", "no_progress", "verbose", "overwrite", "json"):
+                value = bool(value)
+            else:
+                value = _text(value)
+            if name in CONFIG_PATHS:
+                value = [str(base / v) if not Path(v).is_absolute() and "://" not in v else v for v in value] \
+                    if isinstance(value, list) else str(base / value) if not Path(value).is_absolute() else value
+            setattr(args, name, value)
+    if args.command != "fields":
+        args.date_unit = args.date_unit or "s"
+        args.memory_reserve = args.memory_reserve or "1GB"
+        if args.date_unit not in ("s", "ms", "us", "ns"):
+            raise UsageError(f"date_unit: '{args.date_unit}' is not one of s, ms, us, ns")
+    if args.command == "extract":
+        if not args.output:
+            raise UsageError("give the file to write: -o OUTPUT (or output: in the config file)")
+        if args.format not in (None, "hdf5", "csv"):
+            raise UsageError(f"format: '{args.format}' is not hdf5 or csv")
+    if not args.inputs:
+        raise UsageError("give the inputs: files or folders after the command (or inputs: in the config file)")
 
 
 def modifiers_of(args) -> dict:
@@ -434,7 +562,7 @@ def new_jobs(args):
 
 
 def request(args, plots) -> dict:
-    steps = [parse_step(s) for s in args.step or []]
+    steps = [step_of(s) for s in args.step or []]
     check_scipy(steps)
     return {"paths": [str(Path(p)) for p in args.inputs], "fields": pick_fields(plots, args.inputs, args.param or [], args.match or [], args.match_re or []),
             "modifiers": modifiers_of(args), "steps": steps}
@@ -541,7 +669,7 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
     sub = ap.add_subparsers(dest="command", metavar="{fields,inspect,extract}")
 
     def common(p, with_steps: bool):
-        p.add_argument("inputs", nargs="+", metavar="INPUT", help="data files or folders, database description files")
+        p.add_argument("inputs", nargs="*", metavar="INPUT", help="data files or folders, database description files (or inputs: of --config)")
         p.add_argument("-p", "--param", action="append", metavar="NAME",
                        help="a parameter to take: <input>::<parameter>, or the parameter alone if the inputs hold it "
                             "once (repeat for several); with none of -p, --match and --match-re, all of them")
@@ -549,23 +677,25 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
         p.add_argument("--match-re", action="append", metavar="REGEX", help="parameters whose whole name matches the regex, "
                        'any case: "Temp_(in|out)_\\d+" (on the parameter, or on input::parameter; repeat for several)')
         p.add_argument("-q", "--quiet", action="store_true", help="no progress and no summary, only errors")
+        p.add_argument("-c", "--config", metavar="FILE", help=CONFIG_HELP)
         if with_steps:
             p.add_argument("--from", dest="date_from", metavar="DATE", help="first time kept (on the times of the source)")
             p.add_argument("--to", dest="date_to", metavar="DATE", help="last time kept (included)")
-            p.add_argument("--date-unit", choices=["s", "ms", "us", "ns"], default="s",
+            p.add_argument("--date-unit", choices=["s", "ms", "us", "ns"],
                            help="the unit of the times read (default s: right for the files and databases)")
             p.add_argument("--rename", nargs=2, metavar=("MATCH", "REPLACE"), help=r"rename the parameters with a regex, "
                            r"as in --rename '.*/([^/]+)$' '\1'")
             p.add_argument("--step", action="append", metavar="STEP", help="a step applied to the parameters, in the order "
                            "given (see below; repeat)")
             p.add_argument("--no-progress", action="store_true", help="no progress bar (the summary still shown)")
-            p.add_argument("--memory-reserve", default="1GB", metavar="SIZE",
+            p.add_argument("--memory-reserve", metavar="SIZE",
                            help="memory kept free: a parameter that would leave less waits (default 1GB)")
             p.add_argument("-v", "--verbose", action="store_true", help="show what the loaders log, at the end")
 
     f = sub.add_parser("fields", help="list the parameters of the inputs", description="List the parameters of the inputs, "
                        "one \"<input>::<parameter>\" per line on the standard output.")
-    f.add_argument("inputs", nargs="+", metavar="INPUT")
+    f.add_argument("inputs", nargs="*", metavar="INPUT")
+    f.add_argument("-c", "--config", metavar="FILE", help=CONFIG_HELP)
     f.add_argument("--match", action="append", metavar="GLOB", help='only those matching: "Temp*"')
     f.add_argument("--match-re", action="append", metavar="REGEX", help="only those whose whole name matches the regex")
     f.add_argument("-q", "--quiet", action="store_true", help="do not describe the inputs on stderr")
@@ -580,7 +710,7 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
     e = sub.add_parser("extract", help="write parameters to a new HDF5 or CSV file",
                        description="Write the parameters to a new HDF5 or CSV file, one parameter in memory at a time.")
     common(e, True)
-    e.add_argument("-o", "--output", required=True, metavar="FILE", help="the file to write: .h5, .hdf5 or .csv")
+    e.add_argument("-o", "--output", metavar="FILE", help="the file to write: .h5, .hdf5 or .csv (required)")
     e.add_argument("--format", choices=["hdf5", "csv"], help="the format (default: from the suffix of the output)")
     e.add_argument("--overwrite", action="store_true", help="replace the output if it exists")
     return ap
@@ -638,6 +768,7 @@ def main(argv: list[str] | None = None) -> int:
     OUT = sys.stdout
     sys.stdout = sys.stderr if getattr(args, "verbose", False) else open(os.devnull, "w", encoding="utf-8")
     try:
+        apply_config(args)
         plots, jobs = new_jobs(args) if args.command != "fields" else (None, None)
         if args.command == "fields":
             from testsuit.exploit.editor.plots import PlotData

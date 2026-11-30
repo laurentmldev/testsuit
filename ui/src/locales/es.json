@@ -3283,5 +3283,8 @@
  "zutmt0": "la sonda del otro componente o algunos de sus comandos pasan por este (via)",
  "zwysz7": "Etiquetas dinámicas",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación"
+ "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación",
+ "10n7pjt": "Tabla: una expresión regular, leída en minúsculas y comparada desde el principio del nombre de la tabla (añada $ para fijar el final). Vacío: todas las tablas. Con varias tablas, los parámetros se llaman tabla.columna.",
+ "ju9ln0": "Tabla: una expresión regular que el nombre completo de la tabla debe cumplir (.* para cualquier parte). Vacío: todas las tablas. Con varias tablas, los parámetros se llaman tabla.columna.",
+ "1mnhln1": "Palabras halladas en cualquier parte del nombre (sin distinguir mayúsculas), o una expresión regular buscada en él. Con varias entradas, entrada::parámetro apunta a la entrada y al parámetro por separado."
 }

@@ -3283,5 +3283,8 @@
  "zutmt0": "la sonda de l'altre component o algunes de les seves ordres passen per aquest (via)",
  "zwysz7": "Etiquetes dinàmiques",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació"
+ "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació",
+ "10n7pjt": "Taula: una expressió regular, llegida en minúscules i comparada des de l'inici del nom de la taula (afegiu $ per fixar-ne el final). Buit: totes les taules. Amb diverses taules, els paràmetres es diuen taula.columna.",
+ "ju9ln0": "Taula: una expressió regular que el nom complet de la taula ha de complir (.* per a qualsevol part). Buit: totes les taules. Amb diverses taules, els paràmetres es diuen taula.columna.",
+ "1mnhln1": "Paraules trobades en qualsevol lloc del nom (sense distingir majúscules), o una expressió regular cercada dins. Amb diverses entrades, entrada::paràmetre apunta a l'entrada i al paràmetre per separat."
 }

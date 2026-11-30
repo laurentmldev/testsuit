@@ -3283,5 +3283,8 @@
  "zutmt0": "die Sonde der anderen Komponente oder einige ihrer Befehle laufen über diese (via)",
  "zwysz7": "Dynamische Tags",
  "zz4lgd": "Eintrag {0}",
- "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt"
+ "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt",
+ "10n7pjt": "Tabelle: ein regulärer Ausdruck, in Kleinbuchstaben gelesen und ab dem Anfang des Tabellennamens verglichen (mit $ am Ende festlegen). Leer: alle Tabellen. Bei mehreren Tabellen heißen die Parameter Tabelle.Spalte.",
+ "ju9ln0": "Tabelle: ein regulärer Ausdruck, den der ganze Tabellenname erfüllen muss (.* für einen beliebigen Teil). Leer: alle Tabellen. Bei mehreren Tabellen heißen die Parameter Tabelle.Spalte.",
+ "1mnhln1": "Wörter, die irgendwo im Namen vorkommen (Groß-/Kleinschreibung egal), oder ein darin gesuchter regulärer Ausdruck. Bei mehreren Eingaben meint Eingabe::Parameter Eingabe und Parameter getrennt."
 }

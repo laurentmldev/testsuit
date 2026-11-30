@@ -3283,5 +3283,8 @@
  "zutmt0": "la sonda dell'altro componente o alcuni suoi comandi passano da questo (via)",
  "zwysz7": "Tag dinamici",
  "zz4lgd": "voce {0}",
- "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo"
+ "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo",
+ "10n7pjt": "Tabella: un'espressione regolare, letta in minuscolo e confrontata dall'inizio del nome della tabella (aggiungi $ per fissarne la fine). Vuoto: tutte le tabelle. Con più tabelle, i parametri si chiamano tabella.colonna.",
+ "ju9ln0": "Tabella: un'espressione regolare che l'intero nome della tabella deve soddisfare (.* per una parte qualsiasi). Vuoto: tutte le tabelle. Con più tabelle, i parametri si chiamano tabella.colonna.",
+ "1mnhln1": "Parole trovate ovunque nel nome (maiuscole ignorate), o un'espressione regolare cercata al suo interno. Con più ingressi, ingresso::parametro indica l'ingresso e il parametro separatamente."
 }
