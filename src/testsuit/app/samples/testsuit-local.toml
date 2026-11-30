@@ -12,7 +12,7 @@
 # see <https://www.gnu.org/licenses/>.
 
 # ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-# Installed by the Windows installer of testsuit for a personal local use: the exploit mode alone, its UI and its
+# Given by the Windows zip of testsuit (testsuit.cmd) for a personal local use: the exploit mode alone, its UI and its
 # workspaces for this machine only (127.0.0.1, exploit.remote = false), no login. The other settings are those of
 # the sample, commented out. This file is not replaced by a later install: edit it freely.
 # ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -226,14 +226,14 @@ enabled = ["extract", "inspect", "delete", "grafana"]
 # A plugin may add types (testsuit.datasources.register_source_type / register_destination_type).
 
 # ── Source: InfluxDB 3 (type influxdbV3) ─────────────────────────────────────────────────────────────────────
-# Fields: host, token, org, database, table (a regex: empty means all the tables).
+# Fields: host, token, database, table (a regex: empty means all the tables). No organization: InfluxDB 3 reads
+# without one (an org of an older file is ignored).
 #[sources.lab-influx3]
 #type = "influxdbV3"
 #label = "Lab InfluxDB 3"
 #host = "http://influx3.lab:8181"
 # A secret read from a file of the host (or token = "env:INFLUX3_TOKEN").
 #token_file = "/run/secrets/influx3_token"
-#org = "lab"
 #database = "bench"
 #table = ""
 # With [auth]: only the users with one of these OIDC roles see it, plot and extract from it.

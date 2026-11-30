@@ -29,51 +29,51 @@ For example `pip install -e ".[sequencer,dwdatareader]"`.
 
 The web UI is [the testsuit app](#the-testsuit-app): `testsuit`.
 
-### Windows installer
+### Windows
 
-For a Windows machine with no Python (or with another Python, or Anaconda, which it leaves alone): one
-`testsuit-<version>-Windows-x86_64.exe` installs its own Python, testsuit and all its dependencies, offline, with
-a **testsuit** shortcut in the Start menu and on the desktop that runs [the testsuit app](#the-testsuit-app)
-(`testsuit`, as the Navigator tile below). Get it from the `conda` workflow (artifact `testsuit-<version>-Windows-x86_64.exe` of a run, the
-installer itself, not zipped, on each
-`v*` tag or by hand from the Actions tab). Windows 10 or later, 64-bit; no admin rights needed: it installs for the
-current user in `%LOCALAPPDATA%\testsuit` by default, does not add itself to `PATH` nor register its Python as the
-system's default, and is removed from Windows' *Installed apps*. An installer of a newer version installs over it
-(uninstall the old one first, or pick another folder).
+For a Windows machine with no Python (or with another Python, or Anaconda, which it leaves alone): a **portable zip**,
+`testsuit-<version>-Windows-x86_64.zip`, with its own Python, testsuit and all its dependencies. There is nothing to
+install: unzip it in any folder you can write to (your Documents, not `C:\Program Files`) and run `testsuit.cmd`,
+which starts [the testsuit app](#the-testsuit-app) and opens it in the browser. Nothing is written outside that folder
+except the configuration below, so no administrator right is needed and there is no installer `.exe` for Windows
+(SmartScreen, Smart App Control, an antivirus or a company policy) to block; delete the folder to remove it. Get it from
+the `portable` workflow (artifact `testsuit-<version>-Windows-x86_64.zip` of a run, on each `v*` tag or by hand from
+the Actions tab). Windows 10 or later, 64-bit. If Windows warns about the downloaded zip, right-click it, *Properties*,
+*Unblock*, before unzipping. A new version is a new folder: unzip it beside the old one, then delete that.
 
-It also gives the user a `testsuit.toml` for a **personal local use**, `%APPDATA%\testsuit\testsuit.toml` (where
+The first run also gives the user a `testsuit.toml` for a **personal local use**, `%APPDATA%\testsuit\testsuit.toml` (where
 `testsuit` reads it): the exploit mode alone, its UI on `127.0.0.1:8650` and its workspaces for this machine only
 (`exploit.remote = false`), no login, every other setting there commented out with its explanation (the
 [sample](#the-testsuit-app)'s, [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml)). A `testsuit.toml`
-already there is kept, so an upgrade leaves the user's own settings alone; unticking *Create a testsuit
-configuration...* in the installer skips it. The file is also left in the installation folder, as
-`%LOCALAPPDATA%\testsuit\testsuit-local.toml`.
+already there is kept, so a new version leaves the user's own settings alone. The file is also in the unzipped folder,
+as `testsuit-local.toml`. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
+[the testsuit app](#the-testsuit-app); `tsdata.cmd` is [tsdata](#tsdata-and-its-small-windows-zip). To run them from any
+terminal, add the folder to your `PATH`; for a shortcut, right-click `testsuit.cmd`, *Send to*, *Desktop*.
 
-Plugins (entry points of the `testsuit.plugins` group) are installed with its own Python, from a terminal:
+Plugins (entry points of the `testsuit.plugins` group) are installed with the Python of the folder, from a terminal:
 
 ```bat
-"%LOCALAPPDATA%\testsuit\python.exe" -m pip install <plugin, wheel or git URL>
+python.exe -m pip install <plugin, wheel or git URL>
 ```
 
-The shortcut, and the `mxp`, `exploit_runner` and `tsqd` processes it starts, load them at each launch. Without installing it,
-a plugin can also be declared in the `TESTSUIT_PLUGINS` user environment variable (`module` or `module:function`,
-comma-separated), with its folder in `PYTHONPATH`. Installing a newer version of testsuit may remove the plugins
-installed with pip: install them again after an upgrade.
+(run in the unzipped folder). `testsuit` and the `mxp`, `exploit_runner` and `tsqd` processes it starts load them at each
+launch. A new folder starts without them: install them again. The embeddable Python of the zip ignores `PYTHONPATH`, so a
+plugin is installed with pip rather than declared by `TESTSUIT_PLUGINS` and a folder.
 
-It is built with [conda constructor](https://github.com/conda/constructor) from the conda package below
-(recipe in [conda/installer/](conda/installer/construct.yaml)), on Windows:
+It is built by [installer/portable/build.sh](installer/portable/build.sh) (`EDITION=full`: the embeddable Python of
+python.org, the wheel of testsuit with its web UI and its dependencies), on Windows, by the `portable` workflow, which
+unzips it elsewhere, runs `tsdata` on samples and starts the app before keeping it:
 
 ```bash
-conda install -n base constructor conda-standalone
-cp LICENSE conda/installer/LICENSE.txt
-TESTSUIT_VERSION=<version> TESTSUIT_CHANNEL=file:///C:/conda-channels/testsuit-conda-channel constructor conda/installer
+(cd ui && npm ci && npm run build)
+EDITION=full bash installer/portable/build.sh      # installer-out/testsuit-<version>-Windows-x86_64.zip
 ```
 
-### tsdata and its small Windows installer
+### tsdata and its small Windows zip
 
 `tsdata` is the Inspect and Extract tools of [the Tools tab](#the-tools-tab) on the command line, without the web
 server or a `testsuit.toml`. It is part of every install of testsuit (`pip install testsuit`, the conda package, the
-[Windows installer](#windows-installer)), and also has an installer of its own, much smaller. It runs the jobs of the
+[Windows zip](#windows)), and also has a portable zip of its own, much smaller. It runs the jobs of the
 app: same loaders (CSV, HDF5, TDMS, MDF, Dewesoft, InfluxDB 3 and ClickHouse description files, and those of the
 [plugins](#the-testsuit-app) found as the other commands do), same steps, same outputs.
 
@@ -87,9 +87,9 @@ tsdata extract run12.csv -o out.csv --from "2026-11-12 08:00" --to "2026-11-12 0
 
 `--match GLOB` and `--match-re REGEX` pick parameters by name (any case, repeatable), `--from`, `--to` and `--date-unit` give the time range, `--rename MATCH REPLACE` renames parameters with a regex, and
 `--step` repeats the steps of the app in the order given: `toffset`, `voffset`, `scale`, `downsample` and
-`lowpass` / `highpass` (Butterworth and Bessel need scipy, which the small installer leaves out; `moving-average` does
+`lowpass` / `highpass` (Butterworth and Bessel need scipy, which the small zip leaves out; `moving-average` does
 not). `tsdata --help` explains the files it reads, among them the **description files of the databases**
-(`*.influxdbV3.yml` with `host`, `token`, `org`, `database`, `table`, `paramNamesKey`... and `*.clickhouse.yml` with
+(`*.influxdbV3.yml` with `host`, `token`, `database`, `table`, `paramNamesKey`... (no organization: InfluxDB 3 reads without; an `org:` of an older file is ignored) and `*.clickhouse.yml` with
 `host`, `database`, `table`, `user`, `password`...: `table` is a regex on the table names; a secret can be `env:<VARIABLE>` or `file:<path>`), and the CSV and HDF5
 it accepts. The CSV it writes is the generic one the loaders read back: comma separated, a `Timestamps` column in
 seconds since 1970, then a column per parameter, merged in time.
@@ -121,18 +121,15 @@ when the output is redirected; `-q` and `--no-progress` turn it off):
 Exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters failed (listed at the end), 130 stopped
 (Ctrl+C: the parameters already written stay in an HDF5 file, a CSV file is not written).
 
-**The small Windows installer**, `testsuit-data-<version>-Windows-x86_64.exe` (about 45 MB to download, 220 MB installed: the
+**The small Windows zip**, `testsuit-data-<version>-Windows-x86_64.zip` (about 45 MB to download, 220 MB unzipped: the
 `tsdata` command with its own Python and no web app, scipy or other database than InfluxDB 3 and ClickHouse). Get it from
-the `lite-installer` workflow (artifact of a run, on each `v*` tag or by hand from the Actions tab). It installs per user in
-`%LOCALAPPDATA%\Programs\testsuit-data` (no admin rights), can add the folder to the user's `PATH`, and is removed
-from Windows' *Installed apps*. It leaves the full installer and any Python of the machine alone. If Windows still asks for an administrator or
-blocks an unsigned `.exe` (SmartScreen, Smart App Control, an antivirus or a company policy: that comes from the system,
-not from the installer), take the **portable zip** of the same run instead: `testsuit-data-<version>-Windows-x86_64-portable.zip`
-needs no installation, so unzip it in any folder you can write to (your Documents, not `C:\Program Files`) and run
-`testsuit-data\tsdata.cmd` there (its `python.exe` is the signed one of python.org). Plugins are installed
-with its own Python: `"%LOCALAPPDATA%\Programs\testsuit-data\python.exe" -m pip install <plugin>`. It is built by
-[installer/lite/build.sh](installer/lite/build.sh) (the embeddable Python of python.org, the libraries of
-[requirements.txt](installer/lite/requirements.txt), Inno Setup), and the workflow installs it and runs every command
+the `portable` workflow (artifact of a run, on each `v*` tag or by hand from the Actions tab). As the full zip
+([Windows](#windows)) there is nothing to install and no administrator right is needed, so Windows has nothing to ask or
+block: unzip it in a folder you can write to and run `tsdata.cmd` there (its `python.exe` is the signed one of python.org;
+add the folder to your `PATH` to run `tsdata` from any terminal). Plugins are installed with its own Python:
+`python.exe -m pip install <plugin>` in that folder. It is built by
+[installer/portable/build.sh](installer/portable/build.sh) (`EDITION=lite`: the embeddable Python of python.org, the libraries of
+[requirements-lite.txt](installer/portable/requirements-lite.txt)), and the workflow unzips it elsewhere and runs every command
 of `tsdata` on samples before keeping it.
 
 ### From Anaconda Navigator
@@ -234,7 +231,7 @@ with the package (`testsuit/app/samples/testsuit.toml` in its folder), has every
 source and destination (InfluxDB 3, InfluxDB 2, ClickHouse, S3, Nextcloud), with the environment variables testsuit
 reads. Copy it, then remove the `#` of the settings to set (and of their `[section]` line). Its variant
 [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml), for a personal local use (the exploit mode alone,
-for this machine only), is the one the [Windows installer](#windows-installer) puts in place. A test keeps both in
+for this machine only), is the one the [Windows zip](#windows) puts in place. A test keeps both in
 step with the settings of the code.
 
 ```toml
@@ -314,7 +311,6 @@ type = "influxdbV3"
 label = "Lab InfluxDB"             # shown in the page (default: the name)
 host = "http://influx:8181"
 token_file = "/run/secrets/influx_token"
-org = "lab"
 database = "bench"
 table = ""                         # blank: the user fills it in (here a regex, empty meaning all tables)
 
@@ -330,7 +326,7 @@ database = "extracts"
 # table: blank, the user names it
 ```
 
-Fields: `influxdbV3` source `host, token, org, database, table`; `influxdbV2` source `host, token, org, bucket,
+Fields: `influxdbV3` source `host, token, database, table` (an `org` of an older file is accepted and ignored); `influxdbV2` source `host, token, org, bucket,
 measurement`; `clickhouse` source `url, user, password, database, table`; `influxdbV3` destination `url, token,
 database, table`; `influxdbV2` destination `url, token, org, database (bucket), table (measurement)`; `clickhouse`
 destination `url, user, password, database, table, timestampColumn`. `roles` (with login on, see below): the OIDC
@@ -754,7 +750,7 @@ Installing the package puts these commands on your `PATH`. Each prints its full 
 | `testsuit`               | [the testsuit app](#the-testsuit-app): the web UI, with its exploit and sequencer modes (`testsuit status`, `testsuit stop`) |
 | `mxp`                    | run a mexploit scenario folder against data folders; `mxp describe`, `mxp lint`, `mxp utest`, `mxp vscode` help to write and test scenarios ([Writing criteria](#writing-criteria)) |
 | `exploit_runner`         | run mexploit over whole test sessions from a YAML config          |
-| `tsdata`                 | [Inspect and Extract](#tsdata-and-its-small-windows-installer) of the app, from the command line: parameters of files and databases, statistics, HDF5 or CSV output |
+| `tsdata`                 | [Inspect and Extract](#tsdata-and-its-small-windows-zip) of the app, from the command line: parameters of files and databases, statistics, HDF5 or CSV output |
 | `datapack`               | generate a datapack from a test definition file                   |
 | `reqs`                   | requirements coverage: browse the requirements sources, coverage matrices of tests, results and campaigns, uncovered requirements |
 | `tsq`                    | test sequencer client: submit datapacks, follow runs, manage the lab (`pip install "testsuit[sequencer]"`) |

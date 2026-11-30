@@ -220,14 +220,14 @@ modes = ["exploit"]
 # A plugin may add types (testsuit.datasources.register_source_type / register_destination_type).
 
 # ── Source: InfluxDB 3 (type influxdbV3) ─────────────────────────────────────────────────────────────────────
-# Fields: host, token, org, database, table (a regex: empty means all the tables).
+# Fields: host, token, database, table (a regex: empty means all the tables). No organization: InfluxDB 3 reads
+# without one (an org of an older file is ignored).
 #[sources.lab-influx3]
 #type = "influxdbV3"
 #label = "Lab InfluxDB 3"
 #host = "http://influx3.lab:8181"
 # A secret read from a file of the host (or token = "env:INFLUX3_TOKEN").
 #token_file = "/run/secrets/influx3_token"
-#org = "lab"
 #database = "bench"
 #table = ""
 # With [auth]: only the users with one of these OIDC roles see it, plot and extract from it.

@@ -1,0 +1,85 @@
+# Copyright (C) 2026 Laurent Millet-Lacombe
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of testsuit.
+# testsuit is free software: you can redistribute it and/or modify it under the terms of the GNU Affero
+# General Public License as published by the Free Software Foundation, either version 3 of the License,
+# or (at your option) any later version.
+# testsuit is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+# implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General
+# Public License for more details.
+# You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
+# see <https://www.gnu.org/licenses/>.
+# The portable Windows editions of testsuit: a zip with its own Python, to unzip in any folder (nothing to install, no admin
+# right, no .exe for Windows to block), checked by unzipping it elsewhere and running its commands (installer/portable/smoke.ps1):
+#   lite  testsuit-data-<version>-Windows-x86_64.zip   the tsdata command alone, about 45 MB
+#   full  testsuit-<version>-Windows-x86_64.zip        the testsuit app (web UI) and its tools
+# Kept as the artifacts of the run (the .zip itself, not zipped again): on a v* tag, a pull request touching what they are
+# made of, or by hand from the Actions tab. README.md, "Windows".
+name: portable
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "installer/portable/**"
+      - ".github/workflows/portable.yml"
+      - "src/testsuit/cli/tsdata.py"
+      - "src/testsuit/app/**"
+      - "ui/**"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [lite, full]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      EDITION: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # setuptools-scm needs history/tags for the version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        if: matrix.edition == 'full'
+        with:
+          node-version: "22"
+      - name: Build the web UI (packaged in the wheel)
+        if: matrix.edition == 'full'
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the zip
+        run: bash installer/portable/build.sh
+
+      - name: Check it, unzipped elsewhere and run
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem installer-out\*.zip | Select-Object -First 1).FullName
+          ./installer/portable/smoke.ps1 -Zip $zip -Edition $env:EDITION
+
+      # the .zip as is (archive: false): the artifact is named after it
+      - name: Keep the zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: installer-out/*.zip
+          archive: false
+          retention-days: 90

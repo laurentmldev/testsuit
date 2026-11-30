@@ -11,7 +11,7 @@
 # You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 # see <https://www.gnu.org/licenses/>.
 
-"""The tsdata command (Inspect and Extract on the command line) and what the small Windows installer relies on: the
+"""The tsdata command (Inspect and Extract on the command line) and what the small portable edition relies on: the
 jobs of the app run from the console, the CSV it writes read back, the steps, the help, and no library of the web app
 (or scipy) needed to run it."""
 import json
@@ -157,7 +157,7 @@ def test_progress_lines():
 
 
 def test_runs_without_the_libraries_of_the_web_app(tmp_path):
-    """What the small installer leaves out (scipy, the web server, pydantic, boto3...) is never imported."""
+    """What the small edition leaves out (scipy, the web server, pydantic, boto3...) is never imported."""
     script = textwrap.dedent("""
         import sys
         BLOCKED = {"scipy", "pydantic", "fastapi", "uvicorn", "starlette", "httpx", "boto3", "botocore", "matplotlib",
@@ -165,7 +165,7 @@ def test_runs_without_the_libraries_of_the_web_app(tmp_path):
         class Block:
             def find_spec(self, name, path=None, target=None):
                 if name.split(".")[0] in BLOCKED:
-                    raise ImportError(f"{name} is not in the small installer")
+                    raise ImportError(f"{name} is not in the small edition")
         sys.meta_path.insert(0, Block())
         from testsuit.cli import tsdata
         sample, out = sys.argv[1], sys.argv[2]

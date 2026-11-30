@@ -163,7 +163,7 @@ class Catalog:
         keys = {f["key"]: f for f in spec.fields}
         values, error = {}, None
         for k, v in raw.items():
-            if k in _RESERVED:
+            if k in _RESERVED or k in spec.extra.get("ignored", ()):    # org of InfluxDB 3: given before, not used
                 continue
             base = k[:-5] if k.endswith("_file") else k
             if base not in keys or (k != base and not keys[base].get("secret")):
@@ -341,10 +341,10 @@ BUILTIN_SOURCES: dict[str, EntryType] = {
     "influxdbV3": EntryType("influxdbV3", "InfluxDB 3", "database", [
         {"key": "host", "label": "Host", "default": "http://localhost:8181", **_HTTP},
         {"key": "token", "label": "Token", "secret": True},
-        {"key": "org", "label": "Organization"},
         {"key": "database", "label": "Database", "list": "databases"},
         {"key": "table", "label": "Table", "hint": "a regex, empty: all", "list": "tables", "regex": True},
-    ], ["host", "org", "database"], {"suffix": "influxdbV3.yml", "databases": ["host"], "tables": ["host", "org", "database"]}),
+    ], ["host", "database"], {"suffix": "influxdbV3.yml", "databases": ["host"], "tables": ["host", "database"],
+                              "ignored": ["org"]}),
     "influxdbV2": EntryType("influxdbV2", "InfluxDB 2", "database", [
         {"key": "host", "label": "Host", "default": "http://localhost:8086", **_HTTP,
          "hint": "an address like http://localhost:8086"},

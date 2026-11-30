@@ -20,5 +20,4 @@ src/testsuit/app/ui/
 # mxp utest results (default output folder)
 mxp_utest_result/
 
-# copied from LICENSE when building the Windows installer
-conda/installer/LICENSE.txt
+# the portable Windows editions: build/ and installer-out/ (installer/portable/build.sh)

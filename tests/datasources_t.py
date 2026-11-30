@@ -56,19 +56,19 @@ def test_declared_and_listed(catalog):
     assert "unknown field 'colour'" in names[2][1]
     lab = catalog.entry("sources", "lab")
     assert lab.label == "Lab InfluxDB" and lab.roles == ["lab-readers"]
-    assert lab.blank == ["org", "table"] and lab.values["token"].startswith("file:/")
+    assert lab.blank == ["table"] and lab.values["token"].startswith("file:/")
     assert catalog.listing("sources", "files") == []
     with pytest.raises(SourceError, match="unknown field"):
         catalog.entry("sources", "bad")
 
 
 def test_resolve_reads_secrets_and_fills_blanks(catalog, monkeypatch):
-    entry, values = catalog.resolve("sources", "lab", {"org": "o", "table": "t.*", "host": ""})
-    assert values == {"host": "http://lab:8181", "token": "tok", "org": "o", "database": "bench", "table": "t.*"}
+    entry, values = catalog.resolve("sources", "lab", {"table": "t.*", "host": ""})
+    assert values == {"host": "http://lab:8181", "token": "tok", "database": "bench", "table": "t.*"}
     with pytest.raises(SourceError, match="'Host' is set in testsuit.toml"):
-        catalog.resolve("sources", "lab", {"org": "o", "host": "http://evil:8181"})
-    with pytest.raises(SourceError, match="'Organization' is needed"):
-        catalog.resolve("sources", "lab", {})
+        catalog.resolve("sources", "lab", {"host": "http://evil:8181"})
+    with pytest.raises(SourceError, match="'Host' is needed"):
+        catalog.resolve("sources", "any", {})
     with pytest.raises(SourceError, match="CH_PW"):
         catalog.resolve("destinations", "out", {"database": "d", "table": "t"})
     monkeypatch.setenv("CH_PW", "pw")

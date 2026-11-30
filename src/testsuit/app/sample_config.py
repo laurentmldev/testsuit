@@ -12,7 +12,7 @@
 # see <https://www.gnu.org/licenses/>.
 
 """The sample ``testsuit.toml`` (samples/testsuit.toml) and its variant for a personal local use (samples/
-testsuit-local.toml, the one the Windows installer puts in the user's configuration folder).
+testsuit-local.toml, the one the portable Windows edition puts in the user's configuration folder).
 
 The sample shows every setting, commented out as ``#key = value`` (no space after the ``#``) under its commented
 ``#[section]``; explanations are ``# ...`` lines. uncomment_all() turns every setting on (what the tests validate
@@ -45,7 +45,7 @@ LOCAL_SETTINGS = {
 
 LOCAL_NOTE = """\
 # ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-# Installed by the Windows installer of testsuit for a personal local use: the exploit mode alone, its UI and its
+# Given by the Windows zip of testsuit (testsuit.cmd) for a personal local use: the exploit mode alone, its UI and its
 # workspaces for this machine only (127.0.0.1, exploit.remote = false), no login. The other settings are those of
 # the sample, commented out. This file is not replaced by a later install: edit it freely.
 # ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
