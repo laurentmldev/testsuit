@@ -107,7 +107,7 @@ step: ["scale:1e-3", {type: downsample, method: bucket, period: 1s, aggregate: m
 output: run12.csv
 ```
 
-`tsdata extract -c job.yml`. In the web app, the Database dialog and the parameter filter of Extract and Inspect show the same
+`tsdata sample-config job.yml` writes a commented sample with every option; then `tsdata extract -c job.yml`. In the web app, the Database dialog and the parameter filter of Extract and Inspect show the same
 matching rules in their contextual help.
 
 While it runs, `tsdata` draws two lines on the console, in plain ASCII, rewritten in place (a line per parameter done

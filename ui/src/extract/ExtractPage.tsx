@@ -55,7 +55,7 @@ const blanksOf = (d: Declared | undefined): Record<string, string> =>
   Object.fromEntries((d?.fields || []).filter((f) => !f.fixed).map((f) => [f.key, f.default ?? ""]));
 /** The rules of the table field of a database source (same as the tsdata help): a regex, how it is matched. */
 const tableRules = (type: string) => type === "influxdbV3"
-  ? tr("Table: a regular expression, read in lower case and matched from the start of the table name (add $ to match its end). Empty: all the tables. With several tables, the parameters are named table.column.")
+  ? tr("Table: a regular expression, case-sensitive and matched from the start of the table name (add $ to match its end). Empty: all the tables. With several tables, the parameters are named table.column.")
   : tr("Table: a regular expression that the whole table name must match (.* for any part). Empty: all the tables. With several tables, the parameters are named table.column.");
 const CONFIG_HINT = tr("Declare it in testsuit.toml: [sources.<name>] (or [destinations.<name>]) with its type and the fields to fix; blank fields are filled here.");
 

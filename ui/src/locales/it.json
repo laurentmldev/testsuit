@@ -1100,6 +1100,7 @@
  "1mmr7kd": "non salvato: modificato altrove",
  "1mn474r": "Come parola intera: “REQ-12 deriva” nomina REQ-12, “REQ-123” no. Requisiti noti: quelli collegati dalle definizioni di test di questo repository ({0}).",
  "1mnbg09": "aperte",
+ "1mnhln1": "Parole trovate ovunque nel nome (maiuscole ignorate), o un'espressione regolare cercata al suo interno. Con più ingressi, ingresso::parametro indica l'ingresso e il parametro separatamente.",
  "1mnncft": "Chiavi impostate a mano, che prevalgono sui dizionari (`scenario.duration_s: 30`).",
  "1mprq1u": "Rimuovi questa sorgente (e le sue route)",
  "1mt07q7": "revisione: {0}",
@@ -2512,6 +2513,7 @@
  "jtn9kf": "Passo",
  "ju48m4": "Clona e aggiungi",
  "ju4q9o": "elencato in più gruppi: un componente condiviso",
+ "ju9ln0": "Tabella: un'espressione regolare che l'intero nome della tabella deve soddisfare (.* per una parte qualsiasi). Vuoto: tutte le tabelle. Con più tabelle, i parametri si chiamano tabella.colonna.",
  "jume2p": "avviso: {0}",
  "jvq34z": "dataset",
  "jwieug": "Al componente",
@@ -2996,6 +2998,7 @@
  "twe1ft": "GET {0}",
  "tx66ya": "Elimina tutti i parametri di '{0}' {1}",
  "txf04": "ore",
+ "tz6ony": "Tabella: un'espressione regolare, sensibile alle maiuscole e confrontata dall'inizio del nome della tabella (aggiungi $ per fissarne la fine). Vuoto: tutte le tabelle. Con più tabelle, i parametri si chiamano tabella.colonna.",
  "tz93qc": "con un valore predefinito)…",
  "u0jt5x": "Le sue sorgenti la usano: assegna prima loro un altro backend",
  "u16ie": "Ancora nessuno slot.",
@@ -3283,8 +3286,5 @@
  "zutmt0": "la sonda dell'altro componente o alcuni suoi comandi passano da questo (via)",
  "zwysz7": "Tag dinamici",
  "zz4lgd": "voce {0}",
- "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo",
- "10n7pjt": "Tabella: un'espressione regolare, letta in minuscolo e confrontata dall'inizio del nome della tabella (aggiungi $ per fissarne la fine). Vuoto: tutte le tabelle. Con più tabelle, i parametri si chiamano tabella.colonna.",
- "ju9ln0": "Tabella: un'espressione regolare che l'intero nome della tabella deve soddisfare (.* per una parte qualsiasi). Vuoto: tutte le tabelle. Con più tabelle, i parametri si chiamano tabella.colonna.",
- "1mnhln1": "Parole trovate ovunque nel nome (maiuscole ignorate), o un'espressione regolare cercata al suo interno. Con più ingressi, ingresso::parametro indica l'ingresso e il parametro separatamente."
+ "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo"
 }

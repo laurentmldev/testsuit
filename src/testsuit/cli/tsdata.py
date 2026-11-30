@@ -74,7 +74,7 @@ accepted inputs
         token: env:INFLUX_TOKEN     # env:<VARIABLE> or file:<path> (a Docker secret), rather than the token itself
         org: my-org
         database: lab
-        table: "temp.*"             # a regex on the table names (default: all of them); lower-cased, and matched from
+        table: "temp.*"             # a regex on the table names (default: all of them); case-sensitive, matched from
                                     # the start of the name only (add $ to match to its end)
         paramNamesKey: sensor       # OPTIONAL, a table with a row per sample: the column naming the parameter
         paramValuesKey: value       # OPTIONAL, with it: the column holding the value (default: value)
@@ -126,6 +126,7 @@ config file  (-c FILE, YAML, JSON or TOML: the options of the command line, by t
         output: run12.csv                   # extract; format from the suffix, or format: hdf5
         overwrite: true
   other keys: param, match, date_unit, memory_reserve, quiet, no_progress, verbose, csv, json (inspect).
+  A file to start from:  tsdata sample-config job.yml
   Then:  tsdata extract -c job.yml     tsdata inspect -c job.yml --csv stats.csv     tsdata fields -c job.yml
 
 exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters failed, 130 stopped (Ctrl+C: the
@@ -135,6 +136,48 @@ parameters already written stay in an HDF5 file; a CSV file is not written).
 
 class UsageError(Exception):
     """A wrong argument: said as is, exit status 2."""
+
+
+SAMPLE_CONFIG = r"""# tsdata job file: tsdata extract -c job.yml   (also: inspect, fields)
+# The keys are the long options of the command line; what the command line gives wins over this file.
+# Relative paths are relative to this file. Keys a command does not use are ignored.
+
+inputs:                             # files, folders, database description files
+  - lab/run12.csv
+  - lab/pressure.influxdbV3.yml     # *.influxdbV3.yml or *.clickhouse.yml: see tsdata --help
+
+# Which parameters (none of these: all of them). They add up.
+#param: ["run12.csv::Speed"]        # exact names
+match: ["Temp*"]                    # globs, any case
+match_re: ['Pressure_(in|out)_\d+'] # regexes the whole name must match
+
+# The time range, on the times of the source: dates or numbers; date_unit says what a number is (s, ms, us, ns)
+from: 2026-11-12 08:00:00
+to: 2026-11-12 09:30:00
+#date_unit: s
+
+# Rename the parameters: [regex, replacement]
+#rename: ['.*/([^/]+)$', '\1']
+
+# Steps, applied in order: toffset, voffset, scale, downsample, lowpass, highpass (see tsdata --help)
+step:
+  - scale:1e-3
+  - {type: downsample, method: bucket, period: 1s, aggregate: mean}
+
+# extract
+output: run12.csv                   # .csv or .h5, or set format: csv | hdf5
+#format: csv
+overwrite: false
+
+# inspect
+#csv: stats.csv                     # the statistics to a CSV file
+#json: false
+
+#memory_reserve: 1GB
+#quiet: false
+#no_progress: false
+#verbose: false
+"""
 
 
 CONFIG_HELP = "read the options from a YAML, JSON or TOML file (see 'config file' below); the command line wins"
@@ -713,7 +756,23 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
     e.add_argument("-o", "--output", metavar="FILE", help="the file to write: .h5, .hdf5 or .csv (required)")
     e.add_argument("--format", choices=["hdf5", "csv"], help="the format (default: from the suffix of the output)")
     e.add_argument("--overwrite", action="store_true", help="replace the output if it exists")
+    sc = sub.add_parser("sample-config", help="write a sample config file for -c",
+                        description="Write a sample job file, with every option, to edit and give to -c.")
+    sc.add_argument("file", nargs="?", metavar="FILE", help="the file to write (default: print it)")
+    sc.add_argument("--overwrite", action="store_true", help="replace the file if it exists")
     return ap
+
+
+def cmd_sample_config(args) -> int:
+    if not args.file:
+        print(SAMPLE_CONFIG, end="", file=OUT)
+        return OK
+    target = Path(os.path.expanduser(args.file))
+    if target.exists() and not args.overwrite:
+        raise UsageError(f"'{args.file}' exists: use --overwrite to replace it")
+    target.write_text(SAMPLE_CONFIG, encoding="utf-8")
+    print(f"tsdata: sample config written to {args.file}", file=sys.stderr)
+    return OK
 
 
 def _version() -> str:
@@ -768,6 +827,8 @@ def main(argv: list[str] | None = None) -> int:
     OUT = sys.stdout
     sys.stdout = sys.stderr if getattr(args, "verbose", False) else open(os.devnull, "w", encoding="utf-8")
     try:
+        if args.command == "sample-config":
+            return cmd_sample_config(args)
         apply_config(args)
         plots, jobs = new_jobs(args) if args.command != "fields" else (None, None)
         if args.command == "fields":

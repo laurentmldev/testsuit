@@ -238,3 +238,15 @@ def test_config_file_errors_and_toml(capsys, work):
     assert tsdata.step_of({"type": "downsample", "method": "bucket", "period": "1s"})["period"] == "1s"
     with pytest.raises(tsdata.UsageError):
         tsdata.step_of({"type": "scale", "bogus": 1})
+
+
+def test_sample_config_is_written_and_readable(capsys, work):
+    target = work / "sample.yml"
+    code, _, err = run(capsys, "sample-config", target)
+    assert code == 0 and target.exists()
+    assert run(capsys, "sample-config", target)[0] == 2                 # not replaced without --overwrite
+    assert run(capsys, "sample-config", target, "--overwrite")[0] == 0
+    config = tsdata.load_config(str(target))
+    assert config["inputs"] and config["output"] == "run12.csv" and config["step"][1]["type"] == "downsample"
+    assert [tsdata.step_of(s)["type"] for s in config["step"]] == ["scale", "downsample"]
+    assert run(capsys, "sample-config")[1] == tsdata.SAMPLE_CONFIG       # printed without a file

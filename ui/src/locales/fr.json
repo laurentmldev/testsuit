@@ -1100,6 +1100,7 @@
  "1mmr7kd": "non enregistré : modifié ailleurs",
  "1mn474r": "Comme mot entier : « REQ-12 dérive » nomme REQ-12, « REQ-123 » non. Exigences connues : celles que lient les définitions de test de ce dépôt ({0}).",
  "1mnbg09": "ouverts",
+ "1mnhln1": "Des mots trouvés n'importe où dans le nom (casse ignorée), ou une expression régulière cherchée dedans. Avec plusieurs entrées, entrée::paramètre vise l'entrée et le paramètre séparément.",
  "1mnncft": "Clés définies à la main, qui priment sur les dictionnaires (`scenario.duration_s: 30`).",
  "1mprq1u": "Retirer cette source (et ses routes)",
  "1mt07q7": "revue : {0}",
@@ -2512,6 +2513,7 @@
  "jtn9kf": "Étape",
  "ju48m4": "Cloner et ajouter",
  "ju4q9o": "listé dans plusieurs groupes : un composant partagé",
+ "ju9ln0": "Table : une expression régulière que le nom entier de la table doit satisfaire (.* pour une partie quelconque). Vide : toutes les tables. Avec plusieurs tables, les paramètres se nomment table.colonne.",
  "jume2p": "avertissement : {0}",
  "jvq34z": "jeu de données",
  "jwieug": "Vers le composant",
@@ -2996,6 +2998,7 @@
  "twe1ft": "GET {0}",
  "tx66ya": "Supprimer tous les paramètres de '{0}' {1}",
  "txf04": "heures",
+ "tz6ony": "Table : une expression régulière, sensible à la casse et comparée depuis le début du nom de la table (ajoutez $ pour en imposer la fin). Vide : toutes les tables. Avec plusieurs tables, les paramètres se nomment table.colonne.",
  "tz93qc": "avec une valeur par défaut)…",
  "u0jt5x": "Ses sources l'utilisent : donnez-leur d'abord un autre backend",
  "u16ie": "Aucun slot pour l'instant.",
@@ -3283,8 +3286,5 @@
  "zutmt0": "la sonde de l'autre composant ou certaines de ses commandes passent par celui-ci (via)",
  "zwysz7": "Tags dynamiques",
  "zz4lgd": "entrée {0}",
- "zzgpm1": "cette étape et les suivantes s'exécutent à nouveau, puis cette opération est redemandée",
- "10n7pjt": "Table : une expression régulière, lue en minuscules et comparée depuis le début du nom de la table (ajoutez $ pour en imposer la fin). Vide : toutes les tables. Avec plusieurs tables, les paramètres se nomment table.colonne.",
- "ju9ln0": "Table : une expression régulière que le nom entier de la table doit satisfaire (.* pour une partie quelconque). Vide : toutes les tables. Avec plusieurs tables, les paramètres se nomment table.colonne.",
- "1mnhln1": "Des mots trouvés n'importe où dans le nom (casse ignorée), ou une expression régulière cherchée dedans. Avec plusieurs entrées, entrée::paramètre vise l'entrée et le paramètre séparément."
+ "zzgpm1": "cette étape et les suivantes s'exécutent à nouveau, puis cette opération est redemandée"
 }
