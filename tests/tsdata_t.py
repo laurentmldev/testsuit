@@ -52,6 +52,22 @@ def test_fields_lists_parameters_but_the_time_column(capsys):
     assert run(capsys, "fields", SAMPLE, "--match", "nothing", "-q")[0] == 1
 
 
+def test_regex_selection(capsys, work):
+    code, out, _ = run(capsys, "fields", SAMPLE, "--match-re", "param[13]", "-q")
+    assert code == 0 and out.split() == [f"{SAMPLE.name}::Param1", f"{SAMPLE.name}::Param3"]
+    # the whole name: "Param" alone is not Param1, and the full name matches as well
+    assert run(capsys, "fields", SAMPLE, "--match-re", "Param", "-q")[0] == 1
+    assert run(capsys, "fields", SAMPLE, "--match-re", r".*csv::Param2", "-q")[1].split() == [f"{SAMPLE.name}::Param2"]
+    # with a glob: either one
+    assert len(run(capsys, "fields", SAMPLE, "--match", "Param1", "--match-re", "Param3", "-q")[1].split()) == 2
+    rows = json.loads(run(capsys, "inspect", SAMPLE, "--json", "-q", "--match-re", "Param(1|2)")[1])
+    assert [r["field"].partition("::")[2] for r in rows] == ["Param1", "Param2"]
+    code, _, err = run(capsys, "extract", SAMPLE, "-o", work / "r.h5", "-q", "--match-re", "(")
+    assert code == 2 and "--match-re" in err
+    code, _, err = run(capsys, "extract", SAMPLE, "-o", work / "r.h5", "-q", "--match-re", "nothing")
+    assert code == 2 and "no parameter matches" in err
+
+
 def test_inspect_table_json_and_csv(capsys, work):
     code, out, err = run(capsys, "inspect", SAMPLE, "-p", "Param2", "--no-progress")
     assert code == 0 and "Param2" in out and "Param1" not in out and "rows" in out.splitlines()[0]

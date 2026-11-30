@@ -74,7 +74,8 @@ accepted inputs
         token: env:INFLUX_TOKEN     # env:<VARIABLE> or file:<path> (a Docker secret), rather than the token itself
         org: my-org
         database: lab
-        table: "temp.*"             # a regex on the table names (default: all of them)
+        table: "temp.*"             # a regex on the table names (default: all of them); lower-cased, and matched from
+                                    # the start of the name only (add $ to match to its end)
         paramNamesKey: sensor       # OPTIONAL, a table with a row per sample: the column naming the parameter
         paramValuesKey: value       # OPTIONAL, with it: the column holding the value (default: value)
       With no paramNamesKey, the columns of the table are the parameters, named "<table>.<column>".
@@ -86,7 +87,7 @@ accepted inputs
         user: default                   # OPTIONAL
         password: env:CLICKHOUSE_PASSWORD   # OPTIONAL: env:<VARIABLE> or file:<path> rather than the password
         database: lab
-        table: "measures.*"             # a regex on the table names
+        table: "measures.*"             # a regex that the whole table name must match (several tables: all of them)
         timestampColumn: ts             # OPTIONAL (default ts)
         paramNamesKey: name             # OPTIONAL: the column naming the parameter (a row per sample)
         paramValuesKey: value           # OPTIONAL with it (default: value)
@@ -319,16 +320,36 @@ def time_columns(plots, paths: list[str]) -> set[str]:
     return skip
 
 
-def pick_fields(plots, paths: list[str], names: list[str], patterns: list[str]) -> list[str]:
+def compile_regexes(patterns: list[str] | None) -> list[re.Pattern]:
+    out = []
+    for pattern in patterns or []:
+        try:
+            out.append(re.compile(pattern, re.IGNORECASE))
+        except re.error as e:
+            raise UsageError(f"--match-re '{pattern}': {e}") from e
+    return out
+
+
+def hit(field: str, glob: str | None = None, regex: re.Pattern | None = None) -> bool:
+    """Whether field ("<input>::<parameter>") matches a glob (any case) or a regex (the whole name, any case),
+    the parameter alone or the full name."""
+    param = field.partition("::")[2]
+    if glob is not None:
+        return fnmatch.fnmatchcase(field.lower(), glob.lower()) or fnmatch.fnmatchcase(param.lower(), glob.lower())
+    return regex is not None and bool(regex.fullmatch(param) or regex.fullmatch(field))
+
+
+def pick_fields(plots, paths: list[str], names: list[str], patterns: list[str], regexes: list[str] | None = None) -> list[str]:
     """The fields ("<input>::<parameter>") asked: those named (-p: in full, or the parameter alone), those
-    matching a glob (--match, on the parameter or on the full name, any case), all of them with neither."""
+    matching a glob (--match) or a regex (--match-re) on the parameter or on the full name, any case; all of them
+    with none of these."""
     from testsuit.exploit.editor.extract import resolve_ref
     listing = plots.sources(paths)
     fields = listing["fields"]
     if listing.get("truncated"):
         print(f"warning: {listing['total']} parameters, only the first {len(fields)} are used", file=sys.stderr)
     skip = time_columns(plots, paths)
-    if not names and not patterns:
+    if not names and not patterns and not regexes:
         return [f for f in fields if f not in skip]
     chosen: list[str] = []
     for ref in names:
@@ -336,11 +357,14 @@ def pick_fields(plots, paths: list[str], names: list[str], patterns: list[str]) 
         if field not in chosen:
             chosen.append(field)
     for pattern in patterns:
-        pat = pattern.lower()
-        hits = [f for f in fields if f not in skip and (fnmatch.fnmatchcase(f.lower(), pat)
-                or fnmatch.fnmatchcase(f.partition("::")[2].lower(), pat))]
+        hits = [f for f in fields if f not in skip and hit(f, glob=pattern)]
         if not hits:
             raise UsageError(f"--match '{pattern}': no parameter matches")
+        chosen += [f for f in hits if f not in chosen]
+    for text, rx in zip(regexes or [], compile_regexes(regexes)):
+        hits = [f for f in fields if f not in skip and hit(f, regex=rx)]
+        if not hits:
+            raise UsageError(f"--match-re '{text}': no parameter matches")
         chosen += [f for f in hits if f not in chosen]
     return chosen
 
@@ -358,18 +382,19 @@ def cmd_fields(args, plots) -> int:
                 print(f"#   {f['name']}: {short(f['error'])}", file=sys.stderr)
     shown = 0
     skip = time_columns(plots, args.inputs)
+    regexes = compile_regexes(args.match_re)
     for field in listing["fields"]:
         if field in skip:
             continue
-        if args.match and not any(fnmatch.fnmatchcase(field.lower(), p.lower())
-                                  or fnmatch.fnmatchcase(field.partition("::")[2].lower(), p.lower()) for p in args.match):
+        if (args.match or regexes) and not (any(hit(field, glob=p) for p in args.match or [])
+                                           or any(hit(field, regex=rx) for rx in regexes)):
             continue
         print(field, file=OUT)
         shown += 1
     if listing.get("truncated"):
         print(f"warning: {listing['total']} parameters, only the first {len(listing['fields'])} are listed", file=sys.stderr)
     if not shown:
-        print("no parameter found" + (" matching" if args.match and listing["fields"] else ""), file=sys.stderr)
+        print("no parameter found" + (" matching" if (args.match or args.match_re) and listing["fields"] else ""), file=sys.stderr)
     return OK if shown else FAILED
 
 
@@ -411,7 +436,7 @@ def new_jobs(args):
 def request(args, plots) -> dict:
     steps = [parse_step(s) for s in args.step or []]
     check_scipy(steps)
-    return {"paths": [str(Path(p)) for p in args.inputs], "fields": pick_fields(plots, args.inputs, args.param or [], args.match or []),
+    return {"paths": [str(Path(p)) for p in args.inputs], "fields": pick_fields(plots, args.inputs, args.param or [], args.match or [], args.match_re or []),
             "modifiers": modifiers_of(args), "steps": steps}
 
 
@@ -519,8 +544,10 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
         p.add_argument("inputs", nargs="+", metavar="INPUT", help="data files or folders, database description files")
         p.add_argument("-p", "--param", action="append", metavar="NAME",
                        help="a parameter to take: <input>::<parameter>, or the parameter alone if the inputs hold it "
-                            "once (repeat for several); with neither -p nor --match, all of them")
+                            "once (repeat for several); with none of -p, --match and --match-re, all of them")
         p.add_argument("--match", action="append", metavar="GLOB", help='parameters whose name matches, any case: "Temp*"')
+        p.add_argument("--match-re", action="append", metavar="REGEX", help="parameters whose whole name matches the regex, "
+                       'any case: "Temp_(in|out)_\\d+" (on the parameter, or on input::parameter; repeat for several)')
         p.add_argument("-q", "--quiet", action="store_true", help="no progress and no summary, only errors")
         if with_steps:
             p.add_argument("--from", dest="date_from", metavar="DATE", help="first time kept (on the times of the source)")
@@ -540,6 +567,7 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
                        "one \"<input>::<parameter>\" per line on the standard output.")
     f.add_argument("inputs", nargs="+", metavar="INPUT")
     f.add_argument("--match", action="append", metavar="GLOB", help='only those matching: "Temp*"')
+    f.add_argument("--match-re", action="append", metavar="REGEX", help="only those whose whole name matches the regex")
     f.add_argument("-q", "--quiet", action="store_true", help="do not describe the inputs on stderr")
 
     i = sub.add_parser("inspect", help="rows, gaps, rate, min, max, mean and std of each parameter",

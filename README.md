@@ -85,12 +85,12 @@ tsdata extract run12.csv lab\recordings -o out.h5      REM or out.csv; all the p
 tsdata extract run12.csv -o out.csv --from "2026-11-12 08:00" --to "2026-11-12 09:30" --step scale:1e-3 --step "downsample:method=bucket,period=1s"
 ```
 
-`--from`, `--to` and `--date-unit` give the time range, `--rename MATCH REPLACE` renames parameters with a regex, and
+`--match GLOB` and `--match-re REGEX` pick parameters by name (any case, repeatable), `--from`, `--to` and `--date-unit` give the time range, `--rename MATCH REPLACE` renames parameters with a regex, and
 `--step` repeats the steps of the app in the order given: `toffset`, `voffset`, `scale`, `downsample` and
 `lowpass` / `highpass` (Butterworth and Bessel need scipy, which the small installer leaves out; `moving-average` does
 not). `tsdata --help` explains the files it reads, among them the **description files of the databases**
 (`*.influxdbV3.yml` with `host`, `token`, `org`, `database`, `table`, `paramNamesKey`... and `*.clickhouse.yml` with
-`host`, `database`, `table`, `user`, `password`...: a secret can be `env:<VARIABLE>` or `file:<path>`), and the CSV and HDF5
+`host`, `database`, `table`, `user`, `password`...: `table` is a regex on the table names; a secret can be `env:<VARIABLE>` or `file:<path>`), and the CSV and HDF5
 it accepts. The CSV it writes is the generic one the loaders read back: comma separated, a `Timestamps` column in
 seconds since 1970, then a column per parameter, merged in time.
 
