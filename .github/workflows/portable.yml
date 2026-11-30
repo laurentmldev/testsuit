@@ -13,7 +13,8 @@
 # The portable Windows editions of testsuit: a zip with its own Python, to unzip in any folder (nothing to install, no admin
 # right, no .exe for Windows to block), checked by unzipping it elsewhere and running its commands (installer/portable/smoke.ps1):
 #   lite  testsuit-data-<version>-Windows-x86_64.zip   the tsdata command alone, about 45 MB
-#   full  testsuit-<version>-Windows-x86_64.zip        the testsuit app (web UI) and its tools
+#   full  testsuit-<version>-Windows-x86_64-part1-of-2.zip and -part2-of-2.zip   the testsuit app (web UI) and its tools,
+#         in two zips under 115 MB (a download limit), unzipped one after the other in the same folder
 # Kept as the artifacts of the run (the .zip itself, not zipped again): on a v* tag, a pull request touching what they are
 # made of, or by hand from the Actions tab. README.md, "Windows".
 name: portable
@@ -73,13 +74,28 @@ jobs:
       - name: Check it, unzipped elsewhere and run
         shell: pwsh
         run: |
-          $zip = (Get-ChildItem installer-out\*.zip | Select-Object -First 1).FullName
-          ./installer/portable/smoke.ps1 -Zip $zip -Edition $env:EDITION
+          $zips = @(Get-ChildItem installer-out\*.zip | Sort-Object Name | ForEach-Object { $_.FullName })
+          ./installer/portable/smoke.ps1 -Zip $zips -Edition $env:EDITION
 
-      # the .zip as is (archive: false): the artifact is named after it
+      # the .zip as is (archive: false, one file per artifact): the artifact is named after it
       - name: Keep the zip
+        if: matrix.edition == 'lite'
         uses: actions/upload-artifact@v7
         with:
-          path: installer-out/*.zip
+          path: installer-out/testsuit-data-*.zip
+          archive: false
+          retention-days: 90
+      - name: Keep part 1 of the zip
+        if: matrix.edition == 'full'
+        uses: actions/upload-artifact@v7
+        with:
+          path: installer-out/*-part1-of-2.zip
+          archive: false
+          retention-days: 90
+      - name: Keep part 2 of the zip
+        if: matrix.edition == 'full'
+        uses: actions/upload-artifact@v7
+        with:
+          path: installer-out/*-part2-of-2.zip
           archive: false
           retention-days: 90

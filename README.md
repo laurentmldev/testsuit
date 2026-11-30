@@ -32,12 +32,14 @@ The web UI is [the testsuit app](#the-testsuit-app): `testsuit`.
 ### Windows
 
 For a Windows machine with no Python (or with another Python, or Anaconda, which it leaves alone): a **portable zip**,
-`testsuit-<version>-Windows-x86_64.zip`, with its own Python, testsuit and all its dependencies. There is nothing to
-install: unzip it in any folder you can write to (your Documents, not `C:\Program Files`) and run `testsuit.cmd`,
+`testsuit-<version>-Windows-x86_64-part1-of-2.zip` and `-part2-of-2.zip` (together about 170 MB, in two files each
+under 115 MB, for the download limits of some companies), with its own Python, testsuit and all its dependencies: part 1
+is the program, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...). There is nothing to install: unzip
+the first, then the second **in the same folder** (merge when Windows asks), in any folder you can write to (your Documents, not `C:\Program Files`), and run `testsuit.cmd`,
 which starts [the testsuit app](#the-testsuit-app) and opens it in the browser. Nothing is written outside that folder
 except the configuration below, so no administrator right is needed and there is no installer `.exe` for Windows
 (SmartScreen, Smart App Control, an antivirus or a company policy) to block; delete the folder to remove it. Get it from
-the `portable` workflow (artifact `testsuit-<version>-Windows-x86_64.zip` of a run, on each `v*` tag or by hand from
+the `portable` workflow (the two artifacts `testsuit-<version>-Windows-x86_64-part…-of-2.zip` of a run, on each `v*` tag or by hand from
 the Actions tab). Windows 10 or later, 64-bit. If Windows warns about the downloaded zip, right-click it, *Properties*,
 *Unblock*, before unzipping. A new version is a new folder: unzip it beside the old one, then delete that.
 
@@ -66,7 +68,7 @@ unzips it elsewhere, runs `tsdata` on samples and starts the app before keeping 
 
 ```bash
 (cd ui && npm ci && npm run build)
-EDITION=full bash installer/portable/build.sh      # installer-out/testsuit-<version>-Windows-x86_64.zip
+EDITION=full bash installer/portable/build.sh      # installer-out/testsuit-<version>-Windows-x86_64-part1-of-2.zip and -part2-of-2.zip
 ```
 
 ### tsdata and its small Windows zip

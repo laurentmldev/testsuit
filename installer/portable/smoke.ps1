@@ -14,7 +14,7 @@
 # The check of a portable edition of testsuit, run by .github/workflows/portable.yml once it is built: unzips it in a
 # folder of the runner (not where it was built), runs the commands of tsdata (and, for the full edition, the app) on the
 # sample files of the repository.
-param([Parameter(Mandatory = $true)][string]$Zip, [ValidateSet("lite", "full")][string]$Edition = "lite")
+param([Parameter(Mandatory = $true)][string[]]$Zip, [ValidateSet("lite", "full")][string]$Edition = "lite")
 $ErrorActionPreference = "Stop"
 $Out = Join-Path $env:RUNNER_TEMP "portable-$Edition"
 $Work = Join-Path $env:RUNNER_TEMP "portable-work-$Edition"
@@ -29,7 +29,8 @@ function Run([string]$What, [scriptblock]$Command, [int]$Expect = 0) {
     if ($code -ne $Expect) { throw "$What : exit status $code, $Expect expected" }
 }
 
-Expand-Archive -Path $Zip -DestinationPath $Out
+# the zips of one edition (the full one has two) are unzipped one after the other in the same folder
+foreach ($z in $Zip) { Expand-Archive -Path $z -DestinationPath $Out }
 $Dir = (Get-ChildItem $Out -Directory | Select-Object -First 1).FullName
 if (-not (Test-Path "$Dir\tsdata.cmd")) { throw "tsdata.cmd is not in the zip" }
 $ts = "$Dir\tsdata.cmd"
@@ -73,5 +74,5 @@ if ($Edition -eq "lite") {
 }
 
 $size = (Get-ChildItem -Recurse -File $Dir | Measure-Object Length -Sum).Sum / 1MB
-Write-Host ("unzipped size: {0:N0} MB, zip: {1:N0} MB" -f $size, ((Get-Item $Zip).Length / 1MB))
+Write-Host ("unzipped size: {0:N0} MB, zips: {1:N0} MB in {2}" -f $size, (($Zip | ForEach-Object { (Get-Item $_).Length } | Measure-Object -Sum).Sum / 1MB), $Zip.Count)
 exit 0
