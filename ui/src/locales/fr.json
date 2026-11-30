@@ -844,7 +844,6 @@
  "1gs4vya": "le verdict de l'exécution",
  "1gswfvk": "Les fichiers du lab ont changé depuis le chargement du lab ({0}) : rechargez pour les utiliser.",
  "1gtb60p": "Ses champs sont lus dans sa docstring : non vérifiés",
- "1gtv8jg": "Comment le certificat du serveur est vérifié : par rapport aux autorités habituelles ; par rapport à un bundle de CA (un fichier sur l'hôte du séquenceur, relatif au dossier de tsq.yml : la CA de votre entreprise) ; ou pas du tout (un certificat auto-signé : n'importe qui sur le chemin pourrait lire le jeton).",
  "1gvcv40": "Cochez des champs et tracez-les, ou double-cliquez sur l'un d'eux.",
  "1gviu50": "Afficher dans le tableau",
  "1gvr0k5": "non définie ailleurs : {0}",
@@ -2899,7 +2898,6 @@
  "rt2as9": "Clés que lisent les commandes des étapes et qu'aucun dictionnaire ni clé d'exécution ne définit : l'étape échouerait dessus",
  "rt7gb7": "Chemin du fichier journal sur le composant (modèles acceptés).",
  "rvi3ox": "Suppression…",
- "rwg79r": "Cet espace de travail est défini dans la configuration du serveur (server.workspaces de tsq.yml) : retirez-le là. Seuls les dépôts ajoutés avec Ajouter un dépôt… se retirent d'ici.",
  "ry3oxy": "{0}\n\noffert par {1}{2}",
  "rymrg7": "Signaler cet échec comme un nouveau ticket (prérempli), ou y lier un ticket existant : il devient alors un ticket connu de chaque exécution de cette définition de test qui échoue ici",
  "ryujwg": "Tap réseau",
@@ -3286,5 +3284,7 @@
  "zutmt0": "la sonde de l'autre composant ou certaines de ses commandes passent par celui-ci (via)",
  "zwysz7": "Tags dynamiques",
  "zz4lgd": "entrée {0}",
- "zzgpm1": "cette étape et les suivantes s'exécutent à nouveau, puis cette opération est redemandée"
+ "zzgpm1": "cette étape et les suivantes s'exécutent à nouveau, puis cette opération est redemandée",
+ "1v3uo6v": "Comment le certificat du serveur est vérifié : par rapport aux autorités habituelles ; par rapport à un bundle de CA (un fichier sur l'hôte du séquenceur, relatif au dossier de testsuit.toml : la CA de votre entreprise) ; ou pas du tout (un certificat auto-signé : n'importe qui sur le chemin pourrait lire le jeton).",
+ "1cxmrg6": "Cet espace de travail est défini dans la configuration du serveur (server.workspaces de [sequencer] dans testsuit.toml) : retirez-le là. Seuls les dépôts ajoutés avec Ajouter un dépôt… se retirent d'ici."
 }

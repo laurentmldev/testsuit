@@ -1,6 +1,7 @@
-# The testsuit app of the Docker image (Dockerfile): the sequencer mode alone, tsqd on tsq.dev.yml inside the
-# container, its UI and API on port 8640 of the container (the exploit mode answers only the machine it runs on,
-# which a browser of the host is not).
+# The testsuit app of the Docker image (Dockerfile): the sequencer mode alone, tsqd inside the container, its UI and
+# API on port 8640 of the container (the exploit mode answers only the machine it runs on, which a browser of the
+# host is not). The sequencer's settings are those of testsuit.dev.toml (sequencer README, sections 4.1 and 6.2),
+# and this file is mounted from the host (docker-compose.yml): `docker compose restart` applies an edit.
 modes = ["sequencer"]
 title = "Toy train (emulated)"
 
@@ -9,5 +10,24 @@ listen = "0.0.0.0:8640"
 browser = false
 
 [sequencer]
-config = "tsq.dev.yml"
-listen = "127.0.0.1:8641"             # tsqd, inside the container only
+listen = "127.0.0.1:8641"            # tsqd, inside the container only
+plugins = ["toytrain"]
+
+[sequencer.lab]
+folder = "lab"                       # this example's lab/ folder, as mounted (relative to this file)
+inventory = "toytrain_emulated.yml"
+require_tag = false                  # a working copy: no warning when not on a tag
+
+[sequencer.storage]
+root = "~/.toytrain-emu/tsq"         # keep it under ~/.toytrain-emu, the named volume of docker-compose.yml
+min_free_space = "2GB"
+max_run_output = "1GB"
+
+[sequencer.server]
+editor = true
+workspaces = ["datapack"]            # this example's datapack/ folder
+
+[sequencer.selftest]
+before_each_run = true
+timeout = "30s"
+max_attempts = 1

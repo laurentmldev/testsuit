@@ -1,6 +1,7 @@
 # The testsuit app on this example, on this machine: `testsuit --config testsuit.dev.toml` (from this folder).
-# Both modes: the sequencer (tsqd on tsq.dev.yml, the emulated lab, its Editor on) and the exploit mode on the
-# test definitions of datapack/. The UI: http://127.0.0.1:8650/ui/
+# Both modes: the sequencer (tsqd, the emulated lab, its Editor on; its settings are the [sequencer] tables below,
+# sequencer README, sections 4.1 and 6.2) and the exploit mode on the test definitions of datapack/. The UI:
+# http://127.0.0.1:8650/ui/. The sequencer alone, from this folder: `tsq --config testsuit.dev.toml run ... --local`.
 modes = ["sequencer", "exploit"]
 title = "Toy train (emulated)"
 
@@ -11,5 +12,24 @@ listen = "127.0.0.1:8650"
 folder = "datapack"
 
 [sequencer]
-config = "tsq.dev.yml"
-listen = "127.0.0.1:8640"
+listen = "127.0.0.1:8640"            # tsqd: local only
+plugins = ["toytrain"]
+
+[sequencer.lab]
+folder = "lab"                       # this example's lab/ folder, as checked out (relative to this file)
+inventory = "toytrain_emulated.yml"
+require_tag = false                  # a working copy: no warning when not on a tag
+
+[sequencer.storage]
+root = "~/.toytrain-emu/tsq"
+min_free_space = "2GB"
+max_run_output = "1GB"
+
+[sequencer.server]
+editor = true
+workspaces = ["datapack"]            # this example's datapack/ folder
+
+[sequencer.selftest]
+before_each_run = true
+timeout = "30s"
+max_attempts = 1

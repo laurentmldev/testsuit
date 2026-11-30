@@ -844,7 +844,6 @@
  "1gs4vya": "el veredicte de l'execució",
  "1gswfvk": "Els fitxers del laboratori han canviat des que es va carregar el laboratori ({0}): recarrega per fer-los servir.",
  "1gtb60p": "Els seus camps es llegeixen de la seva docstring: no es comproven",
- "1gtv8jg": "Com es comprova el certificat del servidor: contra les autoritats habituals; contra un paquet de CA (un fitxer a l'amfitrió del seqüenciador, relatiu a la carpeta de tsq.yml: la CA de la teva empresa); o gens (un certificat autosignat: qualsevol pel camí podria llegir el testimoni).",
  "1gvcv40": "Marca camps i fes-ne el gràfic, o fes doble clic en un.",
  "1gviu50": "Mostra a la taula",
  "1gvr0k5": "no definida enlloc més: {0}",
@@ -2899,7 +2898,6 @@
  "rt2as9": "Claus que llegeixen les ordres dels passos i que cap diccionari ni clau d'execució no defineix: el pas hi fallaria",
  "rt7gb7": "Camí del fitxer de registre al component (s'admeten plantilles).",
  "rvi3ox": "Eliminant…",
- "rwg79r": "Aquest espai de treball està definit a la configuració del servidor (server.workspaces de tsq.yml): treu-lo allà. Només els repositoris afegits amb Afegeix repositori… es treuen des d'aquí.",
  "ry3oxy": "{0}\n\noferit per {1}{2}",
  "rymrg7": "Notifica aquest error com una incidència nova (preomplerta), o vincula-hi una incidència existent: passa a ser una incidència coneguda de cada execució d'aquesta definició de prova que falla aquí",
  "ryujwg": "Tap de xarxa",
@@ -3286,5 +3284,7 @@
  "zutmt0": "la sonda de l'altre component o algunes de les seves ordres passen per aquest (via)",
  "zwysz7": "Etiquetes dinàmiques",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació"
+ "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació",
+ "1v3uo6v": "Com es comprova el certificat del servidor: contra les autoritats habituals; contra un paquet de CA (un fitxer a l'amfitrió del seqüenciador, relatiu a la carpeta de testsuit.toml: la CA de la teva empresa); o gens (un certificat autosignat: qualsevol pel camí podria llegir el testimoni).",
+ "1cxmrg6": "Aquest espai de treball està definit a la configuració del servidor (server.workspaces del [sequencer] de testsuit.toml): treu-lo allà. Només els repositoris afegits amb Afegeix repositori… es treuen des d'aquí."
 }

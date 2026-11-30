@@ -844,7 +844,6 @@
  "1gs4vya": "il verdetto dell'esecuzione",
  "1gswfvk": "I file del laboratorio sono cambiati dal caricamento del laboratorio ({0}): ricarica per usarli.",
  "1gtb60p": "I suoi campi sono letti dalla sua docstring: non verificati",
- "1gtv8jg": "Come viene verificato il certificato del server: rispetto alle autorità consuete; rispetto a un bundle di CA (un file sull'host del sequencer, relativo alla cartella di tsq.yml: la CA della tua azienda); o per nulla (un certificato autofirmato: chiunque lungo il percorso potrebbe leggere il token).",
  "1gvcv40": "Spunta dei campi e tracciali, o fai doppio clic su uno.",
  "1gviu50": "Mostra nella tabella",
  "1gvr0k5": "non definita altrove: {0}",
@@ -2899,7 +2898,6 @@
  "rt2as9": "Chiavi che i comandi dei passi leggono e che nessun dizionario né chiave di esecuzione definisce: il passo fallirebbe su di esse",
  "rt7gb7": "Percorso del file di log sul componente (template ammessi).",
  "rvi3ox": "Eliminazione…",
- "rwg79r": "Questo spazio di lavoro è impostato nella configurazione del server (server.workspaces di tsq.yml): rimuovilo lì. Solo i repository aggiunti con Aggiungi repository… si rimuovono da qui.",
  "ry3oxy": "{0}\n\nofferto da {1}{2}",
  "rymrg7": "Segnala questo fallimento come nuova issue (precompilata), o collega una issue esistente: diventa allora una issue nota di ogni esecuzione di questa definizione di test che fallisce qui",
  "ryujwg": "Network tap",
@@ -3286,5 +3284,7 @@
  "zutmt0": "la sonda dell'altro componente o alcuni suoi comandi passano da questo (via)",
  "zwysz7": "Tag dinamici",
  "zz4lgd": "voce {0}",
- "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo"
+ "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo",
+ "1v3uo6v": "Come viene verificato il certificato del server: rispetto alle autorità consuete; rispetto a un bundle di CA (un file sull'host del sequencer, relativo alla cartella di testsuit.toml: la CA della tua azienda); o per nulla (un certificato autofirmato: chiunque lungo il percorso potrebbe leggere il token).",
+ "1cxmrg6": "Questo spazio di lavoro è impostato nella configurazione del server (server.workspaces di [sequencer] in testsuit.toml): rimuovilo lì. Solo i repository aggiunti con Aggiungi repository… si rimuovono da qui."
 }

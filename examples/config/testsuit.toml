@@ -1,0 +1,377 @@
+# Copyright (C) 2026 Laurent Millet-Lacombe
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of testsuit.
+# testsuit is free software: you can redistribute it and/or modify it under the terms of the GNU Affero
+# General Public License as published by the Free Software Foundation, either version 3 of the License,
+# or (at your option) any later version.
+# testsuit is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+# implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General
+# Public License for more details.
+# You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
+# see <https://www.gnu.org/licenses/>.
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# testsuit.toml: what the `testsuit` command starts (README.md, "The testsuit app")
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+#
+# Read from --config, else $TESTSUIT_CONFIG, else ./testsuit.toml, else testsuit.toml in the user's configuration
+# folder (%APPDATA%\testsuit on Windows, ~/.config/testsuit elsewhere). Relative paths are relative to this file,
+# and ~ is the user's home folder. An unknown key is an error, reported at the start.
+#
+# Every setting below has a default: it is shown commented out ("#key = value", no space after the #), with its
+# default value or an example. Remove the # of a setting, and of the [section] line above it, to set it. Lines
+# starting with "# " (a space after the #) are explanations. The Configuration tab of the UI, and
+# `testsuit status --json`, show every setting in use and where it comes from.
+#
+# Environment variables read by the testsuit process:
+#   TESTSUIT_CONFIG       this file, when not given by --config
+#   TESTSUIT_APP_VERSION  the version of the app deployed with testsuit (your lab's release, an image tag...),
+#                         shown on the Configuration tab and by `testsuit status`
+#   TESTSUIT_PLUGINS      plugins not installed as packages: module or module:function, comma-separated
+#
+# Secrets (tokens, passwords, client secrets) are never written here: give them as <field>_file, a file of the
+# host (a Docker or Kubernetes secret such as /run/secrets/<name>), or as "env:<VARIABLE>".
+
+# ── Modes and branding ───────────────────────────────────────────────────────────────────────────────────────
+# The modes to turn on: "exploit" (criteria editor, exploit_runner, Plot and Tools on folders of this machine)
+# and "sequencer" (the test sequencer tsqd: Runs, Datapacks, Infra). At least one.
+modes = ["exploit"]
+
+# The title of the UI (top bar and browser tab), and an image shown before it: a file, or an http(s) URL.
+# Default: "testsuit" and testsuit's own icon.
+#title = "Rail lab"
+#logo = "logo.svg"
+
+# ── [ui]: the web UI ─────────────────────────────────────────────────────────────────────────────────────────
+# One server on one port serves the UI and every API behind it (/ui/, /app/, /x/, /seq/). Keep it on 127.0.0.1
+# for a personal use, or when a reverse proxy on the same machine is in front of it.
+#[ui]
+#listen = "127.0.0.1:8650"
+# Open the browser on the UI at the start (false on a server).
+#browser = true
+# Behind a reverse proxy that passes its sub-path on: testsuit then answers under it (default: none, the root).
+#base_path = "/testsuit"
+# The URL users open, printed at the start and shown; needed with [auth] behind a proxy (the login comes back
+# to <public_url>/app/auth/callback).
+#public_url = "https://lab.example.org/testsuit"
+# The addresses of the reverse proxies whose X-Forwarded-For and X-Forwarded-Proto are believed (default: none).
+#trusted_proxies = ["127.0.0.1"]
+# The color theme of the UI, the same for every user: blue (the default), teal, forest, violet, copper or graphite.
+# Each has a light and a dark variant, after the system setting of the browser. (The language of the UI is picked
+# by each user, with the flag of the top bar, and kept in their browser.)
+#theme = "blue"
+
+# ── [ui.splash]: the splash screen ───────────────────────────────────────────────────────────────────────────
+# The logo and title (or an image) shown at the opening of the UI, faded in and out in 0.1 s: once per login
+# session with [auth], else once a day in a browser.
+#[ui.splash]
+#enabled = true
+# Seconds it stays on, from 0 to 60 (0 turns it off too).
+#duration = 1.0
+# An image instead of the logo and title: a file (png, svg...) or an http(s) URL (default: none).
+#image = "splash.png"
+
+# ── [ui.home]: the Home page ─────────────────────────────────────────────────────────────────────────────────
+# The page at the opening of the UI (and a click on the title): a background image, the user menu at the top
+# right, and big round buttons to the tabs of the app, its tools, or other apps (Grafana...).
+#[ui.home]
+# Default: on in the exploit mode alone, off with the sequencer (its Runs tab opens then).
+#enabled = true
+# The background image: a file (png, svg, jpg...) or an http(s) URL, and the one of the dark theme (default:
+# none, the plain background; background_dark: background).
+#background = "home.svg"
+#background_dark = "home-dark.svg"
+# A text written vertically along the left edge, to tell the instances apart ("Production", "Dev"), and its
+# color (any CSS color; default: none, and the muted text color).
+#label = "Production"
+#label_color = "#c8372d"
+# One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab and each tool).
+# url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",
+# "Tools/Extract", "Exploit/Plot". color: any CSS color (default: a palette). icon: one of home, runs,
+# datapacks, lab, exploit, config, criteria, plot, tools, extract, inspect, delete, chart, database, file, eye,
+# link, book, terminal, gauge, or an http(s) URL of an image (default: the icon of the tab). roles: with
+# [auth], the OIDC roles or app roles (guest, editor, admin: that role or a higher one) that see it (default:
+# everybody).
+#[[ui.home.bullets]]
+#title = "Grafana"
+#url = "https://grafana.example.org"
+#color = "#a855f7"
+#icon = "chart"
+#roles = ["lab-viewer", "editor"]
+
+# ── [exploit]: the exploit mode ──────────────────────────────────────────────────────────────────────────────
+# Its workspaces are folders of this machine holding scenarios, dictionaries and data. Without folder, the
+# default workspace is the one of the last launch (a folder picker the first time); --folder overrides it.
+#[exploit]
+#folder = "~/tests"
+# More shared workspaces, listed for everybody and not removable from the UI. Admins add others from the top bar,
+# editors (with [auth]) their own personal ones.
+#folders = ["~/bench-a", "~/bench-b"]
+# Where the exploit_runner runs of shared workspaces are kept (default: <folder>/exploit_results of each).
+#results = "~/exploit_results"
+# The exploit mode runs the user's code and reads any file of the machine: by default it answers this machine only.
+# true: also other machines and a reverse proxy; only behind one that authenticates the users, or with [auth].
+#remote = false
+
+# ── [cache]: the downloads of the file sources ───────────────────────────────────────────────────────────────
+# Files picked in an S3 or Nextcloud source (below) are downloaded here first, then read as local files.
+# Default folder: the user's cache folder (~/.cache/testsuit/sources, %LOCALAPPDATA%\testsuit\sources).
+#[cache]
+#folder = "/data/testsuit-cache"
+# The free space a sync must leave there: one that would leave less is refused before downloading (default 1GB).
+#reserve = "1GB"
+
+# ── [tools]: the Tools tab ───────────────────────────────────────────────────────────────────────────────────
+# The tools shown, in this order: extract (write parameters to HDF5, CSV or a database destination, through a
+# chain of steps, with derived parameters), inspect (statistics, rate, gaps), delete (Delete DB data), grafana
+# (Grafana datasource: only shown with [grafana] below). Default: all.
+#[tools]
+#enabled = ["extract", "inspect", "delete", "grafana"]
+# Extract and Inspect jobs running at once in a process (testsuit, and tsqd for its Exploit tab): the others wait,
+# queued, so that a few heavy extractions do not slow the server down for everyone. Default: 2.
+#max_jobs = 2
+# The memory a job keeps free: before loading a parameter, a job waits while what it would need leaves less than
+# this available (the machine's, or its container's cgroup limit), and fails after 5 minutes. Default: 1GB.
+#memory_reserve = "1GB"
+
+# ── [grafana]: the Grafana datasources of the destinations ───────────────────────────────────────────────────
+# The Grafana datasource tool, and the "Create a Grafana datasource" option of Extract, create a datasource of a
+# database of a destination (below) in this Grafana, named "<project> - <title>" or "<project> - <title> -
+# <YYYY_MM_DD>". One per database and organization: one reading it already is shown instead.
+#[grafana]
+# Grafana's address as testsuit reaches it, and as the users' browsers do (the links; default: url).
+#url = "http://grafana.lab:3000"
+#public_url = "https://grafana.lab.example.org"
+# A Grafana server admin creates datasources in any organization below (picked by X-Grafana-Org-Id). Secrets:
+# <key>_file (a file of the host, relative to this file), or "env:VAR".
+#user = "testsuit"
+#password_file = "/run/secrets/grafana_admin"
+#password = "env:GRAFANA_ADMIN_PASSWORD"
+# Or, without user: the token of a service account (Admin of its organization), which creates datasources in its
+# own organization only.
+#token_file = "/run/secrets/grafana_token"
+#token = "env:GRAFANA_TOKEN"
+# The CA of Grafana, when not a public one (TLS is always checked), and the seconds of each call of its API.
+#ca_file = "certs/grafana-ca.pem"
+#timeout = 10.0
+# The organizations the datasources may go to, as [grafana.orgs.<key>]: name (in Grafana, default: the key) or
+# id, label (shown in the page), roles (with [auth]: the OIDC roles that may create datasources there; not given:
+# everybody, an editor app role being needed anyway).
+#[grafana.orgs.lab]
+#name = "Lab"
+#label = "Lab dashboards"
+#roles = ["lab-data"]
+# Another one, by its id in Grafana, open to everybody.
+#[grafana.orgs.bench]
+#id = 4
+
+# ── [sequencer]: the test sequencer (modes = [..., "sequencer"]) ─────────────────────────────────────────────
+# testsuit starts tsqd as a child process, watches it and stops it with itself. tsqd reads its own settings from
+# this same file, in the sub-tables below ([sequencer.lab]...); `tsq` and `tsqd` take it with --config as well.
+# Every setting has a default: a minimal sequencer only gives [sequencer.lab] folder.
+#[sequencer]
+# Where the tsqd started listens (its REST API); the UI reaches it through testsuit's port, so keep it on 127.0.0.1.
+#listen = "127.0.0.1:8640"
+# Start tsqd again when it ends by itself (given up after 5 exits within 30 s of their start).
+#restart = true
+# Instead: a tsqd running elsewhere, used as it is (neither started nor stopped).
+#url = "http://lab:8640"
+# Plugins of the sequencer, in addition to the installed ones (module or module:function).
+#plugins = ["my_lab"]
+
+# The lab: a git clone of the lab repository, and its inventory file in that folder (relative to this file).
+#[sequencer.lab]
+#folder = "/srv/tsq/lab"
+#inventory = "inventory.yml"
+# Warn unless the clone is on a clean tag.
+#require_tag = true
+
+# What the sequencer keeps: paths relative to root, itself relative to this file.
+#[sequencer.storage]
+#root = "/srv/tsq"
+#incoming = "incoming"
+#runs = "runs"
+#results = "results"
+#database = "tsq.sqlite"
+# A run is not activated with less space free than this, and collected outputs above max_run_output end it in error.
+#min_free_space = "20GB"
+#max_run_output = "50GB"
+# Large files of a results datapack: zipped, or left "external" (above threshold).
+#[sequencer.storage.large_files]
+#threshold = "200MB"
+#mode = "zip"
+# How long the run folders (once ended) and the results are kept: a duration ("30d") or "forever".
+#[sequencer.storage.retention]
+#runs = "30d"
+#results = "forever"
+
+# The Editor of the UI, and the tests repositories it creates test definitions in (more can be added by git URL).
+#[sequencer.server]
+#editor = false
+#workspaces = ["/srv/tsq/tests"]
+
+# The queue of runs: the priority of a run (0-100) and its aging ("off", or "+1 per 30min").
+#[sequencer.queue]
+#default_priority = 50
+#priority_aging = "off"
+
+# The selftest of the components, before each run and when one becomes idle.
+#[sequencer.selftest]
+#before_each_run = true
+#when_idle = true
+#timeout = "60s"
+#max_attempts = 3
+
+# How often the state of the components is monitored.
+#[sequencer.monitor]
+#interval = "30s"
+
+# ── [auth]: login with an OIDC provider, and the app roles ───────────────────────────────────────────────────
+# Without this section nobody logs in and everything is open (a lab machine). With it, users log in with an
+# OpenID Connect provider (Keycloak...), and every request is checked by their app role: guest, editor, admin.
+# issuer and client_id are required once the section is there.
+#[auth]
+#issuer = "https://sso.example.org/realms/LAB"
+#client_id = "testsuit"
+# The secret of the confidential client: a file of the host, or client_secret, best as an environment variable
+# (a literal secret works too, but is then written in this file). Give one of the two.
+#client_secret_file = "/run/secrets/testsuit-oidc"
+#client_secret = "env:TESTSUIT_OIDC_SECRET"
+# What the access tokens' aud must hold (default: client_id).
+#audience = "testsuit"
+# The CA of the provider, when not a public one; TLS is always checked (default: the system's CAs).
+#ca_file = "/etc/ssl/certs/company-ca.pem"
+# Where the OIDC roles are in the access token (default: the client's roles, then the realm's).
+#roles_claims = ["resource_access.testsuit.roles", "realm_access.roles"]
+# The scopes asked at the login.
+#scopes = ["openid", "profile", "email"]
+# A session unused this long ends (m, h, d).
+#session_idle = "8h"
+
+# The OIDC roles giving each app role; the highest one matched wins. A user with none of them sees "No access".
+# guest: sees and plots, no data file, no change; editor: edits, extracts, downloads; admin: everything.
+#[auth.roles]
+#guest = ["lab-viewer"]
+#editor = ["lab-editor"]
+#admin = ["lab-admin"]
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# Data sources and destinations
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# [sources.<name>] are read by Plot, the Tools and Exploit; [destinations.<name>] are written by Extract. The name
+# is stable: the page, the API and the access rules refer to it. Each has a type, and the fields of its type:
+#   - a field given a value is fixed: shown read-only (a secret only as "set"), never sent by the browser;
+#   - a field left blank ("") or not given is filled in by the user in the page.
+# Common keys: label (shown in the page, default: the name); roles (with [auth]: the OIDC roles that may use it;
+# not given: everybody). Extract also writes HDF5 and CSV files: those are not declared here.
+# A plugin may add types (testsuit.datasources.register_source_type / register_destination_type).
+
+# ── Source: InfluxDB 3 (type influxdbV3) ─────────────────────────────────────────────────────────────────────
+# Fields: host, token, database, table (a regex: empty means all the tables). No organization: InfluxDB 3 reads
+# without one (an org of an older file is ignored).
+#[sources.lab-influx3]
+#type = "influxdbV3"
+#label = "Lab InfluxDB 3"
+#host = "http://influx3.lab:8181"
+# A secret read from a file of the host (or token = "env:INFLUX3_TOKEN").
+#token_file = "/run/secrets/influx3_token"
+#database = "bench"
+#table = ""
+# With [auth]: only the users with one of these OIDC roles see it, plot and extract from it.
+#roles = ["zoneL-data"]
+
+# ── Source: InfluxDB 2 (type influxdbV2) ─────────────────────────────────────────────────────────────────────
+# Fields: host, token, org, bucket, measurement. Here the bucket and measurement are left to the user.
+#[sources.lab-influx2]
+#type = "influxdbV2"
+#host = "http://influx2.lab:8086"
+#token_file = "secrets/influx2_token"
+#org = "lab"
+#bucket = ""
+#measurement = ""
+
+# ── Source: ClickHouse (type clickhouse) ─────────────────────────────────────────────────────────────────────
+# Fields: url (a host, with its port when not 9000), user, password, database, table (a regex: empty, all).
+# An entry with only its type is a database the user describes wholly in the page.
+#[sources.lab-clickhouse]
+#type = "clickhouse"
+#url = "clickhouse.lab:9000"
+#user = "reader"
+#password_file = "secrets/clickhouse_reader"
+#database = "bench"
+#table = ""
+
+# ── Source: S3 bucket (type s3, files) ───────────────────────────────────────────────────────────────────────
+# A store of data files the file pickers browse one folder at a time; files picked are downloaded into [cache].
+# Fields: endpoint (empty: AWS), region, bucket, root, access_key, secret_key, verify_tls, retention.
+#[sources.lab-s3]
+#type = "s3"
+#label = "Lab S3"
+#endpoint = "https://s3.lab.example.org"
+#region = "eu-west-1"
+#bucket = "recordings"
+# The prefix the picker opens on (default: the whole bucket).
+#root = "campaigns/2026"
+#access_key_file = "/run/secrets/s3_access"
+#secret_key_file = "/run/secrets/s3_secret"
+#verify_tls = true
+# A cached file not used for that long is removed (m, h, d or w; default 90d).
+#retention = "90d"
+
+# ── Source: Nextcloud folder (type nextcloud, files) ─────────────────────────────────────────────────────────
+# The same, through WebDAV. Fields: url (the server, or a WebDAV folder URL), root, user, password (an app
+# password is best), verify_tls, retention.
+#[sources.team-cloud]
+#type = "nextcloud"
+#url = "https://cloud.example.org"
+#root = "/Shared/recordings"
+#user_file = "secrets/nc_user"
+#password_file = "secrets/nc_app_password"
+#verify_tls = true
+#retention = "30d"
+
+# ── Destination: InfluxDB 3 (type influxdbV3) ────────────────────────────────────────────────────────────────
+# Fields: url, token, database, table (both created when missing).
+#[destinations.lab-influx3]
+#type = "influxdbV3"
+#url = "http://influx3.lab:8181"
+#token_file = "/run/secrets/influx3_writer"
+#database = "extracts"
+#table = ""
+# A read-only token for its Grafana datasources ([grafana]).
+#[destinations.lab-influx3.grafana]
+#token_file = "/run/secrets/influx3_reader"
+
+# ── Destination: InfluxDB 2 (type influxdbV2) ────────────────────────────────────────────────────────────────
+# Fields: url, token, org, database (the bucket, created when missing), table (the measurement).
+#[destinations.lab-influx2]
+#type = "influxdbV2"
+#url = "http://influx2.lab:8086"
+#token = "env:INFLUX2_WRITER_TOKEN"
+#org = "lab"
+#database = "extracts"
+#table = ""
+
+# ── Destination: ClickHouse (type clickhouse) ────────────────────────────────────────────────────────────────
+# Fields: url, user, password, database, table (created when missing, its missing columns added), timestampColumn.
+#[destinations.lab-clickhouse]
+#type = "clickhouse"
+#label = "Lab ClickHouse (extracts)"
+#url = "clickhouse.lab:9000"
+#user = "writer"
+#password_file = "secrets/clickhouse_writer"
+#database = "extracts"
+#table = ""
+#timestampColumn = "ts"
+#roles = ["lab-data"]
+# Delete DB data on it: the OIDC roles that may (not given: nobody, it is not offered; empty: whoever may use it).
+# Deleting parameters also needs the editor app role, dropping a database or a table the admin one.
+#roles_delete = ["lab-data-admin"]
+# What its Grafana datasources get ([grafana]): how Grafana reaches the database (default: url), a read-only user
+# (default: user) and its secret (password, or token for InfluxDB). Without a secret here, Grafana gets the
+# destination's own (only one declared in this file), which may write: the admins see a warning.
+#[destinations.lab-clickhouse.grafana]
+#url = "clickhouse.lab:9000"
+#user = "grafana_reader"
+#password_file = "secrets/clickhouse_grafana"

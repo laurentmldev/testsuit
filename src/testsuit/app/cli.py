@@ -155,7 +155,7 @@ def start(args) -> int:
     if config.on("sequencer"):
         from testsuit.app.supervisor import Tsqd
         seq = config.sequencer
-        tsqd = Tsqd(config.sequencer_url, None if seq.url else seq.listen, config.path(seq.config),
+        tsqd = Tsqd(config.sequencer_url, None if seq.url else seq.listen, config.file,
                     user_config_dir() / "tsqd.log", restart=seq.restart)
         tsqd.start()
         step(f"sequencer: {'tsqd at ' + seq.url if seq.url else 'tsqd started on ' + seq.listen} ({tsqd.state})")

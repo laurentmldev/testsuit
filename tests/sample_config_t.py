@@ -136,3 +136,12 @@ def test_the_windows_zip_bundles_the_local_variant():
 def test_the_samples_are_packaged():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"samples/*.toml"' in pyproject
+
+
+def test_the_examples_hold_the_samples_as_they_are():
+    """examples/config/ has copies of the sample testsuit.toml and of the tsdata job file, to start from."""
+    from testsuit.cli import tsdata
+    assert (ROOT / "examples/config/testsuit.toml").read_text(encoding="utf-8") == SAMPLE_TEXT, (
+        "copy src/testsuit/app/samples/testsuit.toml to examples/config/testsuit.toml")
+    assert (ROOT / "examples/config/tsdata-job.yml").read_text(encoding="utf-8") == tsdata.SAMPLE_CONFIG, (
+        "run: tsdata sample-config --overwrite examples/config/tsdata-job.yml")

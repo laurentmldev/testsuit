@@ -86,9 +86,10 @@ One file names the modes to turn on and has one section per mode::
     admin = ["lab-admin"]
 
     [sequencer]                        # the test sequencer: tsqd, started and supervised by testsuit
-    config = "tsq.yml"                 # its configuration (default: $TSQ_CONFIG, then /etc/testsuit/tsq.yml)
     listen = "127.0.0.1:8640"          # where tsqd listens (the UI reaches it through testsuit's port)
     url = "http://lab:8640"            # or: a tsqd running elsewhere, used as it is (not started)
+    [sequencer.lab]                    # and its own settings: .storage, .server, .queue, .selftest, .monitor
+    folder = "/srv/tsq/lab"
 
 A sample with every setting, commented and explained: samples/testsuit.toml (testsuit.app.sample_config).
 
@@ -106,6 +107,14 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from testsuit.auth import AuthSettings
+from testsuit.sequencer.config import (
+    LabSettings,
+    MonitorSettings,
+    QueueSettings,
+    SelftestSettings,
+    ServerOptions,
+    StorageSettings,
+)
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -242,10 +251,17 @@ class ExploitSettings(_Model):
 
 
 class SequencerSettings(_Model):
-    config: str | None = None
-    listen: str = "127.0.0.1:8640"
+    listen: str = "127.0.0.1:8640"       # where tsqd listens (and the testsuit app reaches it)
     url: str | None = None
     restart: bool = True
+    # the settings of tsqd itself (testsuit.sequencer.config), each in its own sub-table: [sequencer.lab]...
+    lab: LabSettings = Field(default_factory=LabSettings)
+    storage: StorageSettings = Field(default_factory=StorageSettings)
+    server: ServerOptions = Field(default_factory=ServerOptions)
+    queue: QueueSettings = Field(default_factory=QueueSettings)
+    selftest: SelftestSettings = Field(default_factory=SelftestSettings)
+    monitor: MonitorSettings = Field(default_factory=MonitorSettings)
+    plugins: list[str] = Field(default_factory=list)       # in addition to the installed entry points
 
     @field_validator("listen")
     @classmethod

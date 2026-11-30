@@ -68,9 +68,8 @@ datapack/                              owned by the test authors
   release_store/                       stand-in for the release server (toytrain-release importer)
   campaigns/<name>.campaign.yml        test campaigns: both tests, same dataset versions, run together (lab, emulated)
 baseline_expected.yml                  expected baseline of the campaign
-tsq.yml                                main configuration of the lab's sequencer
-tsq.dev.yml                            main configuration of a sequencer on a dev host (emulated mode)
-testsuit.dev.toml                      the testsuit app on a dev host: the sequencer on tsq.dev.yml, the exploit mode on datapack/
+testsuit.lab.toml                      the testsuit app of the lab (sequencer mode), with the sequencer's settings in [sequencer.*]
+testsuit.dev.toml                      the testsuit app on a dev host: the sequencer (emulated mode, its settings in [sequencer.*]) and the exploit mode on datapack/
 testsuit.docker.toml                   the testsuit app of the Docker image (the sequencer mode)
 sample/
   data/<test>/                         recordings of a nominal run: telemetry.csv, propulsion.propj
@@ -200,10 +199,10 @@ The same tests can run with the whole platform emulated on one Linux computer, w
 
 ```
 datapack datapack/testdef/front_contact/testdef.yml --nocheck --setup-config emulated
-tsq --config tsq.dev.yml run .work/datapacks/toytrain_front_contact_toytrain_setup_*.zip --local
+tsq --config testsuit.dev.toml run .work/datapacks/toytrain_front_contact_toytrain_setup_*.zip --local
 ```
 
-Or in the browser: `testsuit --config testsuit.dev.toml` starts the testsuit app with its tsqd on `tsq.dev.yml` (runs,
+Or in the browser: `testsuit --config testsuit.dev.toml` starts the testsuit app with its tsqd, configured by the `[sequencer.*]` tables of that file (runs,
 datapacks, the emulated lab, its Editor) and the exploit mode on `datapack/` (criteria, exploit_runner, plots), at
 http://127.0.0.1:8650/ui/.
 
@@ -222,7 +221,7 @@ A run in emulated mode is flagged non-conform against `baseline_expected.yml`, s
 
 ## In Docker
 
-The example ships a Docker image of this environment: Debian 12 slim, Miniconda, testsuit with its sequencer, and the `toytrain` package. By default the container runs the testsuit app (`testsuit.docker.toml`): the sequencer of the emulated mode (`tsq.dev.yml`), with its UI and Editor on port 8640.
+The example ships a Docker image of this environment: Debian 12 slim, Miniconda, testsuit with its sequencer, and the `toytrain` package. By default the container runs the testsuit app (`testsuit.docker.toml`): the sequencer of the emulated mode (its settings are in that file), with its UI and Editor on port 8640.
 
 ```bash
 cp .env.sample .env            # optional: host folders and user, proxies, host port, Miniconda and testsuit versions
@@ -233,12 +232,12 @@ docker compose up --build      # then open http://localhost:8640
 | File | Content |
 |---|---|
 | `Dockerfile` | the image: system packages, Miniconda, `testsuit[sequencer]` from PyPI, then this package (`pip install -e`) and the example's files in `/app` |
-| `docker-compose.yml` | the `toytrain` service: build arguments taken from `.env`, port 8640, the sequencer configuration (`tsq.dev.yml`, or `TOYTRAIN_CONFIG`), the datapack, lab and `.work/` folders mounted from the host, the sequencer storage (`~/.toytrain-emu`) in a named volume |
+| `docker-compose.yml` | the `toytrain` service: build arguments taken from `.env`, port 8640, the testsuit configuration (`testsuit.docker.toml`, or `TOYTRAIN_CONFIG`), with the sequencer's settings, the datapack, lab and `.work/` folders mounted from the host, the sequencer storage (`~/.toytrain-emu`) in a named volume |
 | `.env.sample` | every setting of the compose file, to copy to `.env` (which Git ignores) |
 
 The datapack and lab folders are mounted from host paths, so what the Editor changes lands directly in your working copies, ready to be reviewed, committed and pushed from the host, and the reverse. By default they are this example's `datapack/` and `lab/`; point `TOYTRAIN_DATAPACK_DIR` and `TOYTRAIN_LAB_DIR` in `.env` to your own clones of the tests and lab repositories instead. The container runs as `TOYTRAIN_UID:TOYTRAIN_GID` (default `1000:1000`; set them to the output of `id -u` and `id -g`), so the files it writes there belong to you, not to root.
 
-The sequencer configuration is mounted read-only from the host (`tsq.dev.yml` by default, or the file named by `TOYTRAIN_CONFIG` in `.env`) rather than copied into the image, so after editing it `docker compose restart` applies it without a rebuild. If you move `storage.root`, keep it under `~/.toytrain-emu` (the named volume) or mount a volume or host folder at the new path: anything else lives in the container only and is lost when it is recreated, for example by `docker compose up --build`.
+The testsuit configuration, with the sequencer's settings, is mounted read-only from the host (`testsuit.docker.toml` by default, or the file named by `TOYTRAIN_CONFIG` in `.env`) rather than copied into the image, so after editing it `docker compose restart` applies it without a rebuild. If you move `sequencer.storage.root`, keep it under `~/.toytrain-emu` (the named volume) or mount a volume or host folder at the new path: anything else lives in the container only and is lost when it is recreated, for example by `docker compose up --build`.
 
 Any other command runs in the same image:
 

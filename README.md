@@ -107,7 +107,7 @@ step: ["scale:1e-3", {type: downsample, method: bucket, period: 1s, aggregate: m
 output: run12.csv
 ```
 
-`tsdata sample-config job.yml` writes a commented sample with every option; then `tsdata extract -c job.yml`. In the web app, the Database dialog and the parameter filter of Extract and Inspect show the same
+`tsdata sample-config job.yml` writes a commented sample with every option (also in [examples/config/tsdata-job.yml](examples/config/tsdata-job.yml)); then `tsdata extract -c job.yml`. In the web app, the Database dialog and the parameter filter of Extract and Inspect show the same
 matching rules in their contextual help.
 
 While it runs, `tsdata` draws two lines on the console, in plain ASCII, rewritten in place (a line per parameter done
@@ -197,7 +197,7 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
 **Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the
-state and log of tsqd (with *Restart tsqd*), its own settings (`tsq.yml`), the plugins of each process with their
+state and log of tsqd (with *Restart tsqd*), its own settings (the `[sequencer]` table of `testsuit.toml`), the plugins of each process with their
 version, and *Stop testsuit…*.
 
 **Languages and color themes.** The UI is in English, French, Italian, Spanish, German or Catalan: each user
@@ -229,7 +229,7 @@ mode alone, on the workspaces of the last launch (a folder picker the first time
 with the package (`testsuit/app/samples/testsuit.toml` in its folder), has every section and setting, commented out
 (`#key = value`, its default or an example) with a few lines of explanation each, and an example of every type of data
 source and destination (InfluxDB 3, InfluxDB 2, ClickHouse, S3, Nextcloud), with the environment variables testsuit
-reads. Copy it, then remove the `#` of the settings to set (and of their `[section]` line). Its variant
+reads. Copy it (also in [examples/config/testsuit.toml](examples/config/testsuit.toml)), then remove the `#` of the settings to set (and of their `[section]` line). Its variant
 [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml), for a personal local use (the exploit mode alone,
 for this machine only), is the one the [Windows zip](#windows) puts in place. A test keeps both in
 step with the settings of the code.
@@ -275,10 +275,11 @@ folder = "/data/testsuit-cache"    # default: the user's cache folder
 reserve = "1GB"                    # free space a sync must leave
 
 [sequencer]
-config = "tsq.yml"                 # tsqd's configuration (default: $TSQ_CONFIG, then /etc/testsuit/tsq.yml)
 listen = "127.0.0.1:8640"          # where the tsqd testsuit starts listens (keep it on 127.0.0.1)
 restart = true                     # start tsqd again when it ends by itself
 # url = "http://lab:8640"          # instead: a tsqd running elsewhere, used as it is (not started)
+# tsqd's own settings are sub-tables, read by tsqd from this same file (sequencer README, section 4.1):
+# [sequencer.lab] folder = "/srv/tsq/lab", [sequencer.storage] root = "/srv/tsq", [sequencer.server] editor = true...
 ```
 
 **The Home page.** With `[ui.home]` on (by default in the exploit mode alone, not with the sequencer), the UI
@@ -343,7 +344,7 @@ adds a type with `testsuit.datasources.register_source_type` / `register_destina
 
 Both modes work on a list of workspaces, picked in the UI, each browser on its own:
 
-- the **sequencer mode** (the **Datapacks** tab): tests repositories, those of `server.workspaces` in `tsq.yml`, and
+- the **sequencer mode** (the **Datapacks** tab): tests repositories, those of `server.workspaces` of `[sequencer]`, and
   those added with *Add repository…* (cloned by git URL into `<storage.root>/workspaces`, listed in
   `<storage.root>/workspaces.yml`);
 - the **exploit mode** (the folder button of the top bar, *Change workspace…* in the Criteria bar): folders of this

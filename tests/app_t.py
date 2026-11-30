@@ -35,7 +35,7 @@ FAKE_TSQD = textwrap.dedent('''
     from fastapi.responses import StreamingResponse
     p = argparse.ArgumentParser(); p.add_argument("--listen"); p.add_argument("--config"); a = p.parse_args()
     if os.environ.get("FAKE_TSQD_FAIL"):
-        print("tsq.yml not valid", flush=True); sys.exit(2)
+        print("sequencer settings not valid", flush=True); sys.exit(2)
     app = FastAPI()
     @app.get("/health")
     async def health():
@@ -97,7 +97,7 @@ def fake_tsqd(tmp_path):
 def tsqd_of(config: AppConfig, command, log: Path, **kw):
     from testsuit.app.supervisor import Tsqd
     seq = config.sequencer
-    return Tsqd(config.sequencer_url, None if seq.url else seq.listen, config.path(seq.config), log,
+    return Tsqd(config.sequencer_url, None if seq.url else seq.listen, config.file, log,
                 command=command, restart=seq.restart, **kw)
 
 
@@ -142,14 +142,21 @@ def test_config_sections_and_errors(tmp_path):
         [ui]
         listen = "0.0.0.0:9000"
         [sequencer]
-        config = "lab/tsq.yml"
         listen = "127.0.0.1:9001"
+        plugins = ["my_lab"]
+        [sequencer.lab]
+        folder = "lab"
+        [sequencer.storage]
+        root = "var"
     '''))
     config = load_config(file)
     assert config.on("sequencer") and not config.on("exploit")
     assert config.local_url == "http://127.0.0.1:9000" and not config.loopback_only
     assert config.sequencer_url == "http://127.0.0.1:9001"
-    assert config.path(config.sequencer.config) == tmp_path / "lab" / "tsq.yml"
+    from testsuit.sequencer.config import config_of
+    seq = config_of(config)      # what tsqd reads from the same file: its settings, paths relative to the file
+    assert seq.lab_folder == tmp_path / "lab" and seq.root == tmp_path / "var" and seq.plugins == ["my_lab"]
+    assert seq.server.listen == "127.0.0.1:9001" and seq.file == file
     assert config.logo_file == tmp_path / "logo.svg"
     rows = {k: (v, s) for k, v, s in config.describe()}
     assert rows["ui.listen"] == ("0.0.0.0:9000", str(file)) and rows["ui.browser"] == (True, "default")
@@ -303,7 +310,7 @@ def test_tsqd_started_restarted_and_stopped(tmp_path, fake_tsqd, monkeypatch):
 
     monkeypatch.setattr(supervisor, "BACKOFF", (0.2,))
     port = free_port()
-    config = AppConfig(modes=["sequencer"], sequencer={"listen": f"127.0.0.1:{port}", "config": "tsq.yml"})
+    config = AppConfig(modes=["sequencer"], sequencer={"listen": f"127.0.0.1:{port}"})
     tsqd = tsqd_of(config, fake_tsqd, tmp_path / "tsqd.log")
     assert tsqd.status()["state"] == "stopped"
     tsqd.start()
@@ -312,7 +319,7 @@ def test_tsqd_started_restarted_and_stopped(tmp_path, fake_tsqd, monkeypatch):
         status = tsqd.status()
         assert status["managed"] and status["pid"] and status["url"] == f"http://127.0.0.1:{port}"
         first = status["pid"]
-        assert supervisor.healthy(tsqd.url)["config"] == str(Path.cwd() / "tsq.yml")
+        assert supervisor.healthy(tsqd.url)["config"] is None      # no testsuit.toml here: tsqd looks for its own
         # it ends by itself: started again
         os.kill(first, 9)
         wait_for(lambda: tsqd.state == "running" and tsqd.pid not in (None, first))
@@ -338,7 +345,7 @@ def test_tsqd_that_cannot_start_is_given_up(tmp_path, fake_tsqd, monkeypatch):
     try:
         wait_for(lambda: tsqd.state == "failed", 60)
         assert "right after its start" in tsqd.detail and tsqd.last_exit == 2
-        assert tsqd.log_tail().count("tsq.yml not valid") == supervisor.MAX_QUICK_EXITS
+        assert tsqd.log_tail().count("sequencer settings not valid") == supervisor.MAX_QUICK_EXITS
     finally:
         tsqd.stop()
 

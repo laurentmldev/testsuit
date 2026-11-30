@@ -29,7 +29,6 @@
 #   TESTSUIT_APP_VERSION  the version of the app deployed with testsuit (your lab's release, an image tag...),
 #                         shown on the Configuration tab and by `testsuit status`
 #   TESTSUIT_PLUGINS      plugins not installed as packages: module or module:function, comma-separated
-#   TSQ_CONFIG            tsq.yml of the sequencer, when [sequencer] config is not given
 #
 # Secrets (tokens, passwords, client secrets) are never written here: give them as <field>_file, a file of the
 # host (a Docker or Kubernetes secret such as /run/secrets/<name>), or as "env:<VARIABLE>".
@@ -168,16 +167,65 @@ modes = ["exploit"]
 #id = 4
 
 # ── [sequencer]: the test sequencer (modes = [..., "sequencer"]) ─────────────────────────────────────────────
-# testsuit starts tsqd as a child process, watches it and stops it with itself. Its own settings are in tsq.yml
-# (default: $TSQ_CONFIG, then /etc/testsuit/tsq.yml).
+# testsuit starts tsqd as a child process, watches it and stops it with itself. tsqd reads its own settings from
+# this same file, in the sub-tables below ([sequencer.lab]...); `tsq` and `tsqd` take it with --config as well.
+# Every setting has a default: a minimal sequencer only gives [sequencer.lab] folder.
 #[sequencer]
-#config = "tsq.yml"
-# Where the tsqd started listens; the UI reaches it through testsuit's port, so keep it on 127.0.0.1.
+# Where the tsqd started listens (its REST API); the UI reaches it through testsuit's port, so keep it on 127.0.0.1.
 #listen = "127.0.0.1:8640"
 # Start tsqd again when it ends by itself (given up after 5 exits within 30 s of their start).
 #restart = true
 # Instead: a tsqd running elsewhere, used as it is (neither started nor stopped).
 #url = "http://lab:8640"
+# Plugins of the sequencer, in addition to the installed ones (module or module:function).
+#plugins = ["my_lab"]
+
+# The lab: a git clone of the lab repository, and its inventory file in that folder (relative to this file).
+#[sequencer.lab]
+#folder = "/srv/tsq/lab"
+#inventory = "inventory.yml"
+# Warn unless the clone is on a clean tag.
+#require_tag = true
+
+# What the sequencer keeps: paths relative to root, itself relative to this file.
+#[sequencer.storage]
+#root = "/srv/tsq"
+#incoming = "incoming"
+#runs = "runs"
+#results = "results"
+#database = "tsq.sqlite"
+# A run is not activated with less space free than this, and collected outputs above max_run_output end it in error.
+#min_free_space = "20GB"
+#max_run_output = "50GB"
+# Large files of a results datapack: zipped, or left "external" (above threshold).
+#[sequencer.storage.large_files]
+#threshold = "200MB"
+#mode = "zip"
+# How long the run folders (once ended) and the results are kept: a duration ("30d") or "forever".
+#[sequencer.storage.retention]
+#runs = "30d"
+#results = "forever"
+
+# The Editor of the UI, and the tests repositories it creates test definitions in (more can be added by git URL).
+#[sequencer.server]
+#editor = false
+#workspaces = ["/srv/tsq/tests"]
+
+# The queue of runs: the priority of a run (0-100) and its aging ("off", or "+1 per 30min").
+#[sequencer.queue]
+#default_priority = 50
+#priority_aging = "off"
+
+# The selftest of the components, before each run and when one becomes idle.
+#[sequencer.selftest]
+#before_each_run = true
+#when_idle = true
+#timeout = "60s"
+#max_attempts = 3
+
+# How often the state of the components is monitored.
+#[sequencer.monitor]
+#interval = "30s"
 
 # ── [auth]: login with an OIDC provider, and the app roles ───────────────────────────────────────────────────
 # Without this section nobody logs in and everything is open (a lab machine). With it, users log in with an

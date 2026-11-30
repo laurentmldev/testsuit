@@ -446,8 +446,8 @@ def sequencer_data_roots(config: AppConfig, tsqd) -> list[tuple[str, Path]]:
     if tsqd is None or not config.on("sequencer") or config.sequencer.url:
         return []
     try:
-        from testsuit.sequencer.config import load_config
-        runs = load_config(config.path(config.sequencer.config)).storage_path("runs")
-    except Exception:   # tsq.yml not valid: tsqd says so in its log
+        from testsuit.sequencer.config import config_of
+        runs = config_of(config).storage_path("runs")
+    except Exception:   # the [sequencer] settings not valid: tsqd says so in its log
         return []
     return [("sequencer runs", runs)]

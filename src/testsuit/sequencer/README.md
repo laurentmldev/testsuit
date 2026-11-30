@@ -173,7 +173,7 @@ A test never names a host: the same datapack runs on any stage of the right type
 
 **UC-9 Run tests from CI** (section 13): a GitLab job builds the datapack and calls `tsq submit --wait --follow`, so the run log becomes the job trace and the verdict the job status.
 
-**UC-10 Try the platform on a dev host** (section 6.2): an emulated lab runs every component as a local process; the [toy-train example](../../../examples/toytrain/README.md) has one. Follow the [cheat sheet](#annex-a-cheat-sheet) with `TSQ_CONFIG=tsq.dev.yml`.
+**UC-10 Try the platform on a dev host** (section 6.2): an emulated lab runs every component as a local process; the [toy-train example](../../../examples/toytrain/README.md) has one. Follow the [cheat sheet](#annex-a-cheat-sheet) with `TESTSUIT_CONFIG=testsuit.dev.toml`.
 
 ### 2.3 Vocabulary
 
@@ -259,35 +259,52 @@ One process (`tsqd`) runs an asyncio loop. There is no broker and no worker flee
 
 ### 4.1 Main configuration file
 
-One YAML file, `tsq.yml`, holds the main settings of a sequencer instance. It is read from `--config`, else `$TSQ_CONFIG`, else `/etc/testsuit/tsq.yml`. Relative paths are relative to `storage.root` for the `storage` settings, and to the configuration file for the others (`lab.folder`, `server.workspaces`). Every setting has a default, so a minimal file only gives the lab folder.
+The main settings of a sequencer instance are the `[sequencer]` table of `testsuit.toml`, the file of the [testsuit app](../../../README.md#the-testsuit-app). It is read from `--config` (of `tsq` and `tsqd`, as of `testsuit`), else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else the user's configuration folder. Settings are named in this document by their place in that table, without the `[sequencer]` prefix: `storage.root` is `root` of `[sequencer.storage]`, and `listen` (where tsqd listens) is `listen` of `[sequencer]`. Relative paths are relative to `storage.root` for the `storage` settings, and to the configuration file for the others (`lab.folder`, `server.workspaces`). Every setting has a default, so a minimal file only gives the lab folder.
 
-```yaml
-# tsq.yml
-lab:
-  folder: /srv/tsq/lab                 # git clone of the lab repository (section 6.1)
-  inventory: lab.yml          # inventory file in that folder
-  require_tag: true                    # warn unless the clone is on a clean tag
-storage:
-  root: /srv/tsq
-  incoming: incoming                   # datapacks posted, waiting in the queue
-  runs: runs                           # run folders, while running and until cleaned
-  results: results                     # results datapacks (section 10.1)
-  database: tsq.sqlite
-  min_free_space: 20GB                 # a run is not activated below this
-  max_run_output: 50GB                 # a run's collected outputs above this end it in error
-  large_files: {threshold: 200MB, mode: zip}   # or 'external' (section 10.1)
-  retention: {runs: 30d, results: forever}   # runs: a run folder once ended, or once unpacked again (section 10.1)
-server:
-  listen: 0.0.0.0:8640                 # the REST API (the testsuit app starts tsqd on its sequencer.listen, 127.0.0.1:8640)
-  editor: false                        # Editor mode of the UI (section 13.2)
-  workspaces: [/srv/tsq/tests]         # git clones the Editor creates datapack definitions in (more can be added by URL from the UI)
-queue: {default_priority: 50, priority_aging: off}
-selftest: {before_each_run: true, when_idle: true, timeout: 60s, max_attempts: 3}   # section 7.6
-monitor: {interval: 30s}
-plugins: [my_lab]                    # in addition to the installed entry points
+```toml
+# testsuit.toml
+modes = ["sequencer"]
+[sequencer]
+listen = "127.0.0.1:8640"            # the REST API (the testsuit app starts tsqd there and puts its UI in front)
+plugins = ["my_lab"]                 # in addition to the installed entry points
+
+[sequencer.lab]
+folder = "/srv/tsq/lab"              # git clone of the lab repository (section 6.1)
+inventory = "lab.yml"                # inventory file in that folder
+require_tag = true                   # warn unless the clone is on a clean tag
+
+[sequencer.storage]
+root = "/srv/tsq"
+incoming = "incoming"                # datapacks posted, waiting in the queue
+runs = "runs"                        # run folders, while running and until cleaned
+results = "results"                  # results datapacks (section 10.1)
+database = "tsq.sqlite"
+min_free_space = "20GB"              # a run is not activated below this
+max_run_output = "50GB"              # a run's collected outputs above this end it in error
+[sequencer.storage.large_files]      # section 10.1
+threshold = "200MB"
+mode = "zip"                         # or "external"
+[sequencer.storage.retention]        # runs: a run folder once ended, or once unpacked again (section 10.1)
+runs = "30d"
+results = "forever"
+
+[sequencer.server]
+editor = false                       # Editor mode of the UI (section 13.2)
+workspaces = ["/srv/tsq/tests"]      # git clones the Editor creates datapack definitions in (more can be added by URL from the UI)
+
+[sequencer.queue]
+default_priority = 50
+priority_aging = "off"
+[sequencer.selftest]                 # section 7.6
+before_each_run = true
+when_idle = true
+timeout = "60s"
+max_attempts = 3
+[sequencer.monitor]
+interval = "30s"
 ```
 
-`tsq config` prints the settings in use, with where each one comes from (file or default).
+`tsq config` prints the settings in use, with where each one comes from (`testsuit.toml` or default).
 
 ### 4.2 Main interactions
 
@@ -502,9 +519,9 @@ The inventory and its library live in the folder `lab.folder` of the main config
 A lab can have an **emulated** twin that runs on one Linux computer, for writing and debugging tests and pipelines, and for demonstrations. It is the same mechanism as a real lab, with three files instead of hardware:
 - **an inventory** with the same stage types and roles, where every component uses the `local` transport, each with its own `remote_root`;
 - **lab components implementing the same roles** as the lab's, where each one runs its application as a local process (started by the sequencer, stopped by a signal) and replaces the hardware it touches by a stand-in, through host variables (`tsq_start_args`). The datapacks bind by role, so they bind unchanged;
-- **a main configuration** (`tsq.dev.yml`) pointing to that inventory, with local storage and the server listening on `127.0.0.1` only.
+- **a main configuration** (`testsuit.dev.toml`) pointing to that inventory, with local storage and the server listening on `127.0.0.1` only.
 
-On the datapack side, only what the platform changes (addresses, for example) goes in a dictionary of its own, chosen by the setup configuration: `datapack <testdef> --setup-config emulated` builds the datapack of the same test definition for the emulated platform. Then `tsq run <datapack.zip> --local --config tsq.dev.yml` runs it in the foreground, or `tsqd --config tsq.dev.yml` serves the queue and the UI locally.
+On the datapack side, only what the platform changes (addresses, for example) goes in a dictionary of its own, chosen by the setup configuration: `datapack <testdef> --setup-config emulated` builds the datapack of the same test definition for the emulated platform. Then `tsq run <datapack.zip> --local --config testsuit.dev.toml` runs it in the foreground, or `tsqd --config testsuit.dev.toml` serves the queue and the UI locally.
 
 In the sample lab, an emulated platform would make:
 - every computer a process with an address of its own on the loopback interface (`127.0.0.10` and up), which carries multicast traffic with no setup;
@@ -1521,7 +1538,7 @@ requirements:                          # how an issue names the requirements it 
   A source of a class gives only its label and the values of the variables (a mandatory one without a value, or a variable the class does not declare, is refused); `{{ name }}` works in the label, options, credentials, labels and filter. A direct source may have its own `vars` too.
 - **Many issues**: a source's list (up to 10,000 issues) is read in the background, 100 at a time: the first ones show at once, with the progress (`Reading lab: 1,300 of 3,000 issues`, the total as the tool gives it). Once read, it is refreshed every few minutes with only the issues updated since (one or two calls), read whole again every 6 hours or with **↻ Refresh**, and kept on the machine (`~/.cache/testsuit`), so that a restart shows it at once. The Issues subtab and the Editor's list show pages of 100, found by words of their key, title, labels or assignees, or only those naming requirements or bound to results. A plugin backend whose `search` takes `since` gets the same refreshes.
 - **Several projects, several tools**: each source is one project (or a GitLab group, a GitHub organization: its projects together); references name it: `firmware#42`, `jira#BENCH-12` (or `BENCH-12`), `#42` for the default source, or the issue's URL.
-- **Credentials**: as for requirements, `env:` or `file:` only, read on the sequencer host, and those of **one** way to sign in (the Editor's form asks which: **Sign in with**; a file mixing two is refused). **TLS**: `verify: false` for a server with a self-signed certificate (not checked: a network you trust only), or `verify: <CA bundle file>` (relative to `tsq.yml`'s folder on the sequencer) for one signed by your company's CA. GitLab: a personal, project or group access token (`api` scope; `read_api` to read only). GitHub: a fine-grained token (Issues: read and write), a classic one (`repo`), or an App installation token. Jira Cloud: the account's email and an API token; Server and Data Center: a personal access token. Redmine: the API access key of an account (My account; the REST API enabled in Administration > Settings > API), or its user and password; Redmine has no labels (an issue's tracker and category stand for them), so its issues name their requirements in their text, which tsq's issues do. The datapack carries `issues.yml` (`definition/issues.yml`), so the sequencer knows the sources of each run.
+- **Credentials**: as for requirements, `env:` or `file:` only, read on the sequencer host, and those of **one** way to sign in (the Editor's form asks which: **Sign in with**; a file mixing two is refused). **TLS**: `verify: false` for a server with a self-signed certificate (not checked: a network you trust only), or `verify: <CA bundle file>` (relative to `testsuit.toml`'s folder on the sequencer) for one signed by your company's CA. GitLab: a personal, project or group access token (`api` scope; `read_api` to read only). GitHub: a fine-grained token (Issues: read and write), a classic one (`repo`), or an App installation token. Jira Cloud: the account's email and an API token; Server and Data Center: a personal access token. Redmine: the API access key of an account (My account; the REST API enabled in Administration > Settings > API), or its user and password; Redmine has no labels (an issue's tracker and category stand for them), so its issues name their requirements in their text, which tsq's issues do. The datapack carries `issues.yml` (`definition/issues.yml`), so the sequencer knows the sources of each run.
 - **Report a failure**: ◉ **Issue…** beside a check not met, a failed step or the verdict, on the Run page (`tsq issue <run> --on <target> --create`): the issue is pre-filled (where it goes by the routes, the title, a text with the run, where it ran, links to its report, exploit report and log, the requirements of the failure, the lines of its log that look like errors, labels), every field editable before it is created, since a log can hold a secret. The issue is created with the sequencer's token, the text saying who reported it, or in your own name with your token (never kept). Issues already about the failure are shown first: one bound to it, or one with its fingerprint (a hidden mark in the text) opened earlier.
 - **An improvement**: a green run's header has **Issue…** too, for an issue that is not a failure (a test to extend, a margin to watch): the draft has the run's links, its title to write.
 - **Its type**: the dialog has a **Type**, as the tool has them. GitLab: the scoped labels `type::bug`, `type::feature`... of the project or its group when there are some (the issue gets that label), else GitLab's own types (issue, incident, task). GitHub: the organization's issue types. Jira: the project's issue types. Redmine: the project's trackers. Proposed: the source's default (else a bug) for a failure, an improvement (or feature, story, task) for a green run.
@@ -1629,7 +1646,7 @@ tsq config                                                  # settings in use, a
   - the Criteria subtab of the Exploit tab (`testsuit.exploit.editor.routes.exploit_routes`, also served by the exploit mode under `/x/exploit`): `GET /exploit` (roots, results folder), `GET /exploit/browse?path=`, `GET /exploit/scenarios`, `POST /exploit/keys` (`scenarios`, `dictionaries`, `keys`: defined, read, missing, set by hand), `GET|POST /exploit/runs`, `GET /exploit/runs/{id}[?log=true]`, `POST /exploit/runs/{id}/stop`, `GET /exploit/runs/{id}/files/{path}`.
   - its Plot subtab (`testsuit.exploit.editor.routes.plot_routes`, also served by the exploit mode under `/x/plot`), on the folders of the Exploit tab only: `GET /plot/plotly.js`, `GET /plot/readable?path=`, `POST /plot/sources`, `POST /plot/figure`, `POST /plot/export/html`, `POST /plot/export/csv`; and `GET /plot/runs/{id}/{path}`: whether a file of a run is a data file the Plot page opens (`path` on the host, `format`, `fields`; 404 when no data loader reads it); `GET /plot/datapacks/{sid}/{name}/{path}`: the same for a file of a datapack generated in an editing session, extracted from its zip.
 
-The kernel never depends on the UI below: it is a web front end on the REST API. It is served by the **testsuit app** ([README](../../../README.md#the-testsuit-app)), not by `tsqd`: `testsuit` with the `sequencer` mode in its `testsuit.toml` starts `tsqd` as a child process (on `sequencer.listen`, `127.0.0.1:8640` by default, with `sequencer.config` as its `tsq.yml`), watches it and starts it again when it ends by itself, stops it with itself, and passes its REST API through under `/seq/` of its one port (`ui.listen`, `127.0.0.1:8650`), the event stream included. With `sequencer.url`, it uses a tsqd running elsewhere instead. Only that port is exposed, or put behind a reverse proxy ([README, Behind a reverse proxy](../../../README.md#behind-a-reverse-proxy): `ui.base_path`, `ui.public_url`, `ui.trusted_proxies`). The `tsq` command line reaches tsqd through it too: `tsq --server http://<host>:8650/seq`. The title and logo of the UI are `title` and `logo` of `testsuit.toml`. Its **Configuration** tab shows the state of tsqd (with its log and **Restart tsqd**), its settings as `tsq config` prints them and the plugins it loaded.
+The kernel never depends on the UI below: it is a web front end on the REST API. It is served by the **testsuit app** ([README](../../../README.md#the-testsuit-app)), not by `tsqd`: `testsuit` with the `sequencer` mode in its `testsuit.toml` starts `tsqd` as a child process (on `sequencer.listen`, `127.0.0.1:8640` by default, reading the `[sequencer]` settings of the same `testsuit.toml`), watches it and starts it again when it ends by itself, stops it with itself, and passes its REST API through under `/seq/` of its one port (`ui.listen`, `127.0.0.1:8650`), the event stream included. With `sequencer.url`, it uses a tsqd running elsewhere instead. Only that port is exposed, or put behind a reverse proxy ([README, Behind a reverse proxy](../../../README.md#behind-a-reverse-proxy): `ui.base_path`, `ui.public_url`, `ui.trusted_proxies`). The `tsq` command line reaches tsqd through it too: `tsq --server http://<host>:8650/seq`. The title and logo of the UI are `title` and `logo` of `testsuit.toml`. Its **Configuration** tab shows the state of tsqd (with its log and **Restart tsqd**), its settings as `tsq config` prints them and the plugins it loaded.
 
 ### 13.1 UI
 
@@ -1668,7 +1685,7 @@ The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration t
 
 **Room to work.** On a small screen the side panels give their room to the form: the file tree, the help and problems panel, and the list on the left of a form (stages and components, roles and classes, configurations and slot classes) each collapse to a thin rail (« in their corner) that opens them again (», or a click on the rail). Each one's choice is remembered in the browser; with none, the help and problems panel starts collapsed below 1250 px wide, the file tree below 1100 px and a form's list below 1200 px. The session bar shows the files changed in the session (and not pushed, for a scratch clone) as a warning.
 
-**Configuration.** The settings in use, each with where its value comes from (`GET /config`, as `tsq config`), then the **Plugins** of tsqd (`GET /plugins`, `testsuit.plugins.plugins_report()`): each one found (an entry point of the group `testsuit.plugins`, `TESTSUIT_PLUGINS`, or `plugins` of `tsq.yml`), its package and version, whether it loaded (else the error), and what it registered while it loaded, by kind (data file formats, mexploit criteria, datapack importers, step types...). A plugin installed or declared after tsqd started is listed as *not loaded*.
+**Configuration.** The settings in use, each with where its value comes from (`GET /config`, as `tsq config`), then the **Plugins** of tsqd (`GET /plugins`, `testsuit.plugins.plugins_report()`): each one found (an entry point of the group `testsuit.plugins`, `TESTSUIT_PLUGINS`, or `plugins` of `[sequencer]`), its package and version, whether it loaded (else the error), and what it registered while it loaded, by kind (data file formats, mexploit criteria, datapack importers, step types...). A plugin installed or declared after tsqd started is listed as *not loaded*.
 
 **Where it works.** An editing session works either in place, on the folder of the repository being edited (the lab repository, or one of `server.workspaces`), or in a scratch clone of it, on the branch it was opened on, so that a half-done change never reaches the running lab. On the Editor home, `in place (no clone)` is ticked by default; untick it for a scratch clone. `POST /edit/sessions` clones unless it is given `"local": true`.
 
@@ -1761,7 +1778,7 @@ New dependencies go to an optional extra, `testsuit[sequencer]` (`asyncssh`, `fa
 src/testsuit/sequencer/
   README.md, benchmark.md
   util.py             # durations, sizes, Jinja2 rendering of commands (StrictUndefined, native values)
-  config.py           # tsq.yml: settings, defaults, sources
+  config.py           # the [sequencer] settings of testsuit.toml: defaults, sources
   inventory.py        # Ansible-format loader, variable precedence, stages, ad hoc components, roles
   library.py          # lab roles and components, 'extends' chains, command resolution (7.4)
   registry.py         # plugin registrations: transports, roles, components, state probes, step types, ready checks
@@ -1817,7 +1834,7 @@ Steps 1 to 10 are done (section 18).
 
 1. **Datapack refinements**: `method: generate` with registered generators, component `needs`, and the baseline with its check against an expected baseline. Small, independent, testable on their own.
 2. **Models and validation**:
-   - `tsq.yml` and the lab folder's git state;
+   - `testsuit.toml` and the lab folder's git state;
    - Pydantic models for the lab inventory, roles and components, resources needed, pipeline and sub-pipelines;
    - `tsq validate` printing the binding candidates and every command fully expanded (the main debugging tool for YAML authors).
 3. **Local runner**: `tsq run --local` with the engine, the `linux_system` component and the `local` and `ssh` transports, one run at a time, file locks per component. Already usable on one stage, and enough to run the emulated toy train (section 6.2), together with a host build of the toy-train applications and simulations.
@@ -1867,7 +1884,7 @@ Not done yet:
 
 ## Annex A. Cheat sheet
 
-The main operations, on the [toy-train example](../../../examples/toytrain/README.md) in emulated mode (section 6.2): every component is a local process, so this runs on any Linux host. Commands run from `examples/toytrain`; `TSQ_CONFIG` saves giving `--config tsq.dev.yml` to each of them. On the lab, the configuration is `/etc/testsuit/tsq.yml` and the setup configuration is the test definition's own (`sim_bench`).
+The main operations, on the [toy-train example](../../../examples/toytrain/README.md) in emulated mode (section 6.2): every component is a local process, so this runs on any Linux host. Commands run from `examples/toytrain`; `TESTSUIT_CONFIG` saves giving `--config testsuit.dev.toml` to each of them. On the lab, the configuration is `/etc/testsuit/testsuit.toml` ([testsuit.lab.toml](../../../examples/toytrain/testsuit.lab.toml)) and the setup configuration is the test definition's own (`sim_bench`).
 
 **Install** (from the root of the repository):
 
@@ -1876,7 +1893,7 @@ The main operations, on the [toy-train example](../../../examples/toytrain/READM
 pip install -e ".[sequencer]"                 # testsuit with tsq and tsqd
 pip install -e "examples/toytrain[test]"      # the toy-train plugin: importer, criteria, formats
 cd examples/toytrain
-export TSQ_CONFIG=$PWD/tsq.dev.yml
+export TESTSUIT_CONFIG=$PWD/testsuit.dev.toml
 tsq config                                    # every setting, and where it comes from
 tsq lab status                                # inventory, git state of the lab folder, stages, components
 ```
@@ -1893,10 +1910,10 @@ tsq validate datapack/testdef/max_speed/testdef.yml --setup-config emulated   # 
 tsq files $ZIP data/pilot/input               # browse its contents
 ```
 
-**Start the daemon** (REST API on `server.listen`, here 127.0.0.1:8640; OpenAPI at `/docs`):
+**Start the daemon** (REST API on `listen`, here 127.0.0.1:8640; OpenAPI at `/docs`):
 
 ```bash
-tsqd &                                        # or: tsqd --config tsq.dev.yml --log-level debug
+tsqd &                                        # or: tsqd --config testsuit.dev.toml --log-level debug
 tsq components                                # monitored state, lock mode, holder
 tsq selftest                                  # self-test of the whole lab, or: tsq selftest train_emu
 ```
@@ -1948,13 +1965,13 @@ They are kept in `storage.results/<run>/<datapack>_results.zip`, with `_NONCONFO
 
 ```bash
 (cd ../../ui && npm ci && npm run build)      # once, Node 22: builds the UI into src/testsuit/app/ui/ (already done by Install above)
-testsuit --config testsuit.dev.toml &         # tsqd on tsq.dev.yml (Editor on) and the exploit mode on datapack/: opens http://127.0.0.1:8650/ui/
+testsuit --config testsuit.dev.toml &         # tsqd on its [sequencer] settings (Editor on) and the exploit mode on datapack/: opens http://127.0.0.1:8650/ui/
 testsuit status                               # its modes, the state of its tsqd; testsuit stop stops both
 (cd ../../ui && TESTSUIT_URL=http://127.0.0.1:8650 npm run dev)   # UI development: hot reload on http://127.0.0.1:5173, API proxied to testsuit
 (cd ../../ui && TESTSUIT_URL=http://127.0.0.1:8650 npm run e2e)   # every page and editor view rendered in a headless Chrome (CHROMIUM=<path> if needed)
 ```
 
-On the lab, `testsuit.toml` turns on the sequencer mode (`modes = ["sequencer"]`, `[sequencer] config = "/etc/testsuit/tsq.yml"`) and its one port is put behind a reverse proxy with authentication.
+On the lab, `testsuit.toml` turns on the sequencer mode (`modes = ["sequencer"]`, its settings in the `[sequencer.*]` tables: [testsuit.lab.toml](../../../examples/toytrain/testsuit.lab.toml)) and its one port is put behind a reverse proxy with authentication.
 
 - **Runs** (subtabs **Queue** and **All runs**; the tab opens on **All runs** when no run is waiting or running) and **Infra** (the lab): post a datapack, follow a run on its pipeline graph with live states and logs, browse its files; hold, maintenance, self-test and reload buttons.
 - **Editor** (`server.editor: true`; section 13.2): open a session on the lab or on `datapack/`, edit the inventory, lab roles and components, setups, test definitions, pipelines and templates in forms with their help on the right, then **Generate a datapack** to try the change and **Review and push…** to commit it in your name.

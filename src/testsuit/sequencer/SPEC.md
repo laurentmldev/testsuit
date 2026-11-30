@@ -76,13 +76,13 @@ Other terms:
 - The web UI is served by the **testsuit app** (`testsuit`, §12.5), not by `tsqd`: its sequencer mode starts `tsqd` as a supervised child process (or uses one at `sequencer.url`) and passes the REST API through under `/seq/`.
 - The lab definition and the test definitions are YAML files in git repositories. The sequencer reads them; only the optional Editor (§12.4) writes them.
 
-Modules (`src/testsuit/sequencer/`): `config` (tsq.yml), `inventory`, `library` (roles, classes, command resolution), `lab` (git state, reload), `model` (pipeline), `intake`, `store`, `scheduler`, `monitor` (probes, self-test), `engine` (steps, DAG), `sequencer` (run lifecycle), `results`, `transports/`, `api`, `editor*`, `daemon`.
+Modules (`src/testsuit/sequencer/`): `config` (the [sequencer] settings of testsuit.toml), `inventory`, `library` (roles, classes, command resolution), `lab` (git state, reload), `model` (pipeline), `intake`, `store`, `scheduler`, `monitor` (probes, self-test), `engine` (steps, DAG), `sequencer` (run lifecycle), `results`, `transports/`, `api`, `editor*`, `daemon`.
 
 ---
 
 ## 3. Configuration
 
-One YAML file, `tsq.yml`, located by `--config`, else `$TSQ_CONFIG`, else `/etc/testsuit/tsq.yml`. Every key has a default; the minimal file sets `lab.folder`. `storage.*` paths are relative to `storage.root`; other relative paths are relative to the file.
+The `[sequencer]` table of `testsuit.toml` (the file of the testsuit app: §3 of the app's configuration), located by `--config` of `testsuit`, `tsq` and `tsqd`, else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else the user's configuration folder; no separate sequencer file nor `$TSQ_CONFIG` exists. The keys below are written by their place in that table, without the `[sequencer]` prefix (`storage.root` is `root` of `[sequencer.storage]`; `listen`, `url` and `restart` are keys of `[sequencer]` itself). An unknown key MUST be refused. Every key has a default; the minimal file sets `lab.folder`. `storage.*` paths are relative to `storage.root`; other relative paths are relative to the file.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -96,7 +96,7 @@ One YAML file, `tsq.yml`, located by `--config`, else `$TSQ_CONFIG`, else `/etc/
 | `storage.max_run_output` | | collected outputs above it end the run in `error` |
 | `storage.large_files` | `{threshold: 200MB, mode: zip}` | `mode: zip \| external` (§11) |
 | `storage.retention` | `{runs: 30d, results: forever}` | `{runs: <duration>, results: <duration> \| forever}`; `runs` counts from the end of the run, or from when its folder was unpacked again (§11) |
-| `server.listen` | `0.0.0.0:8640` | REST API (`--listen` overrides it; the testsuit app passes `sequencer.listen`, `127.0.0.1:8640` by default) |
+| `listen` (`[sequencer]`; read as `server.listen`) | `127.0.0.1:8640` | REST API: where tsqd listens, and the testsuit app reaches it (`--listen` overrides it) |
 | `server.editor` | `false` | enable the Editor |
 | `server.workspaces` | `[]` | tests repositories offered by the Editor |
 | `queue.default_priority` | `50` | |
@@ -765,7 +765,7 @@ routes: [{source, testdef | step | criteria | check: <glob>}...]    # where a ne
 requirements: {labels: "req:{id}" | false, text: true, jira_links: true, add: true}
 ```
 
-- Credentials MUST be references (§5.5); a literal value MUST be refused. A source signs in one way: its credentials MUST be those of one sign-in method of its backend (`auth_methods`, e.g. GitLab `token` or `oauth_token`; Jira `email`+`token`, `token`, or `user`+`password`; Redmine `api_key` or `user`+`password`), else the file MUST be refused. Every built-in backend takes `verify`: `false` (also written `"false"`/`no`) does not check the server's certificate, a path is the CA bundle that signs it (relative to the file's folder). Generation MUST copy the file, as written, to `definition/issues.yml` (it is not a source of the baseline); a file that does not read fails it, unless `--nocheck`. The sequencer reads a run's sources from it and resolves the credentials on its host (`file:` relative to `tsq.yml`'s folder).
+- Credentials MUST be references (§5.5); a literal value MUST be refused. A source signs in one way: its credentials MUST be those of one sign-in method of its backend (`auth_methods`, e.g. GitLab `token` or `oauth_token`; Jira `email`+`token`, `token`, or `user`+`password`; Redmine `api_key` or `user`+`password`), else the file MUST be refused. Every built-in backend takes `verify`: `false` (also written `"false"`/`no`) does not check the server's certificate, a path is the CA bundle that signs it (relative to the file's folder). Generation MUST copy the file, as written, to `definition/issues.yml` (it is not a source of the baseline); a file that does not read fails it, unless `--nocheck`. The sequencer reads a run's sources from it and resolves the credentials on its host (`file:` relative to the `[sequencer]` table of `testsuit.toml`'s folder).
 - Built-in backends: `gitlab` (`url`, `project` or `group`; `token` sent as `PRIVATE-TOKEN`, or `oauth_token` as a bearer), `github` (`url` of the API, `repo` or `org`, `web`; `token`), `jira` (`url`, `project`, `issue_type`, `jql`, `cloud`; Cloud: `email` and `token`, basic; Server and Data Center: `token`, bearer, or `user` and `password`; REST API v2), `redmine` (`url`, `project` and its subprojects, `tracker` of new issues, `markup`: `textile` or `markdown`; `api_key` sent as `X-Redmine-API-Key`, or `user` and `password`, basic; REST API; no labels: an issue's labels are its tracker and category, and a new issue's are not sent; text search needs Redmine 5.0). A `group`/`org` source spans several projects: its ids are `<project>#<n>` and creation names the project.
 - **Classes and variables** (as for requirement sources, §5.5): a source of a class gives only `class`, `label` and `vars`; it takes the class's keys. `{{ name }}` (Jinja2, sandboxed, an unknown variable an error) in the label, options, credentials, labels and filter is rendered with the source's variables: a class's, their value given by the source else their `value`; a mandatory one with no value, a key a source of a class MUST NOT set, or a variable the class does not declare, MUST be refused. A direct source MAY declare its own `vars`. Rendered credentials MUST still be references.
 - **Filter** (`filter`, of a source or a class): the issues of its tool a source keeps, wherever it is read (listed, searched, matched to requirements, the draft's duplicates); every condition given MUST hold. `state`: `open`, `closed`, `all`; `labels` (all of them), `any_labels`, `not_labels` (case independent); `text`, `not_text` (a regular expression searched in the title and text), `title` (in the title), case independent; `projects` (globs on the project of a group source's issues); `authors`, `assignees`; `created_after`, `created_before`, `updated_after`, `updated_before`: an ISO date or date-time (UTC unless given), or a time ago `<n>d|w|m|y`. `state` and `labels` MUST be asked of the tool; the rest is applied to what it returns, at most 5,000 issues read for one search. An issue read by its reference is not filtered. A filter that does not read MUST refuse the file.
@@ -878,7 +878,7 @@ Enabled by `server.editor`. It edits the files the CLI reads and MUST NOT add se
 | `exploit.folder`, `exploit.folders`, `exploit.results` | the default workspace of the last launch, `[]`, `<folder>/exploit_results` | the exploit mode's default workspace, more shared workspaces, the exploit_runner runs of shared workspaces |
 | `exploit.remote` | `false` | the exploit mode and stop answer every request, not only local ones |
 | `cache.folder`, `cache.reserve` | the user's cache folder (`~/.cache/testsuit/sources`), `1GB` | where the file sources are downloaded; free space a sync must leave |
-| `sequencer.config` | tsqd's own lookup (§3) | `tsq.yml` of the tsqd started |
+| `sequencer.*` (`lab`, `storage`, `server`, `queue`, `selftest`, `monitor`, `plugins`) | §3 | the settings of the tsqd started, read by it from the same `testsuit.toml` (the app passes it as `--config`) |
 | `sequencer.listen` | `127.0.0.1:8640` | where the tsqd started listens |
 | `sequencer.restart` | `true` | start tsqd again when it ends by itself (given up after 5 exits within 30 s of their start) |
 | `sequencer.url` | none | a tsqd running elsewhere: used, not started |
@@ -915,7 +915,7 @@ Enabled by `server.editor`. It edits the files the CLI reads and MUST NOT add se
 
 ## 13. Extension points
 
-Plugins register through `testsuit.plugins` (entry points or `TESTSUIT_PLUGINS`) or `tsq.yml` `plugins`. `GET /plugins` (tsqd, `/seq/plugins`; the testsuit app's own process, `/app/plugins`; the Configuration tab) lists each one found: `name`, `source`, `target`, `package`, `version` (of the distribution installing it, else the `__version__` of its module or top package; null when neither says), `status` (`loaded` | `failed` | `not loaded`), `error`, and `includes`: what it registered while loading, by kind (testsuit's own built-ins excluded).
+Plugins register through `testsuit.plugins` (entry points or `TESTSUIT_PLUGINS`) or the `[sequencer]` table of `testsuit.toml` `plugins`. `GET /plugins` (tsqd, `/seq/plugins`; the testsuit app's own process, `/app/plugins`; the Configuration tab) lists each one found: `name`, `source`, `target`, `package`, `version` (of the distribution installing it, else the `__version__` of its module or top package; null when neither says), `status` (`loaded` | `failed` | `not loaded`), `error`, and `includes`: what it registered while loading, by kind (testsuit's own built-ins excluded).
 
 | Registration | Contract | Built in |
 |---|---|---|

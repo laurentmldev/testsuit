@@ -87,12 +87,6 @@ jobs:
       - name: Start testsuit (both modes, tsqd with its Editor, the exploit mode on the example)
         run: |
           mkdir -p "$RUNNER_TEMP/tsq"
-          cat > "$RUNNER_TEMP/tsq/tsq.yml" <<EOF
-          lab: {folder: $GITHUB_WORKSPACE/examples/toytrain/lab, inventory: toytrain_emulated.yml, require_tag: false}
-          storage: {root: $RUNNER_TEMP/tsq/storage, min_free_space: 100MB}
-          server: {editor: true, workspaces: [$GITHUB_WORKSPACE/examples/toytrain/datapack]}
-          plugins: [toytrain]
-          EOF
           cat > "$RUNNER_TEMP/testsuit.toml" <<EOF
           modes = ["sequencer", "exploit"]
           [ui]
@@ -101,7 +95,17 @@ jobs:
           [exploit]
           folder = "$GITHUB_WORKSPACE/examples/toytrain/datapack"
           [sequencer]
-          config = "$RUNNER_TEMP/tsq/tsq.yml"
+          plugins = ["toytrain"]
+          [sequencer.lab]
+          folder = "$GITHUB_WORKSPACE/examples/toytrain/lab"
+          inventory = "toytrain_emulated.yml"
+          require_tag = false
+          [sequencer.storage]
+          root = "$RUNNER_TEMP/tsq/storage"
+          min_free_space = "100MB"
+          [sequencer.server]
+          editor = true
+          workspaces = ["$GITHUB_WORKSPACE/examples/toytrain/datapack"]
           EOF
           export XDG_CONFIG_HOME="$RUNNER_TEMP/config"
           nohup testsuit --config "$RUNNER_TEMP/testsuit.toml" > "$RUNNER_TEMP/testsuit.log" 2>&1 &

@@ -11,11 +11,13 @@
 # You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 # see <https://www.gnu.org/licenses/>.
 
-"""Main configuration of a sequencer instance: tsq.yml (README section 4.1).
+"""Main configuration of a sequencer instance: the ``[sequencer]`` table of testsuit.toml (README section 4.1).
 
-Read from ``--config``, else ``$TSQ_CONFIG``, else ``/etc/testsuit/tsq.yml``. Every setting has a
-default. Relative paths are relative to ``storage.root`` for the storage settings, and to the
-configuration file for the others (``lab.folder``, ``server.workspaces``).
+testsuit.toml is read from ``--config``, else ``$TESTSUIT_CONFIG``, else ``./testsuit.toml``, else the user's
+configuration folder (testsuit.app.config); its ``[sequencer]`` table holds ``listen`` (where tsqd listens),
+``url``, ``restart`` (for the testsuit app) and these settings, each in its own sub-table. Every setting has a
+default. Relative paths are relative to ``storage.root`` for the storage settings, and to the configuration
+file for the others (``lab.folder``, ``server.workspaces``).
 """
 from __future__ import annotations
 
@@ -26,9 +28,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from testsuit.sequencer.util import SequencerError, load_yaml, parse_duration, parse_size
-
-DEFAULT_CONFIG = Path("/etc/testsuit/tsq.yml")
-ENV_VAR = "TSQ_CONFIG"
 
 
 class _Model(BaseModel):
@@ -78,10 +77,14 @@ class StorageSettings(_Model):
         return parse_size(v)
 
 
-class ServerSettings(_Model):
-    listen: str = "0.0.0.0:8640"
+class ServerOptions(_Model):
+    """[sequencer.server] of testsuit.toml (where tsqd listens is [sequencer] listen)."""
     editor: bool = False
     workspaces: list[str] = Field(default_factory=list)
+
+
+class ServerSettings(ServerOptions):
+    listen: str = "127.0.0.1:8640"
 
 
 class QueueSettings(_Model):
@@ -187,29 +190,27 @@ class Config(_Model):
         return rows
 
 
-def find_config_file(path: str | os.PathLike | None = None) -> Path | None:
-    if path:
-        return Path(path).expanduser()
-    if os.environ.get(ENV_VAR):
-        return Path(os.environ[ENV_VAR]).expanduser()
-    return DEFAULT_CONFIG if DEFAULT_CONFIG.is_file() else None
+def config_of(app) -> Config:
+    """The configuration of the sequencer in an AppConfig (testsuit.toml): its [sequencer] table."""
+    seq = app.sequencer
+    config = Config(lab=seq.lab, storage=seq.storage, queue=seq.queue, selftest=seq.selftest, monitor=seq.monitor,
+                    plugins=list(seq.plugins),
+                    server=ServerSettings(listen=seq.listen, editor=seq.server.editor, workspaces=seq.server.workspaces))
+    config.file = app.file
+    given = dict((app.given or {}).get("sequencer") or {})
+    if "listen" in given:       # one setting for the app and tsqd: shown as server.listen too
+        given["server"] = {**(given.get("server") or {}), "listen": given["listen"]}
+    config.given = given
+    config.aging()
+    return config
 
 
 def load_config(path: str | os.PathLike | None = None) -> Config:
-    """The configuration of --config, $TSQ_CONFIG or /etc/testsuit/tsq.yml (all defaults if none exists)."""
-    file = find_config_file(path)
-    if file is None:
-        return Config()
-    if not file.is_file():
-        raise SequencerError(f"configuration file not found: '{file}'")
-    data = load_yaml(file) or {}
-    if not isinstance(data, dict):
-        raise SequencerError(f"'{file}': expected a mapping")
+    """The sequencer's configuration, from the testsuit.toml of --config, $TESTSUIT_CONFIG, ./testsuit.toml or the
+    user's configuration folder (all defaults if there is none)."""
+    from testsuit.app.config import ConfigError
+    from testsuit.app.config import load_config as load_app_config
     try:
-        config = Config.model_validate(data)
-    except ValidationError as e:
-        raise SequencerError(f"invalid configuration '{file}':\n{e}") from e
-    config.file = file.resolve()
-    config.given = data
-    config.aging()
-    return config
+        return config_of(load_app_config(path))
+    except ConfigError as e:
+        raise SequencerError(str(e)) from e
