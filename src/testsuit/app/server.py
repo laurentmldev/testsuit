@@ -235,7 +235,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
             from testsuit.auth.login import COOKIE, cookie_of
             sid = cookie_of(request.scope, COOKIE)
             session = hashlib.sha256(sid.encode()).hexdigest()[:16] if sid else None
-        return {"duration": settings.duration, "image": image, "session": session, "text": settings.text,
+        return {"duration": settings.duration, "fade_in": settings.fade_in, "fade_out": settings.fade_out, "image": image, "session": session, "text": settings.text,
                 "font": settings.font, "font_size": settings.font_size, "color": settings.color, "color_dark": settings.color_dark or settings.color}
 
     def bullet_of(index: int, bullet) -> dict:

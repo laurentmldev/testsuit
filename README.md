@@ -190,6 +190,8 @@ theme = "teal"                     # the color theme: blue (default), teal, fore
 [ui.splash]                        # the splash screen at the opening of the UI, on a blank background, faded in and out
 enabled = true                     # shown once per login session with [auth], else once a day in a browser
 duration = 1.0                     # seconds it stays; 0 turns it off
+fade_in = 0.4                      # seconds its content takes to fade in, on a blank background (0 to 10)
+fade_out = 0.4                     # seconds all of it takes to fade out, to the app (0 to 10)
 image = "splash.png"               # instead of the logo and title: an image file (png, svg...) or an http(s) URL
 text = "Lab bench 3"               # instead of the title of the app (default: the title)
 font = "Verdana, Geneva, sans-serif"   # its CSS font-family (default: Verdana)
