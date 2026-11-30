@@ -16,17 +16,18 @@ import type { AppInfo } from "./appinfo";
 import { url } from "./api";
 
 // The splash screen (ui.splash of testsuit.toml): the logo and title of the app, or the image of ui.splash.image,
-// over the whole window at the opening of the UI, faded in and out in 0.1 s. Shown once per login session (with
+// over the whole window at the opening of the UI, on a blank background: its content fades in, then all of it fades out to the app. Shown once per login session (with
 // [auth]: `session` of app/info, a digest of the session cookie), else once a day in this browser. What it was last
 // shown for is kept in the browser's storage; a click hides it at once.
 
 export type SplashInfo = {
   duration: number; image: string | null; session: string | null;
-  text: string | null; font: string; color: string | null; color_dark: string | null;
+  text: string | null; font: string; font_size: string | null; color: string | null; color_dark: string | null;
 };
 
 const STORE = "testsuit.splash";
-const FADE = 100;   // ms
+const FADE_IN = 400;    // ms: the logo and text, on a blank background
+const FADE_OUT = 400;   // ms: the whole splash, to the screen under it
 const TITLE_WIDTH = 0.4;    // of the window: the title is drawn as wide as that, whatever its length
 const TITLE_HEIGHT = 0.3;   // at most this much of the window's height (a very short title)
 
@@ -51,18 +52,30 @@ function remember(key: string) {
 export function Splash({ info }: { info: AppInfo }) {
   const splash = info.splash;
   const [key] = useState(() => (splash ? splashKey(splash) : null));
-  const [phase, setPhase] = useState<"in" | "on" | "out" | "gone">(() => (key && shownFor() !== key ? "in" : "gone"));
+  // blank (the opaque background alone, from the first paint: the app under it never shows through), then the logo
+  // and text fade in, stay, and the whole splash fades out to the app
+  const [phase, setPhase] = useState<"blank" | "in" | "out" | "gone">(() => (key && shownFor() !== key ? "blank" : "gone"));
+  const [logoReady, setLogoReady] = useState(!info.logo);
+  const [fontReady, setFontReady] = useState(false);
+  useEffect(() => {
+    if (phase === "gone") return;
+    const done = () => setFontReady(true);
+    document.fonts ? document.fonts.ready.then(done, done) : done();
+    const t = setTimeout(() => { setLogoReady(true); done(); }, 500);   // not waiting longer for a slow logo or font
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!splash || !key || phase === "gone") return;
     remember(key);
-    if (phase === "in") {
-      const f = requestAnimationFrame(() => requestAnimationFrame(() => setPhase("on")));
+    if (phase === "blank") {
+      if (!(logoReady && fontReady)) return;
+      const f = requestAnimationFrame(() => requestAnimationFrame(() => setPhase("in")));
       return () => cancelAnimationFrame(f);
     }
-    const t = setTimeout(() => setPhase(phase === "on" ? "out" : "gone"), phase === "on" ? FADE + splash.duration * 1000 : FADE);
+    const t = setTimeout(() => setPhase(phase === "in" ? "out" : "gone"), phase === "in" ? FADE_IN + splash.duration * 1000 : FADE_OUT);
     return () => clearTimeout(t);
-  }, [phase, key, splash]);
+  }, [phase, key, splash, logoReady, fontReady]);
 
   // the title fitted to 40% of the window's width: measured at 100px, then scaled
   const titleRef = useRef<HTMLSpanElement>(null);
@@ -70,33 +83,36 @@ export function Splash({ info }: { info: AppInfo }) {
   useLayoutEffect(() => {
     const el = titleRef.current;
     if (!el) return;
+    if (splash?.font_size) return;   // a size of its own (ui.splash.font_size): not fitted
     const fit = () => {
+      const before = el.style.fontSize;   // put back after measuring: the same size again does not re-render
       el.style.fontSize = "100px";
       const width = el.getBoundingClientRect().width || 1;
       setFontSize(Math.min(100 * TITLE_WIDTH * window.innerWidth / width, TITLE_HEIGHT * window.innerHeight));
-      el.style.fontSize = "";
+      el.style.fontSize = before;
     };
     fit();
     document.fonts?.ready.then(fit).catch(() => {});
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [phase === "gone", splash?.text, info.title, splash?.font]);
+  }, [phase === "gone", splash?.text, info.title, splash?.font, splash?.font_size]);
 
   if (!splash || phase === "gone") return null;
   const logo = info.logo ? (/^https?:/.test(info.logo) ? info.logo : url(info.logo)) : null;
   const image = splash.image ? (/^https?:/.test(splash.image) ? splash.image : url(splash.image)) : null;
   // the font and colors of ui.splash: the colors as custom properties, so that the dark theme takes its own
   const look = {
-    transitionDuration: `${FADE}ms`,
+    "--splash-fade-in": `${FADE_IN}ms`,
+    "--splash-fade-out": `${FADE_OUT}ms`,
     ...(splash.color ? { "--splash-color": splash.color } : {}),
     ...(splash.color_dark ? { "--splash-color-dark": splash.color_dark } : {}),
   } as CSSProperties;
   return (
-    <div className={`splash${phase === "on" ? " shown" : ""}`} style={look}
+    <div className={`splash ${phase}`} style={look}
          onClick={() => setPhase("out")} role="presentation" aria-hidden="true">
       {image ? <img className="splash-image" src={image} alt="" />
-        : <div className="splash-brand">{logo && <img src={logo} alt="" />}<span ref={titleRef} className="splash-title"
-              style={{ fontFamily: splash.font, ...(fontSize ? { fontSize } : { visibility: "hidden" }) }}>{splash.text ?? info.title}</span></div>}
+        : <div className="splash-brand">{logo && <img src={logo} alt="" onLoad={() => setLogoReady(true)} onError={() => setLogoReady(true)} />}<span ref={titleRef} className="splash-title"
+              style={{ fontFamily: splash.font, ...(splash.font_size ? { fontSize: splash.font_size } : fontSize ? { fontSize } : { visibility: "hidden" }) }}>{splash.text ?? info.title}</span></div>}
     </div>
   );
 }

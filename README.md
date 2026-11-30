@@ -187,12 +187,13 @@ browser = true                     # open the browser at the start
 theme = "teal"                     # the color theme: blue (default), teal, forest, violet, copper, graphite
 # base_path, public_url, trusted_proxies: behind a reverse proxy, see below
 
-[ui.splash]                        # the splash screen at the opening of the UI, faded in and out (0.1 s)
+[ui.splash]                        # the splash screen at the opening of the UI, on a blank background, faded in and out
 enabled = true                     # shown once per login session with [auth], else once a day in a browser
 duration = 1.0                     # seconds it stays; 0 turns it off
 image = "splash.png"               # instead of the logo and title: an image file (png, svg...) or an http(s) URL
 text = "Lab bench 3"               # instead of the title of the app (default: the title)
 font = "Verdana, Geneva, sans-serif"   # its CSS font-family (default: Verdana)
+font_size = "48px"                 # its CSS size (default: fitted to 40% of the window's width)
 color = "#1d4ed8"                  # its color (default: the text color of the theme)
 color_dark = "#93c5fd"             # the one of the dark theme (default: color)
 

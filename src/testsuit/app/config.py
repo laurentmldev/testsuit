@@ -29,7 +29,7 @@ One file names the modes to turn on and has one section per mode::
 
     [ui.splash]                        # the splash screen: once per login session (with [auth]), else once a day
     enabled = true
-    duration = 1.0                     # seconds it stays (faded in and out in 0.1 s)
+    duration = 1.0                     # seconds it stays (on a blank background: its content faded in, then all of it faded out, 0.4 s each)
     image = "splash.png"               # instead of the logo and title: a file, or an http(s) URL (default: none)
 
     [ui.home]                          # the Home page: big round buttons to the tabs, the tools, other apps
@@ -145,6 +145,7 @@ def _host_port(value: str, what: str) -> tuple[str, int]:
 
 
 SPLASH_FONT = "Verdana, Geneva, 'DejaVu Sans', sans-serif"
+_CSS_SIZE = re.compile(r"^\d+(\.\d+)?(px|pt|em|rem|vw|vh|vmin|vmax|%)$")
 _CSS_SAFE = re.compile(r"^[\w\s,.'\"#%()+\-/]+$")      # a font list or a color: no ; { } < > : to slip a rule in
 
 
@@ -161,10 +162,11 @@ class SplashSettings(_Model):
     """The splash screen of the UI ([ui.splash]): the logo and title, or an image, shown at the opening of the UI,
     once per login session with [auth], else once a day in a browser."""
     enabled: bool = True
-    duration: float = 1.0                     # seconds it stays on, between a fade in and a fade out of 0.1 s
+    duration: float = 1.0                     # seconds it stays on, between a fade in and a fade out of 0.4 s
     image: str | None = None                  # instead of the logo and title: a file or an http(s) URL
     text: str | None = None                   # the text shown under the logo (default: the title of the app)
     font: str = SPLASH_FONT                   # its CSS font-family
+    font_size: str | None = None              # its CSS size ("48px", "6vw"...; default: fitted to 40% of the width)
     color: str | None = None                  # its CSS color (default: the text color of the theme)
     color_dark: str | None = None             # the one of the dark theme (default: color, else the theme's)
 
@@ -172,6 +174,16 @@ class SplashSettings(_Model):
     @classmethod
     def _font(cls, v):
         return _css(v, "ui.splash.font") or SPLASH_FONT
+
+    @field_validator("font_size")
+    @classmethod
+    def _font_size(cls, v):
+        if v is None or not str(v).strip():
+            return None
+        v = str(v).strip()
+        if not _CSS_SIZE.match(v):
+            raise ValueError(f"ui.splash.font_size: '{v}' is not a CSS size (a number and px, pt, em, rem, vw, vh, vmin, vmax or %)")
+        return v
 
     @field_validator("color", "color_dark")
     @classmethod
