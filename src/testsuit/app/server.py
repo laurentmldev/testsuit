@@ -235,7 +235,16 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
             from testsuit.auth.login import COOKIE, cookie_of
             sid = cookie_of(request.scope, COOKIE)
             session = hashlib.sha256(sid.encode()).hexdigest()[:16] if sid else None
-        return {"duration": settings.duration, "image": image, "session": session}
+        return {"duration": settings.duration, "image": image, "session": session, "text": settings.text,
+                "font": settings.font, "color": settings.color, "color_dark": settings.color_dark or settings.color}
+
+    def bullet_of(index: int, bullet) -> dict:
+        """A button as the UI gets it: an icon that is an image file is served at app/home/icon/<position><suffix>."""
+        data = bullet.model_dump(exclude={"roles"})
+        if bullet.icon_is_file:
+            file = config.home_icon_file(index)
+            data["icon"] = f"app/home/icon/{index}{file.suffix.lower()}" if file and file.is_file() else None
+        return data
 
     def home(request) -> dict | None:
         """The Home page of the UI: its background images, its side label, and the buttons this user sees (those
@@ -254,7 +263,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
                 "background_dark": image(settings.background_dark, True) if settings.background_dark else None,
                 "label": settings.label, "label_color": settings.label_color,
                 "default": settings.bullets is None,
-                "bullets": [b.model_dump(exclude={"roles"}) for b in config.home_bullets() if b.visible_to(user)]}
+                "bullets": [bullet_of(i, b) for i, b in enumerate(config.home_bullets()) if b.visible_to(user)]}
 
     @app.get("/app/info")
     async def info(request: Request):
@@ -315,6 +324,15 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = config.home_file(variant == "dark") if variant in ("light", "dark") else None
         if file is None or not file.is_file() or file.suffix != suffix:
             raise HTTPException(404, "no such background image (ui.home in testsuit.toml)")
+        return FileResponse(file)
+
+    @app.get("/app/home/icon/{name}", include_in_schema=False)
+    async def home_icon(name: str):
+        """The icon of a button of the Home page when it is an image file (ui.home.bullets icon): <position><suffix>."""
+        index, _, suffix = name.partition(".")
+        file = config.home_icon_file(int(index)) if index.isdigit() else None
+        if file is None or not file.is_file() or file.suffix.lower() != "." + suffix:
+            raise HTTPException(404, "no such icon file (ui.home.bullets of testsuit.toml)")
         return FileResponse(file)
 
     @app.post("/app/stop")

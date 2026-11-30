@@ -100,6 +100,7 @@ to the file.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any, Literal
@@ -143,12 +144,39 @@ def _host_port(value: str, what: str) -> tuple[str, int]:
         raise ValueError(f"{what}: expected host:port, got '{value}'") from None
 
 
+SPLASH_FONT = "Verdana, Geneva, 'DejaVu Sans', sans-serif"
+_CSS_SAFE = re.compile(r"^[\w\s,.'\"#%()+\-/]+$")      # a font list or a color: no ; { } < > : to slip a rule in
+
+
+def _css(value: str | None, what: str) -> str | None:
+    if value is None or not str(value).strip():
+        return None
+    value = str(value).strip()
+    if not _CSS_SAFE.match(value) or len(value) > 200:
+        raise ValueError(f"{what}: expected a CSS font list or color (\"Verdana, sans-serif\", \"#2f6fde\", \"rgb(30 60 90)\")")
+    return value
+
+
 class SplashSettings(_Model):
     """The splash screen of the UI ([ui.splash]): the logo and title, or an image, shown at the opening of the UI,
     once per login session with [auth], else once a day in a browser."""
     enabled: bool = True
     duration: float = 1.0                     # seconds it stays on, between a fade in and a fade out of 0.1 s
     image: str | None = None                  # instead of the logo and title: a file or an http(s) URL
+    text: str | None = None                   # the text shown under the logo (default: the title of the app)
+    font: str = SPLASH_FONT                   # its CSS font-family
+    color: str | None = None                  # its CSS color (default: the text color of the theme)
+    color_dark: str | None = None             # the one of the dark theme (default: color, else the theme's)
+
+    @field_validator("font")
+    @classmethod
+    def _font(cls, v):
+        return _css(v, "ui.splash.font") or SPLASH_FONT
+
+    @field_validator("color", "color_dark")
+    @classmethod
+    def _color(cls, v, info):
+        return _css(v, f"ui.splash.{info.field_name}")
 
     @field_validator("duration")
     @classmethod
@@ -162,6 +190,7 @@ class SplashSettings(_Model):
 HOME_ICONS = ("home", "runs", "datapacks", "lab", "exploit", "config", "criteria", "plot", "tools", "extract",
               "inspect", "delete", "chart", "database", "file", "eye", "link", "book", "terminal", "gauge")
 APP_ROLES = ("guest", "editor", "admin")
+ICON_SUFFIXES = (".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")   # the image file of an icon
 
 
 class HomeBullet(_Model):
@@ -169,7 +198,7 @@ class HomeBullet(_Model):
     title: str
     url: str                                  # http(s) URL, or a tab of the app by its path: "Plot", "Tools/Extract"
     color: str | None = None                  # a CSS color (default: one of a palette, by position)
-    icon: str | None = None                   # one of HOME_ICONS, or an http(s) URL (default: the tab's, or "link")
+    icon: str | None = None                   # one of HOME_ICONS, an http(s) URL, or an image file (default: the tab's, or "link")
     roles: list[str] = Field(default_factory=list)   # OIDC roles, or app roles (that role or a higher one); none: all
 
     @field_validator("title", "url")
@@ -182,9 +211,15 @@ class HomeBullet(_Model):
     @field_validator("icon")
     @classmethod
     def _icon(cls, v):
-        if v is not None and v not in HOME_ICONS and not v.startswith(("http://", "https://")):
-            raise ValueError(f"ui.home.bullets: unknown icon '{v}' (an http(s) URL, or one of {', '.join(HOME_ICONS)})")
+        if v is not None and v not in HOME_ICONS and not v.startswith(("http://", "https://")) \
+                and Path(v).suffix.lower() not in ICON_SUFFIXES:
+            raise ValueError(f"ui.home.bullets: unknown icon '{v}' (one of {', '.join(HOME_ICONS)}, an http(s) URL, "
+                             f"or an image file: {', '.join(ICON_SUFFIXES)})")
         return v
+
+    @property
+    def icon_is_file(self) -> bool:
+        return bool(self.icon) and self.icon not in HOME_ICONS and not self.icon.startswith(("http://", "https://"))
 
     def visible_to(self, user) -> bool:
         """Whether a user sees it: no roles, no login (user None), one of its OIDC roles, or an app role of it
@@ -468,6 +503,13 @@ class AppConfig(_Model):
             return None
         return self.path(image)
 
+    def home_icon_file(self, index: int) -> Path | None:
+        """The image file of the icon of the button at that position of home_bullets() (None: no such file icon)."""
+        bullets = self.home_bullets()
+        if not 0 <= index < len(bullets) or not bullets[index].icon_is_file:
+            return None
+        return self.path(bullets[index].icon)
+
     def home_bullets(self) -> list[HomeBullet]:
         """The buttons of the Home page: ui.home.bullets, else one for each top-level tab and each tool."""
         if self.ui.home.bullets is not None:
@@ -476,9 +518,9 @@ class AppConfig(_Model):
         tabs = [("Runs", "Runs", "runs"), ("Datapacks", "Datapacks", "datapacks"), ("Infra", "Infra", "lab")] if seq else []
         if x:
             tabs += ([] if seq else [("Criteria", "Criteria", "criteria")]) + [
-                ("Exploit", "Exploit", "exploit"), ("Plot", "Plot", "plot"), ("Tools", "Tools", "tools")]
+                ("Exploit", "Exploit", "exploit"), ("Plot", "Plot", "plot")]      # each tool has its own button below
         else:
-            tabs += [("Exploit", "Exploit", "exploit"), ("Plot", "Exploit/Plot", "plot"), ("Tools", "Exploit/Tools", "tools")]
+            tabs += [("Exploit", "Exploit", "exploit"), ("Plot", "Exploit/Plot", "plot")]
         tools_path = "Tools" if x else "Exploit/Tools"
         tabs += [(TOOLS[t], f"{tools_path}/{t}", {"grafana": "gauge"}.get(t, t)) for t in self.tools.enabled]
         tabs += [("Configuration", "Configuration", "config")]

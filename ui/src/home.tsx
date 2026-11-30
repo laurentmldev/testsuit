@@ -109,6 +109,7 @@ export function HomePage({ home, ctx }: { home: HomeInfo; ctx: HomeContext }) {
           const icon = b.icon || (target && !target.external && hasNavIcon(target.tab) ? target.tab : target?.external ? "link" : null);
           const body = <>
             {icon && (/^https?:/.test(icon) ? <img className="home-bullet-icon" src={icon} alt="" />
+              : icon.startsWith("app/") ? <img className="home-bullet-icon" src={url(icon)} alt="" />
               : <span className="home-bullet-icon"><NavIcon name={icon} size={64} strokeWidth={2} /></span>)}
             <span className="home-bullet-title">{home.default ? tr(b.title) : b.title}</span>
           </>;

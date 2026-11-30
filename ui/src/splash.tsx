@@ -11,8 +11,7 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import "@fontsource-variable/playfair-display/wght-italic.css";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { AppInfo } from "./appinfo";
 import { url } from "./api";
 
@@ -21,7 +20,10 @@ import { url } from "./api";
 // [auth]: `session` of app/info, a digest of the session cookie), else once a day in this browser. What it was last
 // shown for is kept in the browser's storage; a click hides it at once.
 
-export type SplashInfo = { duration: number; image: string | null; session: string | null };
+export type SplashInfo = {
+  duration: number; image: string | null; session: string | null;
+  text: string | null; font: string; color: string | null; color_dark: string | null;
+};
 
 const STORE = "testsuit.splash";
 const FADE = 100;   // ms
@@ -78,17 +80,23 @@ export function Splash({ info }: { info: AppInfo }) {
     document.fonts?.ready.then(fit).catch(() => {});
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [phase === "gone", info.title]);
+  }, [phase === "gone", splash?.text, info.title, splash?.font]);
 
   if (!splash || phase === "gone") return null;
   const logo = info.logo ? (/^https?:/.test(info.logo) ? info.logo : url(info.logo)) : null;
   const image = splash.image ? (/^https?:/.test(splash.image) ? splash.image : url(splash.image)) : null;
+  // the font and colors of ui.splash: the colors as custom properties, so that the dark theme takes its own
+  const look = {
+    transitionDuration: `${FADE}ms`,
+    ...(splash.color ? { "--splash-color": splash.color } : {}),
+    ...(splash.color_dark ? { "--splash-color-dark": splash.color_dark } : {}),
+  } as CSSProperties;
   return (
-    <div className={`splash${phase === "on" ? " shown" : ""}`} style={{ transitionDuration: `${FADE}ms` }}
+    <div className={`splash${phase === "on" ? " shown" : ""}`} style={look}
          onClick={() => setPhase("out")} role="presentation" aria-hidden="true">
       {image ? <img className="splash-image" src={image} alt="" />
         : <div className="splash-brand">{logo && <img src={logo} alt="" />}<span ref={titleRef} className="splash-title"
-              style={fontSize ? { fontSize } : { visibility: "hidden" }}>{info.title}</span></div>}
+              style={{ fontFamily: splash.font, ...(fontSize ? { fontSize } : { visibility: "hidden" }) }}>{splash.text ?? info.title}</span></div>}
     </div>
   );
 }
