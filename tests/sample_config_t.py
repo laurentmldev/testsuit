@@ -13,7 +13,7 @@
 
 """The sample testsuit.toml (testsuit/app/samples/) keeps up with the configuration: every setting of the schema is
 in it, each with its explanation, every built-in type of source and destination has an example with all its fields,
-and the local variant bundled by the Windows installer is the sample with its local settings turned on."""
+and the local variant bundled by the portable Windows edition is the sample with its local settings turned on."""
 import sys
 from pathlib import Path
 
@@ -126,11 +126,11 @@ def test_the_local_variant_is_for_a_personal_local_use():
     assert set(config.given) == {"modes", "ui", "exploit", "tools"}
 
 
-def test_the_windows_installer_bundles_the_local_variant():
-    construct = (ROOT / "conda/installer/construct.yaml").read_text(encoding="utf-8")
-    assert "src/testsuit/app/samples/testsuit-local.toml" in construct
-    post = (ROOT / "conda/installer/post_install.bat").read_text(encoding="utf-8")
-    assert "testsuit-local.toml" in post and r"%APPDATA%\testsuit\testsuit.toml" in post
+def test_the_windows_zip_bundles_the_local_variant():
+    build = (ROOT / "installer/portable/build.sh").read_text(encoding="utf-8")
+    assert "src/testsuit/app/samples/testsuit-local.toml" in build
+    launcher = (ROOT / "installer/portable/testsuit.cmd").read_text(encoding="utf-8")
+    assert "testsuit-local.toml" in launcher and r"%APPDATA%\testsuit\testsuit.toml" in launcher
 
 
 def test_the_samples_are_packaged():

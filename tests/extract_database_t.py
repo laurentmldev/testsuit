@@ -16,6 +16,7 @@
 listings are patched)."""
 import os
 import stat
+import sys
 from pathlib import Path
 
 import pytest
@@ -58,13 +59,13 @@ def test_sources_route_hides_secrets(tmp_path):
     fields = {f["key"]: f for f in lab["fields"]}
     assert fields["host"]["fixed"] and fields["host"]["value"] == "http://lab:8181"
     assert fields["token"]["fixed"] and fields["token"]["value"] == "" and not fields["database"]["fixed"]
-    assert lab["needs"] == ["org", "database"]       # what is left to fill
+    assert lab["needs"] == ["database"]       # what is left to fill
     assert _jobs({}).sources() == {"sources": [], "error": None}
 
 
 @pytest.mark.parametrize("name, body, cls, expected", [
-    ("v3", {"host": "http://h:8181", "token": "t", "org": "o", "database": "db", "table": ""},
-     InfluxDbV3FileMgr, {"host": "http://h:8181", "token": "t", "org": "o", "database": "db", "table": ".*"}),
+    ("v3", {"host": "http://h:8181", "token": "t", "database": "db", "table": ""},
+     InfluxDbV3FileMgr, {"host": "http://h:8181", "token": "t", "database": "db", "table": ".*"}),
     ("v2", {"host": "http://h:8086", "token": "t", "org": "o", "bucket": "b", "measurement": "m"},
      InfluxDbV2FileMgr, {"host": "http://h:8086", "token": "t", "org": "o", "bucket": "b", "measurement": "m"}),
     ("ch", {"url": "chhost:9440", "user": "u", "password": "p", "database": "db", "table": "run_.*"},
@@ -173,3 +174,23 @@ def test_influxdb_v2_listings(tmp_path, monkeypatch):
     monkeypatch.setattr(mgr, "_query_to_dataframe", lambda q: queries.append(q) or pd.DataFrame({"_value": ["m2", "m1"]}))
     assert mgr.listTables() == ["m1", "m2"]
     assert 'schema.measurements(bucket: "b\\"x")' in queries[0]
+
+
+def test_org_of_influxdb3_is_not_needed_nor_refused(tmp_path):
+    """InfluxDB 3 reads without an organization: the loader needs host and database only, and a testsuit.toml or a
+    description file written before, with org, keeps working."""
+    conf = tmp_path / "a.influxdbV3.yml"
+    conf.write_text("host: http://h:8181\ntoken: t\ndatabase: db\ntable: x\n")
+    mgr = InfluxDbV3FileMgr(str(conf), 0)
+    assert mgr._org is None
+    calls = {}
+    import types
+    fake = types.SimpleNamespace(InfluxDBClient3=lambda **kw: calls.update(kw) or object())
+    sys.modules["influxdb_client_3"] = fake
+    try:
+        mgr._connect()
+    finally:
+        del sys.modules["influxdb_client_3"]
+    assert calls == {"host": "http://h:8181", "token": "t", "database": "db"}
+    entry = Catalog({"old": {"type": "influxdbV3", "host": "http://h:8181", "org": "lab", "database": "db"}}, {}, tmp_path).entry("sources", "old")
+    assert entry.error is None and "org" not in entry.values

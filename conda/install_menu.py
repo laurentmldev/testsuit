@@ -13,8 +13,7 @@
 
 """Install the Start-menu shortcut of the conda package (menuinst v2): conda/menu/ into $PREFIX/Menu/.
 
-Run by the build script of conda/meta.yaml, after pip install. conda (and the Windows installer of
-conda/installer/) creates the shortcut from Menu/testsuit.json when the package is installed, and removes it
+Run by the build script of conda/meta.yaml, after pip install. conda creates the shortcut from Menu/testsuit.json when the package is installed, and removes it
 when it is uninstalled. The JSON cannot carry the license header: menuinst reads it as plain JSON.
 """
 

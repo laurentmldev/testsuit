@@ -20,7 +20,7 @@
 It runs the very jobs of the web app (testsuit.exploit.editor.extract.ExtractJobs): same loaders (CSV, HDF5, TDMS,
 MDF, Dewesoft, InfluxDB v3 and ClickHouse description files, those of plugins), same steps, same outputs. It needs
 neither the web server nor testsuit.toml, and imports no web or scipy library: it is the command of the small
-Windows installer (installer/lite), and is part of every install of testsuit.
+portable Windows zip (installer/portable), and is part of every install of testsuit.
 
 The progress is drawn on stderr, two lines rewritten in place (plain ASCII), or one line per parameter when stderr
 is not a console. Exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters failed, 130 stopped.
@@ -72,7 +72,6 @@ accepted inputs
   *.influxdbV3.yml  (or .yaml)   InfluxDB 3: one or several tables, read in time ranges
         host: https://influx.example.com:8181    # the server
         token: env:INFLUX_TOKEN     # env:<VARIABLE> or file:<path> (a Docker secret), rather than the token itself
-        org: my-org
         database: lab
         table: "temp.*"             # a regex on the table names (default: all of them); case-sensitive, matched from
                                     # the start of the name only (add $ to match to its end)
@@ -109,7 +108,7 @@ dates and steps
     downsample:method=minmax,period=1s    downsample:method=lttb,points=2000
     lowpass:method=moving-average,window=500ms   highpass:method=moving-average,window=2s
   Butterworth and Bessel filters (method=butterworth|bessel,cutoff=5,order=4) need scipy, not in the small
-  installer.
+  Windows zip.
 
 config file  (-c FILE, YAML, JSON or TOML: the options of the command line, by their long names)
   The options of the command line are all the file holds; what the command line gives wins over the file (a list
@@ -387,7 +386,7 @@ def parse_step(text: str) -> dict:
 
 
 def check_scipy(steps: list[dict]) -> None:
-    """Refuses at once a Butterworth or Bessel filter when scipy is not installed (the small installer)."""
+    """Refuses at once a Butterworth or Bessel filter when scipy is not installed (the small edition)."""
     for i, s in enumerate(steps, 1):
         if s["type"] in ("lowpass", "highpass") and s.get("method", "butterworth") in ("butterworth", "bessel") \
                 and importlib.util.find_spec("scipy") is None:

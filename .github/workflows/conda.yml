@@ -15,8 +15,7 @@
 # installed. Not published anywhere: the job keeps the package, in a local channel folder, as the artifact
 # "testsuit-conda-channel" of the run (on a v* tag, a pull request changing it, or by hand from the Actions
 # tab). Install it from that folder: README.md, "From Anaconda Navigator".
-# The job installer then builds the Windows installer from that channel (conda/installer/construct.yaml), kept as
-# the artifact "testsuit-<version>-Windows-x86_64.exe" (the .exe itself, not zipped): README.md, "Windows installer".
+# The portable Windows zips are built by portable.yml (README.md, "Windows").
 name: conda
 
 on:
@@ -101,45 +100,4 @@ jobs:
         with:
           name: testsuit-conda-channel
           path: conda-out/
-          retention-days: 90
-
-  # The Windows installer: one .exe with its own Python, testsuit (from the channel above) and its dependencies
-  # (from conda-forge), installed offline with a Start-menu shortcut. Built on Windows (NSIS).
-  installer:
-    needs: conda
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash -el {0}
-    env:
-      TESTSUIT_VERSION: ${{ needs.conda.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: testsuit-conda-channel
-          path: conda-out
-
-      - uses: conda-incubator/setup-miniconda@v3
-        with:
-          miniforge-version: latest
-          channels: conda-forge
-          conda-remove-defaults: true
-      - name: Build the installer
-        run: |
-          conda install -n base -y constructor conda-standalone
-          # the NSIS installer shows a .txt or .rtf license
-          cp LICENSE conda/installer/LICENSE.txt
-          export TESTSUIT_CHANNEL="file:///$(cygpath -m "$PWD/conda-out")"
-          conda run -n base constructor conda/installer --output-dir installer-out
-          ls -l installer-out
-
-      # the .exe as is, not zipped (archive: false): the artifact is named after it,
-      # testsuit-<version>-Windows-x86_64.exe
-      - name: Keep the installer
-        uses: actions/upload-artifact@v7
-        with:
-          path: installer-out/*.exe
-          archive: false
           retention-days: 90

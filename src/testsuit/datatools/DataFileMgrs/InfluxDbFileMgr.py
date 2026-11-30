@@ -103,16 +103,16 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
         Establish connection to InfluxDB V3 if not already connected.
         """
         if self._client is None:
-            if not all([self._host, self._org, self._database]):
+            if not all([self._host, self._database]):
                 raise Exception(
                     f"InfluxDB V3 connection parameters not fully configured. "
-                    f"host={self._host}, org={self._org}, database={self._database}"
+                    f"host={self._host}, database={self._database}"
                 )
             from influxdb_client_3 import InfluxDBClient3
+            # no org: InfluxDB 3 does not use it to read (it is only accepted, from files written for the first versions)
             self._client = InfluxDBClient3(
                 host=self._host,
                 token=self._token,
-                org=self._org,
                 database=self._database
             )
             
