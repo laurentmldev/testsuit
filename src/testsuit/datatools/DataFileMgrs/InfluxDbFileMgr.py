@@ -190,7 +190,7 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
             all_tables = result['table_name'].tolist()
             
             # Apply wildcard pattern matching
-            pattern = self._table.lower() if self._table and self._table != '*' else '.*'
+            pattern = self._table if self._table and self._table != '*' else '.*'
             
             for table_name in all_tables:
                 if re.match(pattern,table_name):

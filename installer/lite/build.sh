@@ -65,5 +65,16 @@ cp "$ROOT/LICENSE" "$BUILD/LICENSE.txt"
 du -sh "$BUILD"
 
 export TSDATA_VERSION="${VERSION//+/_}"
+# the same folder as a zip: nothing to install, so nothing for Windows to ask (unzip anywhere writable, run tsdata.cmd)
+mkdir -p installer-out
+python - "$BUILD" "installer-out/testsuit-data-${TSDATA_VERSION}-Windows-x86_64-portable.zip" <<'PY'
+import sys, zipfile
+from pathlib import Path
+src, out = Path(sys.argv[1]), sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for f in sorted(src.rglob("*")):
+        if f.is_file():
+            z.write(f, "testsuit-data/" + f.relative_to(src).as_posix())
+PY
 iscc "$(cygpath -w "$HERE/testsuit-data.iss")"
 ls -l installer-out

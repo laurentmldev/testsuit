@@ -53,6 +53,10 @@ export interface Declared { name: string; label: string; type: string; typeLabel
 /** The values of the blank fields of a declared entry, their defaults to start with. */
 const blanksOf = (d: Declared | undefined): Record<string, string> =>
   Object.fromEntries((d?.fields || []).filter((f) => !f.fixed).map((f) => [f.key, f.default ?? ""]));
+/** The rules of the table field of a database source (same as the tsdata help): a regex, how it is matched. */
+const tableRules = (type: string) => type === "influxdbV3"
+  ? tr("Table: a regular expression, case-sensitive and matched from the start of the table name (add $ to match its end). Empty: all the tables. With several tables, the parameters are named table.column.")
+  : tr("Table: a regular expression that the whole table name must match (.* for any part). Empty: all the tables. With several tables, the parameters are named table.column.");
 const CONFIG_HINT = tr("Declare it in testsuit.toml: [sources.<name>] (or [destinations.<name>]) with its type and the fields to fix; blank fields are filled here.");
 
 /** The fields of a declared source or destination: those testsuit.toml fixes, read-only (a secret only as set),
@@ -220,7 +224,8 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           <div className="card-head"><strong>{tr("2. Parameters")}</strong>
             <span className="muted small">{found ? tr("{0} picked of {1}", count(ticked.size), count(found.total)) : tr("of the input")}</span></div>
           <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} disabled={!found}
-            placeholder={tr("search: words or regex")} />
+            placeholder={tr("search: words or regex")}
+            title={tr("Words found anywhere in the name (case ignored), or a regular expression searched in it. With several inputs, input::parameter matches the input and the parameter apart.")} />
           <div className="plot-field-list">
             {!found && <p className="muted small">{tr("Pick the input first.")}</p>}
             {found && !matching.length && <p className="muted small">{tr("No parameter matches.")}</p>}
@@ -463,6 +468,7 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onC
           {listing === what ? "…" : tr("List ({0})", lists[what].length || "?")}</button>
       </span>
       <datalist id={`extract-${what}`}>{lists[what].map((n) => <option key={n} value={n} />)}</datalist>
+      {f.regex && <span className="muted small">{tableRules(spec?.type || "")}</span>}
     </>;
   };
   return (

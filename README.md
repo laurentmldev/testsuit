@@ -85,14 +85,30 @@ tsdata extract run12.csv lab\recordings -o out.h5      REM or out.csv; all the p
 tsdata extract run12.csv -o out.csv --from "2026-11-12 08:00" --to "2026-11-12 09:30" --step scale:1e-3 --step "downsample:method=bucket,period=1s"
 ```
 
-`--from`, `--to` and `--date-unit` give the time range, `--rename MATCH REPLACE` renames parameters with a regex, and
+`--match GLOB` and `--match-re REGEX` pick parameters by name (any case, repeatable), `--from`, `--to` and `--date-unit` give the time range, `--rename MATCH REPLACE` renames parameters with a regex, and
 `--step` repeats the steps of the app in the order given: `toffset`, `voffset`, `scale`, `downsample` and
 `lowpass` / `highpass` (Butterworth and Bessel need scipy, which the small installer leaves out; `moving-average` does
 not). `tsdata --help` explains the files it reads, among them the **description files of the databases**
 (`*.influxdbV3.yml` with `host`, `token`, `org`, `database`, `table`, `paramNamesKey`... and `*.clickhouse.yml` with
-`host`, `database`, `table`, `user`, `password`...: a secret can be `env:<VARIABLE>` or `file:<path>`), and the CSV and HDF5
+`host`, `database`, `table`, `user`, `password`...: `table` is a regex on the table names; a secret can be `env:<VARIABLE>` or `file:<path>`), and the CSV and HDF5
 it accepts. The CSV it writes is the generic one the loaders read back: comma separated, a `Timestamps` column in
 seconds since 1970, then a column per parameter, merged in time.
+
+Instead of all the arguments, `-c FILE` reads the options from a YAML, JSON or TOML file (`inputs`, `match_re`, `from`, `to`,
+`rename`, `step`, `output`, `overwrite`... the long option names, dashes or underscores). What the command line gives wins over the
+file; relative paths are relative to the file; the keys a command does not use are ignored, so one file serves `fields`, `inspect`
+and `extract`:
+
+```yaml
+inputs: [lab/run12.csv, lab/pressure.influxdbV3.yml]
+match_re: ['Temp_(in|out)_\d+', Speed]
+from: 2026-11-12 08:00:00
+step: ["scale:1e-3", {type: downsample, method: bucket, period: 1s, aggregate: mean}]
+output: run12.csv
+```
+
+`tsdata sample-config job.yml` writes a commented sample with every option; then `tsdata extract -c job.yml`. In the web app, the Database dialog and the parameter filter of Extract and Inspect show the same
+matching rules in their contextual help.
 
 While it runs, `tsdata` draws two lines on the console, in plain ASCII, rewritten in place (a line per parameter done
 when the output is redirected; `-q` and `--no-progress` turn it off):
@@ -109,7 +125,11 @@ Exit status: 0 done, 1 failed, 2 wrong arguments, 3 done but some parameters fai
 `tsdata` command with its own Python and no web app, scipy or other database than InfluxDB 3 and ClickHouse). Get it from
 the `lite-installer` workflow (artifact of a run, on each `v*` tag or by hand from the Actions tab). It installs per user in
 `%LOCALAPPDATA%\Programs\testsuit-data` (no admin rights), can add the folder to the user's `PATH`, and is removed
-from Windows' *Installed apps*. It leaves the full installer and any Python of the machine alone. Plugins are installed
+from Windows' *Installed apps*. It leaves the full installer and any Python of the machine alone. If Windows still asks for an administrator or
+blocks an unsigned `.exe` (SmartScreen, Smart App Control, an antivirus or a company policy: that comes from the system,
+not from the installer), take the **portable zip** of the same run instead: `testsuit-data-<version>-Windows-x86_64-portable.zip`
+needs no installation, so unzip it in any folder you can write to (your Documents, not `C:\Program Files`) and run
+`testsuit-data\tsdata.cmd` there (its `python.exe` is the signed one of python.org). Plugins are installed
 with its own Python: `"%LOCALAPPDATA%\Programs\testsuit-data\python.exe" -m pip install <plugin>`. It is built by
 [installer/lite/build.sh](installer/lite/build.sh) (the embeddable Python of python.org, the libraries of
 [requirements.txt](installer/lite/requirements.txt), Inno Setup), and the workflow installs it and runs every command
