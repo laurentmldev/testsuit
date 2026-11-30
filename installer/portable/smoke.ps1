@@ -74,3 +74,4 @@ if ($Edition -eq "lite") {
 
 $size = (Get-ChildItem -Recurse -File $Dir | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("unzipped size: {0:N0} MB, zip: {1:N0} MB" -f $size, ((Get-Item $Zip).Length / 1MB))
+exit 0
