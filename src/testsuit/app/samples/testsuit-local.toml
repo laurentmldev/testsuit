@@ -101,18 +101,30 @@ browser = true
 # One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab except Tools, and one
 # for each tool; "Tools/extract" points to the Extract tool).
 # url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",
-# "Tools/Extract", "Exploit/Plot". color: any CSS color (default: a palette). icon: one of home, runs,
-# datapacks, lab, exploit, config, criteria, plot, tools, extract, inspect, delete, chart, database, file, eye,
-# link, book, terminal, gauge; an http(s) URL of an image (an icon library file, for instance); or a picture of
-# your own: a file (svg, png, jpg, gif, webp, ico) next to this file (default: the icon of the tab). roles: with
-# [auth], the OIDC roles or app roles (guest, editor, admin: that role or a higher one) that see it (default:
-# everybody).
+# "Tools/Extract", "Exploit/Plot". color: any CSS color (default: a palette). roles: with [auth], the OIDC roles or
+# app roles (guest, editor, admin: that role or a higher one) that see it (default: everybody).
+# icon (default: the icon of the tab), one of:
+#   - a built-in icon (testsuit's own line drawings, not an external library), by its name:
+#       home, runs, datapacks, lab, exploit, config, criteria, plot, tools, extract, inspect, delete,
+#       chart, database, file, eye, link, book, terminal, gauge
+#   - an http(s) URL of an image, for instance the raw .svg of an icon library (Lucide, Tabler...)
+#   - a picture of your own: a file (svg, png, jpg, gif, webp, ico), next to this file
 #[[ui.home.bullets]]
 #title = "Grafana"
 #url = "https://grafana.example.org"
 #color = "#a855f7"
 #icon = "chart"
 #roles = ["lab-viewer", "editor"]
+# The same with an icon from a library:
+#[[ui.home.bullets]]
+#title = "Wiki"
+#url = "https://wiki.example.org"
+#icon = "https://unpkg.com/lucide-static@0.468.0/icons/book-open.svg"
+# And with a picture of your own:
+#[[ui.home.bullets]]
+#title = "Bench"
+#url = "Exploit"
+#icon = "bench.png"
 
 # ── [exploit]: the exploit mode ──────────────────────────────────────────────────────────────────────────────
 # Its workspaces are folders of this machine holding scenarios, dictionaries and data. Without folder, the
