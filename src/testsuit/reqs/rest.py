@@ -117,7 +117,7 @@ _cache_lock = threading.Lock()
 def _jq(expr: str, where: str, args: Mapping[str, Any] | None = None):
     try:
         import jq
-    except ImportError as e:            # the sequencer extra: the Anaconda app does not have it
+    except ImportError as e:            # the sequencer extra
         raise ReqError("the rest backend needs the 'jq' Python package (pip install jq, or testsuit[sequencer])") from e
     try:
         return jq.compile(str(expr), args=dict(args or {}))
