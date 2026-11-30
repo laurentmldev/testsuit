@@ -21,13 +21,11 @@ import { url } from "./api";
 // shown for is kept in the browser's storage; a click hides it at once.
 
 export type SplashInfo = {
-  duration: number; image: string | null; session: string | null;
+  duration: number; fade_in: number; fade_out: number; image: string | null; session: string | null;
   text: string | null; font: string; font_size: string | null; color: string | null; color_dark: string | null;
 };
 
 const STORE = "testsuit.splash";
-const FADE_IN = 400;    // ms: the logo and text, on a blank background
-const FADE_OUT = 400;   // ms: the whole splash, to the screen under it
 const TITLE_WIDTH = 0.4;    // of the window: the title is drawn as wide as that, whatever its length
 const TITLE_HEIGHT = 0.3;   // at most this much of the window's height (a very short title)
 
@@ -73,7 +71,7 @@ export function Splash({ info }: { info: AppInfo }) {
       const f = requestAnimationFrame(() => requestAnimationFrame(() => setPhase("in")));
       return () => cancelAnimationFrame(f);
     }
-    const t = setTimeout(() => setPhase(phase === "in" ? "out" : "gone"), phase === "in" ? FADE_IN + splash.duration * 1000 : FADE_OUT);
+    const t = setTimeout(() => setPhase(phase === "in" ? "out" : "gone"), phase === "in" ? (splash.fade_in + splash.duration) * 1000 : splash.fade_out * 1000);
     return () => clearTimeout(t);
   }, [phase, key, splash, logoReady, fontReady]);
 
@@ -102,8 +100,8 @@ export function Splash({ info }: { info: AppInfo }) {
   const image = splash.image ? (/^https?:/.test(splash.image) ? splash.image : url(splash.image)) : null;
   // the font and colors of ui.splash: the colors as custom properties, so that the dark theme takes its own
   const look = {
-    "--splash-fade-in": `${FADE_IN}ms`,
-    "--splash-fade-out": `${FADE_OUT}ms`,
+    "--splash-fade-in": `${splash.fade_in}s`,
+    "--splash-fade-out": `${splash.fade_out}s`,
     ...(splash.color ? { "--splash-color": splash.color } : {}),
     ...(splash.color_dark ? { "--splash-color-dark": splash.color_dark } : {}),
   } as CSSProperties;

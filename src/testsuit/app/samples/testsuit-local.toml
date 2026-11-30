@@ -69,13 +69,16 @@ browser = true
 #theme = "blue"
 
 # ── [ui.splash]: the splash screen ───────────────────────────────────────────────────────────────────────────
-# The logo and title (or an image) shown at the opening of the UI, on a blank background: its content fades in (0.4 s), stays, then all of it
-# fades out (0.4 s) to the app: once per login
-# session with [auth], else once a day in a browser.
+# The logo and title (or an image) shown at the opening of the UI, on a blank background: its content fades in,
+# stays, then all of it fades out to the app. Once per login session with [auth], else once a day in a browser.
 #[ui.splash]
 #enabled = true
 # Seconds it stays on, from 0 to 60 (0 turns it off too).
 #duration = 1.0
+# Seconds the logo and text take to fade in (on a blank background), and all of the splash to fade out to the app:
+# from 0 to 10 (0: no fade).
+#fade_in = 0.4
+#fade_out = 0.4
 # An image instead of the logo and title: a file (png, svg...) or an http(s) URL (default: none).
 #image = "splash.png"
 # The text instead of the title, its font (any CSS font-family; default: Verdana, with fallbacks) and its color
