@@ -208,6 +208,16 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
 
     # ── the app ────────────────────────────────────────────────────────
 
+    def versioned(url: str, file: Path) -> str:
+        """The URL of an image file with a version of the file (its modification time and size): a changed file
+        gets a new URL, so browsers do not show a copy they cached (they keep tab icons in a cache of their own,
+        that a reload does not refresh)."""
+        try:
+            st = file.stat()
+        except OSError:
+            return url
+        return f"{url}?v={st.st_mtime_ns:x}-{st.st_size:x}"
+
     def logo_file() -> Path | None:
         # logo of testsuit.toml, else testsuit's own icon
         return config.logo_file if config.logo else DEFAULT_LOGO
@@ -216,7 +226,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         if config.logo and config.logo.startswith(("http://", "https://")):
             return config.logo
         file = logo_file()
-        return f"app/logo{file.suffix}" if file and file.is_file() else None
+        return versioned(f"app/logo{file.suffix}", file) if file and file.is_file() else None
 
     def icon_file() -> Path | None:
         return config.icon_file if config.icon else DEFAULT_ICON
@@ -225,7 +235,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         if config.icon and config.icon.startswith(("http://", "https://")):
             return config.icon
         file = icon_file()
-        return f"app/icon{file.suffix.lower()}" if file and file.is_file() else None
+        return versioned(f"app/icon{file.suffix.lower()}", file) if file and file.is_file() else None
 
     from testsuit.app.config import TOOLS
 
@@ -239,7 +249,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         image = settings.image
         if image and not image.startswith(("http://", "https://")):
             file = config.splash_file
-            image = f"app/splash{file.suffix}" if file and file.is_file() else None
+            image = versioned(f"app/splash{file.suffix}", file) if file and file.is_file() else None
         session = None
         if login is not None:
             import hashlib
@@ -255,7 +265,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         data = bullet.model_dump(exclude={"roles"})
         if bullet.icon_is_file:
             file = config.home_icon_file(index)
-            data["icon"] = f"app/home/icon/{index}{file.suffix.lower()}" if file and file.is_file() else None
+            data["icon"] = versioned(f"app/home/icon/{index}{file.suffix.lower()}", file) if file and file.is_file() else None
         return data
 
     def home(request) -> dict | None:
@@ -269,7 +279,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
             if not value or value.startswith(("http://", "https://")):
                 return value
             file = config.home_file(dark)
-            return f"app/home/{'dark' if dark else 'light'}{file.suffix}" if file and file.is_file() else None
+            return versioned(f"app/home/{'dark' if dark else 'light'}{file.suffix}", file) if file and file.is_file() else None
         user = user_of_request(request) if login is not None else None
         return {"background": image(settings.background, False),
                 "background_dark": image(settings.background_dark, True) if settings.background_dark else None,
