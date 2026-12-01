@@ -8,7 +8,10 @@ filters), then the app, testsuit-VERSION-...-app.zip (testsuit itself, a few MB)
 A new version of testsuit is the app zip alone: delete the app folder here and unzip the new app zip. If it needs other
 libraries (the ID in its app\deps-needed.txt, the file deps-ID.txt here), testsuit.cmd says so: unzip the new libraries
 into a new folder with the app zip, and install your plugins again.
-Keep it anywhere you can write to (your Documents, not C:\Program Files), and delete it to remove it.
+Recommended folder: %APPDATA%\testsuit\install (type it in the Explorer address bar; usually
+C:\Users\YOU\AppData\Roaming\testsuit\install): no administrator right needed, beside your testsuit.toml and testsuit.log
+in %APPDATA%\testsuit. Any other folder you can write to works (your Documents, not C:\Program Files). Delete the folder to
+remove it.
 
   testsuit.cmd               starts the testsuit app (its server and web UI) and opens it in the browser
   testsuit.cmd status        what is running; testsuit.cmd stop stops it

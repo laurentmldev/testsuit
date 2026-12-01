@@ -36,8 +36,10 @@ two layers of one folder: the **app zip**, `testsuit-<version>-Windows-x86_64-ap
 launchers), and the **libraries**, `testsuit-deps-<id>-Windows-x86_64-part1-of-2.zip` and `-part2-of-2.zip` (about 170 MB, in two
 files each under 115 MB, for the download limits of some companies): its own Python and all the dependencies, part 1 the
 data formats, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...). There is nothing to install: unzip
-the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks), in any folder you can write to
-(your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
+the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks). The recommended folder is
+**`%APPDATA%\testsuit\install`** (type it in the Explorer address bar; usually `C:\Users\<you>\AppData\Roaming\testsuit\install`):
+it needs no administrator right, it sits beside your `testsuit.toml` and `testsuit.log` in `%APPDATA%\testsuit`, and the
+shortcut below can point to it. Any other folder you can write to works as well (your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
 the new one over it. The `<id>` of the libraries changes only when what testsuit requires does, and the app zip says which it
 needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` refuse to start, with a message naming the zips to unzip, when
 the folder has not got them. Run `testsuit.cmd`:
@@ -58,8 +60,8 @@ as `testsuit-local.toml`. Double-clicked (or started from a shortcut), `testsuit
 terminal, add the folder to your `PATH`. For a shortcut, run `create-shortcut.cmd` (no administrator right needed): it
 puts a **testsuit** shortcut, with the testsuit icon, on the Desktop and in the Start menu, pointing to the `testsuit.cmd` of
 the folder wherever it is (`create-shortcut.cmd C:\somewhere` for another folder; run it again if you move the folder). Pin it
-to the taskbar with right-click, *Pin to taskbar* (*Show more options* first on Windows 11). A folder such as
-`%APPDATA%\testsuit\install` is a good place for the program: the app zip is then unzipped over it for each new version.
+to the taskbar with right-click, *Pin to taskbar* (*Show more options* first on Windows 11). The program is then in
+`%APPDATA%\testsuit\install` if you followed the instructions above, and each new version is the app zip unzipped over it.
 
 Plugins (entry points of the `testsuit.plugins` group) are installed with the Python of the folder, from a terminal:
 
