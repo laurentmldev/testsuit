@@ -38,6 +38,8 @@ One file names the modes to turn on and has one section per mode::
     background_dark = "home-dark.svg"  # the one of the dark theme (default: background)
     label = "Production"               # a vertical text along the left edge (default: none)
     label_color = "#c8372d"
+    label_font = "Georgia, serif"      # its CSS font-family (default: the UI's)
+    label_font_size = "40px"           # its CSS size (default: 6% of the window's height)
     [[ui.home.bullets]]                # default: one for each top-level tab and each tool
     title = "Grafana"
     url = "https://grafana.example.org"   # an http(s) URL (a new browser tab), or a tab of the app: "Plot", "Tools/Extract"
@@ -260,7 +262,24 @@ class HomeSettings(_Model):
     background_dark: str | None = None        # the one of the dark theme (None: background)
     label: str | None = None                  # a vertical text along the left edge: "Production", "Dev"
     label_color: str | None = None            # its color (default: the muted text color)
+    label_font: str | None = None             # its CSS font-family (default: the one of the UI)
+    label_font_size: str | None = None        # its CSS size ("40px", "5vh"...; default: 6% of the window's height, 28 to 56 px)
     bullets: list[HomeBullet] | None = None   # None: one for each top-level tab and each tool
+
+    @field_validator("label_font")
+    @classmethod
+    def _label_font(cls, v):
+        return _css(v, "ui.home.label_font")
+
+    @field_validator("label_font_size")
+    @classmethod
+    def _label_font_size(cls, v):
+        if v is None or not str(v).strip():
+            return None
+        v = str(v).strip()
+        if not _CSS_SIZE.match(v):
+            raise ValueError(f"ui.home.label_font_size: '{v}' is not a CSS size (a number and px, pt, em, rem, vw, vh, vmin, vmax or %)")
+        return v
 
 
 # the color themes of the UI (ui.theme): its accent color and a tint of its background, light and dark

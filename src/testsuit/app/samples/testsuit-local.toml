@@ -101,9 +101,12 @@ browser = true
 #background = "home.svg"
 #background_dark = "home-dark.svg"
 # A text written vertically along the left edge, to tell the instances apart ("Production", "Dev"), and its
-# color (any CSS color; default: none, and the muted text color).
+# color (any CSS color; default: none, and the muted text color), its font (any CSS font-family; default: the one
+# of the UI) and its size (a CSS size such as "40px" or "5vh"; default: 6% of the window's height, 28 to 56 px).
 #label = "Production"
 #label_color = "#c8372d"
+#label_font = "Georgia, serif"
+#label_font_size = "40px"
 # One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab except Tools, and one
 # for each tool; "Tools/extract" points to the Extract tool).
 # url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",

@@ -259,6 +259,8 @@ def test_home_page(tmp_path, home):
         background_dark = "https://lab.example.org/home-dark.svg"
         label = "Production"
         label_color = "#c8372d"
+        label_font = "Georgia, serif"
+        label_font_size = "40px"
         [[ui.home.bullets]]
         title = "Grafana"
         url = "https://grafana.example.org"
@@ -276,6 +278,7 @@ def test_home_page(tmp_path, home):
         info = client.get("/app/info").json()["home"]
         assert info["background"] == "app/home/light.png" and info["background_dark"] == "https://lab.example.org/home-dark.svg"
         assert info["label"] == "Production" and not info["default"]
+        assert (info["label_font"], info["label_font_size"]) == ("Georgia, serif", "40px")
         assert info["bullets"][0] == {"title": "Grafana", "url": "https://grafana.example.org", "color": "#a855f7", "icon": "chart"}
         assert len(info["bullets"]) == 2            # no login: every button
         assert client.get("/app/home/light.png").status_code == 200
@@ -300,6 +303,10 @@ def test_home_page(tmp_path, home):
         assert client.get("/app/home/icon/0.png").status_code == 200
         assert client.get("/app/home/icon/0.svg").status_code == 404 and client.get("/app/home/icon/1.png").status_code == 404
         assert client.get("/app/home/icon/x.png").status_code == 404
+    for text in ('[ui.home]\nlabel_font_size = "huge"', '[ui.home]\nlabel_font = "x; color: red"'):
+        file.write_text(text)
+        with pytest.raises(ConfigError, match="ui.home.label_font"):
+            load_config(file)
     # off; invalid buttons
     file.write_text('[ui.home]\nenabled = false')
     with TestClient(create_app(load_config(file), plugins=False)) as client:

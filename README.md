@@ -234,7 +234,7 @@ restart = true                     # start tsqd again when it ends by itself
 opens on a Home page, also reached by a click on the title of the top bar: the whole window, its background image
 (`background`, and `background_dark` for the dark theme), the user menu at the top right (with `[auth]`: a click on
 the name lists the app role, the OIDC roles, the sources and destinations, as in the top bar), an optional `label`
-written vertically along the left edge ("Production", "Dev", in `label_color`), big round buttons, and in small text at the bottom the version of testsuit and, when `TESTSUIT_APP_VERSION` is set, the version of the app deployed with it. Each
+written vertically along the left edge ("Production", "Dev", in `label_color`, `label_font` and `label_font_size`), big round buttons, and in small text at the bottom the version of testsuit and, when `TESTSUIT_APP_VERSION` is set, the version of the app deployed with it. Each
 `[[ui.home.bullets]]` has a `title`, a `url`, a `color` (any CSS color; the text on it is black or white, whichever
 reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria plot tools extract inspect
 delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.

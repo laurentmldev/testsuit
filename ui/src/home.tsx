@@ -27,6 +27,7 @@ import { tr } from "./i18n";
 export type HomeBullet = { title: string; url: string; color: string | null; icon: string | null };
 export type HomeInfo = {
   background: string | null; background_dark: string | null; label: string | null; label_color: string | null;
+  label_font: string | null; label_font_size: string | null;
   default: boolean; bullets: HomeBullet[];
 };
 
@@ -101,7 +102,11 @@ export function HomePage({ home, ctx, versions }: { home: HomeInfo; ctx: HomeCon
     .filter(({ target }) => target || !home.default);
   return (
     <div className="home" style={style}>
-      {home.label && <div className="home-label" style={home.label_color ? { color: home.label_color } : undefined}>{home.label}</div>}
+      {home.label && <div className="home-label" style={{
+        ...(home.label_color ? { color: home.label_color } : {}),
+        ...(home.label_font ? { fontFamily: home.label_font } : {}),
+        ...(home.label_font_size ? { fontSize: home.label_font_size } : {}),
+      }}>{home.label}</div>}
       <div className="home-user"><UserMenu /></div>
       <nav className="home-bullets" aria-label={TEXT.home}>
         {bullets.map(({ b, target }, i) => {
