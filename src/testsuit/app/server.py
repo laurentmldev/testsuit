@@ -122,6 +122,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
     from testsuit import __version__
 
     exploit_app = None
+    catalogs: list = []                       # those a reloaded testsuit.toml replaces (the exploit mode's)
     if config.on("exploit"):
         from testsuit.datasources import Catalog
         from testsuit.exploit.editor import standalone
@@ -137,6 +138,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
                                             tool_limits={"max_jobs": config.tools.max_jobs,
                                                          "memory_reserve": config.tools.memory_reserve},
                                             files=RemoteFiles.from_config(config, catalog))
+        catalogs.append(catalog)
 
     client: httpx.AsyncClient | None = None
     streams: set = set()     # the responses passed through and still open (the event streams)
@@ -283,7 +285,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         import asyncio
         local = allowed(request)
         sequencer = await asyncio.to_thread(tsqd.status) if tsqd is not None else None
-        return {"app": "testsuit", "testsuit": __version__, "app_version": app_version(), "title": config.title, "logo": logo_url(), "icon": icon_url(), "remember_secrets": config.ui.remember_secrets_seconds, "theme": config.ui.theme,
+        return {"app": "testsuit", "testsuit": __version__, "app_version": app_version(), "title": config.title, "logo": logo_url(), "icon": icon_url(), "remember_secrets": config.ui.remember_secrets_seconds, "watch_config": config.ui.watch_config_seconds if config.file else 0, "theme": config.ui.theme,
                 "modes": config.modes, "available": [m for m in config.modes if m != "exploit" or local],
                 "local": local, "stoppable": stop is not None and local, "config": str(config.file) if config.file else None,
                 "url": config.public_url, "sequencer": sequencer, "auth": me(request),
@@ -295,6 +297,43 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         """testsuit.toml: every setting, its value and where it comes from."""
         return [{"key": k, "value": v if isinstance(v, (int, float, str, bool, list, type(None))) else str(v),
                  "source": s} for k, v, s in config.describe()]
+
+    def config_stamp() -> str | None:
+        """What testsuit.toml is now on disk (its size and content digest): None when there is no file."""
+        import hashlib
+        try:
+            return hashlib.sha256(config.file.read_bytes()).hexdigest() if config.file else None
+        except OSError:
+            return "missing"
+
+    loaded = {"stamp": config_stamp()}
+
+    @app.get("/app/config/changed")
+    async def config_changed():
+        """Whether testsuit.toml changed on disk since it was loaded (the page asks every ui.watch_config)."""
+        return {"changed": config.file is not None and config_stamp() != loaded["stamp"]}
+
+    @app.post("/app/config/reload")
+    async def config_reload():
+        """Load testsuit.toml again: the sources, destinations and Grafana apply at once, the other settings at
+        the next start. A file that does not load changes nothing."""
+        from testsuit.app.config import ConfigError, load_config
+        from testsuit.datasources import Catalog
+        if config.file is None:
+            raise HTTPException(409, "no testsuit.toml to reload")
+        stamp = config_stamp()
+        try:
+            fresh = load_config(config.file)
+        except ConfigError as e:
+            raise HTTPException(422, str(e)) from e
+        before = {k: v for k, v, _ in config.describe()}
+        config.sources, config.destinations, config.grafana = fresh.sources, fresh.destinations, fresh.grafana
+        for catalog in catalogs:
+            catalog.replace(Catalog.from_config(config))
+        loaded["stamp"] = stamp
+        after = {k: v for k, v, _ in fresh.describe()}
+        restart = sorted(k for k in after if before.get(k) != after[k] and not k.startswith(("sources", "destinations", "grafana")))
+        return {"reloaded": True, "restart": restart}
 
     @app.get("/app/plugins")
     async def plugins_():

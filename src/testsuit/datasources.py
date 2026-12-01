@@ -17,7 +17,7 @@ writes them to, by name, with what is preconfigured and what the user fills in::
     [sources.lab-influx]               # a stable name: what the page, the API and access rules refer to
     type = "influxdbV3"                # a registered source type (SOURCE_TYPES)
     label = "Lab InfluxDB"             # shown in the page (default: the name)
-    host = "http://influx:8181"        # a field given: fixed, not shown when secret, never sent by the browser
+    url = "http://influx:8181"         # a field given: fixed, not shown when secret, never sent by the browser
     token_file = "/run/secrets/influx" # a secret read from a file of the host (<field>_file), or token = "env:VAR"
     database = "bench"
     table = ""                         # left blank (or not given): the user fills it in
@@ -128,6 +128,10 @@ class Catalog:
         self.grafana = grafana
         self._raw = {"sources": dict(sources or {}), "destinations": dict(destinations or {})}
 
+    def replace(self, other: "Catalog") -> None:
+        """Take the declarations of another catalog, in place (a reloaded testsuit.toml: what holds this one follows)."""
+        self.base_dir, self.error, self.grafana, self._raw = other.base_dir, other.error, other.grafana, other._raw
+
     @classmethod
     def from_config(cls, config) -> "Catalog":
         """The catalog of an AppConfig (testsuit.app.config)."""
@@ -167,7 +171,8 @@ class Catalog:
                 continue
             base = k[:-5] if k.endswith("_file") else k
             if base not in keys or (k != base and not keys[base].get("secret")):
-                error = f"{what} '{name}': unknown field '{k}' for type '{typ}' (fields: {', '.join(keys)})"
+                error = f"{what} '{name}': unknown field '{k}' for type '{typ}' (fields: {', '.join(keys)})" + \
+                    (": the address of a database is url, for sources and destinations alike" if k == "host" and "url" in keys else "")
                 continue
             v = "" if v is None else str(v).strip()
             if not v:
@@ -339,21 +344,21 @@ def _builtins() -> None:
 # what listing the databases, and the tables of one, needs.
 BUILTIN_SOURCES: dict[str, EntryType] = {
     "influxdbV3": EntryType("influxdbV3", "InfluxDB 3", "database", [
-        {"key": "host", "label": "Host", "default": "http://localhost:8181", **_HTTP},
+        {"key": "url", "label": "URL", "default": "http://localhost:8181", **_HTTP},
         {"key": "token", "label": "Token", "secret": True},
         {"key": "database", "label": "Database", "list": "databases"},
         {"key": "table", "label": "Table", "hint": "a regex, empty: all", "list": "tables", "regex": True},
-    ], ["host", "database"], {"suffix": "influxdbV3.yml", "databases": ["host"], "tables": ["host", "database"],
-                              "ignored": ["org"]}),
+    ], ["url", "database"], {"suffix": "influxdbV3.yml", "databases": ["url"], "tables": ["url", "database"],
+                             "ignored": ["org"], "filekeys": {"url": "host"}}),
     "influxdbV2": EntryType("influxdbV2", "InfluxDB 2", "database", [
-        {"key": "host", "label": "Host", "default": "http://localhost:8086", **_HTTP,
+        {"key": "url", "label": "URL", "default": "http://localhost:8086", **_HTTP,
          "hint": "an address like http://localhost:8086"},
         {"key": "token", "label": "Token", "secret": True},
         {"key": "org", "label": "Organization"},
         {"key": "bucket", "label": "Bucket", "list": "databases"},
         {"key": "measurement", "label": "Measurement", "list": "tables"},
-    ], ["host", "org", "bucket", "measurement"], {"suffix": "influxdbV2.yml", "databases": ["host"],
-                                                  "tables": ["host", "org", "bucket"]}),
+    ], ["url", "org", "bucket", "measurement"], {"suffix": "influxdbV2.yml", "databases": ["url"],
+                                                 "tables": ["url", "org", "bucket"], "filekeys": {"url": "host"}}),
     "clickhouse": EntryType("clickhouse", "ClickHouse", "database", [
         # written as 'url', which may hold the port of the native protocol (9000 when not given)
         {"key": "url", "label": "Host", "default": "localhost", "pattern": r"(?:\w+://)?[^:/\s]+(?::\d+)?/?",

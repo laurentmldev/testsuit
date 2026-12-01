@@ -22,7 +22,7 @@ TOML = '''
 [sources.lab]
 type = "influxdbV3"
 label = "Lab InfluxDB"
-host = "http://lab:8181"
+url = "http://lab:8181"
 token_file = "secrets/influx"
 database = "bench"
 table = ""
@@ -63,10 +63,10 @@ def test_declared_and_listed(catalog):
 
 
 def test_resolve_reads_secrets_and_fills_blanks(catalog, monkeypatch):
-    entry, values = catalog.resolve("sources", "lab", {"table": "t.*", "host": ""})
-    assert values == {"host": "http://lab:8181", "token": "tok", "database": "bench", "table": "t.*"}
-    with pytest.raises(SourceError, match="'Host' is set in testsuit.toml"):
-        catalog.resolve("sources", "lab", {"host": "http://evil:8181"})
+    entry, values = catalog.resolve("sources", "lab", {"table": "t.*", "url": ""})
+    assert values == {"url": "http://lab:8181", "token": "tok", "database": "bench", "table": "t.*"}
+    with pytest.raises(SourceError, match="'URL' is set in testsuit.toml"):
+        catalog.resolve("sources", "lab", {"url": "http://evil:8181"})
     with pytest.raises(SourceError, match="'Host' is needed"):
         catalog.resolve("sources", "any", {})
     with pytest.raises(SourceError, match="CH_PW"):
@@ -99,3 +99,14 @@ def test_no_file_no_entries(monkeypatch, tmp_path):
     assert cat.listing("sources") == [] and "not found" in cat.error
     with pytest.raises(SourceError, match="none declared"):
         cat.entry("destinations", "x")
+
+
+def test_the_address_is_url_for_sources_and_destinations_alike():
+    """host was the address of the InfluxDB sources only: now url everywhere, and host says so."""
+    catalog = Catalog({"s": {"type": "influxdbV3", "host": "http://h:8181"}},
+                      {"d": {"type": "influxdbV3", "label": "D", "host": "http://h:8181"},
+                       "ok": {"type": "influxdbV3", "url": "http://h:8181", "database": "x", "table": "t"}})
+    for what, name in (("sources", "s"), ("destinations", "d")):
+        with pytest.raises(SourceError, match="unknown field 'host'.*the address of a database is url"):
+            catalog.entry(what, name)
+    assert catalog.entry("destinations", "ok").error is None

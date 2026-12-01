@@ -694,3 +694,31 @@ def test_tab_icon_of_the_toml(tmp_path):
             assert client.get("/app/info").json()["icon"] == expected
             if expected == "app/icon.png":
                 assert client.get("/app/icon.png").content == b"\x89PNG"
+
+
+def test_a_changed_config_is_noticed_and_reloaded(tmp_path):
+    """The page asks every ui.watch_config whether testsuit.toml changed, and offers to reload it."""
+    from fastapi.testclient import TestClient
+
+    from testsuit.app.config import load_config
+    from testsuit.app.server import create_app
+    file = tmp_path / "testsuit.toml"
+    file.write_text('[sources.a]\ntype = "influxdbV3"\nurl = "http://a:8181"\n')
+    config = load_config(file)
+    assert config.ui.watch_config_seconds == 5
+    with TestClient(create_app(config, plugins=False)) as client:
+        assert client.get("/app/info").json()["watch_config"] == 5
+        assert client.get("/app/config/changed").json() == {"changed": False}
+        file.write_text('[sources.a]\ntype = "influxdbV3"\nurl = "http://a:8181"\n[sources.b]\ntype = "clickhouse"\n'
+                        '[ui]\ntheme = "teal"\n')
+        assert client.get("/app/config/changed").json() == {"changed": True}
+        r = client.post("/app/config/reload").json()
+        assert r["reloaded"] and r["restart"] == ["ui.theme"]
+        assert client.get("/app/config/changed").json() == {"changed": False}
+        assert [s["name"] for s in client.get("/x/extract/sources").json()["sources"]] == ["a", "b"]
+        file.write_text('[sources.a]\ntype = "nope"\ncolour = 1\n[ui]\nwatch_config = "soon"\n')
+        bad = client.post("/app/config/reload")
+        assert bad.status_code == 422 and "watch_config" in bad.json()["detail"]
+        assert client.get("/app/config/changed").json() == {"changed": True}
+    file.write_text('[ui]\nwatch_config = "off"\n')
+    assert load_config(file).ui.watch_config_seconds == 0

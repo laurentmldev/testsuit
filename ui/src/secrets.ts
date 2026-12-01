@@ -9,6 +9,7 @@
 // implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General
 // Public License for more details.
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
+// see <https://www.gnu.org/licenses/>.
 
 // The tokens and passwords typed by hand in the forms of a database (Database…, Delete DB data, Grafana, the output of
 // Extract), kept for a while in the memory of this page only (never in the browser's storage), so that opening the
@@ -54,4 +55,13 @@ export function sidePanelOpen(): boolean {
 
 export function rememberSidePanel(open: boolean) {
   try { localStorage.setItem("testsuit.extract.side", open ? "open" : "closed"); } catch { /* storage not available */ }
+}
+
+// The folder each tool browsed last (its file picker opens there), by tool.
+export function lastPath(tool: string): string | null {
+  try { return localStorage.getItem(`testsuit.lastpath.${tool}`); } catch { return null; }
+}
+
+export function rememberPath(tool: string, path: string) {
+  try { localStorage.setItem(`testsuit.lastpath.${tool}`, path); } catch { /* storage not available */ }
 }
