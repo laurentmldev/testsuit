@@ -55,44 +55,87 @@ _METHODS_FILTER = ["butterworth", "bessel", "moving-average"]
 _IIR = ["butterworth", "bessel"]
 _FILTER_PARAMS = [
     {"key": "method", "label": "Method", "options": _METHODS_FILTER, "default": "butterworth",
-     "hint": "butterworth: flat pass band; bessel: no overshoot on steps; moving-average: a window"},
+     "hint": "butterworth: flat pass band; bessel: no overshoot on steps; moving-average: a window",
+     "help": "Butterworth is the usual choice: flat in the pass band, a sharp cut. Bessel keeps the shape of steps "
+             "(no overshoot or ringing) at the price of a gentler cut. Moving-average is the simplest: each value "
+             "becomes the mean of a window around it."},
     {"key": "cutoff", "label": "Cutoff (Hz)", "hint": "the -3 dB frequency, below half the sample rate: 5, 0.5",
+     "help": "The frequency where the signal is attenuated by 3 dB (to 71 %). It must be below half the sample rate "
+             "of the parameter (Inspect shows it). Low-pass: what is slower than this stays; high-pass: what is faster.",
      "when": {"method": _IIR}},
     {"key": "order", "label": "Order", "options": [str(i) for i in range(1, 9)], "default": "4",
-     "hint": "steeper with a higher order (zero-phase doubles it)", "when": {"method": _IIR}},
-    {"key": "window", "label": "Window", "hint": "a duration: 200ms, 2s", "when": {"method": ["moving-average"]}},
+     "hint": "steeper with a higher order (zero-phase doubles it)",
+     "help": "How sharp the cut is: each order adds 6 dB per octave. 2 to 4 suits most data; a high order on a low "
+             "cutoff can be unstable.", "when": {"method": _IIR}},
+    {"key": "window", "label": "Window", "hint": "a duration: 200ms, 2s",
+     "help": "The length of the window averaged, as a duration (200ms, 2s). A longer window smooths more; a "
+             "high-pass is the signal minus this average.", "when": {"method": ["moving-average"]}},
     {"key": "phase", "label": "Phase", "options": ["zero", "causal"], "default": "zero",
-     "hint": "zero: forward and backward, no delay; causal: as a real-time filter would, with its delay"},
+     "hint": "zero: forward and backward, no delay; causal: as a real-time filter would, with its delay",
+     "help": "Zero keeps the filtered curve aligned in time with the original (the filter runs forward and backward, "
+             "so its order doubles). Causal gives what a real-time filter would have output, delayed and with its "
+             "phase shift."},
 ]
 
 STEPS: list[dict] = [
     {"type": "timeOffset", "label": "Time offset", "hint": "adds a duration or a date to the times, or the value of "
-     "a clock drift parameter at each time", "params": [
+     "a clock drift parameter at each time",
+     "help": "Shifts the times of the parameters, to line up recordings of different clocks or to move them to another "
+             "date. Either one offset for all times (a duration, or a date the first time is moved to), or a clock "
+             "drift: a parameter that holds, at each time, the seconds to add.", "params": [
         {"key": "by", "label": "From", "options": ["value", "parameter"], "default": "value",
-         "hint": "value: one offset for every time; parameter: a clock drift, its value (s) at each time"},
+         "hint": "value: one offset for every time; parameter: a clock drift, its value (s) at each time",
+         "help": "Value: the same shift everywhere. Parameter: the shift changes along the recording, read from "
+                 "another parameter of the input (a clock drift measured against a reference)."},
         {"key": "offset", "label": "Offset", "hint": "12584s, -3h, 1.5D, 2024-10-12 00:00:00 (UTC), now",
-         "when": {"by": ["value"]}},
+         "help": "A duration to add (12584s, -3h, 1.5D; negative to go back), or a date the times are moved to "
+                 "(2024-10-12 00:00:00, UTC unless it gives its offset), or now.", "when": {"by": ["value"]}},
         {"key": "param", "label": "Drift parameter", "hint": "a parameter of the input: its value (s) is added at each "
-         "time, interpolated", "when": {"by": ["parameter"]}},
+         "time, interpolated",
+         "help": "Pick the parameter that holds the correction in seconds. Its value at each time is added to the "
+                 "times, interpolated between its samples; only the times within the drift are kept.",
+         "when": {"by": ["parameter"]}},
         {"key": "inverted", "label": "Inverted", "options": ["no", "yes"], "default": "no",
          "hint": "yes: the drift is indexed by the corrected times and holds the opposite correction",
-         "when": {"by": ["parameter"]}},
+         "help": "Leave at no when the drift is read at the times as recorded. Yes when it was measured on the "
+                 "corrected time scale and holds the opposite correction.", "when": {"by": ["parameter"]}},
     ]},
     {"type": "verticalOffset", "label": "Vertical offset", "hint": "adds a number to the values, or zeroes them",
-     "params": [{"key": "offset", "label": "Offset", "hint": "42, -2.5, autoz (first 1 s), autoz:5s"}]},
-    {"type": "scale", "label": "Scale", "hint": "multiplies the values", "params": [
-        {"key": "factor", "label": "Factor", "hint": "1e-3, 9.81, -1"}]},
-    {"type": "downsample", "label": "Downsample", "hint": "fewer rows", "params": [
+     "help": "Adds a constant to every value of the parameters: a sensor offset, a unit zero. autoz removes the mean "
+             "of the first seconds, to zero a signal measured at rest.",
+     "params": [{"key": "offset", "label": "Offset", "hint": "42, -2.5, autoz (first 1 s), autoz:5s",
+                 "help": "A number added to the values (negative to subtract), or autoz: minus the mean of the first "
+                         "second; autoz:5s: minus the mean of the first 5 seconds."}]},
+    {"type": "scale", "label": "Scale", "hint": "multiplies the values",
+     "help": "Multiplies every value by a factor: a unit conversion (mV to V: 1e-3), a gain, a sign change. Applied "
+             "after any vertical offset placed before it in the chain.", "params": [
+        {"key": "factor", "label": "Factor", "hint": "1e-3, 9.81, -1",
+         "help": "A number: 1e-3 for milli, 9.81 for g to m/s², -1 to flip the sign."}]},
+    {"type": "downsample", "label": "Downsample", "hint": "fewer rows",
+     "help": "Keeps fewer rows: a smaller file, a lighter database, or a constant sample rate before a filter. "
+             "Several parameters are brought to the same rows.", "params": [
         {"key": "method", "label": "Method", "options": ["bucket", "minmax", "lttb"], "default": "bucket",
          "hint": "bucket: one row per period; minmax: the min and max of each period (peaks kept); "
-                 "lttb: N points keeping the shape (for plots)"},
-        {"key": "period", "label": "Period", "hint": "100ms, 1s, 5m", "when": {"method": ["bucket", "minmax"]}},
+                 "lttb: N points keeping the shape (for plots)",
+         "help": "Bucket: one row per period, the mean (or another aggregate) of its values. Minmax: the rows of the "
+                 "lowest and highest value of each period, so peaks survive. LTTB: a fixed number of points chosen to "
+                 "keep the look of the curve."},
+        {"key": "period", "label": "Period", "hint": "100ms, 1s, 5m",
+         "help": "The length of a bucket, as a duration. One row is written per period.",
+         "when": {"method": ["bucket", "minmax"]}},
         {"key": "aggregate", "label": "Aggregate", "options": ["mean", "median", "min", "max", "first", "last"],
-         "default": "mean", "when": {"method": ["bucket"]}},
-        {"key": "points", "label": "Points", "hint": "the number of points kept: 2000", "when": {"method": ["lttb"]}},
+         "default": "mean", "help": "What each bucket keeps: the mean, median, minimum, maximum, or its first or last value.",
+         "when": {"method": ["bucket"]}},
+        {"key": "points", "label": "Points", "hint": "the number of points kept: 2000",
+         "help": "How many points to keep in all; fewer than the parameter has.", "when": {"method": ["lttb"]}},
     ]},
-    {"type": "lowpass", "label": "Low-pass filter", "hint": "keeps the slow variations", "params": _FILTER_PARAMS},
+    {"type": "lowpass", "label": "Low-pass filter", "hint": "keeps the slow variations",
+     "help": "Removes what changes faster than the cutoff: noise, vibration. The parameters need a constant sample "
+             "rate (a gap cuts them in segments filtered apart); downsample first when the sampling is irregular.",
+     "params": _FILTER_PARAMS},
     {"type": "highpass", "label": "High-pass filter", "hint": "removes the slow variations (drift, offset)",
+     "help": "Removes what changes slower than the cutoff: a drift, a constant offset, leaving the oscillations. "
+             "Same constant sample rate needed as the low-pass.",
      "params": _FILTER_PARAMS},
 ]
 _BY_TYPE = {s["type"]: s for s in STEPS}

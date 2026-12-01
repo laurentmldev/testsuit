@@ -30,6 +30,10 @@ export default defineConfig({
     outDir: "../src/testsuit/app/ui",
     emptyOutDir: true,
     chunkSizeWarningLimit: 6000,
+    // elkjs (the graph layout, 1.4 MB) in a chunk of its own: the minifier names its variables from the whole chunk, so
+    // any change to the page code changed them, and a variable named `of` made the bundler's import analysis fail
+    // (its lexer takes it for the keyword). Alone in its chunk, its names, and the build, no longer depend on the pages.
+    rollupOptions: { output: { manualChunks: (id: string) => (id.includes("node_modules/elkjs/") ? "elk" : undefined) } },
   },
   server: {
     proxy: { "/api": { target, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, "") } },

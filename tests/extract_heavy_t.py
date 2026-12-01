@@ -105,7 +105,7 @@ def test_csv_merges_the_parameters_of_the_same_times_side_by_side(monkeypatch):
     frames["t::q"] = pd.DataFrame({"q": [1.0, 2.0]}, index=[1e9 + 0.05, 1e9 + 2.0])     # other times
     jobs, job, _ = _run(monkeypatch, frames, {"fields": list(frames), "format": "csv", "output": str(TMP / "side.csv")})
     assert job["state"] == "done", job["error"]
-    got = pd.read_csv(job["output"])
+    got = pd.read_csv(job["output"], comment="#")
     assert list(got.columns) == ["Timestamps", "p0", "p1", "p2", "p3", "q"]
     assert len(got) == 30 + 1 and got["Timestamps"].is_monotonic_increasing        # 2.0 is one of the 30 times
     assert got["p3"].notna().sum() == 30 and got["q"].dropna().tolist() == [1.0, 2.0]

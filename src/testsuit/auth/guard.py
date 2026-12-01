@@ -106,6 +106,7 @@ POST    /tools/grafana/databases                    editor
 POST    /tools/grafana/lookup                       editor
 POST    /tools/grafana                              editor
 GET     /extract/{job_id}/download                  editor
+POST    /extract/{job_id}/reveal                    editor
 GET     /sources                                    guest
 GET     /sources/{name}/browse                      guest
 POST    /sources/{name}/find                        guest

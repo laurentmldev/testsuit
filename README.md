@@ -200,6 +200,7 @@ icon = "testsuit.ico"              # the icon of the browser tab: a .ico (or png
 listen = "127.0.0.1:8650"          # the one port of the UI and of every API behind it
 browser = true                     # open the browser at the start
 theme = "teal"                     # the color theme: blue (default), teal, forest, violet, copper, graphite
+remember_secrets = "10m"             # how long the page remembers a token or password typed in a form (memory of the tab only); "off": never
 # base_path, public_url, trusted_proxies: behind a reverse proxy, see below
 
 [ui.splash]                        # the splash screen at the opening of the UI, on a blank background, faded in and out
@@ -372,6 +373,14 @@ have the server killed.
   user), `ExtractInputs`, `ExtractRange`, `ExtractSteps` (the chain in order, with its parameters), `ExtractRename`
   and `ExtractDerived`; each dataset has `ExtractSource` (the parameter read, or the expression of a derived one),
   and those of `ExtractRange`, `ExtractSteps` and `ExtractRenamed` that apply to it.
+  A CSV output keeps its header on line 1 and records the same from line 2, as comment lines starting with `#`: who made
+  it and when, the inputs, the dates kept, the steps, the renaming, the derived parameters, then the origin of each
+  column (read it back with `pandas.read_csv(..., comment="#")`; the testsuit loaders skip those lines). Local files
+  go to your Downloads folder by default, and a finished extraction offers *See in folder* (opens the file manager on
+  the machine of the server) instead of a download; with a server-side folder (tsqd) the file is downloaded as before.
+  Each step has a **?** button that explains it and its parameters. The left panel (inputs and parameters) of Extract and
+  Inspect folds away with the arrow on its edge, and is 20 % wider on screens of 1920 px and more. A token or password
+  typed in a database form is remembered for `ui.remember_secrets` (10 minutes by default) in that browser tab only.
 
   The server checks the chain as it is edited (a wrong value, or an order to reconsider, such as a filter after a
   downsampling). The former *date offset* and *vertical offset* modifiers are still read, as first steps.

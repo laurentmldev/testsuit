@@ -121,7 +121,13 @@ def test_csv_merged_in_time_by_windows(monkeypatch):
                           {"fields": ["s::a", "s::b", "t::a"], "format": "csv", "output": str(TMP / "m")})
     assert job["state"] == "done", job["error"]
     assert job["output"].endswith("m.csv") and job["size"] > 0
-    got = pd.read_csv(job["output"])
+    lines = open(job["output"]).read().splitlines()
+    assert lines[0] == "Timestamps,a,b,t_a"                            # the header stays the first line
+    comments = [x for x in lines[1:] if x.startswith("#")]             # from line 2: where the columns come from
+    assert comments[0].startswith("# Made by: testsuit") and lines[1] == comments[0] and any(x.startswith("# Inputs:") for x in comments)
+    assert "#   a: s::a" in comments and "#   t_a: t::a" in comments
+    assert not lines[len(comments) + 1].startswith("#")                # then the data
+    got = pd.read_csv(job["output"], comment="#")
     assert list(got.columns) == ["Timestamps", "a", "b", "t_a"]
     assert got["Timestamps"].is_monotonic_increasing and len(got) == 10 + 4  # 0.5, 2.0 twice more, 20
     assert got["a"].notna().sum() == 10 and got["b"].tolist()[-1] == 6 and got["t_a"].dropna().tolist() == ["x", "y"]
@@ -142,7 +148,7 @@ def test_modifiers_applied_and_range_pushed_to_the_loader(monkeypatch):
     assert job["skipped"] == ["s::none"] and job["done"] == job["total"] == 1
     lo, hi = src.asked[0][1:]
     assert lo == pytest.approx(10, abs=1e-5) and hi == pytest.approx(20, abs=1e-5)
-    got = pd.read_csv(job["output"])
+    got = pd.read_csv(job["output"], comment="#")
     assert list(got.columns) == ["Timestamps", "temp"]
     assert got["Timestamps"].tolist() == list(range(1010, 1021))
     assert got["temp"].tolist()[:2] == [-0.5, 0.5]       # zeroed on the mean of its first 2 s (in the range)

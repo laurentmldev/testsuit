@@ -75,6 +75,9 @@ browser = true
 # Each has a light and a dark variant, after the system setting of the browser. (The language of the UI is picked
 # by each user, with the flag of the top bar, and kept in their browser.)
 #theme = "blue"
+# How long the page remembers a token or password typed by hand in a form (Database, Delete DB data, Grafana...),
+# in the memory of the browser tab only (never written anywhere): a duration such as "10m", or "off". Default: 10m.
+#remember_secrets = "10m"
 
 # ── [ui.splash]: the splash screen ───────────────────────────────────────────────────────────────────────────
 # The logo and title (or an image) shown at the opening of the UI, on a blank background: its content fades in,

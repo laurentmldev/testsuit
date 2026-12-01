@@ -92,7 +92,9 @@ def test_extract_then_inspect_gives_the_same_statistics(capsys, work, name):
 
 def test_the_csv_written_is_the_generic_one(capsys, work):
     assert run(capsys, "extract", SAMPLE, "-o", work / "out.csv", "-q")[0] == 0
-    lines = (work / "out.csv").read_text().splitlines()
+    text = (work / "out.csv").read_text().splitlines()
+    assert text[1].startswith("# Made by: testsuit")                      # from line 2: where it comes from, as comments
+    lines = [x for x in text if not x.startswith("#")]
     assert lines[0] == "Timestamps,Param1,Param2,Param3"
     assert len(lines) == 170 and float(lines[1].split(",")[0]) == pytest.approx(1592230645.392654, abs=1e-6)
 
@@ -101,7 +103,7 @@ def test_steps_dates_and_rename(capsys, work):
     code, _, _ = run(capsys, "extract", SAMPLE, "-o", work / "s.csv", "-q", "--step", "scale:2",
                      "--step", "downsample:method=bucket,period=10ms,aggregate=mean", "--rename", "Param", "P")
     assert code == 0
-    head = (work / "s.csv").read_text().splitlines()
+    head = [x for x in (work / "s.csv").read_text().splitlines() if not x.startswith("#")]
     assert head[0] == "Timestamps,P1,P2,P3" and 15 < len(head) < 25
     assert run(capsys, "extract", SAMPLE, "-o", work / "d.csv", "-q", "--from", "1", "--to", "2")[0] == 1   # no data there
 

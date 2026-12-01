@@ -194,3 +194,50 @@ def test_org_of_influxdb3_is_not_needed_nor_refused(tmp_path):
     assert calls == {"host": "http://h:8181", "token": "t", "database": "db"}
     entry = Catalog({"old": {"type": "influxdbV3", "host": "http://h:8181", "org": "lab", "database": "db"}}, {}, tmp_path).entry("sources", "old")
     assert entry.error is None and "org" not in entry.values
+
+
+def test_extract_info_and_reveal(tmp_path, monkeypatch):
+    """The Downloads folder is offered as the default place, and a finished extraction can be shown in its folder."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from testsuit.exploit.editor import routes
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    assert routes.downloads_folder() is None
+    (tmp_path / "Downloads").mkdir()
+    assert routes.downloads_folder() == str(tmp_path / "Downloads")
+    (tmp_path / "cfg").mkdir()
+    (tmp_path / "cfg" / "user-dirs.dirs").write_text('XDG_DOWNLOAD_DIR="$HOME/Telechargements"\n')
+    (tmp_path / "Telechargements").mkdir()
+    assert routes.downloads_folder() == str(tmp_path / "Telechargements")      # Linux: the folder may be renamed
+
+    out = tmp_path / "out.h5"
+    out.write_bytes(b"x")
+    jobs = _jobs({})
+    monkeypatch.setattr(jobs, "get", lambda job_id, stats_from=0: {"state": "done", "output": str(out), "format": "hdf5"})
+    shown = []
+    monkeypatch.setattr(routes, "reveal_in_folder", lambda path: shown.append(path))
+    app = FastAPI()
+    app.include_router(routes.extract_routes(lambda: jobs), prefix="/extract")
+    client = TestClient(app)
+    info = client.get("/extract/info").json()
+    assert info["downloads"] == str(tmp_path / "Telechargements") and info["local"] is True
+    assert client.post("/extract/j1/reveal").json() == {"folder": str(tmp_path)} and shown == [str(out)]
+    out.unlink()
+    assert client.post("/extract/j1/reveal").status_code == 404
+
+
+def test_remember_secrets_setting(tmp_path):
+    from testsuit.app.config import ConfigError, load_config
+    file = tmp_path / "testsuit.toml"
+    file.write_text("")
+    assert load_config(file).ui.remember_secrets_seconds == 600       # 10 min by default
+    file.write_text('[ui]\nremember_secrets = "2h"\n')
+    assert load_config(file).ui.remember_secrets_seconds == 7200
+    file.write_text('[ui]\nremember_secrets = "off"\n')
+    assert load_config(file).ui.remember_secrets_seconds == 0
+    file.write_text('[ui]\nremember_secrets = "soon"\n')
+    with pytest.raises(ConfigError, match="remember_secrets"):
+        load_config(file)

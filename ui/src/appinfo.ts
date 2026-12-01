@@ -25,7 +25,7 @@ export type SequencerStatus = {
 
 export type AppInfo = {
   app: "testsuit"; testsuit: string; title: string;
-  logo: string | null; icon?: string | null; modes: string[]; available: string[];
+  logo: string | null; icon?: string | null; remember_secrets?: number; modes: string[]; available: string[];
   app_version?: string | null;   // the version of the app deployed with testsuit ($TESTSUIT_APP_VERSION), if set
   local: boolean; stoppable: boolean; config: string | null; url: string; sequencer: SequencerStatus | null;
   auth?: AuthInfo;          // login on ([auth] of testsuit.toml): who is logged in

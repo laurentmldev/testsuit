@@ -108,6 +108,9 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
                     f"InfluxDB V3 connection parameters not fully configured. "
                     f"host={self._host}, database={self._database}"
                 )
+            from testsuit.datatools import dblog
+            dblog.hide(self._token)
+            dblog.note(f"InfluxDB 3: loading the client library, then connecting to {self._host} (database '{self._database}')")
             from influxdb_client_3 import InfluxDBClient3
             # no org: InfluxDB 3 does not use it to read (it is only accepted, from files written for the first versions)
             self._client = InfluxDBClient3(
@@ -615,6 +618,9 @@ class InfluxDbV2FileMgr(ADatabaseFileMgr):
         if self._client is None:
             if not self._host:
                 raise Exception("no 'host' in the InfluxDB V2 description")
+            from testsuit.datatools import dblog
+            dblog.hide(self._token)
+            dblog.note(f"InfluxDB 2: loading the client library, then connecting to {self._host}")
             from influxdb_client import InfluxDBClient
             self._client = InfluxDBClient(
                 url=self._host,  # Changed from 'host' to 'url'

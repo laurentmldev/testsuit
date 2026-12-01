@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import { needs } from "../auth";
 import { get, post } from "../api";
 import { DbLog, useDbLog } from "./DbLog";
+import { choose, lastChosen } from "../secrets";
 import { DeclaredFields, type Declared } from "./ExtractPage";
 import { tr, trx } from "../i18n";
 
@@ -143,7 +144,16 @@ export function GrafanaPage() {
   const dbLog = useDbLog("tools");
   const list = async () => {
     setBusy("list"); setError(null);
-    try { setDatabases((await dbLog.track((trace) => post<{ items: string[] }>("tools/grafana/databases", { destination: name, db: values, trace }))).items); }
+    try {
+      const items = (await dbLog.track((trace) => post<{ items: string[] }>("tools/grafana/databases", { destination: name, db: values, trace }))).items;
+      setDatabases(items);
+      // one element: it is the one; several: the one chosen last for this destination, unless one is picked already
+      if (!fixedDb && !items.includes(database)) {
+        const last = lastChosen(name, "databases");
+        const pickIt = items.length === 1 ? items[0] : last && items.includes(last) ? last : null;
+        if (pickIt !== null) { setDatabase(pickIt); setResult(null); }
+      }
+    }
     catch (e: any) { setError(e.message); } finally { setBusy(null); }
   };
   const create = async () => {
@@ -170,10 +180,10 @@ export function GrafanaPage() {
           {connection && !dest?.error && <DeclaredFields entry={connection} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />}
           <label className="small field-col">{tr("Database")}{fixedDb && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
-              <input className="mono" style={{ flex: 1 }} list="grafana-databases" value={database} disabled={!!fixedDb} onChange={(e) => { setDatabase(e.target.value); setResult(null); }} />
+              <input className="mono" style={{ flex: 1 }} list="grafana-databases" value={database} disabled={!!fixedDb} onChange={(e) => { setDatabase(e.target.value); setResult(null); if (databases.includes(e.target.value)) choose(name, "databases", e.target.value); }} />
               {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={list}>{busy === "list" ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", databases.length || "?")}</button>}
             </span></label>
-          <DbLog lines={dbLog.lines} busy={busy === "list"} />
+          <DbLog lines={dbLog.lines} busy={busy === "list"} status={dbLog.status} />
           <datalist id="grafana-databases">{databases.map((n) => <option key={n} value={n} />)}</datalist>
           <p className="muted small">{tr("One datasource per database: its tables are picked in each panel's query.")}</p>
         </section>
