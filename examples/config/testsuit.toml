@@ -24,6 +24,11 @@
 # starting with "# " (a space after the #) are explanations. The Configuration tab of the UI, and
 # `testsuit status --json`, show every setting in use and where it comes from.
 #
+# Any setting can take its value from an environment variable: write it "env:NAME" (title = "env:LAB_TITLE",
+# listen = "env:TESTSUIT_LISTEN", label = "env:LAB_ENVIRONMENT"). A number or a true/false is written the same way
+# and read from the text of the variable. A variable that is not set is an error, reported at the start. The sources
+# and destinations keep their own env: references, which their credentials read when they are used.
+#
 # Environment variables read by the testsuit process:
 #   TESTSUIT_CONFIG       this file, when not given by --config
 #   TESTSUIT_APP_VERSION  the version of the app deployed with testsuit (your lab's release, an image tag...),

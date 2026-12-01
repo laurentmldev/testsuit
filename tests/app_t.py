@@ -172,6 +172,38 @@ def test_config_sections_and_errors(tmp_path):
     assert load_config(file).sequencer_url == "http://lab:8640"
 
 
+def test_values_from_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("LAB_TITLE", "Rail lab")
+    monkeypatch.setenv("LAB_DURATION", "2.5")
+    monkeypatch.setenv("LAB_BROWSER", "false")
+    monkeypatch.setenv("LAB_ROLE", "editor")
+    file = tmp_path / "testsuit.toml"
+    file.write_text(textwrap.dedent('''\
+        title = "env:LAB_TITLE"
+        [ui]
+        listen = "127.0.0.1:9000"
+        browser = "env:LAB_BROWSER"
+        [ui.splash]
+        duration = "env:LAB_DURATION"
+        [sources.db]
+        type = "influxdbV3"
+        token = "env:INFLUX_TOKEN"
+        '''))
+    config = load_config(file)
+    assert config.title == "Rail lab" and config.ui.browser is False
+    assert config.ui.splash.duration == 2.5 and config.ui.listen == "127.0.0.1:9000"
+    assert config.sources["db"]["token"] == "env:INFLUX_TOKEN"          # left as a reference: read when used
+    file.write_text('title = "env:LAB_NOPE"')
+    with pytest.raises(ConfigError, match="title: the environment variable LAB_NOPE is not set"):
+        load_config(file)
+    file.write_text('modes = ["env:LAB_ROLE"]')
+    with pytest.raises(ConfigError, match="modes"):
+        load_config(file)                                                # substituted, then checked as any value
+    file.write_text('title = "env:"')
+    with pytest.raises(ConfigError, match="name of an environment variable"):
+        load_config(file)
+
+
 def test_splash_screen(tmp_path, home):
     from fastapi.testclient import TestClient
 

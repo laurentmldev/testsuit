@@ -621,6 +621,29 @@ def find_config_file(path: str | os.PathLike | None = None) -> Path | None:
     return None
 
 
+ENV_PREFIX = "env:"
+ENV_SKIPPED = ("sources", "destinations")     # their credentials are env: references the loaders read when they need them
+
+
+def resolve_env(value: Any, where: str = "") -> Any:
+    """The value of a setting with every "env:NAME" string of it replaced by the environment variable NAME (a
+    missing one is an error naming the setting). The sources and destinations are left as they are: their
+    credentials stay references."""
+    if isinstance(value, str) and value.startswith(ENV_PREFIX):
+        name = value[len(ENV_PREFIX):].strip()
+        if not name:
+            raise ConfigError(f"{where}: 'env:' is followed by the name of an environment variable")
+        if name not in os.environ:
+            raise ConfigError(f"{where}: the environment variable {name} is not set")
+        return os.environ[name]
+    if isinstance(value, dict):
+        return {k: v if not where and k in ENV_SKIPPED else resolve_env(v, f"{where}.{k}" if where else k)
+                for k, v in value.items()}
+    if isinstance(value, list):
+        return [resolve_env(v, f"{where}[{i}]") for i, v in enumerate(value)]
+    return value
+
+
 def load_config(path: str | os.PathLike | None = None) -> AppConfig:
     """The configuration of --config, $TESTSUIT_CONFIG, ./testsuit.toml or the user's testsuit.toml (the
     defaults when there is none)."""
@@ -634,7 +657,11 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as e:
         raise ConfigError(f"'{file}': {e}") from e
     try:
-        config = AppConfig.model_validate(data)
+        resolved = resolve_env(data)
+    except ConfigError as e:
+        raise ConfigError(f"'{file}': {e}") from e
+    try:
+        config = AppConfig.model_validate(resolved)
     except ValidationError as e:
         raise ConfigError(f"invalid configuration '{file}':\n{e}") from e
     config.file = file.resolve()

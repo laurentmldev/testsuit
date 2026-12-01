@@ -176,6 +176,11 @@ reads. Copy it (also in [examples/config/testsuit.toml](examples/config/testsuit
 for this machine only), is the one the [Windows zip](#windows) puts in place. A test keeps both in
 step with the settings of the code.
 
+Any setting can take its value from an environment variable, written `"env:NAME"`: `title = "env:LAB_TITLE"`,
+`[ui] listen = "env:TESTSUIT_LISTEN"`, a number or a `true`/`false` too (read from the text of the variable). A variable
+that is not set is an error at the start. The `sources` and `destinations` keep their own `env:` references, read by
+their credentials when they are used.
+
 ```toml
 modes = ["sequencer", "exploit"]   # default ["exploit"]
 title = "Rail lab"                 # the title of the UI (top bar and browser tab); default "testsuit"
