@@ -27,6 +27,7 @@ import { tr } from "./i18n";
 export type HomeBullet = { title: string; url: string; color: string | null; icon: string | null };
 export type HomeInfo = {
   background: string | null; background_dark: string | null; label: string | null; label_color: string | null;
+  label_font: string | null; label_font_size: string | null;
   default: boolean; bullets: HomeBullet[];
 };
 
@@ -89,7 +90,7 @@ function textOn(color: string): string {
 
 const imageUrl = (u: string | null) => (u ? (/^https?:/.test(u) ? u : url(u)) : null);
 
-export function HomePage({ home, ctx }: { home: HomeInfo; ctx: HomeContext }) {
+export function HomePage({ home, ctx, versions }: { home: HomeInfo; ctx: HomeContext; versions?: { testsuit: string; app: string | null } }) {
   const light = imageUrl(home.background);
   const dark = imageUrl(home.background_dark) || light;
   const style = {
@@ -101,7 +102,11 @@ export function HomePage({ home, ctx }: { home: HomeInfo; ctx: HomeContext }) {
     .filter(({ target }) => target || !home.default);
   return (
     <div className="home" style={style}>
-      {home.label && <div className="home-label" style={home.label_color ? { color: home.label_color } : undefined}>{home.label}</div>}
+      {home.label && <div className="home-label" style={{
+        ...(home.label_color ? { color: home.label_color } : {}),
+        ...(home.label_font ? { fontFamily: home.label_font } : {}),
+        ...(home.label_font_size ? { fontSize: home.label_font_size } : {}),
+      }}>{home.label}</div>}
       <div className="home-user"><UserMenu /></div>
       <nav className="home-bullets" aria-label={TEXT.home}>
         {bullets.map(({ b, target }, i) => {
@@ -124,6 +129,7 @@ export function HomePage({ home, ctx }: { home: HomeInfo; ctx: HomeContext }) {
           );
         })}
       </nav>
+      {versions && <footer className="home-versions">testsuit {versions.testsuit}{versions.app && <> · app {versions.app}</>}</footer>}
     </div>
   );
 }

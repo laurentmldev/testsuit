@@ -172,6 +172,38 @@ def test_config_sections_and_errors(tmp_path):
     assert load_config(file).sequencer_url == "http://lab:8640"
 
 
+def test_values_from_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("LAB_TITLE", "Rail lab")
+    monkeypatch.setenv("LAB_DURATION", "2.5")
+    monkeypatch.setenv("LAB_BROWSER", "false")
+    monkeypatch.setenv("LAB_ROLE", "editor")
+    file = tmp_path / "testsuit.toml"
+    file.write_text(textwrap.dedent('''\
+        title = "env:LAB_TITLE"
+        [ui]
+        listen = "127.0.0.1:9000"
+        browser = "env:LAB_BROWSER"
+        [ui.splash]
+        duration = "env:LAB_DURATION"
+        [sources.db]
+        type = "influxdbV3"
+        token = "env:INFLUX_TOKEN"
+        '''))
+    config = load_config(file)
+    assert config.title == "Rail lab" and config.ui.browser is False
+    assert config.ui.splash.duration == 2.5 and config.ui.listen == "127.0.0.1:9000"
+    assert config.sources["db"]["token"] == "env:INFLUX_TOKEN"          # left as a reference: read when used
+    file.write_text('title = "env:LAB_NOPE"')
+    with pytest.raises(ConfigError, match="title: the environment variable LAB_NOPE is not set"):
+        load_config(file)
+    file.write_text('modes = ["env:LAB_ROLE"]')
+    with pytest.raises(ConfigError, match="modes"):
+        load_config(file)                                                # substituted, then checked as any value
+    file.write_text('title = "env:"')
+    with pytest.raises(ConfigError, match="name of an environment variable"):
+        load_config(file)
+
+
 def test_splash_screen(tmp_path, home):
     from fastapi.testclient import TestClient
 
@@ -259,6 +291,8 @@ def test_home_page(tmp_path, home):
         background_dark = "https://lab.example.org/home-dark.svg"
         label = "Production"
         label_color = "#c8372d"
+        label_font = "Georgia, serif"
+        label_font_size = "40px"
         [[ui.home.bullets]]
         title = "Grafana"
         url = "https://grafana.example.org"
@@ -276,6 +310,7 @@ def test_home_page(tmp_path, home):
         info = client.get("/app/info").json()["home"]
         assert info["background"] == "app/home/light.png" and info["background_dark"] == "https://lab.example.org/home-dark.svg"
         assert info["label"] == "Production" and not info["default"]
+        assert (info["label_font"], info["label_font_size"]) == ("Georgia, serif", "40px")
         assert info["bullets"][0] == {"title": "Grafana", "url": "https://grafana.example.org", "color": "#a855f7", "icon": "chart"}
         assert len(info["bullets"]) == 2            # no login: every button
         assert client.get("/app/home/light.png").status_code == 200
@@ -300,6 +335,10 @@ def test_home_page(tmp_path, home):
         assert client.get("/app/home/icon/0.png").status_code == 200
         assert client.get("/app/home/icon/0.svg").status_code == 404 and client.get("/app/home/icon/1.png").status_code == 404
         assert client.get("/app/home/icon/x.png").status_code == 404
+    for text in ('[ui.home]\nlabel_font_size = "huge"', '[ui.home]\nlabel_font = "x; color: red"'):
+        file.write_text(text)
+        with pytest.raises(ConfigError, match="ui.home.label_font"):
+            load_config(file)
     # off; invalid buttons
     file.write_text('[ui.home]\nenabled = false')
     with TestClient(create_app(load_config(file), plugins=False)) as client:
@@ -346,6 +385,24 @@ def test_ui_theme(tmp_path, home):
 
 
 # ── the tsqd of the sequencer mode ───────────────────────────────────────
+
+def test_log_settings_and_rolling_log(tmp_path):
+    from testsuit.app.supervisor import Tsqd
+    assert AppConfig().log.keep == "30d" and AppConfig().log.keep_days == 30
+    assert AppConfig(log={"keep": "7d"}).log.keep_days == 7
+    assert AppConfig(log={"keep": "12h"}).log.keep_days == 1            # a day at least
+    assert AppConfig(log={"keep": "forever"}).log.keep_days == 0         # all of them
+    for bad in ("soon", "-3d"):
+        with pytest.raises(ValueError, match="log.keep"):
+            AppConfig(log={"keep": bad})
+    # tsqd's log rolls at midnight and keeps that many old ones; a line written goes to the file
+    tsqd = Tsqd("http://127.0.0.1:1", "127.0.0.1:1", None, tmp_path / "tsqd.log", keep_days=3)
+    tsqd._write_log("hello")
+    handler = tsqd._rolling
+    assert handler.backupCount == 3 and handler.when == "MIDNIGHT"
+    assert "hello" in (tmp_path / "tsqd.log").read_text() and "hello" in tsqd.log_tail()
+    handler.close()
+
 
 def test_tsqd_started_restarted_and_stopped(tmp_path, fake_tsqd, monkeypatch):
     from testsuit.app import supervisor

@@ -1643,6 +1643,11 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .home { background-image: var(--home-bg-dark, var(--home-bg, none)); } }
 :root[data-theme="dark"] .home { background-image: var(--home-bg-dark, var(--home-bg, none)); }
+/* the versions of testsuit and of the app deployed with it (TESTSUIT_APP_VERSION), small, at the bottom */
+.home-versions {
+  position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; color: var(--muted); opacity: 0.8;
+  pointer-events: none; user-select: text;
+}
 .home-user { position: fixed; top: 12px; right: 16px; z-index: 5; }
 .home-user .user-button { background: var(--panel); border-color: var(--border); }
 .home-label {

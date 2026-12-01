@@ -36,8 +36,10 @@ two layers of one folder: the **app zip**, `testsuit-<version>-Windows-x86_64-ap
 launchers), and the **libraries**, `testsuit-deps-<id>-Windows-x86_64-part1-of-2.zip` and `-part2-of-2.zip` (about 170 MB, in two
 files each under 115 MB, for the download limits of some companies): its own Python and all the dependencies, part 1 the
 data formats, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...). There is nothing to install: unzip
-the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks), in any folder you can write to
-(your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
+the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks). The recommended folder is
+**`%APPDATA%\testsuit\install`** (type it in the Explorer address bar; usually `C:\Users\<you>\AppData\Roaming\testsuit\install`):
+it needs no administrator right, it sits beside your `testsuit.toml` and `testsuit.log` in `%APPDATA%\testsuit`, and the
+shortcut below can point to it. Any other folder you can write to works as well (your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
 the new one over it. The `<id>` of the libraries changes only when what testsuit requires does, and the app zip says which it
 needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` refuse to start, with a message naming the zips to unzip, when
 the folder has not got them. Run `testsuit.cmd`:
@@ -53,9 +55,13 @@ The first run also gives the user a `testsuit.toml` for a **personal local use**
 (`exploit.remote = false`), no login, every other setting there commented out with its explanation (the
 [sample](#the-testsuit-app)'s, [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml)). A `testsuit.toml`
 already there is kept, so a new version leaves the user's own settings alone. The file is also in the unzipped folder,
-as `testsuit-local.toml`. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
+as `testsuit-local.toml`. Double-clicked (or started from a shortcut), `testsuit.cmd` keeps its window open on the error message when it fails, instead of closing at once. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
 [the testsuit app](#the-testsuit-app); `tsdata.cmd` is [tsdata](#tsdata). To run them from any
-terminal, add the folder to your `PATH`; for a shortcut, right-click `testsuit.cmd`, *Send to*, *Desktop*.
+terminal, add the folder to your `PATH`. For a shortcut, run `create-shortcut.cmd` (no administrator right needed): it
+puts a **testsuit** shortcut, with the testsuit icon, on the Desktop and in the Start menu, pointing to the `testsuit.cmd` of
+the folder wherever it is (`create-shortcut.cmd C:\somewhere` for another folder; run it again if you move the folder). Pin it
+to the taskbar with right-click, *Pin to taskbar* (*Show more options* first on Windows 11). The program is then in
+`%APPDATA%\testsuit\install` if you followed the instructions above, and each new version is the app zip unzipped over it.
 
 Plugins (entry points of the `testsuit.plugins` group) are installed with the Python of the folder, from a terminal:
 
@@ -176,6 +182,11 @@ reads. Copy it (also in [examples/config/testsuit.toml](examples/config/testsuit
 for this machine only), is the one the [Windows zip](#windows) puts in place. A test keeps both in
 step with the settings of the code.
 
+Any setting can take its value from an environment variable, written `"env:NAME"`: `title = "env:LAB_TITLE"`,
+`[ui] listen = "env:TESTSUIT_LISTEN"`, a number or a `true`/`false` too (read from the text of the variable). A variable
+that is not set is an error at the start. The `sources` and `destinations` keep their own `env:` references, read by
+their credentials when they are used.
+
 ```toml
 modes = ["sequencer", "exploit"]   # default ["exploit"]
 title = "Rail lab"                 # the title of the UI (top bar and browser tab); default "testsuit"
@@ -222,6 +233,9 @@ remote = false                     # true: also for other machines, through a re
 folder = "/data/testsuit-cache"    # default: the user's cache folder
 reserve = "1GB"                    # free space a sync must leave
 
+[log]                              # tsqd.log rolls at midnight (tsqd.log.<date>); older than this are deleted
+keep = "30d"                       # a duration, or "forever"; default 30d
+
 [sequencer]
 listen = "127.0.0.1:8640"          # where the tsqd testsuit starts listens (keep it on 127.0.0.1)
 restart = true                     # start tsqd again when it ends by itself
@@ -234,7 +248,7 @@ restart = true                     # start tsqd again when it ends by itself
 opens on a Home page, also reached by a click on the title of the top bar: the whole window, its background image
 (`background`, and `background_dark` for the dark theme), the user menu at the top right (with `[auth]`: a click on
 the name lists the app role, the OIDC roles, the sources and destinations, as in the top bar), an optional `label`
-written vertically along the left edge ("Production", "Dev", in `label_color`), and big round buttons. Each
+written vertically along the left edge ("Production", "Dev", in `label_color`, `label_font` and `label_font_size`), big round buttons, and in small text at the bottom the version of testsuit and, when `TESTSUIT_APP_VERSION` is set, the version of the app deployed with it. Each
 `[[ui.home.bullets]]` has a `title`, a `url`, a `color` (any CSS color; the text on it is black or white, whichever
 reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria plot tools extract inspect
 delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.
@@ -579,7 +593,7 @@ Apache (`mod_proxy_http`): `ProxyPass /testsuit/ http://127.0.0.1:8650/testsuit/
 root of a host instead, leave `base_path` out and proxy `/` to `http://127.0.0.1:8650/`.
 
 What each launch did is in `testsuit.log`, and what tsqd printed in `tsqd.log`, both in the user's configuration
-folder: read them when a launch from a shortcut, which shows no console, seems to do nothing.
+folder (`testsuit.log` stays under 256 kB; `tsqd.log` rolls at midnight and keeps `[log] keep`, 30 days by default, of old ones, so the logs never fill the disk; the logs of a run go with its run folder, `sequencer.storage.retention`): read them when a launch from a shortcut, which shows no console, seems to do nothing.
 
 On Linux, `testsuit` (and `tsq view`) open the browser with the desktop's own openers (`$BROWSER`, `xdg-open`,
 `gio open`, then the usual browsers), run without the conda environment's folders on their `PATH`: the `gio` of a

@@ -30,6 +30,11 @@
 # starting with "# " (a space after the #) are explanations. The Configuration tab of the UI, and
 # `testsuit status --json`, show every setting in use and where it comes from.
 #
+# Any setting can take its value from an environment variable: write it "env:NAME" (title = "env:LAB_TITLE",
+# listen = "env:TESTSUIT_LISTEN", label = "env:LAB_ENVIRONMENT"). A number or a true/false is written the same way
+# and read from the text of the variable. A variable that is not set is an error, reported at the start. The sources
+# and destinations keep their own env: references, which their credentials read when they are used.
+#
 # Environment variables read by the testsuit process:
 #   TESTSUIT_CONFIG       this file, when not given by --config
 #   TESTSUIT_APP_VERSION  the version of the app deployed with testsuit (your lab's release, an image tag...),
@@ -101,9 +106,12 @@ browser = true
 #background = "home.svg"
 #background_dark = "home-dark.svg"
 # A text written vertically along the left edge, to tell the instances apart ("Production", "Dev"), and its
-# color (any CSS color; default: none, and the muted text color).
+# color (any CSS color; default: none, and the muted text color), its font (any CSS font-family; default: the one
+# of the UI) and its size (a CSS size such as "40px" or "5vh"; default: 6% of the window's height, 28 to 56 px).
 #label = "Production"
 #label_color = "#c8372d"
+#label_font = "Georgia, serif"
+#label_font_size = "40px"
 # One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab except Tools, and one
 # for each tool; "Tools/extract" points to the Extract tool).
 # url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",
@@ -145,6 +153,14 @@ browser = true
 # The exploit mode runs the user's code and reads any file of the machine: by default it answers this machine only.
 # true: also other machines and a reverse proxy; only behind one that authenticates the users, or with [auth].
 remote = false
+
+# ── [log]: the log files of testsuit ─────────────────────────────────────────────────────────────────────────
+# tsqd.log (what the sequencer daemon prints, in the user's configuration folder next to testsuit.log) rolls at
+# midnight into tsqd.log.<date>, and those older than keep are deleted, so the logs never fill the disk. A duration
+# ("30d", the default, "7d"), or "forever" to keep them all. testsuit.log (the launches) stays under 256 kB, and the logs
+# of the runs go with their run folder (sequencer.storage.retention).
+#[log]
+#keep = "30d"
 
 # ── [cache]: the downloads of the file sources ───────────────────────────────────────────────────────────────
 # Files picked in an S3 or Nextcloud source (below) are downloaded here first, then read as local files.
@@ -219,9 +235,17 @@ enabled = ["extract", "inspect", "delete", "grafana"]
 # Warn unless the clone is on a clean tag.
 #require_tag = true
 
-# What the sequencer keeps: paths relative to root, itself relative to this file.
+# What the sequencer keeps on disk. Everything lives under one folder, root; the other paths are relative to it. An
+# absolute one puts that part elsewhere, e.g. the results on a bigger disk.
 #[sequencer.storage]
+# root: the folder the sequencer owns. testsuit creates it and the folders below when it starts, so the user running
+# tsqd must be able to write there. In a container, mount a volume on it. (The Editor's clones and sessions are
+# kept in <root>/editor and <root>/workspaces too.)
 #root = "/srv/tsq"
+# incoming: where a submitted datapack zip waits while it is checked and unpacked into a run (then it is removed).
+# runs: one folder per run: the unpacked datapack, the logs of its steps, the outputs it collected.
+# results: one zip per finished run, with its verdict and collected outputs (kept after the run folder is removed).
+# database: the SQLite file holding the queue, the locks, the history and the events of the lab.
 #incoming = "incoming"
 #runs = "runs"
 #results = "results"
@@ -229,7 +253,10 @@ enabled = ["extract", "inspect", "delete", "grafana"]
 # A run is not activated with less space free than this, and collected outputs above max_run_output end it in error.
 #min_free_space = "20GB"
 #max_run_output = "50GB"
-# Large files of a results datapack: zipped, or left "external" (above threshold).
+# Large files of a results zip. A file above threshold (and any already compressed one: png, zip...) is stored in the
+# zip without compression. mode = "zip" keeps them inside the results zip, one self-contained file to move around;
+# mode = "external" leaves them next to it, in <name>_results.data/, listed with their size and checksum in the zip
+# (BagIt fetch.txt): a smaller zip, to be moved together with that folder.
 #[sequencer.storage.large_files]
 #threshold = "200MB"
 #mode = "zip"
@@ -238,9 +265,15 @@ enabled = ["extract", "inspect", "delete", "grafana"]
 #runs = "30d"
 #results = "forever"
 
-# The Editor of the UI, and the tests repositories it creates test definitions in (more can be added by git URL).
+# The Editor of the UI: create and change test definitions, scenarios and criteria from the browser, in the tests
+# repositories below (and others cloned by git URL from the UI). editor is true by default; false: the sequencer then
+# only runs what it is given, and no file of the server can be written from the browser. Behind [auth] only the editor
+# and admin app roles use it; without a login anyone who reaches tsqd could, so turn it off on a server open to all.
+# workspaces: folders of this machine that are tests repositories (git clones), listed as workspace0, workspace1...
+# in the Editor; relative paths are relative to this file. They are shared by every Editor user and cannot be removed
+# from the UI.
 #[sequencer.server]
-#editor = false
+#editor = true
 #workspaces = ["/srv/tsq/tests"]
 
 # The queue of runs: the priority of a run (0-100) and its aging ("off", or "+1 per 30min").

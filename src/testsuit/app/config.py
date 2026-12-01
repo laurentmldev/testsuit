@@ -38,6 +38,8 @@ One file names the modes to turn on and has one section per mode::
     background_dark = "home-dark.svg"  # the one of the dark theme (default: background)
     label = "Production"               # a vertical text along the left edge (default: none)
     label_color = "#c8372d"
+    label_font = "Georgia, serif"      # its CSS font-family (default: the UI's)
+    label_font_size = "40px"           # its CSS size (default: 6% of the window's height)
     [[ui.home.bullets]]                # default: one for each top-level tab and each tool
     title = "Grafana"
     url = "https://grafana.example.org"   # an http(s) URL (a new browser tab), or a tab of the app: "Plot", "Tools/Extract"
@@ -50,6 +52,9 @@ One file names the modes to turn on and has one section per mode::
     folders = ["~/bench-a", "~/bench-b"]   # more shared workspaces (admins add others from the UI, editors personal ones)
     results = "..."                    # where the exploit_runner runs of shared workspaces are kept (default <folder>/exploit_results)
     remote = false                     # true: also for other machines and through a reverse proxy (it runs code!)
+
+    [log]                              # tsqd.log rolls at midnight; old ones are deleted after keep
+    keep = "30d"                       # a duration, or "forever" (default 30d)
 
     [cache]                            # where the file sources (S3, Nextcloud) are downloaded (testsuit.remotefiles)
     folder = "/data/testsuit-cache"    # default: the user's cache folder (~/.cache/testsuit/sources)
@@ -260,7 +265,24 @@ class HomeSettings(_Model):
     background_dark: str | None = None        # the one of the dark theme (None: background)
     label: str | None = None                  # a vertical text along the left edge: "Production", "Dev"
     label_color: str | None = None            # its color (default: the muted text color)
+    label_font: str | None = None             # its CSS font-family (default: the one of the UI)
+    label_font_size: str | None = None        # its CSS size ("40px", "5vh"...; default: 6% of the window's height, 28 to 56 px)
     bullets: list[HomeBullet] | None = None   # None: one for each top-level tab and each tool
+
+    @field_validator("label_font")
+    @classmethod
+    def _label_font(cls, v):
+        return _css(v, "ui.home.label_font")
+
+    @field_validator("label_font_size")
+    @classmethod
+    def _label_font_size(cls, v):
+        if v is None or not str(v).strip():
+            return None
+        v = str(v).strip()
+        if not _CSS_SIZE.match(v):
+            raise ValueError(f"ui.home.label_font_size: '{v}' is not a CSS size (a number and px, pt, em, rem, vw, vh, vmin, vmax or %)")
+        return v
 
 
 # the color themes of the UI (ui.theme): its accent color and a tint of its background, light and dark
@@ -331,6 +353,33 @@ class SequencerSettings(_Model):
         if v is not None and not v.startswith(("http://", "https://")):
             raise ValueError("sequencer.url: expected an http(s) URL")
         return v.rstrip("/") if v else v
+
+
+class LogSettings(_Model):
+    """The log files of testsuit itself ([log]): tsqd.log rolls at midnight, and old ones are deleted after keep."""
+    keep: str = "30d"                         # a duration ("30d", "12h" counts as a day) or "forever"
+
+    @field_validator("keep")
+    @classmethod
+    def _keep(cls, v):
+        from testsuit.sequencer.util import SequencerError, parse_duration
+        if str(v).strip().lower() in ("forever", "never", "0"):
+            return "forever"
+        try:
+            seconds = parse_duration(v)
+        except (SequencerError, ValueError, TypeError):
+            seconds = None
+        if not seconds or seconds <= 0:
+            raise ValueError("log.keep: expected a duration such as \"30d\", or \"forever\"")
+        return str(v).strip()
+
+    @property
+    def keep_days(self) -> int:
+        """The old daily logs kept (0: all of them)."""
+        import math
+
+        from testsuit.sequencer.util import parse_duration
+        return 0 if self.keep == "forever" else max(1, math.ceil(parse_duration(self.keep) / 86400))
 
 
 class CacheSettings(_Model):
@@ -433,6 +482,7 @@ class AppConfig(_Model):
     # the data sources and destinations, by name: {type, label, roles, ...the fields of the type}, checked against
     # their type by testsuit.datasources (types may come from plugins, loaded after this file)
     cache: CacheSettings = Field(default_factory=CacheSettings)
+    log: LogSettings = Field(default_factory=LogSettings)
     tools: ToolsSettings = Field(default_factory=ToolsSettings)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)
@@ -602,6 +652,29 @@ def find_config_file(path: str | os.PathLike | None = None) -> Path | None:
     return None
 
 
+ENV_PREFIX = "env:"
+ENV_SKIPPED = ("sources", "destinations")     # their credentials are env: references the loaders read when they need them
+
+
+def resolve_env(value: Any, where: str = "") -> Any:
+    """The value of a setting with every "env:NAME" string of it replaced by the environment variable NAME (a
+    missing one is an error naming the setting). The sources and destinations are left as they are: their
+    credentials stay references."""
+    if isinstance(value, str) and value.startswith(ENV_PREFIX):
+        name = value[len(ENV_PREFIX):].strip()
+        if not name:
+            raise ConfigError(f"{where}: 'env:' is followed by the name of an environment variable")
+        if name not in os.environ:
+            raise ConfigError(f"{where}: the environment variable {name} is not set")
+        return os.environ[name]
+    if isinstance(value, dict):
+        return {k: v if not where and k in ENV_SKIPPED else resolve_env(v, f"{where}.{k}" if where else k)
+                for k, v in value.items()}
+    if isinstance(value, list):
+        return [resolve_env(v, f"{where}[{i}]") for i, v in enumerate(value)]
+    return value
+
+
 def load_config(path: str | os.PathLike | None = None) -> AppConfig:
     """The configuration of --config, $TESTSUIT_CONFIG, ./testsuit.toml or the user's testsuit.toml (the
     defaults when there is none)."""
@@ -615,7 +688,11 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as e:
         raise ConfigError(f"'{file}': {e}") from e
     try:
-        config = AppConfig.model_validate(data)
+        resolved = resolve_env(data)
+    except ConfigError as e:
+        raise ConfigError(f"'{file}': {e}") from e
+    try:
+        config = AppConfig.model_validate(resolved)
     except ValidationError as e:
         raise ConfigError(f"invalid configuration '{file}':\n{e}") from e
     config.file = file.resolve()

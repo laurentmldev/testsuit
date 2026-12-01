@@ -262,6 +262,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         return {"background": image(settings.background, False),
                 "background_dark": image(settings.background_dark, True) if settings.background_dark else None,
                 "label": settings.label, "label_color": settings.label_color,
+                "label_font": settings.label_font, "label_font_size": settings.label_font_size,
                 "default": settings.bullets is None,
                 "bullets": [bullet_of(i, b) for i, b in enumerate(config.home_bullets()) if b.visible_to(user)]}
 
