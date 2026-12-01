@@ -386,6 +386,24 @@ def test_ui_theme(tmp_path, home):
 
 # ── the tsqd of the sequencer mode ───────────────────────────────────────
 
+def test_log_settings_and_rolling_log(tmp_path):
+    from testsuit.app.supervisor import Tsqd
+    assert AppConfig().log.keep == "30d" and AppConfig().log.keep_days == 30
+    assert AppConfig(log={"keep": "7d"}).log.keep_days == 7
+    assert AppConfig(log={"keep": "12h"}).log.keep_days == 1            # a day at least
+    assert AppConfig(log={"keep": "forever"}).log.keep_days == 0         # all of them
+    for bad in ("soon", "-3d"):
+        with pytest.raises(ValueError, match="log.keep"):
+            AppConfig(log={"keep": bad})
+    # tsqd's log rolls at midnight and keeps that many old ones; a line written goes to the file
+    tsqd = Tsqd("http://127.0.0.1:1", "127.0.0.1:1", None, tmp_path / "tsqd.log", keep_days=3)
+    tsqd._write_log("hello")
+    handler = tsqd._rolling
+    assert handler.backupCount == 3 and handler.when == "MIDNIGHT"
+    assert "hello" in (tmp_path / "tsqd.log").read_text() and "hello" in tsqd.log_tail()
+    handler.close()
+
+
 def test_tsqd_started_restarted_and_stopped(tmp_path, fake_tsqd, monkeypatch):
     from testsuit.app import supervisor
 

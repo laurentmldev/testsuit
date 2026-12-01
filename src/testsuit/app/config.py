@@ -53,6 +53,9 @@ One file names the modes to turn on and has one section per mode::
     results = "..."                    # where the exploit_runner runs of shared workspaces are kept (default <folder>/exploit_results)
     remote = false                     # true: also for other machines and through a reverse proxy (it runs code!)
 
+    [log]                              # tsqd.log rolls at midnight; old ones are deleted after keep
+    keep = "30d"                       # a duration, or "forever" (default 30d)
+
     [cache]                            # where the file sources (S3, Nextcloud) are downloaded (testsuit.remotefiles)
     folder = "/data/testsuit-cache"    # default: the user's cache folder (~/.cache/testsuit/sources)
     reserve = "2GB"                    # free space kept: a sync that would leave less is refused (default 1GB)
@@ -352,6 +355,33 @@ class SequencerSettings(_Model):
         return v.rstrip("/") if v else v
 
 
+class LogSettings(_Model):
+    """The log files of testsuit itself ([log]): tsqd.log rolls at midnight, and old ones are deleted after keep."""
+    keep: str = "30d"                         # a duration ("30d", "12h" counts as a day) or "forever"
+
+    @field_validator("keep")
+    @classmethod
+    def _keep(cls, v):
+        from testsuit.sequencer.util import SequencerError, parse_duration
+        if str(v).strip().lower() in ("forever", "never", "0"):
+            return "forever"
+        try:
+            seconds = parse_duration(v)
+        except (SequencerError, ValueError, TypeError):
+            seconds = None
+        if not seconds or seconds <= 0:
+            raise ValueError("log.keep: expected a duration such as \"30d\", or \"forever\"")
+        return str(v).strip()
+
+    @property
+    def keep_days(self) -> int:
+        """The old daily logs kept (0: all of them)."""
+        import math
+
+        from testsuit.sequencer.util import parse_duration
+        return 0 if self.keep == "forever" else max(1, math.ceil(parse_duration(self.keep) / 86400))
+
+
 class CacheSettings(_Model):
     folder: str | None = None                 # where the file sources (S3, Nextcloud) are downloaded
     reserve: str = "1GB"                      # free space kept there: a sync that would leave less is refused
@@ -452,6 +482,7 @@ class AppConfig(_Model):
     # the data sources and destinations, by name: {type, label, roles, ...the fields of the type}, checked against
     # their type by testsuit.datasources (types may come from plugins, loaded after this file)
     cache: CacheSettings = Field(default_factory=CacheSettings)
+    log: LogSettings = Field(default_factory=LogSettings)
     tools: ToolsSettings = Field(default_factory=ToolsSettings)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)

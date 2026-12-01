@@ -15,12 +15,14 @@
 ends by itself, and stopped with ``testsuit``.
 
 tsqd runs in a process of its own (its own asyncio loop, its runs and their processes): a crash of one
-side leaves the other one up. What it prints goes to ``tsqd.log`` (next to testsuit.log), which the
-Configuration tab shows. When ``sequencer.url`` names a tsqd running elsewhere, nothing is started: its state
+side leaves the other one up. What it prints goes to ``tsqd.log`` (next to testsuit.log), which rolls at midnight and keeps ``[log] keep``
+(30 days) of old ones, and which the Configuration tab shows. When ``sequencer.url`` names a tsqd running elsewhere, nothing is started: its state
 is only probed.
 """
 from __future__ import annotations
 
+import logging
+import logging.handlers
 import os
 import signal
 import subprocess
@@ -71,15 +73,18 @@ class Tsqd:
     its port (``adopted``)."""
 
     def __init__(self, url: str, listen: str | None, config: Path | None, log: Path, restart: bool = True,
-                 command: list[str] | None = None) -> None:
+                 command: list[str] | None = None, keep_days: int = 30) -> None:
         """:param listen: host:port of the tsqd to start (None: a tsqd running elsewhere, at url)
         :param config: the testsuit.toml it reads its [sequencer] settings from (None: its own lookup)
-        :param command: the command starting tsqd (tests), its --listen and --config added"""
+        :param command: the command starting tsqd (tests), its --listen and --config added
+        :param keep_days: the log rolls at midnight and this many days of old ones are kept (0: all of them)"""
         self.url = url
         self.listen = listen
         self.config = config
         self.log = log
         self.restart = restart
+        self.keep_days = keep_days
+        self._rolling: logging.Handler | None = None
         self.command = command or tsqd_command()
         self.state = "stopped" if listen else "remote"
         self.detail = ""
@@ -91,6 +96,7 @@ class Tsqd:
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._lock_log = threading.Lock()
 
     @property
     def managed(self) -> bool:
@@ -121,11 +127,7 @@ class Tsqd:
         if self.config:
             cmd += ["--config", str(self.config)]
         self.log.parent.mkdir(parents=True, exist_ok=True)
-        if self.log.is_file() and self.log.stat().st_size > 5_000_000:
-            self.log.replace(self.log.with_suffix(".log.1"))
-        out = open(self.log, "ab")
-        out.write(f"\n── {time.strftime('%Y-%m-%d %H:%M:%S')} testsuit starts: {' '.join(cmd)}\n".encode())
-        out.flush()
+        self._write_log(f"── {time.strftime('%Y-%m-%d %H:%M:%S')} testsuit starts: {' '.join(cmd)}")
         kwargs: dict = {}
         if os.name == "nt":
             # not in the console's group: Ctrl+C reaches testsuit only, which stops tsqd itself
@@ -134,10 +136,33 @@ class Tsqd:
             kwargs["start_new_session"] = True
             if sys.platform.startswith("linux"):
                 kwargs["preexec_fn"] = _die_with_parent
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                **kwargs)
+        threading.Thread(target=self._pump, args=(proc.stdout,), name="tsqd-log", daemon=True).start()
+        return proc
+
+    def _write_log(self, line: str) -> None:
+        """A line of the log of tsqd, which rolls at midnight and keeps keep_days old ones (tsqd.log.2026-12-01)."""
+        with self._lock_log:
+            if self._rolling is None:
+                self._rolling = logging.handlers.TimedRotatingFileHandler(
+                    self.log, when="midnight", backupCount=max(self.keep_days, 0), encoding="utf-8", errors="replace",
+                    delay=True)
+            record = logging.LogRecord("tsqd", logging.INFO, "", 0, line, None, None)
+            self._rolling.handle(record)
+
+    def _pump(self, stream) -> None:
+        """What tsqd prints, into its rolling log, until it ends."""
         try:
-            return subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kwargs)
+            for raw in iter(stream.readline, b""):
+                self._write_log(raw.decode("utf-8", errors="replace").rstrip("\r\n"))
+        except (OSError, ValueError):
+            pass
         finally:
-            out.close()
+            try:
+                stream.close()
+            except OSError:
+                pass
 
     def _watch(self) -> None:
         quick = 0

@@ -227,6 +227,9 @@ remote = false                     # true: also for other machines, through a re
 folder = "/data/testsuit-cache"    # default: the user's cache folder
 reserve = "1GB"                    # free space a sync must leave
 
+[log]                              # tsqd.log rolls at midnight (tsqd.log.<date>); older than this are deleted
+keep = "30d"                       # a duration, or "forever"; default 30d
+
 [sequencer]
 listen = "127.0.0.1:8640"          # where the tsqd testsuit starts listens (keep it on 127.0.0.1)
 restart = true                     # start tsqd again when it ends by itself
@@ -584,7 +587,7 @@ Apache (`mod_proxy_http`): `ProxyPass /testsuit/ http://127.0.0.1:8650/testsuit/
 root of a host instead, leave `base_path` out and proxy `/` to `http://127.0.0.1:8650/`.
 
 What each launch did is in `testsuit.log`, and what tsqd printed in `tsqd.log`, both in the user's configuration
-folder: read them when a launch from a shortcut, which shows no console, seems to do nothing.
+folder (`testsuit.log` stays under 256 kB; `tsqd.log` rolls at midnight and keeps `[log] keep`, 30 days by default, of old ones, so the logs never fill the disk; the logs of a run go with its run folder, `sequencer.storage.retention`): read them when a launch from a shortcut, which shows no console, seems to do nothing.
 
 On Linux, `testsuit` (and `tsq view`) open the browser with the desktop's own openers (`$BROWSER`, `xdg-open`,
 `gio open`, then the usual browsers), run without the conda environment's folders on their `PATH`: the `gio` of a
