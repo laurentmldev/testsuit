@@ -284,6 +284,8 @@ GET,POST /app/auth/logout                           open
 GET     /app/auth/me                                login
 GET     /app/info                                   login
 GET     /app/config                                 editor
+GET     /app/config/changed                         editor
+POST    /app/config/reload                          admin
 GET     /app/plugins                                guest
 GET     /app/about                                  guest
 POST    /app/stop                                   admin

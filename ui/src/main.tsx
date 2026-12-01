@@ -11,6 +11,7 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
+import { ConfigWatch } from "./ConfigWatch";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@xyflow/react/dist/style.css";
@@ -275,6 +276,7 @@ function App({ initial }: { initial: AppInfo }) {
       </header>
       <SessionEnded />
       {seqOn && <SequencerBanner info={info} />}
+      <ConfigWatch every={info.watch_config} />
       {seqUp && <LabBanner editor={editor} />}
       <main className={classes(plotting && "plot-host")}>
         {seqUp && (page === "queue" || (page === "runs" && !route.parts[1])) && <RunsSubtabs page={page} />}

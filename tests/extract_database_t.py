@@ -51,22 +51,22 @@ def test_every_database_loader_lists():
 
 
 def test_sources_route_hides_secrets(tmp_path):
-    jobs = _jobs({**BLANK, "lab": {"type": "influxdbV3", "label": "Lab", "host": "http://lab:8181", "token": "s3cr3t"}})
+    jobs = _jobs({**BLANK, "lab": {"type": "influxdbV3", "label": "Lab", "url": "http://lab:8181", "token": "s3cr3t"}})
     listed = jobs.sources()["sources"]
     assert [s["name"] for s in listed] == ["v3", "v2", "ch", "lab"]
     lab = listed[-1]
     assert lab["label"] == "Lab" and lab["kind"] == "database" and "s3cr3t" not in str(listed)
     fields = {f["key"]: f for f in lab["fields"]}
-    assert fields["host"]["fixed"] and fields["host"]["value"] == "http://lab:8181"
+    assert fields["url"]["fixed"] and fields["url"]["value"] == "http://lab:8181"
     assert fields["token"]["fixed"] and fields["token"]["value"] == "" and not fields["database"]["fixed"]
     assert lab["needs"] == ["database"]       # what is left to fill
     assert _jobs({}).sources() == {"sources": [], "error": None}
 
 
 @pytest.mark.parametrize("name, body, cls, expected", [
-    ("v3", {"host": "http://h:8181", "token": "t", "database": "db", "table": ""},
+    ("v3", {"url": "http://h:8181", "token": "t", "database": "db", "table": ""},
      InfluxDbV3FileMgr, {"host": "http://h:8181", "token": "t", "database": "db", "table": ".*"}),
-    ("v2", {"host": "http://h:8086", "token": "t", "org": "o", "bucket": "b", "measurement": "m"},
+    ("v2", {"url": "http://h:8086", "token": "t", "org": "o", "bucket": "b", "measurement": "m"},
      InfluxDbV2FileMgr, {"host": "http://h:8086", "token": "t", "org": "o", "bucket": "b", "measurement": "m"}),
     ("ch", {"url": "chhost:9440", "user": "u", "password": "p", "database": "db", "table": "run_.*"},
      ClickhouseFileMgr, {"url": "chhost:9440", "user": "u", "password": "p", "database": "db", "table": "run_.*"}),
@@ -102,9 +102,9 @@ def test_database_file_refusals(tmp_path):
     with pytest.raises(CriteriaError, match="no source 'mongo'"):
         jobs.database({"source": "mongo"})
     with pytest.raises(CriteriaError, match="'Measurement' is needed"):
-        jobs.database({"source": "v2", "host": "http://h", "org": "o", "bucket": "b"})
-    with pytest.raises(CriteriaError, match="Host"):
-        jobs.database({"source": "v2", "host": "h:8086", "org": "o", "bucket": "b", "measurement": "m"})
+        jobs.database({"source": "v2", "url": "http://h", "org": "o", "bucket": "b"})
+    with pytest.raises(CriteriaError, match="URL"):
+        jobs.database({"source": "v2", "url": "h:8086", "org": "o", "bucket": "b", "measurement": "m"})
     with pytest.raises(CriteriaError, match="Host"):
         jobs.database({"source": "ch", "url": "a b", "database": "db"})
     with pytest.raises(CriteriaError, match="unknown type 'mongo'"):
@@ -124,7 +124,7 @@ def test_database_list(monkeypatch):
     monkeypatch.setattr(InfluxDbV2FileMgr, "listDatabases", lambda self: seen.append(self._org) or ["b1", "b2"])
     monkeypatch.setattr(ClickhouseFileMgr, "listTables", lambda self: seen.append(self._database) or ["t1"])
     jobs = _jobs(BLANK)
-    assert jobs.database_list({"source": "v2", "host": "http://h", "what": "databases"}) == {"items": ["b1", "b2"]}
+    assert jobs.database_list({"source": "v2", "url": "http://h", "what": "databases"}) == {"items": ["b1", "b2"]}
     assert jobs.database_list({"source": "ch", "url": "h", "database": "db", "what": "tables"}) == {"items": ["t1"]}
     assert seen == [None, "db"]
     with pytest.raises(CriteriaError, match="'Database' is needed"):
@@ -192,7 +192,7 @@ def test_org_of_influxdb3_is_not_needed_nor_refused(tmp_path):
     finally:
         del sys.modules["influxdb_client_3"]
     assert calls == {"host": "http://h:8181", "token": "t", "database": "db"}
-    entry = Catalog({"old": {"type": "influxdbV3", "host": "http://h:8181", "org": "lab", "database": "db"}}, {}, tmp_path).entry("sources", "old")
+    entry = Catalog({"old": {"type": "influxdbV3", "url": "http://h:8181", "org": "lab", "database": "db"}}, {}, tmp_path).entry("sources", "old")
     assert entry.error is None and "org" not in entry.values
 
 
@@ -241,3 +241,13 @@ def test_remember_secrets_setting(tmp_path):
     file.write_text('[ui]\nremember_secrets = "soon"\n')
     with pytest.raises(ConfigError, match="remember_secrets"):
         load_config(file)
+
+
+def test_injecting_dataframes_names_their_fields_without_name_attribute():
+    """A field to write is a DataFrame (a recording's parameter): it has columns, not a .name (a Series has both)."""
+    import pandas as pd
+
+    from testsuit.datatools.data2db import _fieldLabel
+    assert _fieldLabel(pd.DataFrame({"a": [1], "b": [2]})) == "a, b"
+    assert _fieldLabel(pd.DataFrame({c: [1] for c in "abcd"})) == "a, b, c, ..."
+    assert _fieldLabel(pd.Series([1], name="p")) == "p"

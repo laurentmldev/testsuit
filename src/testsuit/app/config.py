@@ -298,6 +298,7 @@ class UiSettings(_Model):
     trusted_proxies: list[str] = Field(default_factory=list)   # their X-Forwarded-For/-Proto are believed
     theme: Literal[THEMES] = "blue"           # the color theme of the UI, the same for every user
     remember_secrets: str = "10m"             # how long the page remembers a token or password typed in a form ("off": never)
+    watch_config: str = "5s"                  # how often the page checks testsuit.toml for changes, and offers to reload it ("off": never)
     splash: SplashSettings = Field(default_factory=SplashSettings)
     home: HomeSettings = Field(default_factory=HomeSettings)
 
@@ -326,6 +327,26 @@ class UiSettings(_Model):
         """How long the page keeps a token or password typed in a form, in seconds (0: not at all)."""
         from testsuit.sequencer.util import parse_duration
         return 0 if self.remember_secrets == "off" else int(parse_duration(self.remember_secrets))
+
+    @field_validator("watch_config")
+    @classmethod
+    def _watch_config(cls, v):
+        from testsuit.sequencer.util import SequencerError, parse_duration
+        if str(v).strip().lower() in ("off", "never", "no", "false", "0"):
+            return "off"
+        try:
+            seconds = parse_duration(v)
+        except (SequencerError, ValueError, TypeError):
+            seconds = None
+        if not seconds or seconds <= 0:
+            raise ValueError("ui.watch_config: expected a duration such as \"5s\", or \"off\"")
+        return str(v).strip()
+
+    @property
+    def watch_config_seconds(self) -> int:
+        """How often the page checks testsuit.toml, in seconds (0: never)."""
+        from testsuit.sequencer.util import parse_duration
+        return 0 if self.watch_config == "off" else max(1, int(parse_duration(self.watch_config)))
 
     @field_validator("base_path")
     @classmethod

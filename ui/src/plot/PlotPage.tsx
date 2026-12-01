@@ -193,6 +193,9 @@ export function PlotPage() {
     post<Sources>(`${BASE}/sources`, { paths: sources })
       .then((s) => {
         setFound(s); setPicked((p) => p.filter((f) => s.fields.includes(f)));
+        // a time field kept from other inputs is not one of these: back to automatic (the list would show it so, and
+        // formats that carry their own times, DXD for one, refuse any other)
+        setState((st) => (st.options.index && !s.fields.includes(st.options.index) ? { ...st, options: { ...st.options, index: "" } } : st));
         // a source just added with 3 fields or fewer (its times left out): its fields plotted at once (2D)
         const auto: string[] = [];
         s.sources.forEach((src, i) => {
@@ -503,7 +506,7 @@ export function PlotPage() {
         </div>
       </section>
 
-      {picker && <PathPicker remote="plot" title={tr("Add data (files or folders)")} pick="any" roots={roots}
+      {picker && <PathPicker remote="plot" memory="plot" title={tr("Add data (files or folders)")} pick="any" roots={roots}
         start={sources[0] ? sources[0].replace(/\/[^/]*$/, "") : roots.find((r) => r.kind === "data")?.path || null}
         onPick={addSources} onClose={() => setPicker(false)} />}
     </div>

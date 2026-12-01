@@ -201,6 +201,7 @@ listen = "127.0.0.1:8650"          # the one port of the UI and of every API beh
 browser = true                     # open the browser at the start
 theme = "teal"                     # the color theme: blue (default), teal, forest, violet, copper, graphite
 remember_secrets = "10m"             # how long the page remembers a token or password typed in a form (memory of the tab only); "off": never
+watch_config = "5s"                  # how often the page checks testsuit.toml for a change and offers to reload it; "off": never
 # base_path, public_url, trusted_proxies: behind a reverse proxy, see below
 
 [ui.splash]                        # the splash screen at the opening of the UI, on a blank background, faded in and out
@@ -277,16 +278,17 @@ file (`$TESTSUIT_CONFIG`).
 [sources.lab-influx]               # source types: influxdbV3, influxdbV2, clickhouse (and those of plugins)
 type = "influxdbV3"
 label = "Lab InfluxDB"             # shown in the page (default: the name)
-host = "http://influx:8181"
+url = "http://influx:8181"
 token_file = "/run/secrets/influx_token"
 database = "bench"
 table = ""                         # blank: the user fills it in (here a regex, empty meaning all tables)
 
 [sources.any-clickhouse]
-type = "clickhouse"                # everything left to the user (host, user, password, database, table)
+type = "clickhouse"                # everything left to the user (url, user, password, database, table)
 
 [destinations.lab-clickhouse]      # destination types: influxdbV3, influxdbV2, clickhouse (the writers of data2db)
 type = "clickhouse"
+label = "Lab ClickHouse (extracts)" # shown in the page (default: the name)
 url = "clickhouse:9000"
 user = "writer"
 password_file = "secrets/clickhouse_writer"
@@ -294,8 +296,8 @@ database = "extracts"
 # table: blank, the user names it
 ```
 
-Fields: `influxdbV3` source `host, token, database, table` (an `org` of an older file is accepted and ignored); `influxdbV2` source `host, token, org, bucket,
-measurement`; `clickhouse` source `url, user, password, database, table`; `influxdbV3` destination `url, token,
+Fields: `influxdbV3` source `url, token, database, table` (an `org` of an older file is accepted and ignored); `influxdbV2` source `url, token, org, bucket,
+measurement` (the address is `url` for every source and destination, `host` is refused); `clickhouse` source `url, user, password, database, table`; `influxdbV3` destination `url, token,
 database, table`; `influxdbV2` destination `url, token, org, database (bucket), table (measurement)`; `clickhouse`
 destination `url, user, password, database, table, timestampColumn`. `roles` (with login on, see below): the OIDC
 roles that may use the source or destination (see it, browse an S3 or Nextcloud one, plot or extract from it;
@@ -381,6 +383,9 @@ have the server killed.
   Each step has a **?** button that explains it and its parameters. The left panel (inputs and parameters) of Extract and
   Inspect folds away with the arrow on its edge, and is 20 % wider on screens of 1920 px and more. A token or password
   typed in a database form is remembered for `ui.remember_secrets` (10 minutes by default) in that browser tab only.
+  When testsuit.toml changes on disk (checked every `ui.watch_config`, 5 s by default), a banner offers to reload it:
+  the sources, destinations and Grafana settings apply at once, the other settings at the next start. A file that does
+  not load keeps the previous settings and shows its error.
 
   The server checks the chain as it is edited (a wrong value, or an order to reconsider, such as a filter after a
   downsampling). The former *date offset* and *vertical offset* modifiers are still read, as first steps.

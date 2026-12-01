@@ -75,7 +75,7 @@ def s3(tmp_path, monkeypatch):
             client.put_object(Bucket="recordings", Key=key, Body=body.encode())
         catalog = Catalog({"lab-s3": {"type": "s3", "bucket": "recordings", "root": "campaigns/2026",
                                       "region": "us-east-1", **secrets(tmp_path, access_key="AK", secret_key="SK")},
-                           "lab-influx": {"type": "influxdbV3", "host": "http://influx:8181"}}, base_dir=tmp_path)
+                           "lab-influx": {"type": "influxdbV3", "url": "http://influx:8181"}}, base_dir=tmp_path)
         files = RemoteFiles(catalog, tmp_path / "cache", reserve="1kB", cleanup_every=None)
         yield files, client
 

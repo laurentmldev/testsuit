@@ -72,6 +72,9 @@ modes = ["exploit"]
 # How long the page remembers a token or password typed by hand in a form (Database, Delete DB data, Grafana...),
 # in the memory of the browser tab only (never written anywhere): a duration such as "10m", or "off". Default: 10m.
 #remember_secrets = "10m"
+# How often the page checks testsuit.toml for a change, to offer reloading it (the sources, destinations and Grafana
+# apply at once; the other settings at the next start): a duration such as "5s", or "off". Default: 5s.
+#watch_config = "5s"
 
 # ── [ui.splash]: the splash screen ───────────────────────────────────────────────────────────────────────────
 # The logo and title (or an image) shown at the opening of the UI, on a blank background: its content fades in,
@@ -333,12 +336,12 @@ modes = ["exploit"]
 # A plugin may add types (testsuit.datasources.register_source_type / register_destination_type).
 
 # ── Source: InfluxDB 3 (type influxdbV3) ─────────────────────────────────────────────────────────────────────
-# Fields: host, token, database, table (a regex: empty means all the tables). No organization: InfluxDB 3 reads
+# Fields: url, token, database, table (a regex: empty means all the tables). No organization: InfluxDB 3 reads
 # without one (an org of an older file is ignored).
 #[sources.lab-influx3]
 #type = "influxdbV3"
 #label = "Lab InfluxDB 3"
-#host = "http://influx3.lab:8181"
+#url = "http://influx3.lab:8181"
 # A secret read from a file of the host (or token = "env:INFLUX3_TOKEN").
 #token_file = "/run/secrets/influx3_token"
 #database = "bench"
@@ -347,10 +350,10 @@ modes = ["exploit"]
 #roles = ["zoneL-data"]
 
 # ── Source: InfluxDB 2 (type influxdbV2) ─────────────────────────────────────────────────────────────────────
-# Fields: host, token, org, bucket, measurement. Here the bucket and measurement are left to the user.
+# Fields: url, token, org, bucket, measurement. Here the bucket and measurement are left to the user.
 #[sources.lab-influx2]
 #type = "influxdbV2"
-#host = "http://influx2.lab:8086"
+#url = "http://influx2.lab:8086"
 #token_file = "secrets/influx2_token"
 #org = "lab"
 #bucket = ""
@@ -397,9 +400,10 @@ modes = ["exploit"]
 #retention = "30d"
 
 # ── Destination: InfluxDB 3 (type influxdbV3) ────────────────────────────────────────────────────────────────
-# Fields: url, token, database, table (both created when missing).
+# Fields: url, token, database, table (both created when missing). The address is url for sources and destinations alike.
 #[destinations.lab-influx3]
 #type = "influxdbV3"
+#label = "Lab InfluxDB 3 (extracts)"
 #url = "http://influx3.lab:8181"
 #token_file = "/run/secrets/influx3_writer"
 #database = "extracts"
@@ -412,6 +416,7 @@ modes = ["exploit"]
 # Fields: url, token, org, database (the bucket, created when missing), table (the measurement).
 #[destinations.lab-influx2]
 #type = "influxdbV2"
+#label = "Lab InfluxDB 2 (extracts)"
 #url = "http://influx2.lab:8086"
 #token = "env:INFLUX2_WRITER_TOKEN"
 #org = "lab"

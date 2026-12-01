@@ -31,6 +31,15 @@ from testsuit.misc.MonitorProgress import MonitorProgress
 from testsuit.datatools.datatoolbox import *
 
 
+def _fieldLabel(df) -> str:
+    """The name of a field to inject: a Series has one, a DataFrame (one or several columns) is named after them."""
+    name=getattr(df,"name",None)
+    if name is not None:
+        return str(name)
+    cols=[str(c) for c in getattr(df,"columns",[])]
+    return ", ".join(cols[:3])+(", ..." if len(cols)>3 else "") if cols else "field"
+
+
 def _confDateToNanosec(conf: dict, key: str) -> float | None:
     """Read an optional date bound from a data2db conf as nanoseconds since epoch.
 
@@ -394,7 +403,7 @@ class InfluxdbV2Data2Db(Data2Db):
         dfIdx=0
 
         for df in fieldsDfList:  
-            subMp=monitorProgress.child(f"dbinject - {fieldsDfList[dfIdx].name}")
+            subMp=monitorProgress.child(f"dbinject - {_fieldLabel(df)}")
             workersData.append({
                 "dfPos":dfIdx,
                 "dbconf":dbconf,
@@ -669,7 +678,7 @@ class InfluxdbV3Data2Db(Data2Db):
         dfIdx=0
 
         for df in fieldsDfList:
-            subMp=monitorProgress.child(f"dbinject - {fieldsDfList[dfIdx].name}")
+            subMp=monitorProgress.child(f"dbinject - {_fieldLabel(df)}")
             workersData.append({
                 "dfPos":dfIdx,
                 "dbconf":dbconf,
@@ -993,7 +1002,7 @@ class ClickhouseData2Db(Data2Db):
         dfIdx=0
 
         for df in fieldsDfList:
-            subMp=monitorProgress.child(f"dbinject - {fieldsDfList[dfIdx].name}")
+            subMp=monitorProgress.child(f"dbinject - {_fieldLabel(df)}")
             workersData.append({
                 "dfPos":dfIdx,
                 "dbconf":dbconf,

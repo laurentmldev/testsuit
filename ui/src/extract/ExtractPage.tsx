@@ -115,6 +115,8 @@ const RANGE_KEYS = ["dateUnit", "minDate", "maxDate"];
 /** What the inputs added with Database… are called in the list: "<datasource> - <database> - <tables>", not the path of
  *  the temporary file that holds their connection. */
 const dbLabels = new Map<string, string>();
+/** What each database input was made of (its datasource and the fields typed, but not the secrets): to change it. */
+const dbEntries = new Map<string, { source: string; values: Record<string, string> }>();
 // the pieces of the name of a path (built apart: a regular expression right in the page trips the bundler's analysis)
 const PATH_SEP = new RegExp("[\\\\/]");
 const END_SEPS = new RegExp("[\\\\/]+$");
@@ -152,6 +154,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const [job, setJob] = useState<Job | null>(null);
   const statsRead = useRef(0);
   const [database, setDatabase] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);     // the database input being changed (its temporary file)
   const [folder, setFolder] = useState<string | null>(null);      // set: the server decides where files are written (tsqd)
   const [infoRead, setInfoRead] = useState(false);
   const [local, setLocal] = useState(false);             // this page runs on the machine of the server: a folder can be opened
@@ -253,7 +256,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           <div className="card-head"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
             <span style={{ flex: 1 }} /><button className="small" disabled={running} onClick={() => setPicker(true)}>{tr("File…")}</button>
             <button className="small" disabled={running} onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button></div>
-          <PathList paths={sources} roots={roots} labels={dbLabels} onRemove={(p) => setSources((s) => s.filter((x) => x !== p))}
+          <PathList paths={sources} roots={roots} labels={dbLabels} onEdit={(p) => setEditing(p)} onRemove={(p) => setSources((s) => s.filter((x) => x !== p))}
             empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them.")} />
           {(opening || (error && openLog.lines.length > 0)) && <p className="small" style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {opening && <Spinner text={tr("Opening…")} />}<span style={{ flex: 1 }} />
@@ -376,12 +379,17 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           {job?.grafana && <GrafanaOutcome result={job.grafana} />}
         </div>
       </section>}
-      {database && <DatabaseDialog onClose={() => setDatabase(false)}
-        onAdd={(p, label) => { dbLabels.set(p, label); setSources((s) => (s.includes(p) ? s : [...s, p])); }} />}
+      {(database || editing) && <DatabaseDialog edit={editing} onClose={() => { setDatabase(false); setEditing(null); }}
+        onAdd={(p, label, was) => {
+          dbLabels.set(p, label);
+          // a changed connection takes the place of the one it replaces
+          setSources((s) => (s.includes(p) ? s : was && s.includes(was) ? s.map((x) => (x === was ? p : x)) : [...s, p]));
+          if (was && was !== p) { dbLabels.delete(was); dbEntries.delete(was); }
+        }} />}
       {details && <Dialog title={tr("Opening the inputs")} onClose={() => setDetails(false)}>
         <DbLog lines={openLog.lines} busy={opening} status={openLog.status} big />
       </Dialog>}
-      {picker && <PathPicker remote="extract" title={tr("Pick the input (files or folders)")} pick="any" roots={roots}
+      {picker && <PathPicker remote="extract" memory="extract" title={tr("Pick the input (files or folders)")} pick="any" roots={roots}
         start={roots.find((r) => r.kind === "data")?.path || null}
         onPick={(p) => setSources((s) => [...s, ...p.filter((x) => !s.includes(x))])} onClose={() => setPicker(false)} />}
     </div>
@@ -475,7 +483,7 @@ function copyStats(stats: Stat[]) {
 
 /** A database source declared in testsuit.toml (route /extract/sources), its blank fields filled here, written to a
  * temporary file its data loader reads (route /extract/database). */
-function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string, label: string) => void; onClose: () => void }) {
+function DatabaseDialog({ onAdd, onClose, edit }: { onAdd: (path: string, label: string, was?: string) => void; onClose: () => void; edit?: string | null }) {
   const [sources, setSources] = useState<Declared[] | null>(null);
   const [name, setName] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -486,7 +494,12 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string, label: strin
   const [listing, setListing] = useState<string | null>(null);
   useEffect(() => {
     get<{ sources: Declared[]; error: string | null }>("extract/sources")
-      .then((r) => { setSources(r.sources); setError(r.error); const first = r.sources.find((x) => !x.error); if (first) pick(first.name, r.sources); })
+      .then((r) => {
+        setSources(r.sources); setError(r.error);
+        const was = edit ? dbEntries.get(edit) : undefined;        // changing an input: its datasource and fields come back
+        const first = (was && r.sources.find((x) => x.name === was.source && !x.error)) || r.sources.find((x) => !x.error);
+        if (first) { pick(first.name, r.sources); if (was && first.name === was.source) setValues((v) => ({ ...v, ...was.values })); }
+      })
       .catch((e) => setError(e.message));
   }, []);
   const spec = sources?.find((t) => t.name === name);
@@ -511,7 +524,9 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string, label: strin
       const r = await post<{ path: string }>("extract/database", { source: name, ...values });
       if (database) choose(name, "databases", database);
       if (table) choose(name, "tables", table);
-      onAdd(r.path, `${spec?.label || name} - ${database || "*"} - ${table || "*"}`); onClose();
+      const typed = Object.fromEntries(Object.entries(values).filter(([k]) => !spec?.fields.find((f) => f.key === k)?.secret));
+      dbEntries.set(r.path, { source: name, values: typed });
+      onAdd(r.path, `${spec?.label || name} - ${database || "*"} - ${table || "*"}`, edit || undefined); onClose();
     }
     catch (e: any) { setError(e.message); }
     finally { setBusy(false); }
@@ -548,9 +563,9 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string, label: strin
     </>;
   };
   return (
-    <Dialog title={tr("Database")} onClose={onClose} footer={<>
+    <Dialog title={edit ? tr("Change the database") : tr("Database")} onClose={onClose} footer={<>
       <span style={{ flex: 1 }} />
-      <button className="primary" disabled={busy || !ready} onClick={add} {...needs("editor")}>{tr("Add")}</button>
+      <button className="primary" disabled={busy || !ready} onClick={add} {...needs("editor")}>{edit ? tr("Change") : tr("Add")}</button>
     </>}>
       {sources && !sources.length && <p className="muted small">{trx("No database source is declared. {0}", CONFIG_HINT)}</p>}
       {!!sources?.length && <label className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Source")}
