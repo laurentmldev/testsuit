@@ -40,7 +40,8 @@ the libraries (both parts), then the app zip, **in the same folder** (merge when
 **`%APPDATA%\testsuit\install`** (type it in the Explorer address bar; usually `C:\Users\<you>\AppData\Roaming\testsuit\install`):
 it needs no administrator right, it sits beside the logs (`testsuit.log`, `tsqd.log`) that testsuit keeps in
 `%APPDATA%\testsuit`, and the shortcut below can point to it. Any other folder you can write to works as well (your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
-the new one over it. The `<id>` of the libraries changes only when what testsuit requires does, and the app zip says which it
+the new one over it (unzipping it over the old `app` folder without deleting it also works, and keeps your `testsuit.toml`; the old
+files of modules that no longer exist just stay unused). The `<id>` of the libraries changes only when what testsuit requires does, and the app zip says which it
 needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` refuse to start, with a message naming the zips to unzip, when
 the folder has not got them. Run `testsuit.cmd`:
 it starts [the testsuit app](#the-testsuit-app) and opens it in the browser. Nothing is written outside that folder
