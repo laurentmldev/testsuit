@@ -9,8 +9,8 @@ A new version of testsuit is the app zip alone: delete the app folder here and u
 libraries (the ID in its app\deps-needed.txt, the file deps-ID.txt here), testsuit.cmd says so: unzip the new libraries
 into a new folder with the app zip, and install your plugins again.
 Recommended folder: %APPDATA%\testsuit\install (type it in the Explorer address bar; usually
-C:\Users\YOU\AppData\Roaming\testsuit\install): no administrator right needed, beside your testsuit.toml and testsuit.log
-in %APPDATA%\testsuit. Any other folder you can write to works (your Documents, not C:\Program Files). Delete the folder to
+C:\Users\YOU\AppData\Roaming\testsuit\install): no administrator right needed, beside the logs (testsuit.log,
+tsqd.log) that testsuit keeps in %APPDATA%\testsuit. Any other folder you can write to works (your Documents, not C:\Program Files). Delete the folder to
 remove it.
 
   testsuit.cmd               starts the testsuit app (its server and web UI) and opens it in the browser
@@ -18,8 +18,11 @@ remove it.
                              (double-clicked, it keeps its window open on the error message if it fails)
   tsdata.cmd --help          the Inspect and Extract tools of the app, from the command line
 
-The first time, testsuit.cmd gives you a testsuit.toml for a personal local use in %APPDATA%\testsuit\testsuit.toml
-(the exploit mode alone, on this machine only); one already there is kept. testsuit-local.toml here is the same file.
+testsuit.cmd always reads the testsuit.toml of THIS folder (not the one of %APPDATA%\testsuit, nor one of the folder it is
+started from); --config or the TESTSUIT_CONFIG variable override that. The first time it gives this folder a testsuit.toml
+for a personal local use (the exploit mode alone, on this machine only), or a copy of the one an earlier version had in
+%APPDATA%\testsuit; one already here is kept, and an update (the app zip) never replaces it. testsuit-local.toml here is the
+same file as the first one.
 
 For a shortcut to testsuit on the Desktop and in the Start menu, run create-shortcut.cmd (no administrator right
 needed): it points to the testsuit.cmd of this folder, wherever it is, and uses the testsuit icon. To pin it to the

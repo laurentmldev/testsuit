@@ -1616,9 +1616,9 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 /* opaque from its first paint (the app under it never shows), its content faded in, then the whole of it faded out */
 .splash {
   position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
-  background: var(--bg); opacity: 1; transition: opacity var(--splash-fade-out, 400ms) ease; cursor: pointer;
+  background: var(--bg); opacity: 1; transition: opacity var(--splash-fade-out, 0.8s) ease; cursor: pointer;
 }
-.splash > * { opacity: 0; transition: opacity var(--splash-fade-in, 400ms) ease; }
+.splash > * { opacity: 0; transition: opacity var(--splash-fade-in, 1.2s) ease; }
 .splash.in > *, .splash.out > * { opacity: 1; }
 .splash.out { opacity: 0; pointer-events: none; }
 .splash-brand { display: flex; flex-direction: column; align-items: center; gap: 3vh; color: var(--text); text-align: center; }

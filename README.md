@@ -38,8 +38,8 @@ files each under 115 MB, for the download limits of some companies): its own Pyt
 data formats, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...). There is nothing to install: unzip
 the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks). The recommended folder is
 **`%APPDATA%\testsuit\install`** (type it in the Explorer address bar; usually `C:\Users\<you>\AppData\Roaming\testsuit\install`):
-it needs no administrator right, it sits beside your `testsuit.toml` and `testsuit.log` in `%APPDATA%\testsuit`, and the
-shortcut below can point to it. Any other folder you can write to works as well (your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
+it needs no administrator right, it sits beside the logs (`testsuit.log`, `tsqd.log`) that testsuit keeps in
+`%APPDATA%\testsuit`, and the shortcut below can point to it. Any other folder you can write to works as well (your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
 the new one over it. The `<id>` of the libraries changes only when what testsuit requires does, and the app zip says which it
 needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` refuse to start, with a message naming the zips to unzip, when
 the folder has not got them. Run `testsuit.cmd`:
@@ -50,12 +50,14 @@ the `portable` workflow (the three artifacts of a run, the app zip and the two l
 the Actions tab). Windows 10 or later, 64-bit. If Windows warns about the downloaded zip, right-click it, *Properties*,
 *Unblock*, before unzipping.
 
-The first run also gives the user a `testsuit.toml` for a **personal local use**, `%APPDATA%\testsuit\testsuit.toml` (where
-`testsuit` reads it): the exploit mode alone, its UI on `127.0.0.1:8650` and its workspaces for this machine only
+`testsuit.cmd` always reads the **`testsuit.toml` of its own folder** (the install folder), not the one of the user's
+configuration folder nor one of the folder it is started from; `--config` or `TESTSUIT_CONFIG` override that. The first run
+gives that folder a `testsuit.toml` for a **personal local use**, or a copy of the one an earlier version had in
+`%APPDATA%\testsuit`: the exploit mode alone, its UI on `127.0.0.1:8650` and its workspaces for this machine only
 (`exploit.remote = false`), no login, every other setting there commented out with its explanation (the
 [sample](#the-testsuit-app)'s, [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml)). A `testsuit.toml`
-already there is kept, so a new version leaves the user's own settings alone. The file is also in the unzipped folder,
-as `testsuit-local.toml`. Double-clicked (or started from a shortcut), `testsuit.cmd` keeps its window open on the error message when it fails, instead of closing at once. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
+already there is kept, and the app zip never contains one, so a new version leaves the user's own settings alone. The
+file is also in the unzipped folder, as `testsuit-local.toml`. Double-clicked (or started from a shortcut), `testsuit.cmd` keeps its window open on the error message when it fails, instead of closing at once. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
 [the testsuit app](#the-testsuit-app); `tsdata.cmd` is [tsdata](#tsdata). To run them from any
 terminal, add the folder to your `PATH`. For a shortcut, run `create-shortcut.cmd` (no administrator right needed): it
 puts a **testsuit** shortcut, with the testsuit icon, on the Desktop and in the Start menu, pointing to the `testsuit.cmd` of
@@ -201,8 +203,8 @@ theme = "teal"                     # the color theme: blue (default), teal, fore
 [ui.splash]                        # the splash screen at the opening of the UI, on a blank background, faded in and out
 enabled = true                     # shown once per login session with [auth], else once a day in a browser
 duration = 1.0                     # seconds it stays; 0 turns it off
-fade_in = 0.4                      # seconds its content takes to fade in, on a blank background (0 to 10)
-fade_out = 0.4                     # seconds all of it takes to fade out, to the app (0 to 10)
+fade_in = 1.2                      # seconds its content takes to fade in, on a blank background (0 to 10)
+fade_out = 0.8                     # seconds all of it takes to fade out, to the app (0 to 10)
 image = "splash.png"               # instead of the logo and title: an image file (png, svg...) or an http(s) URL
 text = "Lab bench 3"               # instead of the title of the app (default: the title)
 font = "Verdana, Geneva, sans-serif"   # its CSS font-family (default: Verdana)

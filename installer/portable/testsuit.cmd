@@ -29,13 +29,23 @@ set "TS_CODE=3"
 goto fail
 :start
 
-rem testsuit, the app (its server and web UI), from the folder it was unzipped in. The first time, gives the user a
-rem testsuit.toml for a personal local use, %APPDATA%\testsuit\testsuit.toml (where testsuit reads it), from the
-rem testsuit-local.toml beside this file; a testsuit.toml already there is left as it is.
-if not defined APPDATA goto run
-if exist "%APPDATA%\testsuit\testsuit.toml" goto run
-if not exist "%APPDATA%\testsuit" mkdir "%APPDATA%\testsuit"
-copy /y "%~dp0testsuit-local.toml" "%APPDATA%\testsuit\testsuit.toml" >nul
+rem testsuit, the app (its server and web UI), from the folder it was unzipped in. Its settings are the testsuit.toml of
+rem THIS folder (not the one of the user's configuration folder, nor one of the folder it is started from), unless
+rem --config or TESTSUIT_CONFIG says otherwise. When there is none yet: a copy of the one an earlier version put in
+rem %APPDATA%\testsuit when there is one, else testsuit-local.toml beside this file (a personal local use). The logs
+rem (testsuit.log, tsqd.log) stay in %APPDATA%\testsuit. An update (the app zip) never touches this testsuit.toml.
+if defined TESTSUIT_CONFIG goto run
+echo %* | find /i "--config" >nul && goto run
+if exist "%~dp0testsuit.toml" goto setconfig
+if not defined APPDATA goto copylocal
+if exist "%APPDATA%\testsuit\testsuit.toml" goto copyold
+:copylocal
+copy /y "%~dp0testsuit-local.toml" "%~dp0testsuit.toml" >nul
+goto setconfig
+:copyold
+copy /y "%APPDATA%\testsuit\testsuit.toml" "%~dp0testsuit.toml" >nul
+:setconfig
+set "TESTSUIT_CONFIG=%~dp0testsuit.toml"
 :run
 "%~dp0python.exe" -m testsuit.app %*
 set "TS_CODE=%ERRORLEVEL%"

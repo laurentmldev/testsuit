@@ -79,7 +79,8 @@ Run "the app starts and answers" {
     }
     & "$Dir\testsuit.cmd" stop | Out-Null
     if (-not $ok) { Get-Content "$Work\app.out", "$Work\app.err" -ErrorAction SilentlyContinue; throw "the app does not answer on 127.0.0.1:8650" }
-    if (-not (Test-Path "$env:APPDATA\testsuit\testsuit.toml")) { throw "testsuit.toml of the local use not created" }
+    if (-not (Test-Path "$Dir\testsuit.toml")) { throw "testsuit.toml of the local use not created in the install folder" }
+    if (Test-Path "$env:APPDATA\testsuit\testsuit.toml") { throw "testsuit.toml was written to the user's configuration folder" }
     $global:LASTEXITCODE = 0
 }
 

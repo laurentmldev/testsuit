@@ -211,7 +211,7 @@ def test_splash_screen(tmp_path, home):
     # on by default: 1 s, the logo and title, once a day without a login (no session)
     with TestClient(create_app(AppConfig(), plugins=False)) as client:
         assert client.get("/app/info").json()["splash"] == {
-            "duration": 1.0, "fade_in": 0.4, "fade_out": 0.4, "image": None, "session": None, "text": None, "font_size": None, "color": None, "color_dark": None,
+            "duration": 1.0, "fade_in": 1.2, "fade_out": 0.8, "image": None, "session": None, "text": None, "font_size": None, "color": None, "color_dark": None,
             "font": "Verdana, Geneva, 'DejaVu Sans', sans-serif"}
         assert client.get("/app/splash.png").status_code == 404
     # an image file of its own, another duration
