@@ -34,6 +34,7 @@ import { tr, trx } from "../i18n";
 
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
 interface Stat { field: string; column: string; dtype: string; rows: number; missing: number; first: number | null; last: number | null; period: number | null; rate: number | null; gaps: number; largestGap: number | null; min: number | null; max: number | null; mean: number | null; std: number | null }
+interface JobItem { field: string; state: "reading" | "writing" | "done" | "skipped" | "failed" | "stopped"; rows: number | null; read: number | null; write: number | null }
 interface Job {
   id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string;
   size: number | null; skipped?: string[]; error: string | null; stats?: Stat[]; statsFrom?: number;
@@ -42,6 +43,8 @@ interface Job {
   elapsed?: number; phaseElapsed?: number; step?: number | null; merged?: number; stopping?: boolean;
   // the parameters that failed alone (their loader, a step that does not fit them): the others went on
   errors?: { field: string; error: string }[];
+  // each parameter (the last ones): its state, rows, and how long it took to read and to write (seconds)
+  items?: JobItem[]; itemsShown?: number;
   // waiting its turn (the jobs ahead of it: [tools] max_jobs at once), or for memory to load the next parameter
   queued?: number | null; waiting?: string | null;
   // a database output with Create a Grafana datasource: what came of it (pending until the data is written)
@@ -63,9 +66,9 @@ const CONFIG_HINT = tr("Declare it in testsuit.toml: [sources.<name>] (or [desti
 
 /** The fields of a declared source or destination: those testsuit.toml fixes, read-only (a secret only as set),
  * then those it leaves blank, to fill (* when needed). `extra` adds to a field (the List button of a source). */
-export function DeclaredFields({ entry, values, onChange, disabled, extra }: {
+export function DeclaredFields({ entry, values, onChange, disabled, extra, lists = "extract" }: {
   entry: Declared; values: Record<string, string>; onChange: (k: string, v: string) => void; disabled?: boolean;
-  extra?: (f: DeclField, input: ReactElement) => ReactElement;
+  extra?: (f: DeclField, input: ReactElement) => ReactElement; lists?: string;     // the prefix of the ids of their datalists
 }) {
   // a token or password typed by hand a moment ago comes back (ui.remember_secrets of testsuit.toml)
   useEffect(() => {
@@ -81,7 +84,7 @@ export function DeclaredFields({ entry, values, onChange, disabled, extra }: {
         const input = f.fixed
           ? <input className="mono" style={{ flex: 1 }} disabled value={f.secret ? "" : f.value ?? ""} title={tr("set in testsuit.toml")}
               placeholder={f.secret ? tr("•••••• set in testsuit.toml") : ""} />
-          : <input className="mono" style={{ flex: 1 }} type={f.secret ? "password" : "text"} list={f.list ? `extract-${f.list}` : undefined}
+          : <input className="mono" style={{ flex: 1 }} type={f.secret ? "password" : "text"} list={f.list ? `${lists}-${f.list}` : undefined}
               value={values[f.key] ?? ""} disabled={disabled} autoComplete="off" placeholder={f.hint || ""}
               onChange={(e) => { if (f.secret) rememberSecret(entry.name, f.key, e.target.value); onChange(f.key, e.target.value); }} />;
         return (
@@ -336,7 +339,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
             {format === "hdf5" && <p className="muted small">{tr("A group per source, a dataset per parameter; the dates, steps, renaming and derived expressions applied are written as attributes (ExtractSteps, ExtractSource…).")}</p>}
           </> : dest && <>
             {dest.error ? <div className="banner error">{dest.error}</div>
-              : <DeclaredFields entry={dest} values={db} disabled={running} onChange={(k, v) => setDb((d) => ({ ...d, [k]: v }))} />}
+              : <DestinationFields dest={dest} values={db} disabled={running} onChange={(k, v) => setDb((d) => ({ ...d, [k]: v }))} />}
             {folder && <p className="muted small">{tr("A token or password typed here is given as it is, kept in memory for this extraction only.")}</p>}
             {grafanaDest && <div className="extract-grafana">
               <label className="small" title={grafanaDest.grafana.why}><input type="checkbox" checked={grafanaOn} disabled={running || !grafanaDest.grafana.ok}
@@ -413,7 +416,8 @@ const MAX_SKIPPED_SHOWN = 30;
 function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; dated: boolean; children?: ReactNode }) {
   const running = job.state === "running";
   const merging = running && job.merged != null;
-  const ratio = merging ? job.merged! : job.done / Math.max(1, job.total);
+  // the parameters done, and the share done of the one being read or written when its loader or writer tells
+  const ratio = merging ? job.merged! : Math.min(1, (job.done + (running && job.step != null ? job.step : 0)) / Math.max(1, job.total));
   const elapsed = job.elapsed || 0;
   // what is left, from the pace so far: once 2 parameters are done and 5 s have passed (not while merging)
   const left = running && !merging && job.done >= 2 && elapsed > 5 && job.done < job.total ? (elapsed / job.done) * (job.total - job.done) : null;
@@ -426,7 +430,7 @@ function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; d
         : long || job.waiting || job.queued != null ? <progress className="step-progress" /> : null)}
       <div className="small muted">
         {running ? <>
-          {job.queued != null ? tr("Queued") : merging ? tr("merging in time: {0}% of the time span", Math.round(100 * ratio)) : tr("{0} of {1} parameters", count(job.done), count(job.total))}
+          {job.queued != null ? tr("Queued") : merging ? tr("merging in time: {0}% of the time span", Math.round(100 * ratio)) : <><strong>{Math.floor(100 * ratio)} %</strong>{" · "}{tr("{0} of {1} parameters", count(job.done), count(job.total))}</>}
           {` · ${duration(elapsed)}`}{left != null && tr(" · about {0} left", duration(left))}
           {job.stopping ? tr(" · stopping after the current step…") : job.waiting ? <> · <strong>{job.waiting}</strong></>
             : <> · {job.phase}{long && job.queued == null && ` (${duration(job.phaseElapsed!)})`}</>}
@@ -439,8 +443,36 @@ function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; d
         <ul className="mono">{job.errors.slice(0, 200).map((e) => <li key={e.field}>{e.error}</li>)}</ul>
         {job.errors.length > 200 && <p className="muted">{trx("and {0} more", count(job.errors.length - 200))}</p>}
       </details>}
+      {!!job.items?.length && <JobItems job={job} />}
       {job.error && <div className="banner error">{job.error}</div>}
     </div>
+  );
+}
+
+const ITEM_STATE: Record<JobItem["state"], () => string> = {
+  reading: () => tr("reading…"), writing: () => tr("writing…"), done: () => tr("done"), skipped: () => tr("no data"),
+  failed: () => tr("failed"), stopped: () => tr("stopped"),
+};
+
+/** Each parameter of a job (the last ones when there are many): its state, its rows, the time to read and to write. */
+function JobItems({ job }: { job: Job }) {
+  const items = job.items || [];
+  const shown = job.itemsShown || items.length;
+  const secs = (s: number | null) => (s == null ? "" : s < 10 ? `${s.toFixed(1)} s` : duration(s));
+  return (
+    <details className="small job-items" open={job.state === "running" && items.length <= 20}>
+      <summary className="muted">{tr("Read and write of each parameter")}{shown > items.length && tr(" (the last {0} of {1})", count(items.length), count(shown))}</summary>
+      <table className="job-items-table">
+        <thead><tr><th>{tr("Parameter")}</th><th>{tr("State")}</th><th>{tr("Rows")}</th><th>{tr("Read")}</th><th>{tr("Write")}</th></tr></thead>
+        <tbody>{items.slice().reverse().map((x) => (
+          <tr key={x.field} className={classes(`item-${x.state}`)}>
+            <td className="mono">{x.field}</td>
+            <td>{ITEM_STATE[x.state]?.() ?? x.state}{(x.state === "reading" || x.state === "writing") && job.step != null && ` ${Math.round(100 * job.step)} %`}</td>
+            <td>{x.rows == null ? "" : count(x.rows)}</td><td>{secs(x.read)}</td><td>{secs(x.write)}</td>
+          </tr>))}
+        </tbody>
+      </table>
+    </details>
   );
 }
 
@@ -479,6 +511,52 @@ function copyStats(stats: Stat[]) {
   const keys: (keyof Stat)[] = ["field", "column", "dtype", "rows", "missing", "first", "last", "period", "rate", "gaps", "largestGap", "min", "max", "mean", "std"];
   const csv = [keys.join(","), ...stats.map((s) => keys.map((k) => { const v = s[k]; return typeof v === "string" && /[,"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v ?? ""; }).join(","))].join("\n");
   navigator.clipboard.writeText(csv).then(() => notify(tr("{0} rows copied", stats.length)), () => notify(tr("cannot copy to the clipboard"), "error"));
+}
+
+/** The fields of a database destination, with List buttons for its databases and tables (listed by the data loader
+ * of the same database: route /extract/database/list, kind destinations), the calls made shown below. */
+function DestinationFields({ dest, values, onChange, disabled }: {
+  dest: Declared; values: Record<string, string>; onChange: (k: string, v: string) => void; disabled?: boolean;
+}) {
+  const [lists, setLists] = useState<{ databases: string[]; tables: string[] }>({ databases: [], tables: [] });
+  const [listing, setListing] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const dbLog = useDbLog("extract");
+  useEffect(() => { setLists({ databases: [], tables: [] }); setError(null); dbLog.reset(); }, [dest.name]);
+  const dbField = dest.fields.find((f) => f.list === "databases");
+  const database = dbField ? (dbField.fixed ? dbField.value ?? "" : values[dbField.key] ?? "").trim() : "";
+  const change = (k: string, v: string) => {
+    onChange(k, v);
+    if (dbField && k === dbField.key) setLists((l) => ({ ...l, tables: [] }));       // the tables are those of the database
+  };
+  const load = async (what: "databases" | "tables") => {
+    setListing(what); setError(null);
+    try {
+      const r = await dbLog.track((trace) => post<{ items: string[] }>("extract/database/list", { source: dest.name, kind: "destinations", ...values, what, trace }));
+      setLists((l) => ({ ...l, [what]: r.items }));
+    }
+    catch (e: any) { setError(e.message); }
+    finally { setListing(null); }
+  };
+  const withList = (f: DeclField, input: ReactElement) => {
+    const what = f.list;
+    if (!what) return input;
+    const locked = what === "tables" && !!dbField && !database;
+    return <>
+      <span style={{ display: "flex", gap: 6 }}>{input}
+        <button type="button" className="small" disabled={disabled || listing !== null || locked} onClick={() => load(what)}
+          title={locked ? tr("Pick a database first") : tr("List the {0}s of the server, then type to search", f.label.toLowerCase())}>
+          {listing === what ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", lists[what].length || "?")}</button>
+      </span>
+      <datalist id={`dest-${what}`}>{lists[what].map((n) => <option key={n} value={n} />)}</datalist>
+    </>;
+  };
+  return <>
+    <DeclaredFields entry={dest} values={values} disabled={disabled} onChange={change} extra={withList} lists="dest" />
+    {(listing !== null || dbLog.lines.length > 0) && <DbLog lines={dbLog.lines} busy={listing !== null} status={dbLog.status} />}
+    {error && <div className="banner error">{error}</div>}
+    {(lists.databases.length > 0 || lists.tables.length > 0) && <p className="muted small">{tr("A name not listed is created when written.")}</p>}
+  </>;
 }
 
 /** A database source declared in testsuit.toml (route /extract/sources), its blank fields filled here, written to a

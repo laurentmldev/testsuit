@@ -251,3 +251,110 @@ def test_injecting_dataframes_names_their_fields_without_name_attribute():
     assert _fieldLabel(pd.DataFrame({"a": [1], "b": [2]})) == "a, b"
     assert _fieldLabel(pd.DataFrame({c: [1] for c in "abcd"})) == "a, b, c, ..."
     assert _fieldLabel(pd.Series([1], name="p")) == "p"
+
+
+def test_influxdb3_writes_line_protocol_over_http_and_stops_between_chunks(monkeypatch):
+    """The InfluxDB 3 writer posts line protocol to /api/v3/write_lp with a timeout of its own (the client library's
+    write could hang until it timed out), in small chunks, and a Stop ends it before the next chunk."""
+    import threading
+
+    import pandas as pd
+    import requests
+
+    from testsuit.datatools.data2db import InfluxdbV3Data2Db
+    from testsuit.misc.MonitorProgress import MonitorProgress, consoleSilentProgressCb
+    posts = []
+    stop = threading.Event()
+
+    class Answer:
+        status_code, text = 204, ""
+
+    def post(self, url, params=None, data=None, headers=None, timeout=None):
+        posts.append((url, params, data.decode(), headers.get("Authorization"), timeout))
+        if len(posts) == 2:
+            stop.set()
+        return Answer()
+    monkeypatch.setattr(requests.Session, "post", post)
+    writer = InfluxdbV3Data2Db()
+    monkeypatch.setattr(writer, "ensure_db_and_table_if_missing", lambda *a, **k: None)
+    monkeypatch.setattr(InfluxdbV3Data2Db, "DATA_INFLUXDB3_CHUNCK_SIZE_API", 2)
+    df = pd.DataFrame({"new name": [1.0, 2.0, float("nan"), 4.0, 5.0, 6.0]}, index=[1, 2, 3, 4, 5, 6])
+    mp = MonitorProgress(name="t", progressCb=consoleSilentProgressCb)
+    writer.inject_to_db(dbconf={"url": "http://h:8181/", "database": "db", "table": "t", "dateUnit": "s"},
+                        fieldsDfList=[df], token="tok", monitorProgress=mp, nbWorkers=1, abortEvent=stop)
+    assert len(posts) == 2                                  # the third chunk never went: stopped
+    url, params, body, auth, timeout = posts[0]
+    assert url == "http://h:8181/api/v3/write_lp" and params == {"db": "db", "precision": "nanosecond"}
+    assert body == "t new\\ name=1 1000000000\nt new\\ name=2 2000000000" and auth == "Bearer tok"
+    assert timeout == InfluxdbV3Data2Db.WRITE_TIMEOUT
+    assert posts[1][2] == "t new\\ name=4 4000000000"     # a row without value is not written
+
+
+def test_influxdb3_write_errors_say_what_the_server_answered(monkeypatch):
+    import pandas as pd
+    import requests
+
+    from testsuit.datatools.data2db import InfluxdbV3Data2Db
+    from testsuit.misc.MonitorProgress import MonitorProgress, consoleSilentProgressCb
+
+    def timeout(self, *a, **k):
+        raise requests.ReadTimeout("Read timed out")
+
+    class Refused:
+        status_code, text = 400, '{"error": "invalid field type"}'
+    writer = InfluxdbV3Data2Db()
+    monkeypatch.setattr(writer, "ensure_db_and_table_if_missing", lambda *a, **k: None)
+    conf = {"url": "http://h:8181", "database": "db", "table": "t", "dateUnit": "s"}
+    df = pd.DataFrame({"p": [1.0]}, index=[1])
+    for fake, match in ((timeout, "chunk 1/1 to http://h:8181/api/v3/write_lp: Read timed out"),
+                        (lambda self, *a, **k: Refused(), "HTTP 400 .*invalid field type")):
+        monkeypatch.setattr(requests.Session, "post", fake)
+        with pytest.raises(Exception, match=match):
+            writer.inject_to_db(dbconf=conf, fieldsDfList=[df], token="", nbWorkers=1,
+                                monitorProgress=MonitorProgress(name="t", progressCb=consoleSilentProgressCb))
+
+
+def test_influxdb3_reader_queries_the_schema_once(tmp_path, monkeypatch):
+    """Reading several parameters lists the tables once and the columns of each table once."""
+    import pandas as pd
+    conf = tmp_path / "a.influxdbV3.yml"
+    conf.write_text("host: http://h:8181\ntoken: t\ndatabase: db\ntable: dummy\n")
+    mgr = InfluxDbV3FileMgr(str(conf), 0)
+    monkeypatch.setattr(mgr, "_connect", lambda: None)
+    queries = []
+
+    def query(q):
+        queries.append(" ".join(q.split()))
+        if "information_schema.tables" in q:
+            return pd.DataFrame({"table_name": ["dummy"]})
+        if "information_schema.columns" in q:
+            return pd.DataFrame({"column_name": ["time", "humidity", "temp"]})
+        if "COUNT(*)" in q:
+            return pd.DataFrame({"count_value": [1]})
+        return pd.DataFrame({"time": [pd.Timestamp("2026-01-01")], "value": [1.0], "param_name": [q.split("'")[1]]})
+    monkeypatch.setattr(mgr, "_query_to_dataframe", query)
+    from testsuit.misc.MonitorProgress import MonitorProgress, consoleSilentProgressCb
+    mp = MonitorProgress(name="t", progressCb=consoleSilentProgressCb)
+    assert mgr.getFieldNames() == ["dummy.humidity", "dummy.temp"]
+    for p in ("dummy.humidity", "dummy.temp"):
+        mp = MonitorProgress(name="t", progressCb=consoleSilentProgressCb)
+        assert len(mgr.loadParams([p], monitorProgress=mp, silent=True)) == 1
+    schema = [q for q in queries if "information_schema" in q]
+    assert len(schema) == 2, schema
+
+
+def test_destination_lists_its_databases_and_tables(monkeypatch):
+    """The destination form lists the databases and tables too, with the data loader of the same database (an
+    InfluxDB 2 destination's database and table are its bucket and measurement there)."""
+    seen = []
+    monkeypatch.setattr(InfluxDbV3FileMgr, "listTables", lambda self: seen.append((self._host, self._database)) or ["t1"])
+    monkeypatch.setattr(InfluxDbV2FileMgr, "listTables", lambda self: seen.append(self._bucket) or ["m1"])
+    jobs = ExtractJobs(None, catalog=Catalog({}, {
+        "v3": {"type": "influxdbV3", "url": "http://h:8181", "token": "t"},
+        "v2": {"type": "influxdbV2", "url": "http://h:8086", "org": "o"}}))
+    assert jobs.database_list({"source": "v3", "kind": "destinations", "database": "db", "what": "tables"}) == {"items": ["t1"]}
+    assert jobs.database_list({"source": "v2", "kind": "destinations", "database": "b", "what": "tables"}) == {"items": ["m1"]}
+    assert seen == [("http://h:8181", "db"), "b"]
+    with pytest.raises(CriteriaError, match="'Database' is needed"):
+        jobs.database_list({"source": "v3", "kind": "destinations", "what": "tables"})
+    assert list(jobs.connections.iterdir()) == []

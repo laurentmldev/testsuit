@@ -428,7 +428,7 @@ class InfluxdbV3Data2Db(Data2Db):
     """InfluxDB v3 implementation of Data2Db.
 
     Notes:
-    - data upload uses the official 'influxdb_client_3' package (InfluxDBClient3 + Point)
+    - data upload: line protocol (built with the Point of 'influxdb_client_3') posted to /api/v3/write_lp
     - database/table listing & creation still use the v3 HTTP API directly with 'requests' (same approach as DbAccess.py)
     - the 'database' entry of dbconf is used as the InfluxDB v3 database name
     - the database and the table are created automatically if missing, before the upload
@@ -437,7 +437,8 @@ class InfluxdbV3Data2Db(Data2Db):
 
     DB_TYPE = "influxdb3"
 
-    DATA_INFLUXDB3_CHUNCK_SIZE_API = 20e3
+    DATA_INFLUXDB3_CHUNCK_SIZE_API = 5e3     # rows per write: small enough for a Stop to act within a second
+    WRITE_TIMEOUT = (10, 120)                # seconds: to connect, then for the server to answer a write
 
     #######################
     @staticmethod
@@ -579,8 +580,6 @@ class InfluxdbV3Data2Db(Data2Db):
         """Worker for multithread DB upload (each thread dedicated to a field)
         :param workerData (dict): some context info to be provided to the worker"""
 
-        from influxdb_client_3 import InfluxDBClient3
-
         dfPos=workerData["dfPos"]
         dbconf=workerData["dbconf"]
         monitorProgress=workerData["monitorProgress"]
@@ -614,7 +613,11 @@ class InfluxdbV3Data2Db(Data2Db):
         tableStr=dbconf["table"]
         monitorProgress.msg(msg=[logName,f"injecting {len(df)} entries ({nbChunks} chunk(s)) into {databaseStr}/{tableStr}"])
 
-        with InfluxDBClient3(host=dbconf["url"], token=token, database=databaseStr) as client:
+        import requests
+        from testsuit.datatools import dblog
+        dblog.hide(token)
+        writeUrl=dbconf["url"].rstrip("/")+"/api/v3/write_lp"
+        with requests.Session() as session:
             for chuckNb in range(nbChunks):
 
                 if abortEvent and abortEvent.is_set(): return
@@ -633,10 +636,21 @@ class InfluxdbV3Data2Db(Data2Db):
                 if len(points)==0:
                     raise ValueError(f"No value found for '{df.columns}' in chunk {chuckNb} / {nbChunks}")
 
+                if abortEvent and abortEvent.is_set(): return
+                body="\n".join(p.to_line_protocol() for p in points).encode("utf-8")
+                dblog.note(f"InfluxDB 3 {dbconf['url']}: POST /api/v3/write_lp  db={databaseStr}  "
+                           f"{len(points)} rows into {tableStr} (chunk {chuckNb+1}/{nbChunks})")
                 try:
-                    client.write(points)
-                except Exception as e:
-                    raise Exception(f"Unable to write data chunk: {e}")
+                    # the HTTP API, with a timeout of its own: a server that does not answer fails this chunk
+                    # instead of hanging (the client library's write could time out with nothing written)
+                    response=session.post(writeUrl,params={"db":databaseStr,"precision":"nanosecond"},data=body,
+                                          headers=self._influx3Headers(token,contentType="text/plain; charset=utf-8"),
+                                          timeout=self.WRITE_TIMEOUT)
+                except requests.RequestException as e:
+                    raise Exception(f"Unable to write data chunk {chuckNb+1}/{nbChunks} to {writeUrl}: {e}") from e
+                if response.status_code>=300:
+                    raise Exception(f"Unable to write data chunk {chuckNb+1}/{nbChunks}: HTTP {response.status_code} "
+                                    f"{(response.text or '').strip()[:500]}")
 
                 with dfInjectProgressLock: dfInjectProgress[dfPos]=(chuckNb+1)/nbChunks
 
