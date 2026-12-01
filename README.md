@@ -408,7 +408,10 @@ have the server killed.
   and a table of each parameter (the last 200): its state, rows, and time to read and to write. Stop turns into
   *Stopping…* until the current step ends: a database is read 200,000 rows and written 5,000 rows (InfluxDB 3) or
   20,000 rows (InfluxDB 2, ClickHouse) at a time, so a Stop acts within a moment. InfluxDB 3 is written through its
-  HTTP API (`/api/v3/write_lp`), a server that does not answer fails the chunk after 2 minutes. The database form of
+  HTTP API (`/api/v3/write_lp`), a server that does not answer fails the chunk after 2 minutes. A database at
+  `http://localhost:...` is reached on the loopback address that answers (127.0.0.1 or ::1, tried once per port):
+  on Windows, localhost is tried as ::1 first, and a server listening on IPv4 only (often in Docker) would make each
+  connection wait seconds. The table of each parameter shows a progress bar for the one being read or written. The database form of
   a destination has *List* buttons for its databases and tables, as that of a source (a name not listed is created
   when written). A CSV
   input is read in batches (its loader parses the whole file for any parameter); a CSV output is meant for modest

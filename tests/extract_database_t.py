@@ -358,3 +358,32 @@ def test_destination_lists_its_databases_and_tables(monkeypatch):
     with pytest.raises(CriteriaError, match="'Database' is needed"):
         jobs.database_list({"source": "v3", "kind": "destinations", "what": "tables"})
     assert list(jobs.connections.iterdir()) == []
+
+
+def test_localhost_is_given_as_the_loopback_address_that_answers(monkeypatch):
+    """localhost tried as ::1 first (Windows) on a server listening on IPv4 only waits seconds per connection: the
+    URL takes the address that answers, once per port; https and other hosts stay as they are."""
+    from testsuit.datatools import nethost
+    tried = []
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def connect(addr, timeout=None):
+        tried.append(addr)
+        if addr[0] != "::1":
+            raise OSError("refused")
+        return Conn()
+    monkeypatch.setattr(nethost.socket, "create_connection", connect)
+    monkeypatch.setattr(nethost, "_cache", {})
+    assert nethost.reachable_url("http://localhost:8181") == "http://[::1]:8181"
+    assert nethost.reachable_url("http://localhost:8181/x") == "http://[::1]:8181/x"
+    assert tried == [("127.0.0.1", 8181), ("::1", 8181)]          # probed once
+    assert nethost.reachable_url("https://localhost:8181") == "https://localhost:8181"
+    assert nethost.reachable_url("http://lab:8181") == "http://lab:8181"
+    monkeypatch.setattr(nethost.socket, "create_connection", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+    assert nethost.reachable_url("http://localhost:9999") == "http://localhost:9999"   # none answers: as it is

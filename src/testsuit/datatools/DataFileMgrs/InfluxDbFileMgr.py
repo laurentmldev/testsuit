@@ -56,6 +56,8 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
             with open(self.getFileName()) as f:
                 config = yaml.safe_load(f)
                 self._host = config.get('host')
+                from testsuit.datatools.nethost import reachable_url
+                self._host = reachable_url(self._host)
                 self._token = resolve_secret(config.get('token'), os.path.dirname(os.path.abspath(self.getFileName())), f"'{self.getFileName()}': token")
                 self._org = config.get('org')
                 self._database = config.get('database')  # Changed from 'bucket'
@@ -588,6 +590,8 @@ class InfluxDbV2FileMgr(ADatabaseFileMgr):
             with open(self.getFileName()) as f:
                 config = yaml.safe_load(f)
                 self._host = config.get('host')
+                from testsuit.datatools.nethost import reachable_url
+                self._host = reachable_url(self._host)
                 self._token = resolve_secret(config.get('token'), os.path.dirname(os.path.abspath(self.getFileName())), f"'{self.getFileName()}': token")
                 self._org = config.get('org')
                 self._bucket = config.get('bucket')
