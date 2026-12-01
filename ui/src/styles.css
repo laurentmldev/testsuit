@@ -1721,3 +1721,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):disabled, s
   background: var(--panel-2); color: var(--muted); -webkit-text-fill-color: var(--muted); border-style: dashed; cursor: not-allowed; opacity: 0.85;
 }
 input:disabled::placeholder { color: var(--weak); -webkit-text-fill-color: var(--weak); }
+
+/* Extract and Inspect: the read and write of each parameter of a job */
+.job-items { margin-top: 6px; }
+.job-items-table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 12px; }
+.job-items-table th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); padding: 2px 6px; }
+.job-items-table td { padding: 2px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.job-items-table td.mono { white-space: normal; overflow-wrap: anywhere; }
+.job-items-table tr.item-failed td { color: var(--danger, #c0392b); }
+.job-items-table tr.item-reading td, .job-items-table tr.item-writing td { font-weight: 600; }

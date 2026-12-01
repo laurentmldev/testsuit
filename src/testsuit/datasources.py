@@ -370,32 +370,34 @@ BUILTIN_SOURCES: dict[str, EntryType] = {
     ], ["url", "database"], {"suffix": "clickhouse.yml", "databases": ["url"], "tables": ["url", "database"]}),
 }
 
-# the databases an extraction writes to: the Data2Db implementations of data2db.py (extra dbtype: its DB_TYPE), each
+# the databases an extraction writes to: the Data2Db implementations of data2db.py (extra dbtype: its DB_TYPE; lists:
+# the source type whose data loader lists its databases and tables, listkeys: its keys there where they differ), each
 # field written as the key of its conf["db"], but the secret field: the token of inject_to_db. ClickHouse's 'url' may
 # be host[:port]: written http://host:port (9000 when not given), as ClickhouseData2Db reads it.
 BUILTIN_DESTINATIONS: dict[str, EntryType] = {
     "influxdbV3": EntryType("influxdbV3", "InfluxDB 3", "database", [
-        {"key": "url", "label": "Host", "default": "http://localhost:8181", **_HTTP},
+        {"key": "url", "label": "URL", "default": "http://localhost:8181", **_HTTP},
         {"key": "token", "label": "Token", "secret": True},
-        {"key": "database", "label": "Database", "hint": "created when missing"},
-        {"key": "table", "label": "Table", "hint": "created when missing"},
-    ], ["url", "database", "table"], {"dbtype": "influxdb3"}),
+        {"key": "database", "label": "Database", "hint": "created when missing", "list": "databases"},
+        {"key": "table", "label": "Table", "hint": "created when missing", "list": "tables"},
+    ], ["url", "database", "table"], {"dbtype": "influxdb3", "lists": "influxdbV3"}),
     "influxdbV2": EntryType("influxdbV2", "InfluxDB 2", "database", [
-        {"key": "url", "label": "Host", "default": "http://localhost:8086", **_HTTP,
+        {"key": "url", "label": "URL", "default": "http://localhost:8086", **_HTTP,
          "hint": "an address like http://localhost:8086"},
         {"key": "token", "label": "Token", "secret": True},
         {"key": "org", "label": "Organization"},
-        {"key": "database", "label": "Bucket", "hint": "created when missing"},
-        {"key": "table", "label": "Measurement"},
-    ], ["url", "org", "database", "table"], {"dbtype": "influxdb"}),
+        {"key": "database", "label": "Bucket", "hint": "created when missing", "list": "databases"},
+        {"key": "table", "label": "Measurement", "list": "tables"},
+    ], ["url", "org", "database", "table"], {"dbtype": "influxdb", "lists": "influxdbV2",
+                                             "listkeys": {"database": "bucket", "table": "measurement"}}),
     "clickhouse": EntryType("clickhouse", "ClickHouse", "database", [
         {"key": "url", "label": "Host", "default": "localhost", "pattern": r"(?:https?://)?[^:/\s]+(?::\d+)?/?",
          "hint": "a host name, with its port when not 9000 (localhost:9000)"},
         {"key": "user", "label": "User", "default": "default"},
         {"key": "password", "label": "Password", "secret": True},
-        {"key": "database", "label": "Database", "hint": "created when missing"},
-        {"key": "table", "label": "Table", "hint": "created when missing, its missing columns added"},
+        {"key": "database", "label": "Database", "hint": "created when missing", "list": "databases"},
+        {"key": "table", "label": "Table", "hint": "created when missing, its missing columns added", "list": "tables"},
         {"key": "timestampColumn", "label": "Timestamp column", "default": "ts"},
-    ], ["url", "database", "table"], {"dbtype": "clickhouse"}),
+    ], ["url", "database", "table"], {"dbtype": "clickhouse", "lists": "clickhouse"}),
 }
 

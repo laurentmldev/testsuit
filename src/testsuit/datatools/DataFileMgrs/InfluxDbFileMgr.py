@@ -47,6 +47,7 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
         self._table = None
         self._client = None
         self._matching_tables = None  # Cache for resolved tables
+        self._columns = {}            # Cache: the columns of each table (one schema query per table, not per param)
         self._paramNamesKey = None
         self._paramValuesKey = None
         self._mapping = None  # New: list of (pattern, paramNamesKey, paramValuesKeys)
@@ -173,6 +174,8 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
         Returns list of matching table names.
         """
         
+        if self._matching_tables is not None:      # listed once: every param of the input reads the same list
+            return self._matching_tables
         matching_table_names = []
         
         # Connect if not already connected
@@ -201,9 +204,22 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
             for table_name in all_tables:
                 if re.match(pattern,table_name):
                     matching_table_names.append(table_name)
-        
-        
+
+        self._matching_tables = matching_table_names
         return matching_table_names
+
+    def _table_columns(self, table: str) -> list[str]:
+        """The columns of a table, queried once per table."""
+        if table not in self._columns:
+            result = self._query_to_dataframe(f'''
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'iox'
+                AND table_name = '{table}'
+            ''')
+            self._columns[table] = result['column_name'].tolist() \
+                if result is not None and len(result) > 0 and 'column_name' in result.columns else []
+        return self._columns[table]
     
     def getFileType(self) -> str:
         return "influxdb-v3"
@@ -324,21 +340,12 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
                                             all_field_names.add(f"{table}.{param_name}.{valueKey}")
                         else:
                             # Default mode: extract from schema
-                            query = f'''
-                                SELECT column_name 
-                                FROM information_schema.columns 
-                                WHERE table_schema = 'iox' 
-                                AND table_name = '{table}'
-                            '''
-                            result = self._query_to_dataframe(query)
-                            
-                            if result is not None and len(result) > 0 and 'column_name' in result.columns:
-                                for col in result['column_name'].tolist():
-                                    if col != 'time':
-                                        if col == "value":
-                                            all_field_names.add(table)
-                                        else:
-                                            all_field_names.add(table + "." + col)
+                            for col in self._table_columns(table):
+                                if col != 'time':
+                                    if col == "value":
+                                        all_field_names.add(table)
+                                    else:
+                                        all_field_names.add(table + "." + col)
                     
                     self._fieldNamesList = sorted(list(all_field_names))
                 else:
@@ -468,15 +475,7 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
                     raise Exception(f"table '{requestedTableName}' not listed in input config file: "+self._table)
                 
                 # Check schema
-                field_check_query = f'''
-                    SELECT column_name 
-                    FROM information_schema.columns 
-                    WHERE table_schema = 'iox' 
-                    AND table_name = '{requestedTableName}'
-                    AND column_name = '{requestedFieldName}'
-                '''
-                field_check_df = self._query_to_dataframe(field_check_query)
-                if field_check_df is None or len(field_check_df) == 0:
+                if requestedFieldName not in self._table_columns(requestedTableName):
                     raise Exception(f"no such param '{requestedTableName}.{requestedFieldName}'")
 
                 # Build where clause
@@ -513,7 +512,7 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
             
             # Fetch in chunks
             offset = 0
-            fetch_batch_size = 1000000
+            fetch_batch_size = 200000     # rows per query: a Stop acts between two of them
             all_records = []
             total_processed = 0
             
