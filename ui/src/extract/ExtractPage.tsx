@@ -21,13 +21,14 @@
 // with a progress bar and Stop (routes /extract, testsuit.exploit.editor.extract). The data are listed by the Plot
 // routes (/plot/sources).
 import { needs } from "../auth";
-import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
 import { Dialog } from "../fields";
-import { classes, notify } from "../util";
+import { classes, notify, Spinner } from "../util";
 import { choiceBody, grafanaInfo, GrafanaFields, GrafanaOutcome, newChoice, type GrafanaChoice, type GrafanaInfo, type GrafanaResult } from "./GrafanaPage";
 import { DbLog, useDbLog } from "./DbLog";
+import { choose, lastChosen, recalledSecret, rememberSecret, rememberSidePanel, sidePanelOpen } from "../secrets";
 import { DerivedEditor, RenamePreview, StepsCheck, StepsEditor, type Derived, type Step, type StepSpec } from "./Modifiers";
 import { tr, trx } from "../i18n";
 
@@ -66,6 +67,14 @@ export function DeclaredFields({ entry, values, onChange, disabled, extra }: {
   entry: Declared; values: Record<string, string>; onChange: (k: string, v: string) => void; disabled?: boolean;
   extra?: (f: DeclField, input: ReactElement) => ReactElement;
 }) {
+  // a token or password typed by hand a moment ago comes back (ui.remember_secrets of testsuit.toml)
+  useEffect(() => {
+    for (const f of entry.fields) {
+      if (!f.secret || f.fixed || (values[f.key] ?? "") !== "") continue;
+      const v = recalledSecret(entry.name, f.key);
+      if (v) onChange(f.key, v);
+    }
+  }, [entry.name]);
   return (
     <div className="extract-grid">
       {entry.fields.map((f) => {
@@ -74,7 +83,7 @@ export function DeclaredFields({ entry, values, onChange, disabled, extra }: {
               placeholder={f.secret ? tr("•••••• set in testsuit.toml") : ""} />
           : <input className="mono" style={{ flex: 1 }} type={f.secret ? "password" : "text"} list={f.list ? `extract-${f.list}` : undefined}
               value={values[f.key] ?? ""} disabled={disabled} autoComplete="off" placeholder={f.hint || ""}
-              onChange={(e) => onChange(f.key, e.target.value)} />;
+              onChange={(e) => { if (f.secret) rememberSecret(entry.name, f.key, e.target.value); onChange(f.key, e.target.value); }} />;
         return (
           <label key={f.key} className="small" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span>{f.label}{entry.needs.includes(f.key) ? " *" : ""}{f.fixed && <span className="muted">{" "}{tr("· fixed")}</span>}</span>
@@ -103,6 +112,16 @@ function matcher(filter: string): (field: string) => boolean {
 
 const RANGE_KEYS = ["dateUnit", "minDate", "maxDate"];
 
+/** What the inputs added with Database… are called in the list: "<datasource> - <database> - <tables>", not the path of
+ *  the temporary file that holds their connection. */
+const dbLabels = new Map<string, string>();
+// the pieces of the name of a path (built apart: a regular expression right in the page trips the bundler's analysis)
+const PATH_SEP = new RegExp("[\\\\/]");
+const END_SEPS = new RegExp("[\\\\/]+$");
+const FILE_EXT = new RegExp("\\.[^.]*$");
+const PATH_EXT = new RegExp("\\.[^./\\\\]*$");
+const safeName = (text: string) => text.split(new RegExp("[^A-Za-z0-9_.-]+")).filter(Boolean).join("_");
+
 /** What Inspect hands to Extract (its Extract button): the inputs, the parameters ticked, the derived ones and
  * the range, taken by the next Extract page opened. */
 interface Handoff { sources: string[]; ticked: string[]; derived: Derived[]; mods: Record<string, string> }
@@ -120,6 +139,11 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const [found, setFound] = useState<Sources | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const openLog = useDbLog("extract");            // what the server does while it opens the inputs (a database may take a while)
+  const [details, setDetails] = useState(false);
+  // the left panel (input, parameters) can be folded away, to give the page its width (a laptop); remembered
+  const [sideOpen, setSideOpen] = useState(sidePanelOpen);
+  const toggleSide = () => setSideOpen((o) => { rememberSidePanel(!o); return !o; });
   const [picker, setPicker] = useState(false);
   const [filter, setFilter] = useState("");
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -129,6 +153,9 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const statsRead = useRef(0);
   const [database, setDatabase] = useState(false);
   const [folder, setFolder] = useState<string | null>(null);      // set: the server decides where files are written (tsqd)
+  const [infoRead, setInfoRead] = useState(false);
+  const [local, setLocal] = useState(false);             // this page runs on the machine of the server: a folder can be opened
+  const [downloads, setDownloads] = useState<string | null>(null);   // local files: the Downloads folder, where the output goes by default
   const [outputs, setOutputs] = useState<{ formats: OutFormat[]; destinations: Declared[]; modifiers: Modifier[]; steps: StepSpec[]; error?: string | null }>({ formats: [], destinations: [], modifiers: [], steps: [] });
   const [steps, setSteps] = useState<Step[]>([]);
   const [derived, setDerived] = useState<Derived[]>(given?.derived || []);
@@ -145,7 +172,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   useEffect(() => { if (!inspecting) grafanaInfo().then((i) => { setGrafana(i); setChoice(newChoice(i)); }); }, []);
 
   useEffect(() => { get<Info>("exploit").then(setInfo).catch(() => setInfo(null)); }, []);
-  useEffect(() => { get<{ folder: string | null }>("extract/info").then((i) => setFolder(i.folder)).catch(() => undefined); }, []);
+  useEffect(() => { get<{ folder: string | null; downloads?: string | null; local?: boolean }>("extract/info").then((i) => { setFolder(i.folder); setDownloads(i.downloads || null); setLocal(!!i.local); }).catch(() => undefined).finally(() => setInfoRead(true)); }, []);
   useEffect(() => { get<typeof outputs>("extract/outputs").then(setOutputs).catch(() => undefined); }, []);
   // format: "hdf5", "csv", or "db:<name>" (a destination declared)
   const dest = format.startsWith("db:") ? outputs.destinations.find((d) => d.name === format.slice(3)) : undefined;
@@ -168,7 +195,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
     setFound(null); setError(null); setTicked(new Set());
     if (!sources.length) return;
     setOpening(true);
-    post<Sources>("plot/sources", { paths: sources }).then((f) => {
+    openLog.track((trace) => post<Sources>("plot/sources", { paths: sources, trace })).then((f) => {
       setFound(f);
       if (pending.current) {     // the parameters ticked in Inspect, those still there
         const known = new Set(f.fields);
@@ -176,8 +203,18 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
         pending.current = null;
       }
     }).catch((e) => setError(e.message)).finally(() => setOpening(false));
-    if (!output) setOutput(folder ? sources[0].split(/[\\/]/).filter(Boolean).pop()!.replace(/\.[^.]*$/, "") + "_params" + (SUFFIX[format] || ".h5") : sources[0].replace(/[\\/]+$/, "").replace(/\.[^./\\]*$/, "") + "_params" + (SUFFIX[format] || ".h5"));
   }, [sources]);
+  // the default output: named after the first input, in the Downloads folder (local files) once the server said where
+  useEffect(() => {
+    if (!infoRead || !sources.length || output) return;
+    const label = dbLabels.get(sources[0]);        // a database: named after it, not after its temporary file
+    const base = label ? safeName(label) : sources[0].split(PATH_SEP).filter(Boolean).pop()!.replace(FILE_EXT, "");
+    const name = base + "_params" + (SUFFIX[format] || ".h5");
+    // the server decides where (tsqd): the name only. Local files: in the Downloads folder when there is one
+    const sep = downloads && downloads.includes(String.fromCharCode(92)) ? String.fromCharCode(92) : "/";
+    setOutput(folder ? name : downloads ? downloads.replace(END_SEPS, "") + sep + name
+      : sources[0].replace(END_SEPS, "").replace(PATH_EXT, "") + "_params" + (SUFFIX[format] || ".h5"));
+  }, [sources, infoRead]);
 
   const match = useMemo(() => matcher(filter), [filter]);
   const matching = useMemo(() => (found?.fields || []).filter(match), [found, match]);
@@ -210,15 +247,17 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const downloadable = job?.state === "done" && (job.format || "hdf5") in SUFFIX;
 
   return (
-    <div className="plot-page">
+    <div className={classes("plot-page", "extract-page", !sideOpen && "side-collapsed")}>
       <aside className="plot-side">
         <section className="card plot-section">
           <div className="card-head"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
             <span style={{ flex: 1 }} /><button className="small" disabled={running} onClick={() => setPicker(true)}>{tr("File…")}</button>
             <button className="small" disabled={running} onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button></div>
-          <PathList paths={sources} roots={roots} onRemove={(p) => setSources((s) => s.filter((x) => x !== p))}
+          <PathList paths={sources} roots={roots} labels={dbLabels} onRemove={(p) => setSources((s) => s.filter((x) => x !== p))}
             empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them.")} />
-          {opening && <p className="muted small">{tr("Opening…")}</p>}
+          {(opening || (error && openLog.lines.length > 0)) && <p className="small" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {opening && <Spinner text={tr("Opening…")} />}<span style={{ flex: 1 }} />
+            <button className="small" onClick={() => setDetails(true)} title={tr("The calls made to open the inputs")}>{tr("See details")}</button></p>}
           {error && <div className="banner error">{error}</div>}
         </section>
         <section className="card plot-section plot-fields">
@@ -249,6 +288,8 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           <DerivedEditor derived={derived} onChange={setDerived} disabled={running || !found} />
         </section>
       </aside>
+      <div className="side-rail"><button className="icon" aria-pressed={sideOpen} onClick={toggleSide}
+        title={sideOpen ? tr("Hide the input and parameters panel") : tr("Show the input and parameters panel")}>{sideOpen ? "◂" : "▸"}</button></div>
       {inspecting ? <section className="plot-main">
         <div className="card plot-section">
           <div className="card-head"><strong>{tr("3. Inspect")}</strong><span className="muted small">{tr("rows, times, sample rate, gaps and values of each parameter")}</span></div>
@@ -328,12 +369,18 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           </div>
           {job && <JobProgress job={job} verb="written to" dated={modsGiven > 0}>
             {(job.state === "done" || job.state === "stopped") && <> <code>{job.output}</code>{job.size != null && <> ({bytes(job.size)})</>}</>}
-            {downloadable && <> · <a href={url(`extract/${job.id}/download`)} download>{tr("Download")}</a></>}</JobProgress>}
+            {downloadable && (local && !folder
+              ? <> · <a href="#" onClick={(e) => { e.preventDefault(); post(`extract/${job.id}/reveal`, {}).catch((err) => notify(err.message, "error")); }}
+                  title={tr("Show the file in its folder")}>{tr("See in folder")}</a></>
+              : <> · <a href={url(`extract/${job.id}/download`)} download>{tr("Download")}</a></>)}</JobProgress>}
           {job?.grafana && <GrafanaOutcome result={job.grafana} />}
         </div>
       </section>}
       {database && <DatabaseDialog onClose={() => setDatabase(false)}
-        onAdd={(p) => setSources((s) => (s.includes(p) ? s : [...s, p]))} />}
+        onAdd={(p, label) => { dbLabels.set(p, label); setSources((s) => (s.includes(p) ? s : [...s, p])); }} />}
+      {details && <Dialog title={tr("Opening the inputs")} onClose={() => setDetails(false)}>
+        <DbLog lines={openLog.lines} busy={opening} status={openLog.status} big />
+      </Dialog>}
       {picker && <PathPicker remote="extract" title={tr("Pick the input (files or folders)")} pick="any" roots={roots}
         start={roots.find((r) => r.kind === "data")?.path || null}
         onPick={(p) => setSources((s) => [...s, ...p.filter((x) => !s.includes(x))])} onClose={() => setPicker(false)} />}
@@ -428,7 +475,7 @@ function copyStats(stats: Stat[]) {
 
 /** A database source declared in testsuit.toml (route /extract/sources), its blank fields filled here, written to a
  * temporary file its data loader reads (route /extract/database). */
-function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onClose: () => void }) {
+function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string, label: string) => void; onClose: () => void }) {
   const [sources, setSources] = useState<Declared[] | null>(null);
   const [name, setName] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -444,29 +491,56 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onC
   }, []);
   const spec = sources?.find((t) => t.name === name);
   const pick = (n: string, all = sources || []) => {
-    setName(n); setValues(blanksOf(all.find((x) => x.name === n))); setLists({ databases: [], tables: [] }); setError(null);
+    setName(n); setValues(blanksOf(all.find((x) => x.name === n))); setLists({ databases: [], tables: [] }); setError(null); dbLog.reset();
   };
-  const ready = !!spec && !spec.error && spec.needs.every((k) => (values[k] || "").trim());
+  // the database and the table fields, and what they hold (a value fixed in testsuit.toml, or typed or picked here)
+  const dbField = spec?.fields.find((f) => f.list === "databases");
+  const tableField = spec?.fields.find((f) => f.list === "tables");
+  const valueOf = (f?: DeclField) => (f ? (f.fixed ? f.value ?? "" : values[f.key] ?? "").trim() : "");
+  const database = valueOf(dbField), table = valueOf(tableField);
+  // a valid database: fixed, or named and, once the server listed them, one of them
+  const dbValid = !dbField || (!!database && (dbField.fixed || !lists.databases.length || lists.databases.includes(database)));
+  const ready = !!spec && !spec.error && spec.needs.every((k) => (values[k] || "").trim() || spec.fields.find((f) => f.key === k)?.fixed) && dbValid;
+  const change = (k: string, v: string) => {
+    setValues((x) => ({ ...x, [k]: v, ...(dbField && k === dbField.key && v !== x[k] && tableField && !tableField.fixed ? { [tableField.key]: "" } : {}) }));
+    if (dbField && k === dbField.key) { setLists((l) => ({ ...l, tables: [] })); dbLog.reset(); }     // the tables are those of the database
+  };
   const add = async () => {
     setBusy(true); setError(null);
-    try { onAdd((await post<{ path: string }>("extract/database", { source: name, ...values })).path); onClose(); }
+    try {
+      const r = await post<{ path: string }>("extract/database", { source: name, ...values });
+      if (database) choose(name, "databases", database);
+      if (table) choose(name, "tables", table);
+      onAdd(r.path, `${spec?.label || name} - ${database || "*"} - ${table || "*"}`); onClose();
+    }
     catch (e: any) { setError(e.message); }
     finally { setBusy(false); }
   };
   const dbLog = useDbLog("extract");
   const load = async (what: "databases" | "tables") => {
     setListing(what); setError(null);
-    try { const r = await dbLog.track((trace) => post<{ items: string[] }>("extract/database/list", { source: name, ...values, what, trace })); setLists((l) => ({ ...l, [what]: r.items })); }
+    try {
+      const r = await dbLog.track((trace) => post<{ items: string[] }>("extract/database/list", { source: name, ...values, what, trace }));
+      setLists((l) => ({ ...l, [what]: r.items }));
+      // one element: it is the one; several: the one chosen last for this datasource, unless one is picked already
+      const field = what === "databases" ? dbField : tableField;
+      if (field && !field.fixed && !r.items.includes((values[field.key] ?? "").trim())) {
+        const last = lastChosen(name, what);
+        const pickIt = r.items.length === 1 ? r.items[0] : last && r.items.includes(last) ? last : null;
+        if (pickIt !== null) change(field.key, pickIt);
+      }
+    }
     catch (e: any) { setError(e.message); }
     finally { setListing(null); }
   };
   const withList = (f: DeclField, input: ReactElement) => {
     const what = f.list;
     if (!what) return input;
+    const locked = what === "tables" && !dbValid;     // the tables are those of a database: pick it first
     return <>
-      <span style={{ display: "flex", gap: 6 }}>{input}
-        <button type="button" className="small" disabled={listing !== null} onClick={() => load(what)}
-          title={tr("List the {0}s of the server, then type to search", f.label.toLowerCase())}>
+      <span style={{ display: "flex", gap: 6 }}>{locked ? cloneElement(input as ReactElement<any>, { disabled: true }) : input}
+        <button type="button" className="small" disabled={listing !== null || locked} onClick={() => load(what)}
+          title={locked ? tr("Pick a database first") : tr("List the {0}s of the server, then type to search", f.label.toLowerCase())}>
           {listing === what ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", lists[what].length || "?")}</button>
       </span>
       <datalist id={`extract-${what}`}>{lists[what].map((n) => <option key={n} value={n} />)}</datalist>
@@ -483,9 +557,9 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onC
         <select value={name} onChange={(e) => pick(e.target.value)}>
           {sources.map((t) => <option key={t.name} value={t.name} disabled={!!t.error}>{t.label} ({t.typeLabel})</option>)}</select></label>}
       {spec && (spec.error ? <div className="banner error">{spec.error}</div>
-        : <DeclaredFields entry={spec} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} extra={withList} />)}
+        : <DeclaredFields entry={spec} values={values} onChange={change} extra={withList} />)}
       {!!sources?.length && <p className="muted small">{tr("Written to a temporary file (readable by you only) that the data loader reads, removed when the server stops.")}</p>}
-      <DbLog lines={dbLog.lines} busy={listing !== null} />
+      <DbLog lines={dbLog.lines} busy={listing !== null} status={dbLog.status} />
       {error && <div className="banner error">{error}</div>}
     </Dialog>
   );

@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api";
 import { tr } from "../i18n";
+import { classes } from "../util";
 
 export interface DbLine { t: number; text: string }
 
@@ -23,12 +24,13 @@ export interface DbLine { t: number; text: string }
  *  after the request, until the next one. */
 export function useDbLog(route: string) {
   const [lines, setLines] = useState<DbLine[]>([]);
+  const [status, setStatus] = useState<"ok" | "failed" | null>(null);    // how the last request ended
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   async function track<T>(fn: (trace: string) => Promise<T>): Promise<T> {
     const trace = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     let next = 0, stop = false;
-    setLines([]);
+    setLines([]); setStatus(null);
     const poll = async () => {
       try {
         const r = await get<{ lines: DbLine[]; next: number }>(`${route}/dblog/${trace}?since=${next}`);
@@ -37,21 +39,24 @@ export function useDbLog(route: string) {
       } catch { /* the log is a courtesy: the request tells its own failure */ }
     };
     const timer = (async () => { while (!stop) { await poll(); await new Promise((ok) => setTimeout(ok, 300)); } })();
-    try { return await fn(trace); }
+    try { const r = await fn(trace); if (alive.current) setStatus("ok"); return r; }
+    catch (e) { if (alive.current) setStatus("failed"); throw e; }
     finally { stop = true; await timer; await poll(); }
   }
-  return { lines, track };
+  const reset = () => { setLines([]); setStatus(null); };
+  return { lines, status, track, reset };
 }
 
 /** The small log area: one line per call, the last one in view; a spinner while the request runs. */
-export function DbLog({ lines, busy }: { lines: DbLine[]; busy: boolean }) {
+export function DbLog({ lines, busy, status, big }: { lines: DbLine[]; busy: boolean; status?: "ok" | "failed" | null; big?: boolean }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { const e = end.current; if (e) e.scrollTop = e.scrollHeight; }, [lines.length, busy]);
   if (!lines.length && !busy) return null;
   return (
     <div className="db-log" aria-label={tr("Calls to the database")}>
-      <div className="db-log-head small muted">{busy && <span className="spinner" aria-hidden="true" />}{busy ? tr("Calling the database…") : tr("Calls to the database")}</div>
-      <div className="db-log-lines mono small" ref={end} role="log">
+      <div className="db-log-head small muted">{busy && <span className="spinner" aria-hidden="true" />}{busy ? tr("Calling the database…") : tr("Calls to the database")}
+        {!busy && status && <span className={classes("badge", status === "ok" ? "ok" : "bad")} style={{ marginLeft: 4 }}>{status === "ok" ? tr("ok") : tr("failed")}</span>}</div>
+      <div className={classes("db-log-lines mono small", big && "big")} ref={end} role="log">
         {lines.map((l, i) => <div key={i}><span className="muted">{new Date(l.t * 1000).toLocaleTimeString([], { hour12: false })}</span> {l.text}</div>)}
         {busy && !lines.length && <div className="muted">…</div>}
       </div>

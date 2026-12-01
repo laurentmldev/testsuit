@@ -19,6 +19,7 @@ import { get, post, setApiScope, setExploitWorkspace, setSequencerOn, url, useCo
 import type { AppInfo } from "./appinfo";
 import { attempt, classes, notify, Toasts, useRoute } from "./util";
 import { NavIcon } from "./navicons";
+import { setSecretMemory } from "./secrets";
 import { KindLegend } from "./kinds";
 import { setAppName, useTabTitle } from "./title";
 import { Splash } from "./splash";
@@ -198,6 +199,7 @@ function App({ initial }: { initial: AppInfo }) {
   const editing = (page === "edit" && !!route.parts[1]) || (page === "criteria" && (!!route.parts[1] || xPage));
   const plotting = page === "plot" || page === "tools" || (page === "exploit" && (route.parts[1] === "plot" || route.parts[1] === "tools"));
   useEffect(() => { setAppName(title); }, [title]);
+  useEffect(() => { setSecretMemory(info.remember_secrets); }, [info.remember_secrets]);
   // the icon of the browser tab (icon of testsuit.toml, else testsuit's own)
   useEffect(() => {
     if (!info.icon) return;

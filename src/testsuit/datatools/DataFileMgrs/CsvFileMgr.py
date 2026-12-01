@@ -81,6 +81,7 @@ class CsvFileMgr(AFileMgr):
         if self.__headerLine is None:
             with open(self.getFileName()) as f:
                 self.__headerLine=f.readline()
+                while self.__headerLine.startswith("#"): self.__headerLine=f.readline()     # comments before the header
                 if self.__headerLine is None or len(self.__headerLine)==0:
                     raise Exception(f"Empty CSV file or empty header line: {self.getFileName()}")
 
@@ -93,9 +94,12 @@ class CsvFileMgr(AFileMgr):
             # get a data line
             line=f.readline()
 
-            # read first data line (not comment nor header line)
+            # read first data line (not comment nor header line): the comments may come before the header, or after
+            # it (as the Extract tool writes them, from line 2)
             while (line.startswith("#")): line=f.readline()
-            line=f.readline().strip()
+            line=f.readline()
+            while (line.startswith("#")): line=f.readline()
+            line=line.strip()
             
             cols=line.split(self.getSeparator())
             dateValue=cols[indexColPos]
@@ -127,7 +131,7 @@ class CsvFileMgr(AFileMgr):
         if self._nbEntries is None:
             self._nbEntries = 0
             with open(self.getFileName(), "rb") as f:
-                self._nbEntries = sum(1 for _ in f)
+                self._nbEntries = sum(1 for line in f if not line.startswith(b"#"))
 
         return self._nbEntries
 

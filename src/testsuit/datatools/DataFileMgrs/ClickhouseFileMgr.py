@@ -114,6 +114,9 @@ class ClickhouseFileMgr(ADatabaseFileMgr):
                     f"ClickHouse connection parameters not fully configured. "
                     f"host={self._host}, database={self._database}"
                 )
+            from testsuit.datatools import dblog
+            dblog.hide(self._password)
+            dblog.note(f"ClickHouse: loading the client library, then connecting to {self._host}:{self._port} (database '{self._database or 'default'}')")
             from clickhouse_driver import Client
             self._client = Client(host=self._host,
                                   port=self._port,

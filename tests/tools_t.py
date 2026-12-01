@@ -212,7 +212,7 @@ def test_derived_parameter_written(monkeypatch):
                                   "output": str(TMP / "derived.csv"),
                                   "derived": [{"name": "kmh", "expression": 'p("speed") * p("s::gain")'}]}))
     assert job["state"] == "done", job["error"]
-    got = pd.read_csv(job["output"])
+    got = pd.read_csv(job["output"], comment="#")
     assert list(got.columns) == ["Timestamps", "speed", "kmh"]
     assert got["kmh"].tolist() == pytest.approx([10, 2 * 40 / 3, 3 * 50 / 3, 80])   # gain interpolated
 
@@ -225,7 +225,7 @@ def test_derived_in_each_source(monkeypatch):
     job = _wait(jobs, jobs.start({"paths": ["x"], "fields": [], "format": "csv", "overwrite": True,
                                   "output": str(TMP / "each.csv"), "derived": [{"name": "d", "expression": 'p("x") * 2'}]}))
     assert job["state"] == "done", job["error"]
-    got = pd.read_csv(job["output"])
+    got = pd.read_csv(job["output"], comment="#")
     assert list(got.columns) == ["Timestamps", "d", "r2_d"] and got["r2_d"].tolist() == [6, 8]
     both = extract.check_derived({"derived": [{"name": "z", "expression": 'p("x") + p("y")'}]}, list(frames))
     assert [d["field"] for d in both] == ["=r2::z"]                      # only r2 holds both

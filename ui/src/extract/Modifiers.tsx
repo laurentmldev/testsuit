@@ -20,8 +20,8 @@ import { post } from "../api";
 import { classes } from "../util";
 import { tr, trx } from "../i18n";
 
-export interface StepParam { key: string; label: string; hint?: string; options?: string[]; default?: string; when?: Record<string, string[]> }
-export interface StepSpec { type: string; label: string; hint?: string; params: StepParam[] }
+export interface StepParam { key: string; label: string; hint?: string; options?: string[]; default?: string; help?: string; when?: Record<string, string[]> }
+export interface StepSpec { type: string; label: string; hint?: string; help?: string; params: StepParam[] }
 export type Step = Record<string, string> & { type: string };
 export interface Derived { name: string; expression: string }
 
@@ -49,6 +49,8 @@ export function StepsEditor({ specs, steps, onChange, disabled, fields }: {
   specs: StepSpec[]; steps: Step[]; onChange: (s: Step[]) => void; disabled?: boolean; fields: string[];
 }) {
   const set = (i: number, k: string, v: string) => onChange(steps.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
+  const [helped, setHelped] = useState<Set<number>>(new Set());     // the steps whose help is open
+  const toggleHelp = (i: number) => setHelped((h) => { const n = new Set(h); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   const move = (i: number, d: number) => { const n = [...steps]; [n[i], n[i + d]] = [n[i + d], n[i]]; onChange(n); };
   return (
     <div className="steps">
@@ -60,13 +62,19 @@ export function StepsEditor({ specs, steps, onChange, disabled, fields }: {
             <div className="step-head">
               <span className="step-num">{i + 1}</span><strong>{spec.label}</strong><span className="muted small">{spec.hint}</span>
               <span style={{ flex: 1 }} />
+              {(spec.help || spec.params.some((p) => p.help)) && <button className={classes("small", helped.has(i) && "selected")} aria-pressed={helped.has(i)}
+                onClick={() => toggleHelp(i)} title={tr("What this step does and what its parameters mean")}>?</button>}
               <button className="small" disabled={disabled || i === 0} onClick={() => move(i, -1)} title={tr("Earlier in the chain")}>↑</button>
               <button className="small" disabled={disabled || i === steps.length - 1} onClick={() => move(i, 1)} title={tr("Later in the chain")}>↓</button>
               <button className="small" disabled={disabled} onClick={() => onChange(steps.filter((_, j) => j !== i))} title={tr("Remove this step")}>✕</button>
             </div>
+            {helped.has(i) && <div className="step-help small">
+              {spec.help && <p>{spec.help}</p>}
+              <dl>{spec.params.filter((p) => shown(step, spec, p) && p.help).map((p) => <div key={p.key}><dt>{p.label}</dt><dd>{p.help}</dd></div>)}</dl>
+            </div>}
             <div className="extract-grid">
               {spec.params.filter((p) => shown(step, spec, p)).map((p) => (
-                <label key={p.key} className="small field-col" title={p.hint}>{p.label}
+                <label key={p.key} className="small field-col" title={p.help || p.hint}>{p.label}
                   {p.options
                     ? <select value={valueOf(step, p)} disabled={disabled} onChange={(e) => set(i, p.key, e.target.value)}>
                         {p.options.map((o) => <option key={o} value={o}>{o}</option>)}</select>

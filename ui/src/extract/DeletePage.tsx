@@ -22,6 +22,7 @@ import { Dialog } from "../fields";
 import { classes, notify } from "../util";
 import { DeclaredFields } from "./ExtractPage";
 import { DbLog, useDbLog } from "./DbLog";
+import { choose, lastChosen } from "../secrets";
 import { tr, trx } from "../i18n";
 
 interface Caps { database: boolean; table: boolean; params: boolean; paramsRange: boolean; range: boolean }
@@ -72,11 +73,20 @@ export function DeletePage() {
       const r = await dbLog.track((trace) => post<{ items: string[] }>("tools/delete/list", { ...body, what, trace }));
       setLists((l) => ({ ...l, [what]: r.items }));
       if (what === "params") setTicked(new Set());
+      // one element: it is the one; several: the one chosen last for this destination, unless one is picked already
+      const current = what === "databases" ? database : what === "tables" ? table : "";
+      if (what !== "params" && !(what === "databases" ? fixedDb : fixedTable) && !r.items.includes(current)) {
+        const last = lastChosen(name, what);
+        const pickIt = r.items.length === 1 ? r.items[0] : last && r.items.includes(last) ? last : null;
+        if (pickIt !== null) { if (what === "databases") { setDatabase(pickIt); setTable(fixedTable || ""); setLists((l) => ({ ...l, tables: [], params: [] })); } else setTable(pickIt); }
+      }
     } catch (e: any) { setError(e.message); }
     finally { setBusy(null); }
   };
   useEffect(() => { if (dest && database && table) load("params"); else setLists((l) => ({ ...l, params: [] })); }, [name, database, table]);
 
+  // a valid database: fixed, or named and, once the server listed them, one of them (the tables are those of it)
+  const dbValid = !!database && (!!fixedDb || !lists.databases.length || lists.databases.includes(database));
   const ranged = !!(minDate.trim() || maxDate.trim());
   const caps = dest?.caps;
   const admin = !!listing?.admin;
@@ -125,15 +135,15 @@ export function DeletePage() {
           <div className="card-head"><strong>{tr("2. Database and table")}</strong></div>
           <label className="small field-col">{tr("Database")}{fixedDb && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
-              <input className="mono" style={{ flex: 1 }} list="delete-databases" value={database} disabled={!!fixedDb} onChange={(e) => { setDatabase(e.target.value); setTable(fixedTable || ""); }} />
+              <input className="mono" style={{ flex: 1 }} list="delete-databases" value={database} disabled={!!fixedDb} onChange={(e) => { const v = e.target.value; setDatabase(v); setTable(fixedTable || ""); setLists((l) => ({ ...l, tables: [], params: [] })); dbLog.reset(); if (lists.databases.includes(v)) choose(name, "databases", v); }} />
               {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={() => load("databases")}>{busy === "databases" ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", lists.databases.length || "?")}</button>}
             </span></label>
           <label className="small field-col">{tr("Table")}{fixedTable && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
-              <input className="mono" style={{ flex: 1 }} list="delete-tables" value={table} disabled={!!fixedTable} onChange={(e) => setTable(e.target.value)} />
-              {!fixedTable && <button className="small" disabled={!!busy || !database} onClick={() => load("tables")}>{busy === "tables" ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", lists.tables.length || "?")}</button>}
+              <input className="mono" style={{ flex: 1 }} list="delete-tables" value={table} disabled={!!fixedTable || !dbValid} onChange={(e) => { setTable(e.target.value); if (lists.tables.includes(e.target.value)) choose(name, "tables", e.target.value); }} />
+              {!fixedTable && <button className="small" disabled={!!busy || !dbValid} title={dbValid ? undefined : tr("Pick a database first")} onClick={() => load("tables")}>{busy === "tables" ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", lists.tables.length || "?")}</button>}
             </span></label>
-          <DbLog lines={dbLog.lines} busy={busy === "databases" || busy === "tables" || busy === "params"} />
+          <DbLog lines={dbLog.lines} busy={busy === "databases" || busy === "tables" || busy === "params"} status={dbLog.status} />
           <datalist id="delete-databases">{lists.databases.map((n) => <option key={n} value={n} />)}</datalist>
           <datalist id="delete-tables">{lists.tables.map((n) => <option key={n} value={n} />)}</datalist>
         </section>

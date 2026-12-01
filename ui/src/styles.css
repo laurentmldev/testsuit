@@ -1687,3 +1687,25 @@ img.home-bullet-icon { object-fit: contain; }
 .db-log { margin-top: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); }
 .db-log-head { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-bottom: 1px solid var(--border); }
 .db-log-lines { max-height: 110px; overflow: auto; padding: 4px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* the help of a step of the Extract chain (extract/Modifiers.tsx) */
+.step-help { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 0 6px 6px 0; }
+.step-help p { margin: 0 0 4px; }
+.step-help dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; }
+.step-help dt { font-weight: 600; margin: 0; }
+.step-help dd { margin: 0; color: var(--muted); }
+.step-help dl > div { display: contents; }
+.db-log-lines.big { max-height: 50vh; }
+
+/* Extract and Inspect: the left panel is 20 % wider on wide screens (beyond a laptop), and can be folded away */
+.extract-page { grid-template-columns: var(--side-w, 360px) 22px minmax(0, 1fr); }
+@media (min-width: 1920px) { .extract-page { --side-w: 432px; } }
+.extract-page.side-collapsed { --side-w: 0px; }
+.extract-page.side-collapsed > .plot-side { padding: 0; overflow: hidden; border: 0; visibility: hidden; }
+.side-rail { display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; border-right: 1px solid var(--border); }
+.side-rail button { padding: 2px 3px; }
+@media (max-width: 900px) {
+  .plot-page.extract-page { grid-template-columns: 1fr; }
+  .extract-page .side-rail { display: none; }
+  .extract-page.side-collapsed > .plot-side { padding: 10px; overflow: auto; visibility: visible; }
+}
