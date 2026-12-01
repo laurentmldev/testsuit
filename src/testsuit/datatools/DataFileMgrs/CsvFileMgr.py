@@ -131,7 +131,7 @@ class CsvFileMgr(AFileMgr):
         if self._nbEntries is None:
             self._nbEntries = 0
             with open(self.getFileName(), "rb") as f:
-                self._nbEntries = sum(1 for line in f if not line.startswith(b"#"))
+                self._nbEntries = sum(1 for _ in f)
 
         return self._nbEntries
 
