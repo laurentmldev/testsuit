@@ -2771,6 +2771,7 @@
  "ocjc5w": "Descargar el informe según la revisión: la página de síntesis, o el informe completo (cada página hasta los registros, informes exploit y vistas previas de los archivos de entrada), navegable sin conexión",
  "ocklt1": "carpeta del repositorio",
  "oeww2s": "este paso es para {0}: su comando se ejecuta aquí, que llega a {1}",
+ "ofwwtt": "Editar los escenarios de la carpeta y sus pruebas unitarias, ejecutar exploit_runner sobre escenarios y datos",
  "ofz66v": "se ejecuta en {0}; usa {1} para este componente, {2} para {3}",
  "ogvpec": "en cola",
  "oh0770": "Valores predeterminados de cada componente",

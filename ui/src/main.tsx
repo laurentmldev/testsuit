@@ -104,6 +104,22 @@ const EXPLOIT_SUBTABS: [string, string, string][] = [
   ["exploit/tools", tr("Tools"), tr("Extract, inspect the data of runs (or of the workspaces), delete data of databases")],
 ];
 
+// The subtabs of the Criteria tab of the exploit mode: edit the scenarios (#/criteria), run them (#/exploit).
+const CRITERIA_SUBTABS: [string, string, string][] = [
+  ["criteria", tr("Edit"), tr("Edit the scenarios of the folder (completion and checks) and their unit tests")],
+  ["exploit", tr("Run"), tr("Run exploit_runner on scenarios and data, open its reports")],
+];
+
+function CriteriaSubtabs({ page }: { page: string }) {
+  return (
+    <div className="page subtabs-row"><div className="tabs subtabs">
+      {CRITERIA_SUBTABS.map(([key, label, title]) => (
+        <a key={key} href={`#/${key}`} title={title} className={classes(page === key && "selected")}>{label}</a>
+      ))}
+    </div></div>
+  );
+}
+
 function ExploitSubtabs({ sub }: { sub: string }) {
   return (
     <div className="page subtabs-row"><div className="tabs subtabs">
@@ -127,7 +143,7 @@ function RunsHome() {
 
 // The tabs of the exploit mode, on its folder
 const EXPLOIT_TABS = [
-  ["criteria", tr("Criteria"), tr("Edit the scenarios of the folder (completion and checks) and their unit tests")],
+  ["criteria", tr("Criteria"), tr("Edit the scenarios of the folder and their unit tests, run exploit_runner on scenarios and data")],
   ["exploit", tr("Exploit"), tr("Run exploit_runner on scenarios and data, open its reports")],
   ["plot", tr("Plot"), tr("Plot the parameters of data files by hand")],
   ["tools", tr("Tools"), tr("Extract and inspect parameters of data files, delete data of databases")],
@@ -214,11 +230,15 @@ function App({ initial }: { initial: AppInfo }) {
     // the sequencer's Exploit tab (on the data of its runs) when the exploit mode is off; with it on, its tabs serve
     ...(editor && !xOn ? [["exploit", tr("Exploit"), tr("Check criteria, plot the data of the runs, and the tools on them")]] : []),
   ] : [];
-  const xNav = xOn ? EXPLOIT_TABS.filter(([key]) => key !== "criteria" || xCriteria) : [];
+  // the exploit mode alone: one Criteria tab, its Edit and Run subtabs (#/criteria, #/exploit); with the sequencer
+  // on, the criteria are edited on its Datapacks tab: the Criteria tab runs them (#/exploit)
+  const xNav = xOn ? EXPLOIT_TABS.filter(([key]) => (key === "criteria" ? xCriteria : key !== "exploit" || !xCriteria))
+    .map((t) => (t[0] === "exploit" ? ["exploit", tr("Criteria"), t[2]] : t)) : [];
+  const criteriaSub = xCriteria && (page === "criteria" || page === "exploit") && !route.parts[1];
   const nav = [...seqNav, ...xNav, ["config", tr("Configuration"), tr("What this testsuit app runs: its modes, their settings, the plugins")]];
   // the Runs tab groups the queue and the list of all runs as its subtabs
   const tabOf = (key: string) => (key === "queue" || key === "" || key === "campaigns" || key === "runs-home" ? "runs"
-    : xOn && key === "exploit" && route.parts[1] ? route.parts[1] : key);
+    : xOn && key === "exploit" && route.parts[1] ? route.parts[1] : xCriteria && key === "exploit" ? "criteria" : key);
   const tabLabel = page === "edit" ? tr("Editor") : nav.find(([key]) => key === tabOf(page))?.[1] ?? tr("Runs");
   useTabTitle(editing ? undefined : isHome ? tr("Home") : tabLabel);
   if (stopped) return <div className="app"><main><AppStopped /></main></div>;
@@ -281,6 +301,7 @@ function App({ initial }: { initial: AppInfo }) {
       <main className={classes(plotting && "plot-host")}>
         {seqUp && (page === "queue" || (page === "runs" && !route.parts[1])) && <RunsSubtabs page={page} />}
         {seqUp && !xOn && page === "exploit" && <ExploitSubtabs sub={route.parts[1] || ""} />}
+        {criteriaSub && !needsFolder && <CriteriaSubtabs page={page} />}
         {content}
       </main>
       <Toasts />

@@ -2771,6 +2771,7 @@
  "ocjc5w": "Télécharger le rapport après revue : la page de synthèse, ou le rapport complet (chaque page jusqu'aux journaux, rapports exploit et aperçus des fichiers d'entrée), consultable hors ligne",
  "ocklt1": "dossier du dépôt",
  "oeww2s": "cette étape est pour {0} : sa commande s'exécute ici, qui atteint {1}",
+ "ofwwtt": "Modifier les scénarios du dossier et leurs tests unitaires, lancer exploit_runner sur des scénarios et des données",
  "ofz66v": "s'exécute sur {0} ; utilisez {1} pour ce composant, {2} pour {3}",
  "ogvpec": "en file",
  "oh0770": "Valeurs par défaut de chaque composant",
