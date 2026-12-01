@@ -88,6 +88,7 @@ GET     /extract/sources                            guest
 GET     /extract/outputs                            guest
 POST    /extract/database                           editor
 POST    /extract/database/list                      editor
+GET     /extract/dblog/{trace}                      editor
 POST    /extract/check                              guest
 POST    /extract/rename                             guest
 POST    /extract/inspect                            guest
@@ -97,6 +98,7 @@ GET     /extract/{job_id}                           guest
 GET     /tools                                      guest
 GET     /tools/delete/destinations                  editor
 POST    /tools/delete/list                          editor
+GET     /tools/dblog/{trace}                        editor
 POST    /tools/delete                               editor
 GET     /tools/grafana                              editor
 POST    /tools/grafana/projects                     editor

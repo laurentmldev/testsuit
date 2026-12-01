@@ -18,6 +18,7 @@ One file names the modes to turn on and has one section per mode::
     modes = ["exploit", "sequencer"]   # default: ["exploit"]
     title = "Rail lab"                 # the UI's title (top bar and browser tab)
     logo = "logo.svg"                  # an image before the title: a file, or an http(s) URL (default: testsuit's icon)
+    icon = "testsuit.ico"              # the icon of the browser tab: a file (.ico, png, svg) or an http(s) URL (default: testsuit's)
 
     [ui]
     listen = "127.0.0.1:8650"          # the one port of the web UI
@@ -476,6 +477,7 @@ class AppConfig(_Model):
     modes: list[Literal["sequencer", "exploit"]] = Field(default_factory=lambda: ["exploit"])
     title: str = "testsuit"
     logo: str | None = None
+    icon: str | None = None                   # the icon of the browser tab: a file (.ico, png, svg) or an http(s) URL
     ui: UiSettings = Field(default_factory=UiSettings)
     exploit: ExploitSettings = Field(default_factory=ExploitSettings)
     sequencer: SequencerSettings = Field(default_factory=SequencerSettings)
@@ -551,6 +553,13 @@ class AppConfig(_Model):
         if not self.logo or self.logo.startswith(("http://", "https://")):
             return None
         return self.path(self.logo)
+
+    @property
+    def icon_file(self) -> Path | None:
+        """The icon (favicon) file (None when there is none, or when it is a URL)."""
+        if not self.icon or self.icon.startswith(("http://", "https://")):
+            return None
+        return self.path(self.icon)
 
     @property
     def splash_file(self) -> Path | None:

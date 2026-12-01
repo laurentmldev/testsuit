@@ -140,6 +140,9 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
         if not self._host:
             raise Exception("no 'host' in the InfluxDB V3 description")
         import requests
+        from testsuit.datatools import dblog
+        dblog.hide(self._token)
+        dblog.note(f"InfluxDB 3 {self._host}: GET /api/v3/configure/database")
         headers = {"Authorization": f"Bearer {self._token}"} if self._token else {}
         r = requests.get(self._host.rstrip("/") + "/api/v3/configure/database", params={"format": "json"},
                          headers=headers, timeout=10)
@@ -224,6 +227,9 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
         InfluxDB V3 returns PyArrow Table directly.
         """
         
+        from testsuit.datatools import dblog
+        dblog.hide(self._token)
+        dblog.note(f"InfluxDB 3 {self._host}: SQL  {' '.join(query.split())}")
         try:
             # InfluxDB V3 client.query() returns a PyArrow Table
             result = self._client.query(query)
@@ -637,6 +643,9 @@ class InfluxDbV2FileMgr(ADatabaseFileMgr):
     def listDatabases(self) -> list[str]:
         """The buckets of the server (of the organization, when the description has one), but its own
         (_monitoring, _tasks)."""
+        from testsuit.datatools import dblog
+        dblog.hide(self._token)
+        dblog.note(f"InfluxDB 2 {self._host}: list the buckets" + (f" of the organization '{self._org}'" if self._org else ""))
         self._open()
         api = self._client.buckets_api()
         kwargs = {"org": self._org} if self._org else {}
@@ -736,6 +745,9 @@ class InfluxDbV2FileMgr(ADatabaseFileMgr):
         Execute query using InfluxDB V2 query API and convert result to pandas DataFrame.
         """
         from influxdb_client import QueryApi
+        from testsuit.datatools import dblog
+        dblog.hide(self._token)
+        dblog.note(f"InfluxDB 2 {self._host}: Flux  {' '.join(query.split())}")
         query_api: QueryApi = self._client.query_api()
         
         result = query_api.query(query)

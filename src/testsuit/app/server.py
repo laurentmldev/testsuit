@@ -44,6 +44,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from testsuit.app.config import AppConfig
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
+DEFAULT_ICON = Path(__file__).resolve().parent / "testsuit.ico"   # the tab icon, when testsuit.toml names no icon
 DEFAULT_LOGO = Path(__file__).resolve().parent / "logo.svg"     # testsuit's icon, when testsuit.toml names no logo
 
 # not passed through the proxy (RFC 9110, section 7.6.1), and those the server sets itself
@@ -215,6 +216,15 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = logo_file()
         return f"app/logo{file.suffix}" if file and file.is_file() else None
 
+    def icon_file() -> Path | None:
+        return config.icon_file if config.icon else DEFAULT_ICON
+
+    def icon_url() -> str | None:
+        if config.icon and config.icon.startswith(("http://", "https://")):
+            return config.icon
+        file = icon_file()
+        return f"app/icon{file.suffix.lower()}" if file and file.is_file() else None
+
     from testsuit.app.config import TOOLS
 
     def splash(request) -> dict | None:
@@ -273,7 +283,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         import asyncio
         local = allowed(request)
         sequencer = await asyncio.to_thread(tsqd.status) if tsqd is not None else None
-        return {"app": "testsuit", "testsuit": __version__, "app_version": app_version(), "title": config.title, "logo": logo_url(), "theme": config.ui.theme,
+        return {"app": "testsuit", "testsuit": __version__, "app_version": app_version(), "title": config.title, "logo": logo_url(), "icon": icon_url(), "theme": config.ui.theme,
                 "modes": config.modes, "available": [m for m in config.modes if m != "exploit" or local],
                 "local": local, "stoppable": stop is not None and local, "config": str(config.file) if config.file else None,
                 "url": config.public_url, "sequencer": sequencer, "auth": me(request),
@@ -306,6 +316,14 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = logo_file()
         if file is None or not file.is_file():
             raise HTTPException(404, "no logo file (logo in testsuit.toml)")
+        return FileResponse(file)
+
+    @app.get("/app/icon{suffix}", include_in_schema=False)
+    async def icon(suffix: str):
+        """The icon of the browser tab (icon of testsuit.toml, else testsuit's own), when it is a file."""
+        file = icon_file()
+        if file is None or not file.is_file() or file.suffix.lower() != suffix:
+            raise HTTPException(404, "no icon file (icon in testsuit.toml)")
         return FileResponse(file)
 
     @app.get("/app/splash{suffix}", include_in_schema=False)

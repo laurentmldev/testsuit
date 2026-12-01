@@ -347,6 +347,26 @@ def test_roles_delete(tool):
     assert "destinations only" in Catalog({"s": {"type": "influxdbV3", "roles_delete": []}}).entries("sources")[0].error
 
 
+def test_list_calls_are_traced_without_secrets(tool):
+    """The page reads the calls of a listing live (dblog): the queries, never the password or token."""
+    from testsuit.datatools import dblog
+    t, client = tool
+    as_user("editor", "data-admin")
+    body = {"destination": "ch", "database": "bench", "table": "runs", "what": "databases"}
+    with dblog.tracing("trace-1"):
+        dblog.hide("s3cret-pw")
+        dblog.note("connect with s3cret-pw and Authorization: Bearer abc123.def")
+        t.listing(body)
+    got = dblog.lines("trace-1")
+    texts = [x["text"] for x in got["lines"]]
+    assert got["done"] and any("SELECT name FROM system.databases" in x for x in texts)
+    assert "s3cret-pw" not in " ".join(texts) and "abc123" not in " ".join(texts) and "***" in texts[0]
+    assert dblog.lines("trace-1", got["next"])["lines"] == []          # only what is new
+    assert dblog.lines("nobody") == {"lines": [], "next": 0, "done": False}
+    with dblog.tracing(None):                                           # no id: nothing kept
+        dblog.note("lost")
+
+
 def test_editor_deletes_params_admin_drops(tool):
     t, client = tool
     as_user("editor", "data-admin")

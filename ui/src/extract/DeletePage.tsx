@@ -21,6 +21,7 @@ import { get, post } from "../api";
 import { Dialog } from "../fields";
 import { classes, notify } from "../util";
 import { DeclaredFields } from "./ExtractPage";
+import { DbLog, useDbLog } from "./DbLog";
 import { tr, trx } from "../i18n";
 
 interface Caps { database: boolean; table: boolean; params: boolean; paramsRange: boolean; range: boolean }
@@ -64,10 +65,11 @@ export function DeletePage() {
     setTable(d.fields.find((f) => f.key === "table" && f.fixed)?.value || "");
   }
   const body = { destination: name, db: values, database, table };
+  const dbLog = useDbLog("tools");
   const load = async (what: "databases" | "tables" | "params") => {
     setBusy(what); setError(null);
     try {
-      const r = await post<{ items: string[] }>("tools/delete/list", { ...body, what });
+      const r = await dbLog.track((trace) => post<{ items: string[] }>("tools/delete/list", { ...body, what, trace }));
       setLists((l) => ({ ...l, [what]: r.items }));
       if (what === "params") setTicked(new Set());
     } catch (e: any) { setError(e.message); }
@@ -124,13 +126,14 @@ export function DeletePage() {
           <label className="small field-col">{tr("Database")}{fixedDb && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
               <input className="mono" style={{ flex: 1 }} list="delete-databases" value={database} disabled={!!fixedDb} onChange={(e) => { setDatabase(e.target.value); setTable(fixedTable || ""); }} />
-              {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={() => load("databases")}>{busy === "databases" ? "…" : tr("List ({0})", lists.databases.length || "?")}</button>}
+              {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={() => load("databases")}>{busy === "databases" ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", lists.databases.length || "?")}</button>}
             </span></label>
           <label className="small field-col">{tr("Table")}{fixedTable && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
               <input className="mono" style={{ flex: 1 }} list="delete-tables" value={table} disabled={!!fixedTable} onChange={(e) => setTable(e.target.value)} />
-              {!fixedTable && <button className="small" disabled={!!busy || !database} onClick={() => load("tables")}>{busy === "tables" ? "…" : tr("List ({0})", lists.tables.length || "?")}</button>}
+              {!fixedTable && <button className="small" disabled={!!busy || !database} onClick={() => load("tables")}>{busy === "tables" ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", lists.tables.length || "?")}</button>}
             </span></label>
+          <DbLog lines={dbLog.lines} busy={busy === "databases" || busy === "tables" || busy === "params"} />
           <datalist id="delete-databases">{lists.databases.map((n) => <option key={n} value={n} />)}</datalist>
           <datalist id="delete-tables">{lists.tables.map((n) => <option key={n} value={n} />)}</datalist>
         </section>
