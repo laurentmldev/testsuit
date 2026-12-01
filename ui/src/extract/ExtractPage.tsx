@@ -117,9 +117,9 @@ const RANGE_KEYS = ["dateUnit", "minDate", "maxDate"];
 
 /** What the inputs added with Database… are called in the list: "<datasource> - <database> - <tables>", not the path of
  *  the temporary file that holds their connection. */
-const dbLabels = new Map<string, string>();
+export const dbLabels = new Map<string, string>();
 /** What each database input was made of (its datasource and the fields typed, but not the secrets): to change it. */
-const dbEntries = new Map<string, { source: string; values: Record<string, string> }>();
+export const dbEntries = new Map<string, { source: string; values: Record<string, string> }>();
 // the pieces of the name of a path (built apart: a regular expression right in the page trips the bundler's analysis)
 const PATH_SEP = new RegExp("[\\\\/]");
 const END_SEPS = new RegExp("[\\\\/]+$");
@@ -564,7 +564,7 @@ function DestinationFields({ dest, values, onChange, disabled }: {
 
 /** A database source declared in testsuit.toml (route /extract/sources), its blank fields filled here, written to a
  * temporary file its data loader reads (route /extract/database). */
-function DatabaseDialog({ onAdd, onClose, edit }: { onAdd: (path: string, label: string, was?: string) => void; onClose: () => void; edit?: string | null }) {
+export function DatabaseDialog({ onAdd, onClose, edit }: { onAdd: (path: string, label: string, was?: string) => void; onClose: () => void; edit?: string | null }) {
   const [sources, setSources] = useState<Declared[] | null>(null);
   const [name, setName] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});

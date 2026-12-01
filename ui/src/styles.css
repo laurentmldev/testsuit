@@ -1731,3 +1731,5 @@ input:disabled::placeholder { color: var(--weak); -webkit-text-fill-color: var(-
 .job-items-table tr.item-failed td { color: var(--danger, #c0392b); }
 .job-items-table tr.item-reading td, .job-items-table tr.item-writing td { font-weight: 600; }
 .job-items-table .item-progress { width: 90px; height: 8px; vertical-align: middle; }
+/* the Edit and Run subtabs of Criteria: on the left edge, as the editor under them fills the window */
+.page.subtabs-row.criteria-subtabs { margin: 0; max-width: none; padding: 8px 12px 0; }

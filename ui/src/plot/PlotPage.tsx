@@ -17,10 +17,11 @@
 // or 3D (X, Y, Z), style each trace on its own, then export the figure (PNG, interactive HTML, or the CSV
 // of what the view shows). The figure is made by the plotly plot backend of testsuit (routes /plot,
 // testsuit.exploit.editor.plots) and drawn here by plotly.js; the page is kept in the browser's storage.
-import { can } from "../auth";
+import { can, needs } from "../auth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
+import { DatabaseDialog, dbEntries, dbLabels } from "../extract/ExtractPage";
 import { classes, MenuButton, notify, setQuery, useRoute } from "../util";
 import { tr, trx } from "../i18n";
 
@@ -166,6 +167,8 @@ export function PlotPage() {
   const [opening, setOpening] = useState(false);
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const [database, setDatabase] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);     // the database input being changed (its temporary file)
   const [filter, setFilter] = useState("");
   const [picked, setPicked] = useState<string[]>([]);          // in the order they were ticked: X, Y, Z
   const [open, setOpen] = useState<string | null>(null);       // the trace whose style is shown
@@ -364,9 +367,10 @@ export function PlotPage() {
     <div className="plot-page">
       <aside className="plot-side">
         <section className="card plot-section">
-          <div className="card-head"><strong>{tr("1. Data")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
-            <span style={{ flex: 1 }} /><button className="small" onClick={() => setPicker(true)}>{tr("Browse…")}</button></div>
-          <PathList paths={sources} roots={roots} onRemove={removeSource} empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them, read as one source (a recording split in several files is merged in time).")} />
+          <div className="card-head"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
+            <span style={{ flex: 1 }} /><button className="small" onClick={() => setPicker(true)}>{tr("File…")}</button>
+            <button className="small" onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button></div>
+          <PathList paths={sources} roots={roots} labels={dbLabels} onEdit={(p) => setEditing(p)} onRemove={removeSource} empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them, read as one source (a recording split in several files is merged in time).")} />
           {opening && <p className="muted small">{tr("Opening…")}</p>}
           {sourceError && <div className="banner error">{sourceError}</div>}
           {found?.warnings?.map((w) => <div key={w} className="banner warn small">{w}</div>)}
@@ -387,12 +391,12 @@ export function PlotPage() {
         </section>
 
         <section className="card plot-section plot-fields">
-          <div className="card-head"><strong>{tr("2. Fields")}</strong>
-            <span className="muted small">{found ? tr("{0} of {1}", count(matching.length), count(found.total)) : tr("of the data")}</span></div>
+          <div className="card-head"><strong>{tr("2. Parameters")}</strong>
+            <span className="muted small">{found ? tr("{0} of {1}", count(matching.length), count(found.total)) : tr("of the input")}</span></div>
           <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} disabled={!found}
             placeholder={tr("filter: words or regex, source::param")} title={tr("Words found anywhere in the name (case ignored), or a regex. 'source::param' matches the source (file or folder) and the parameter apart. Double-click a field to plot it.")} />
           <div className="plot-field-list">
-            {!found && <p className="muted small">{tr("Pick data first.")}</p>}
+            {!found && <p className="muted small">{tr("Pick an input first.")}</p>}
             {found && !matching.length && <p className="muted small">{tr("No field matches.")}</p>}
             {byFile.map(([file, fields]) => (
               <div key={file}>
@@ -507,6 +511,13 @@ export function PlotPage() {
         </div>
       </section>
 
+      {(database || editing) && <DatabaseDialog edit={editing} onClose={() => { setDatabase(false); setEditing(null); }}
+        onAdd={(p, label, was) => {
+          dbLabels.set(p, label);
+          // a changed connection takes the place of the one it replaces
+          if (was && was !== p) { dbLabels.delete(was); dbEntries.delete(was); setState((s) => ({ ...s, sources: s.sources.map((x) => (x === was ? p : x)) })); fresh.current.add(p); }
+          else addSources([p]);
+        }} />}
       {picker && <PathPicker remote="plot" memory="plot" title={tr("Add data (files or folders)")} pick="any" roots={roots}
         start={sources[0] ? sources[0].replace(/\/[^/]*$/, "") : roots.find((r) => r.kind === "data")?.path || null}
         onPick={addSources} onClose={() => setPicker(false)} />}
