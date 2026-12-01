@@ -61,6 +61,11 @@ FAKE_TSQD = textwrap.dedent('''
 ''')
 
 
+
+def bare(url):
+    """An image URL of /app/info without its version (?v=...)."""
+    return url.split("?")[0] if url else url
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -308,7 +313,7 @@ def test_home_page(tmp_path, home):
     assert {k: v for k, v, _ in config.describe()}["ui.home.bullets"] == "Grafana, Extract"
     with TestClient(create_app(config, plugins=False)) as client:
         info = client.get("/app/info").json()["home"]
-        assert info["background"] == "app/home/light.png" and info["background_dark"] == "https://lab.example.org/home-dark.svg"
+        assert bare(info["background"]) == "app/home/light.png" and info["background_dark"] == "https://lab.example.org/home-dark.svg"
         assert info["label"] == "Production" and not info["default"]
         assert (info["label_font"], info["label_font_size"]) == ("Georgia, serif", "40px")
         assert info["bullets"][0] == {"title": "Grafana", "url": "https://grafana.example.org", "color": "#a855f7", "icon": "chart"}
@@ -320,7 +325,7 @@ def test_home_page(tmp_path, home):
     (tmp_path / "home-dark.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     file.write_text('[ui.home]\nbackground = "home.png"\nbackground_dark = "home-dark.svg"\n')
     with TestClient(create_app(load_config(file), plugins=False)) as client:
-        assert client.get("/app/info").json()["home"]["background_dark"] == "app/home/dark.svg"
+        assert bare(client.get("/app/info").json()["home"]["background_dark"]) == "app/home/dark.svg"
         assert client.get("/app/home/dark.svg").status_code == 200
     # a picture of one's own as icon: served by index
     (tmp_path / "me.PNG").write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -330,7 +335,7 @@ def test_home_page(tmp_path, home):
     config = load_config(file)
     assert config.home_icon_file(0) == tmp_path / "me.PNG" and config.home_icon_file(2) is None
     with TestClient(create_app(config, plugins=False)) as client:
-        icons = [b["icon"] for b in client.get("/app/info").json()["home"]["bullets"]]
+        icons = [bare(b["icon"]) for b in client.get("/app/info").json()["home"]["bullets"]]
         assert icons == ["app/home/icon/0.png", None, "https://icons.example.org/a.svg"]
         assert client.get("/app/home/icon/0.png").status_code == 200
         assert client.get("/app/home/icon/0.svg").status_code == 404 and client.get("/app/home/icon/1.png").status_code == 404
@@ -503,7 +508,7 @@ def test_server_both_modes(tmp_path, home, fake_tsqd):
     try:
         wait_for(lambda: tsqd.state == "running")
         info = requests.get(f"{url}/app/info").json()
-        assert info["app"] == "testsuit" and info["title"] == "Rail lab" and info["logo"] == "app/logo.svg"
+        assert info["app"] == "testsuit" and info["title"] == "Rail lab" and bare(info["logo"]) == "app/logo.svg"
         assert info["modes"] == info["available"] == ["sequencer", "exploit"] and info["local"] and info["stoppable"]
         assert info["sequencer"]["state"] == "running" and info["config"] == str(toml)
         assert requests.get(f"{url}/app/logo.svg").status_code == 200
@@ -543,8 +548,8 @@ def test_server_exploit_only_and_local_only_routes(tmp_path, home):
     with TestClient(app) as client:
         info = client.get("/app/info").json()
         assert info["modes"] == ["exploit"] and info["sequencer"] is None and info["stoppable"] is False
-        assert info["logo"] == "app/logo.svg" and client.get("/app/logo.svg").status_code == 200   # testsuit's icon
-        assert info["icon"] == "app/icon.ico" and client.get("/app/icon.ico").status_code == 200   # the tab icon: testsuit's own
+        assert bare(info["logo"]) == "app/logo.svg" and client.get("/app/logo.svg").status_code == 200   # testsuit's icon
+        assert bare(info["icon"]) == "app/icon.ico" and client.get("/app/icon.ico").status_code == 200   # the tab icon: testsuit's own
         assert client.get("/app/icon.png").status_code == 404
         assert client.get("/x/mode").json()["folder"] is None          # nothing remembered: the folder picker
         assert client.get("/seq/health").status_code == 404
@@ -691,9 +696,32 @@ def test_tab_icon_of_the_toml(tmp_path):
         file = tmp_path / "testsuit.toml"
         file.write_text(f'icon = "{icon}"\n')
         with TestClient(create_app(load_config(file), plugins=False)) as client:
-            assert client.get("/app/info").json()["icon"] == expected
+            assert bare(client.get("/app/info").json()["icon"]) == expected
             if expected == "app/icon.png":
-                assert client.get("/app/icon.png").content == b"\x89PNG"
+                assert client.get(client.get("/app/info").json()["icon"]).content == b"\x89PNG"
+
+
+def test_a_changed_tab_icon_gets_a_new_url(tmp_path):
+    """The image URLs carry a version of the file: browsers keep tab icons in a cache that a reload does not
+    refresh, so a changed file must be served at another URL."""
+    from fastapi.testclient import TestClient
+
+    from testsuit.app.config import AppConfig
+    from testsuit.app.server import create_app
+    (tmp_path / "lab.ico").write_bytes(b"old")
+    file = tmp_path / "testsuit.toml"
+    file.write_text('icon = "lab.ico"\nlogo = "lab.ico"\n')
+    with TestClient(create_app(load_config(file), plugins=False)) as client:
+        before = client.get("/app/info").json()
+        assert before["icon"].startswith("app/icon.ico?v=") and before["logo"].startswith("app/logo.ico?v=")
+        (tmp_path / "lab.ico").write_bytes(b"newer")
+        os.utime(tmp_path / "lab.ico", ns=(1, 1))
+        after = client.get("/app/info").json()
+        assert after["icon"] != before["icon"] and after["logo"] != before["logo"]
+        assert client.get(after["icon"]).content == b"newer"
+        assert client.get(after["icon"]).headers["cache-control"] == "no-cache"   # browsers check it again
+    with TestClient(create_app(AppConfig(), plugins=False)) as client:   # testsuit's own icon: another URL too
+        assert client.get("/app/info").json()["icon"] != before["icon"]
 
 
 def test_a_changed_config_is_noticed_and_reloaded(tmp_path):
