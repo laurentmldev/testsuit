@@ -89,7 +89,7 @@ function textOn(color: string): string {
 
 const imageUrl = (u: string | null) => (u ? (/^https?:/.test(u) ? u : url(u)) : null);
 
-export function HomePage({ home, ctx }: { home: HomeInfo; ctx: HomeContext }) {
+export function HomePage({ home, ctx, versions }: { home: HomeInfo; ctx: HomeContext; versions?: { testsuit: string; app: string | null } }) {
   const light = imageUrl(home.background);
   const dark = imageUrl(home.background_dark) || light;
   const style = {
@@ -124,6 +124,7 @@ export function HomePage({ home, ctx }: { home: HomeInfo; ctx: HomeContext }) {
           );
         })}
       </nav>
+      {versions && <footer className="home-versions">testsuit {versions.testsuit}{versions.app && <> · app {versions.app}</>}</footer>}
     </div>
   );
 }
