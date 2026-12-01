@@ -130,6 +130,7 @@ class FolderParamMgr(AFileMgr):
                 get_logger().debug("cannot load '%s':\n%s", filename, "".join(traceback.format_stack()))
                 corruptedFileErrors[filename]=str(e)
                         
+        self.loadErrors=corruptedFileErrors     # the files no loader could read, and why
         if len(corruptedFileErrors)>0:
             errorsStr=""
             for fileName in corruptedFileErrors.keys():
@@ -151,7 +152,9 @@ class FolderParamMgr(AFileMgr):
         try:
             copy=mounted_copy(filename)
         except Exception as e:
-            raise Exception(f"{error} (and a local copy of it failed too: {e})") from error
+            raise Exception(f"its contents cannot be read ({error}), nor copied ({e}): a cloud client's mounted folder "
+                            "that cannot download it? Check that client (paused, signed out, a sync error), or keep "
+                            "the folder on this device (Nextcloud: Always keep on this device)") from error
         get_logger().info(f"'{filename}' cannot be read where it is ({error}): read from a local copy, {copy}")
         from testsuit.datatools import dblog
         size=copy.stat().st_size

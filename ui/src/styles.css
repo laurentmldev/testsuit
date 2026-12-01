@@ -985,8 +985,9 @@ table.grid tr.focused td { background: var(--accent-soft); transition: backgroun
 .xr-paths li.editable:hover { border-color: var(--accent); }
 .xr-paths .xr-kind { flex: none; min-width: 34px; text-align: center; }
 .xr-paths .xr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.xr-paths .xr-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.xr-paths .xr-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* cut at their start ("…/run_12/data.csv"): the end of a path is what tells two inputs apart */
+.xr-paths .xr-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.xr-paths .xr-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .xr-go { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .xr-go input { flex: 1; min-width: 180px; }
 .xr-used table { margin-top: 6px; }

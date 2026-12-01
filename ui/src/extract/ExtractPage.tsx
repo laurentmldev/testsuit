@@ -391,7 +391,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           if (was && was !== p) { dbLabels.delete(was); dbEntries.delete(was); }
         }} />}
       {details && <Dialog title={tr("Opening the inputs")} onClose={() => setDetails(false)}>
-        <DbLog lines={openLog.lines} busy={opening} status={openLog.status} big />
+        <DbLog lines={openLog.lines} busy={opening} status={openLog.status} big title={tr("Reading the inputs")} />
       </Dialog>}
       {picker && <PathPicker remote="extract" memory="extract" title={tr("Pick the input (files or folders)")} pick="any" roots={roots}
         start={roots.find((r) => r.kind === "data")?.path || null}
