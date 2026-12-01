@@ -61,6 +61,13 @@ Run "the launchers refuse libraries that are not the ones needed" {
     if ($c -ne 3 -or $d -ne 3) { throw "exit status $c and $d, 3 and 3 expected" }
     $global:LASTEXITCODE = 0
 }
+Run "create-shortcut makes a shortcut to testsuit.cmd" {
+    & "$Dir\create-shortcut.cmd" "$Work\links"
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$Work\links\testsuit.lnk")
+    if ($link.Arguments -notlike "*$Dir\testsuit.cmd*") { throw "the shortcut runs '$($link.Arguments)'" }
+    if (-not (Test-Path "$Dir\testsuit.ico")) { throw "testsuit.ico is not in the zip" }
+    $global:LASTEXITCODE = 0
+}
 Run "the app imports, with its web UI" { & $py -c "import fastapi, uvicorn, scipy, matplotlib, plotly, boto3, testsuit.app.server as s; assert (s.UI_DIR / 'index.html').is_file(), 'no web UI'; print('ok')" }
 Run "the app starts and answers" {
     $env:APPDATA = Join-Path $Work "appdata"

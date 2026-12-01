@@ -260,12 +260,14 @@ modes = ["exploit"]
 #results = "forever"
 
 # The Editor of the UI: create and change test definitions, scenarios and criteria from the browser, in the tests
-# repositories below (and others cloned by git URL from the UI). editor is false by default: the sequencer then only
-# runs what it is given; turn it on where people write tests. workspaces: folders of this machine that are tests
-# repositories (git clones), listed as workspace0, workspace1... in the Editor; relative paths are relative to this
-# file. They are shared by every Editor user and cannot be removed from the UI.
+# repositories below (and others cloned by git URL from the UI). editor is true by default; false: the sequencer then
+# only runs what it is given, and no file of the server can be written from the browser. Behind [auth] only the editor
+# and admin app roles use it; without a login anyone who reaches tsqd could, so turn it off on a server open to all.
+# workspaces: folders of this machine that are tests repositories (git clones), listed as workspace0, workspace1...
+# in the Editor; relative paths are relative to this file. They are shared by every Editor user and cannot be removed
+# from the UI.
 #[sequencer.server]
-#editor = false
+#editor = true
 #workspaces = ["/srv/tsq/tests"]
 
 # The queue of runs: the priority of a run (0-100) and its aging ("off", or "+1 per 30min").

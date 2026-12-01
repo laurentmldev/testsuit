@@ -55,7 +55,11 @@ The first run also gives the user a `testsuit.toml` for a **personal local use**
 already there is kept, so a new version leaves the user's own settings alone. The file is also in the unzipped folder,
 as `testsuit-local.toml`. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
 [the testsuit app](#the-testsuit-app); `tsdata.cmd` is [tsdata](#tsdata). To run them from any
-terminal, add the folder to your `PATH`; for a shortcut, right-click `testsuit.cmd`, *Send to*, *Desktop*.
+terminal, add the folder to your `PATH`. For a shortcut, run `create-shortcut.cmd` (no administrator right needed): it
+puts a **testsuit** shortcut, with the testsuit icon, on the Desktop and in the Start menu, pointing to the `testsuit.cmd` of
+the folder wherever it is (`create-shortcut.cmd C:\somewhere` for another folder; run it again if you move the folder). Pin it
+to the taskbar with right-click, *Pin to taskbar* (*Show more options* first on Windows 11). A folder such as
+`%APPDATA%\testsuit\install` is a good place for the program: the app zip is then unzipped over it for each new version.
 
 Plugins (entry points of the `testsuit.plugins` group) are installed with the Python of the folder, from a terminal:
 

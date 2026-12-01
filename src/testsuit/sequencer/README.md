@@ -289,7 +289,7 @@ runs = "30d"
 results = "forever"
 
 [sequencer.server]
-editor = false                       # Editor mode of the UI (section 13.2)
+editor = true                        # Editor mode of the UI (section 13.2); false: the sequencer only runs what it is given
 workspaces = ["/srv/tsq/tests"]      # git clones the Editor creates datapack definitions in (more can be added by URL from the UI)
 
 [sequencer.queue]
@@ -1668,7 +1668,7 @@ The kernel never depends on the UI below: it is a web front end on the REST API.
 
 ### 13.2 Editor mode
 
-An optional mode of the same UI, enabled with `server.editor` (off by default, since it writes files). It edits the YAML files the CLI tools read, and adds nothing the files cannot express: whatever it does can also be done with a text editor and git.
+An optional mode of the same UI, enabled with `server.editor` (on by default; it writes files in the workspaces, so turn it off on a server nobody should author tests on). It edits the YAML files the CLI tools read, and adds nothing the files cannot express: whatever it does can also be done with a text editor and git.
 
 **Where it is.** Two entry points replace a separate Editor tab:
 - **Datapacks** (top-level tab) lists the test definitions of the `server.workspaces` repositories, through an in-place session on each. For the one selected it shows its baseline, read-only (each dataset, the version in use, the versions its importer lists, and the dictionary key or file that writes it; a version is changed in the files in the Editor, or for one generation in **Generate…**), its logical configuration (stage slots and slots, with their role), its template and input files per slot, and its dictionaries with their keys. **Generate…** runs the datapack tool on it; **Edit**, beside it, opens that test definition in the Editor, and **Edit workspace files…** (in the workspace bar) the whole repository, each in a new browser tab. The versions come from the importer's optional `listVersions()`: tags then branches of the remote for `git` (`git ls-remote`), the releases of the store for the toy-train importer.

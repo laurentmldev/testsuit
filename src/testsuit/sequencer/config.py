@@ -79,7 +79,7 @@ class StorageSettings(_Model):
 
 class ServerOptions(_Model):
     """[sequencer.server] of testsuit.toml (where tsqd listens is [sequencer] listen)."""
-    editor: bool = False
+    editor: bool = True
     workspaces: list[str] = Field(default_factory=list)
 
 

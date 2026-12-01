@@ -17,6 +17,11 @@ Keep it anywhere you can write to (your Documents, not C:\Program Files), and de
 The first time, testsuit.cmd gives you a testsuit.toml for a personal local use in %APPDATA%\testsuit\testsuit.toml
 (the exploit mode alone, on this machine only); one already there is kept. testsuit-local.toml here is the same file.
 
+For a shortcut to testsuit on the Desktop and in the Start menu, run create-shortcut.cmd (no administrator right
+needed): it points to the testsuit.cmd of this folder, wherever it is, and uses the testsuit icon. To pin it to the
+taskbar, right-click the shortcut on the Desktop, then Pin to taskbar (Show more options first, on Windows 11). A
+folder of your own works too: create-shortcut.cmd C:\somewhere. Run it again if you move this folder.
+
 To run them from any terminal, add this folder to your PATH, or call them by their full path. For a shortcut on the
 desktop, right-click testsuit.cmd, Send to, Desktop (create shortcut).
 
