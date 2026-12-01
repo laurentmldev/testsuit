@@ -52,9 +52,9 @@ interface Options {
   legend: boolean; xTimestamp: boolean; index: string; maxPoints: number;
 }
 interface State { sources: string[]; traces: Trace[]; options: Options }
-interface FileInfo { name: string; path: string; type: string; entries: number | null; info: string[]; error: string | null }
+interface FileInfo { name: string; path: string; type: string; entries: number | null; info: string[]; error: string | null; copy?: string; copySize?: number }
 interface SourceInfo { label: string; path: string; folder: boolean; files: FileInfo[]; fields: number }
-interface Sources { sources: SourceInfo[]; fields: string[]; total: number; truncated: boolean }
+interface Sources { sources: SourceInfo[]; fields: string[]; total: number; truncated: boolean; warnings?: string[] }
 interface TraceReport { id: string; points: number; shown: number; error: string | null; series: number[] }
 
 const OPTIONS: Options = { projection: "2d", title: "", subtitle: "", xLabel: "", yLabel: "", zLabel: "", legend: true,
@@ -369,6 +369,7 @@ export function PlotPage() {
           <PathList paths={sources} roots={roots} onRemove={removeSource} empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them, read as one source (a recording split in several files is merged in time).")} />
           {opening && <p className="muted small">{tr("Opening…")}</p>}
           {sourceError && <div className="banner error">{sourceError}</div>}
+          {found?.warnings?.map((w) => <div key={w} className="banner warn small">{w}</div>)}
           {found?.sources.map((src) => (
             // a folder is one data source: a parameter of several of its files is one field, merged in time
             <details key={src.path} className="small plot-files" title={src.path}>
@@ -377,7 +378,7 @@ export function PlotPage() {
                 {src.files.some((f) => f.error) && <span className="badge bad">{trx("{0} unreadable", src.files.filter((f) => f.error).length)}</span>}</summary>
               <table className="plot-files-table"><tbody>
                 {src.files.map((f) => (
-                  <tr key={f.path} title={f.path}><td className="mono">{f.name}</td><td><span className="badge">{f.type}</span></td>
+                  <tr key={f.path} title={f.path}><td className="mono">{f.name}</td><td><span className="badge">{f.type}</span>{f.copy && <span className="badge warn" title={tr("Not readable where it is (a cloud client's mounted folder?): read from a copy in the cache folder, {0}", f.copy)}>{tr("local copy")}</span>}</td>
                     <td className={f.error ? "plot-file-error" : "muted"}>{f.error || [...(f.entries != null && f.entries > 1 ? [tr("{0} rows", count(f.entries))] : []), ...f.info].join(", ")}</td></tr>
                 ))}
               </tbody></table>

@@ -339,3 +339,43 @@ def test_local_find(tmp_path):
     runs = ExploitRuns([], tmp_path / "results", anywhere=True)
     found = runs.find([str(tmp_path)], "*toto.h5")
     assert [Path(e["path"]).name for e in found["entries"]] == ["y_TOTO.h5", "x_toto.h5"]   # by path
+
+
+def test_a_file_unreadable_in_place_is_read_from_a_local_copy(tmp_path, monkeypatch):
+    """[Errno 22] at the first read (a cloud client's mounted folder: Nextcloud's virtual files on Windows): the file
+    is copied into the cache folder of the file sources, once while it does not change, and loaded from there."""
+    import errno
+
+    from testsuit import remotefiles
+    from testsuit.datatools.DataFileMgrs import formats
+    from testsuit.datatools.DataFileMgrs.FolderParamMgr import FolderParamMgr
+    mount = tmp_path / "nextcloud_mount"
+    mount.mkdir()
+    data = mount / "demo.csv"
+    data.write_text("Timestamps,p\n0,1\n1,2\n")
+    cache = RemoteFiles(folder=tmp_path / "cache", cleanup_every=None)
+    monkeypatch.setattr(remotefiles, "_mounted_cache", cache)
+    real = formats.create_file_mgr
+
+    def mounted(filename, idx=0):
+        if str(filename).startswith(str(mount)):
+            raise OSError(errno.EINVAL, "Invalid argument")
+        return real(filename, idx)
+    monkeypatch.setattr(formats, "create_file_mgr", mounted)
+    mgr = FolderParamMgr(str(data))
+    assert [m.getFileName().startswith(str(cache.folder)) for m in mgr.getFileMgrs()] == [True]
+    copy = remotefiles.mounted_copy(data)
+    assert copy.read_text() == data.read_text() and copy.is_relative_to(cache.folder / remotefiles.MOUNTED)
+    stamp = copy.stat().st_mtime_ns
+    assert remotefiles.mounted_copy(data).stat().st_mtime_ns == stamp           # not copied again
+    data.write_text("Timestamps,p\n0,1\n1,2\n2,3\n")
+    assert remotefiles.mounted_copy(data).read_text().count("\n") == 4           # changed: copied again
+    # the page: the file under its own path, the copy named, and a warning over COPY_WARNING
+    from testsuit.exploit.editor import plots
+    found = plots.PlotData().sources([str(data)])
+    f = found["sources"][0]["files"][0]
+    assert f["path"] == str(data) and f["copy"].startswith(str(cache.folder)) and found["warnings"] == []
+    monkeypatch.setattr(plots, "COPY_WARNING", 10)
+    assert "copied to the cache folder" in plots.PlotData().sources([str(data)])["warnings"][0]
+    assert remotefiles.unreadable_in_place(Exception("Unable to open file (errno = 22, error message = 'Invalid argument')"))
+    assert not remotefiles.unreadable_in_place(FileNotFoundError(2, "no such file"))

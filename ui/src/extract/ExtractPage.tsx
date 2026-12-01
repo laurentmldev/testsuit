@@ -32,7 +32,7 @@ import { choose, lastChosen, recalledSecret, rememberSecret, rememberSidePanel, 
 import { DerivedEditor, RenamePreview, StepsCheck, StepsEditor, type Derived, type Step, type StepSpec } from "./Modifiers";
 import { tr, trx } from "../i18n";
 
-interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
+interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean; warnings?: string[] }
 interface Stat { field: string; column: string; dtype: string; rows: number; missing: number; first: number | null; last: number | null; period: number | null; rate: number | null; gaps: number; largestGap: number | null; min: number | null; max: number | null; mean: number | null; std: number | null }
 interface JobItem { field: string; state: "reading" | "writing" | "done" | "skipped" | "failed" | "stopped"; rows: number | null; read: number | null; write: number | null }
 interface Job {
@@ -265,6 +265,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
             {opening && <Spinner text={tr("Opening…")} />}<span style={{ flex: 1 }} />
             <button className="small" onClick={() => setDetails(true)} title={tr("The calls made to open the inputs")}>{tr("See details")}</button></p>}
           {error && <div className="banner error">{error}</div>}
+          {found?.warnings?.map((w) => <div key={w} className="banner warn small">{w}</div>)}
         </section>
         <section className="card plot-section plot-fields">
           <div className="card-head"><strong>{tr("2. Parameters")}</strong>

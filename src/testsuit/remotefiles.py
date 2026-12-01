@@ -773,3 +773,64 @@ class RemoteFiles:
             with self._lock:
                 job["files_done"] += 1
                 job["bytes_done"] = base_done + (entry.size or 0)
+
+
+# ── a file of a mounted folder that cannot be read where it is ──────────────────────────────────────────
+
+MOUNTED = "_mounted"        # the cache folder of those copies, cleaned up as the files of a source (DEFAULT_RETENTION)
+_mounted_cache: RemoteFiles | None = None
+
+
+def unreadable_in_place(error: BaseException) -> bool:
+    """An error of a file that a copy may read: [Errno 22] Invalid argument at its first read, as a cloud client's
+    mounted folder gives (Nextcloud's virtual files on Windows, a file not yet downloaded); h5py and the CSV reader
+    wrap it, hence also its text."""
+    import errno
+    for e in (error, getattr(error, "__cause__", None), getattr(error, "__context__", None)):
+        if isinstance(e, OSError) and e.errno == errno.EINVAL:
+            return True
+    return "[Errno 22]" in str(error) or "errno = 22" in str(error)
+
+
+def mounted_copy(path: str | os.PathLike, cache: RemoteFiles | None = None, attempts: int = 5,
+                 pause: float = 1.0) -> Path:
+    """A copy of a file in the cache folder (as a file source's download: under its lock, written as a partial file
+    then moved, its size and modification time recorded so that the copy is made again only when the file changes,
+    removed once unused for DEFAULT_RETENTION), read in plain chunks, which a cloud client's mounted folder serves
+    where the loaders' own reads fail. A read that fails is tried again (the client may be downloading the file)."""
+    global _mounted_cache
+    if cache is None:
+        if _mounted_cache is None:
+            _mounted_cache = RemoteFiles.load(cleanup_every=None)
+        cache = _mounted_cache
+    src = Path(path)
+    st = src.stat()
+    rel = f"{hashlib.sha1(str(src.resolve()).encode()).hexdigest()[:12]}/{src.name}"
+    target = cache.local_path(MOUNTED, rel)
+    entry = RemoteEntry(name=src.name, rel=rel, dir=False, size=st.st_size, mtime=st.st_mtime, etag=None)
+    with file_lock(cache._lock_path(MOUNTED, rel)):
+        if cache.fresh(MOUNTED, entry):
+            cache.touch(target)
+            return target
+        partial = cache.folder / META / "partial" / f"{uuid.uuid4().hex}.part"
+        partial.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            for attempt in range(attempts):
+                try:
+                    with open(src, "rb") as f, open(partial, "wb") as out:
+                        while chunk := f.read(CHUNK):
+                            out.write(chunk)
+                    break
+                except OSError:
+                    if attempt == attempts - 1:
+                        raise
+                    time.sleep(pause)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.utime(partial, (time.time(), st.st_mtime))
+            os.replace(partial, target)
+            cache._write_meta(MOUNTED, rel, {"size": st.st_size, "etag": None, "mtime": st.st_mtime,
+                                             "used": time.time(), "from": str(src)})
+        finally:
+            with contextlib.suppress(OSError):
+                partial.unlink()
+    return target
