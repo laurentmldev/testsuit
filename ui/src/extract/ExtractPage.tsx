@@ -467,7 +467,9 @@ function JobItems({ job }: { job: Job }) {
         <tbody>{items.slice().reverse().map((x) => (
           <tr key={x.field} className={classes(`item-${x.state}`)}>
             <td className="mono">{x.field}</td>
-            <td>{ITEM_STATE[x.state]?.() ?? x.state}{(x.state === "reading" || x.state === "writing") && job.step != null && ` ${Math.round(100 * job.step)} %`}</td>
+            <td>{ITEM_STATE[x.state]?.() ?? x.state}{(x.state === "reading" || x.state === "writing") && (job.step != null
+              ? <> <progress className="item-progress" value={Math.round(100 * job.step)} max={100} /> {Math.round(100 * job.step)} %</>
+              : <> <progress className="item-progress" /></>)}</td>
             <td>{x.rows == null ? "" : count(x.rows)}</td><td>{secs(x.read)}</td><td>{secs(x.write)}</td>
           </tr>))}
         </tbody>

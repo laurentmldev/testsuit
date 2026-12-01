@@ -2771,6 +2771,7 @@
  "ocjc5w": "Download the report as reviewed: the synthetic page, or the complete report (every page down to the logs, exploit reports and previews of the input files), navigable offline",
  "ocklt1": "repository's folder",
  "oeww2s": "this step is for {0}: its command runs here, which reaches {1}",
+ "ofwwtt": "Edit the scenarios of the folder and their unit tests, run exploit_runner on scenarios and data",
  "ofz66v": "runs on {0}; use {1} for this component, {2} for {3}",
  "ogvpec": "queued",
  "oh0770": "Defaults of every component",

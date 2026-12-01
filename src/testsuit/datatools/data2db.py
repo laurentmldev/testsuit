@@ -386,6 +386,8 @@ class InfluxdbV2Data2Db(Data2Db):
                      monitorProgress: MonitorProgress | None = None,
                      nbWorkers: int = MAX_MTHREAD_WORKERS,
                      abortEvent: threading.Event | None = None) -> list:
+        from testsuit.datatools.nethost import reachable_url
+        dbconf={**dbconf,"url":reachable_url(dbconf.get("url"))}     # localhost: the loopback address that answers
 
         monitorProgress.set_total_items(len(fieldsDfList))
 
@@ -671,6 +673,8 @@ class InfluxdbV3Data2Db(Data2Db):
                      monitorProgress: MonitorProgress | None = None,
                      nbWorkers: int = MAX_MTHREAD_WORKERS,
                      abortEvent: threading.Event | None = None) -> list:
+        from testsuit.datatools.nethost import reachable_url
+        dbconf={**dbconf,"url":reachable_url(dbconf.get("url"))}     # localhost: the loopback address that answers
 
         monitorProgress.set_total_items(len(fieldsDfList))
         
