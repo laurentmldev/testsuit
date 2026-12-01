@@ -12,6 +12,7 @@ Keep it anywhere you can write to (your Documents, not C:\Program Files), and de
 
   testsuit.cmd               starts the testsuit app (its server and web UI) and opens it in the browser
   testsuit.cmd status        what is running; testsuit.cmd stop stops it
+                             (double-clicked, it keeps its window open on the error message if it fails)
   tsdata.cmd --help          the Inspect and Extract tools of the app, from the command line
 
 The first time, testsuit.cmd gives you a testsuit.toml for a personal local use in %APPDATA%\testsuit\testsuit.toml

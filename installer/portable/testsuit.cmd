@@ -13,6 +13,11 @@ rem Public License for more details.
 rem You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 rem see <https://www.gnu.org/licenses/>.
 
+rem When it fails and was started with no argument by a double-click or a shortcut (cmd /c), the window stays open on its
+rem error message (:fail), instead of closing at once. With arguments, in a terminal or a script, or with TESTSUIT_NOPAUSE
+rem set, it just exits with the status.
+set "TS_ARGS=%*"
+
 rem The full edition is in layers: the libraries (python.exe, Lib\) come in their own zips, app\ holds testsuit. app\deps-needed.txt
 rem says which libraries this testsuit needs, and the zip of those has the file deps-ID.txt: refuse a mismatch with a clear message.
 if not exist "%~dp0app\deps-needed.txt" goto start
@@ -20,7 +25,8 @@ set /p DEPS_NEEDED=<"%~dp0app\deps-needed.txt"
 if exist "%~dp0deps-%DEPS_NEEDED%.txt" goto start
 echo This testsuit needs the libraries set "%DEPS_NEEDED%", and this folder has not got it: 1>&2
 echo unzip testsuit-deps-%DEPS_NEEDED%-Windows-x86_64-part1-of-2.zip and part2-of-2.zip in this folder (or a new one, with the app zip). 1>&2
-exit /b 3
+set "TS_CODE=3"
+goto fail
 :start
 
 rem testsuit, the app (its server and web UI), from the folder it was unzipped in. The first time, gives the user a
@@ -32,4 +38,15 @@ if not exist "%APPDATA%\testsuit" mkdir "%APPDATA%\testsuit"
 copy /y "%~dp0testsuit-local.toml" "%APPDATA%\testsuit\testsuit.toml" >nul
 :run
 "%~dp0python.exe" -m testsuit.app %*
-exit /b %ERRORLEVEL%
+set "TS_CODE=%ERRORLEVEL%"
+if not "%TS_CODE%"=="0" goto fail
+exit /b 0
+
+:fail
+if defined TESTSUIT_NOPAUSE exit /b %TS_CODE%
+if defined TS_ARGS exit /b %TS_CODE%
+echo %cmdcmdline% | find /i "/c" >nul || exit /b %TS_CODE%
+echo.
+echo testsuit stopped with an error (status %TS_CODE%): see the message above and testsuit.log in %APPDATA%\testsuit.
+pause
+exit /b %TS_CODE%

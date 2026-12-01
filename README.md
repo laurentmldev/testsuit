@@ -53,7 +53,7 @@ The first run also gives the user a `testsuit.toml` for a **personal local use**
 (`exploit.remote = false`), no login, every other setting there commented out with its explanation (the
 [sample](#the-testsuit-app)'s, [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml)). A `testsuit.toml`
 already there is kept, so a new version leaves the user's own settings alone. The file is also in the unzipped folder,
-as `testsuit-local.toml`. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
+as `testsuit-local.toml`. Double-clicked (or started from a shortcut), `testsuit.cmd` keeps its window open on the error message when it fails, instead of closing at once. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
 [the testsuit app](#the-testsuit-app); `tsdata.cmd` is [tsdata](#tsdata). To run them from any
 terminal, add the folder to your `PATH`. For a shortcut, run `create-shortcut.cmd` (no administrator right needed): it
 puts a **testsuit** shortcut, with the testsuit icon, on the Desktop and in the Start menu, pointing to the `testsuit.cmd` of
