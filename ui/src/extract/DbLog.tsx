@@ -48,13 +48,13 @@ export function useDbLog(route: string) {
 }
 
 /** The small log area: one line per call, the last one in view; a spinner while the request runs. */
-export function DbLog({ lines, busy, status, big }: { lines: DbLine[]; busy: boolean; status?: "ok" | "failed" | null; big?: boolean }) {
+export function DbLog({ lines, busy, status, big, title }: { lines: DbLine[]; busy: boolean; status?: "ok" | "failed" | null; big?: boolean; title?: string }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { const e = end.current; if (e) e.scrollTop = e.scrollHeight; }, [lines.length, busy]);
   if (!lines.length && !busy) return null;
   return (
-    <div className="db-log" aria-label={tr("Calls to the database")}>
-      <div className="db-log-head small muted">{busy && <span className="spinner" aria-hidden="true" />}{busy ? tr("Calling the database…") : tr("Calls to the database")}
+    <div className="db-log" aria-label={title ?? tr("Calls to the database")}>
+      <div className="db-log-head small muted">{busy && <span className="spinner" aria-hidden="true" />}{title ?? (busy ? tr("Calling the database…") : tr("Calls to the database"))}
         {!busy && status && <span className={classes("badge", status === "ok" ? "ok" : "bad")} style={{ marginLeft: 4 }}>{status === "ok" ? tr("ok") : tr("failed")}</span>}</div>
       <div className={classes("db-log-lines mono small", big && "big")} ref={end} role="log">
         {lines.map((l, i) => <div key={i}><span className="muted">{new Date(l.t * 1000).toLocaleTimeString([], { hour12: false })}</span> {l.text}</div>)}

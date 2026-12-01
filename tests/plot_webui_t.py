@@ -176,6 +176,40 @@ def test_folder_is_one_source(data):
     assert "brake.csv (2)::pressure" in found["fields"]
 
 
+def test_unreadable_files_are_errors(data, monkeypatch):
+    """A file no loader can create (its contents not reachable: a cloud client's placeholder) is listed with why;
+    an input none of whose files can be read is an error, not an input of 0 parameters."""
+    from testsuit import remotefiles
+    from testsuit.datatools import dblog
+    from testsuit.datatools.DataFileMgrs import formats
+    real = formats.create_file_mgr
+
+    def create(filename, idx):
+        if "cloud" in str(filename):
+            raise OSError(22, "Invalid argument")
+        return real(filename, idx)
+    monkeypatch.setattr(formats, "create_file_mgr", create)
+
+    def no_copy(path, *a, **k):
+        raise OSError(22, "Invalid argument")
+    monkeypatch.setattr(remotefiles, "mounted_copy", no_copy)
+    cloud = data / "cloud"
+    cloud.mkdir()
+    shutil.copy(data / "brake.csv", cloud / "a.csv")
+    shutil.copy(data / "brake.csv", cloud / "b.csv")
+    with dblog.tracing("unreadable-test"):
+        with pytest.raises(CriteriaError, match="cannot read any file of .*cloud.* \\(2\\).*nor copied"):
+            PlotData().sources([str(cloud)])
+    assert any("cannot read 'a.csv'" in line["text"] for line in dblog.lines("unreadable-test")["lines"])
+    mixed = data / "mixed"
+    mixed.mkdir()
+    shutil.copy(data / "brake.csv", mixed / "ok.csv")
+    shutil.copy(data / "brake.csv", mixed / "cloud.csv")
+    src = PlotData().sources([str(mixed)])["sources"][0]
+    assert {f["name"]: bool(f["error"]) for f in src["files"]} == {"ok.csv": False, "cloud.csv": True}
+    assert src["fields"] > 0
+
+
 def test_fields_loaded_together(data, monkeypatch):
     """The fields of a figure not loaded yet are loaded in one call (the CSV loader then reads its file
     once), and are then kept: restyling loads nothing."""
