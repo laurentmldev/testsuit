@@ -75,6 +75,9 @@ find "$SITE" -name "*.lib" -delete
 # testsuit itself apart in app\ (the small layer), its libraries in Lib\site-packages (the heavy one)
 mkdir -p "$BUILD/app"
 mv "$SITE/testsuit" "$SITE"/testsuit-*.dist-info "$BUILD/app/"
+# the version record under a fixed name (importlib.metadata finds testsuit-*.dist-info whatever follows the dash): a new
+# app zip unzipped over an old install replaces it, instead of leaving two, the old one possibly read for the version
+mv "$BUILD"/app/testsuit-*.dist-info "$BUILD/app/testsuit-app.dist-info"
 # what the libraries are: the hash of what the wheel requires (not of the versions pip found today), and of the Python
 DEPS_ID="$(python - "$WHEEL" "$PY_VERSION" <<'PY'
 import hashlib, sys, zipfile

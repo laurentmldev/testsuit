@@ -29,7 +29,7 @@ One file names the modes to turn on and has one section per mode::
 
     [ui.splash]                        # the splash screen: once per login session (with [auth]), else once a day
     enabled = true
-    duration = 1.0                     # seconds it stays (on a blank background: its content faded in, then all of it faded out, 0.4 s by default)
+    duration = 1.0                     # seconds it stays (on a blank background: its content faded in, then all of it faded out, 1.2 s in, 0.8 s out by default)
     image = "splash.png"               # instead of the logo and title: a file, or an http(s) URL (default: none)
 
     [ui.home]                          # the Home page: big round buttons to the tabs, the tools, other apps
@@ -168,8 +168,8 @@ class SplashSettings(_Model):
     once per login session with [auth], else once a day in a browser."""
     enabled: bool = True
     duration: float = 1.0                     # seconds it stays on, between its fade in and its fade out
-    fade_in: float = 0.4                      # seconds its content takes to fade in, on the blank background
-    fade_out: float = 0.4                     # seconds all of it takes to fade out, to the app
+    fade_in: float = 1.2                      # seconds its content takes to fade in, on the blank background
+    fade_out: float = 0.8                     # seconds all of it takes to fade out, to the app
     image: str | None = None                  # instead of the logo and title: a file or an http(s) URL
     text: str | None = None                   # the text shown under the logo (default: the title of the app)
     font: str = SPLASH_FONT                   # its CSS font-family

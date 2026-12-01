@@ -38,6 +38,10 @@ $py = "$Dir\python.exe"
 $csv = Join-Path $PSScriptRoot "..\..\tests\etc\data\csv\National_Instruments.csv"
 
 Run "version" { & $ts --version }
+Run "the version is known (testsuit-app.dist-info)" {
+    if (-not (Test-Path "$Dir\app\testsuit-app.dist-info\METADATA")) { throw "app\testsuit-app.dist-info is missing" }
+    & $py -c "import testsuit, sys; print(testsuit.__version__); sys.exit(1 if testsuit.__version__.startswith('0+unknown') else 0)"
+}
 Run "help" { & $ts --help | Select-String "influxdbV3.yml", "clickhouse.yml" | Out-Null }
 Run "fields" { & $ts fields $csv }
 Run "inspect" { & $ts inspect $csv --no-progress }
@@ -79,7 +83,8 @@ Run "the app starts and answers" {
     }
     & "$Dir\testsuit.cmd" stop | Out-Null
     if (-not $ok) { Get-Content "$Work\app.out", "$Work\app.err" -ErrorAction SilentlyContinue; throw "the app does not answer on 127.0.0.1:8650" }
-    if (-not (Test-Path "$env:APPDATA\testsuit\testsuit.toml")) { throw "testsuit.toml of the local use not created" }
+    if (-not (Test-Path "$Dir\testsuit.toml")) { throw "testsuit.toml of the local use not created in the install folder" }
+    if (Test-Path "$env:APPDATA\testsuit\testsuit.toml") { throw "testsuit.toml was written to the user's configuration folder" }
     $global:LASTEXITCODE = 0
 }
 
