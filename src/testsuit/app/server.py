@@ -45,6 +45,7 @@ from testsuit.app.config import AppConfig
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
 DEFAULT_ICON = Path(__file__).resolve().parent / "testsuit.ico"   # the tab icon, when testsuit.toml names no icon
+REVALIDATE = {"Cache-Control": "no-cache"}   # the UI's images: kept by browsers, but checked again (they are small)
 DEFAULT_LOGO = Path(__file__).resolve().parent / "logo.svg"     # testsuit's icon, when testsuit.toml names no logo
 
 # not passed through the proxy (RFC 9110, section 7.6.1), and those the server sets itself
@@ -365,7 +366,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = logo_file()
         if file is None or not file.is_file():
             raise HTTPException(404, "no logo file (logo in testsuit.toml)")
-        return FileResponse(file)
+        return FileResponse(file, headers=REVALIDATE)
 
     @app.get("/app/icon{suffix}", include_in_schema=False)
     async def icon(suffix: str):
@@ -373,7 +374,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = icon_file()
         if file is None or not file.is_file() or file.suffix.lower() != suffix:
             raise HTTPException(404, "no icon file (icon in testsuit.toml)")
-        return FileResponse(file)
+        return FileResponse(file, headers=REVALIDATE)
 
     @app.get("/app/splash{suffix}", include_in_schema=False)
     async def splash_image(suffix: str):
@@ -381,7 +382,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = config.splash_file
         if file is None or not file.is_file() or file.suffix != suffix:
             raise HTTPException(404, "no splash image file (ui.splash.image in testsuit.toml)")
-        return FileResponse(file)
+        return FileResponse(file, headers=REVALIDATE)
 
     @app.get("/app/home/{name}", include_in_schema=False)
     async def home_image(name: str):
@@ -392,7 +393,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = config.home_file(variant == "dark") if variant in ("light", "dark") else None
         if file is None or not file.is_file() or file.suffix != suffix:
             raise HTTPException(404, "no such background image (ui.home in testsuit.toml)")
-        return FileResponse(file)
+        return FileResponse(file, headers=REVALIDATE)
 
     @app.get("/app/home/icon/{name}", include_in_schema=False)
     async def home_icon(name: str):
@@ -401,7 +402,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
         file = config.home_icon_file(int(index)) if index.isdigit() else None
         if file is None or not file.is_file() or file.suffix.lower() != "." + suffix:
             raise HTTPException(404, "no such icon file (ui.home.bullets of testsuit.toml)")
-        return FileResponse(file)
+        return FileResponse(file, headers=REVALIDATE)
 
     @app.post("/app/stop")
     async def stop_server():

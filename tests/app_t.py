@@ -719,6 +719,7 @@ def test_a_changed_tab_icon_gets_a_new_url(tmp_path):
         after = client.get("/app/info").json()
         assert after["icon"] != before["icon"] and after["logo"] != before["logo"]
         assert client.get(after["icon"]).content == b"newer"
+        assert client.get(after["icon"]).headers["cache-control"] == "no-cache"   # browsers check it again
     with TestClient(create_app(AppConfig(), plugins=False)) as client:   # testsuit's own icon: another URL too
         assert client.get("/app/info").json()["icon"] != before["icon"]
 
