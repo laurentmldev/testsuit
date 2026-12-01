@@ -112,7 +112,7 @@ const CRITERIA_SUBTABS: [string, string, string][] = [
 
 function CriteriaSubtabs({ page }: { page: string }) {
   return (
-    <div className="page subtabs-row"><div className="tabs subtabs">
+    <div className="page subtabs-row criteria-subtabs"><div className="tabs subtabs">
       {CRITERIA_SUBTABS.map(([key, label, title]) => (
         <a key={key} href={`#/${key}`} title={title} className={classes(page === key && "selected")}>{label}</a>
       ))}

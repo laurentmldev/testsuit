@@ -115,7 +115,10 @@ class FolderParamMgr(AFileMgr):
         corruptedFileErrors={}
         for filename in self.getFilesList():
             try:
-                fileMgr=formats.create_file_mgr(filename,fileIdx)
+                try:
+                    fileMgr=formats.create_file_mgr(filename,fileIdx)
+                except Exception as e:
+                    fileMgr=self._fromCopy(filename,fileIdx,e)
                 fileIdx+=1
                                 
                 fileMgr.setContinueOnError(self._continueOnError)
@@ -138,6 +141,27 @@ class FolderParamMgr(AFileMgr):
             else:
                 raise Exception(msg)
         
+    def _fromCopy(self, filename: str, fileIdx: int, error: Exception):
+        """The file manager of a local copy of a file that cannot be read where it is ([Errno 22] at its first read:
+        a cloud client's mounted folder, such as Nextcloud's virtual files on Windows): copied into the cache folder
+        of the file sources (remotefiles.mounted_copy). Any other error is raised as it is."""
+        from testsuit.remotefiles import mounted_copy, unreadable_in_place
+        if not unreadable_in_place(error):
+            raise error
+        try:
+            copy=mounted_copy(filename)
+        except Exception as e:
+            raise Exception(f"{error} (and a local copy of it failed too: {e})") from error
+        get_logger().info(f"'{filename}' cannot be read where it is ({error}): read from a local copy, {copy}")
+        from testsuit.datatools import dblog
+        size=copy.stat().st_size
+        dblog.note(f"'{os.path.basename(filename)}' cannot be read where it is (a cloud client's mounted folder?): "
+                   f"read from a local copy ({size/1e6:,.1f} MB) in {copy.parent}")
+        if not hasattr(self,"copies"):
+            self.copies={}
+        self.copies[str(copy)]=(filename,size)     # the copy -> (the file, its size): what the page says of it
+        return formats.create_file_mgr(str(copy),fileIdx)
+
     def getFileInfo(self) -> list:
         """See AFileMgr."""
         rst=[]

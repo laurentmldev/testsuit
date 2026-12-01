@@ -531,6 +531,12 @@ A cached file not used (synced, plotted, extracted, run on) within its source's 
 removed, at the start and then daily. All their fields are declared in `testsuit.toml` (nothing is asked to the
 user); the browser only names the source.
 
+A file of a folder mounted by a cloud client (Nextcloud's virtual files on Windows, a file not yet downloaded) may
+fail at its first read with `[Errno 22] Invalid argument`: it is then copied into the same cache folder (under
+`_mounted`, the same lock, partial file and size and modification check, removed once unused for 90 days) and read
+from there. Plot shows such a file as a *local copy*, and Plot and Extract warn once the copies of the inputs pass
+500 MB: keep that folder on the device (Nextcloud: *Always keep on this device*), or declare it as a file source.
+
 ```toml
 [cache]
 folder = "/data/testsuit-cache"    # default: ~/.cache/testsuit/sources (%LOCALAPPDATA%\testsuit\sources)

@@ -32,7 +32,7 @@ import { choose, lastChosen, recalledSecret, rememberSecret, rememberSidePanel, 
 import { DerivedEditor, RenamePreview, StepsCheck, StepsEditor, type Derived, type Step, type StepSpec } from "./Modifiers";
 import { tr, trx } from "../i18n";
 
-interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean }
+interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean; warnings?: string[] }
 interface Stat { field: string; column: string; dtype: string; rows: number; missing: number; first: number | null; last: number | null; period: number | null; rate: number | null; gaps: number; largestGap: number | null; min: number | null; max: number | null; mean: number | null; std: number | null }
 interface JobItem { field: string; state: "reading" | "writing" | "done" | "skipped" | "failed" | "stopped"; rows: number | null; read: number | null; write: number | null }
 interface Job {
@@ -117,9 +117,9 @@ const RANGE_KEYS = ["dateUnit", "minDate", "maxDate"];
 
 /** What the inputs added with Database… are called in the list: "<datasource> - <database> - <tables>", not the path of
  *  the temporary file that holds their connection. */
-const dbLabels = new Map<string, string>();
+export const dbLabels = new Map<string, string>();
 /** What each database input was made of (its datasource and the fields typed, but not the secrets): to change it. */
-const dbEntries = new Map<string, { source: string; values: Record<string, string> }>();
+export const dbEntries = new Map<string, { source: string; values: Record<string, string> }>();
 // the pieces of the name of a path (built apart: a regular expression right in the page trips the bundler's analysis)
 const PATH_SEP = new RegExp("[\\\\/]");
 const END_SEPS = new RegExp("[\\\\/]+$");
@@ -265,6 +265,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
             {opening && <Spinner text={tr("Opening…")} />}<span style={{ flex: 1 }} />
             <button className="small" onClick={() => setDetails(true)} title={tr("The calls made to open the inputs")}>{tr("See details")}</button></p>}
           {error && <div className="banner error">{error}</div>}
+          {found?.warnings?.map((w) => <div key={w} className="banner warn small">{w}</div>)}
         </section>
         <section className="card plot-section plot-fields">
           <div className="card-head"><strong>{tr("2. Parameters")}</strong>
@@ -563,7 +564,7 @@ function DestinationFields({ dest, values, onChange, disabled }: {
 
 /** A database source declared in testsuit.toml (route /extract/sources), its blank fields filled here, written to a
  * temporary file its data loader reads (route /extract/database). */
-function DatabaseDialog({ onAdd, onClose, edit }: { onAdd: (path: string, label: string, was?: string) => void; onClose: () => void; edit?: string | null }) {
+export function DatabaseDialog({ onAdd, onClose, edit }: { onAdd: (path: string, label: string, was?: string) => void; onClose: () => void; edit?: string | null }) {
   const [sources, setSources] = useState<Declared[] | null>(null);
   const [name, setName] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
