@@ -106,14 +106,14 @@ if (info.available.includes("exploit") && !info.available.includes("sequencer"))
   }
 }
 if (info.available.includes("exploit")) {
-  // its Exploit page
+  // its Run page (the Run subtab of Criteria)
   await page.goto(`${base}/ui/#/exploit`);
   await page.waitForSelector("text=Run exploit_runner", { timeout: 20000 });
   await page.waitForTimeout(1500);
   if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-exploit-runner.png` });
   // its Plot page
   await page.goto(`${base}/ui/#/plot`);
-  await page.waitForSelector("text=1. Data", { timeout: 20000 });
+  await page.waitForSelector("text=1. Input", { timeout: 20000 });
   await page.waitForTimeout(1000);
   if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-exploit-plot.png` });
 }
