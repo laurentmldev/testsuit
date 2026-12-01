@@ -27,6 +27,7 @@ import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPa
 import { Dialog } from "../fields";
 import { classes, notify } from "../util";
 import { choiceBody, grafanaInfo, GrafanaFields, GrafanaOutcome, newChoice, type GrafanaChoice, type GrafanaInfo, type GrafanaResult } from "./GrafanaPage";
+import { DbLog, useDbLog } from "./DbLog";
 import { DerivedEditor, RenamePreview, StepsCheck, StepsEditor, type Derived, type Step, type StepSpec } from "./Modifiers";
 import { tr, trx } from "../i18n";
 
@@ -452,9 +453,10 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onC
     catch (e: any) { setError(e.message); }
     finally { setBusy(false); }
   };
+  const dbLog = useDbLog("extract");
   const load = async (what: "databases" | "tables") => {
     setListing(what); setError(null);
-    try { const r = await post<{ items: string[] }>("extract/database/list", { source: name, ...values, what }); setLists((l) => ({ ...l, [what]: r.items })); }
+    try { const r = await dbLog.track((trace) => post<{ items: string[] }>("extract/database/list", { source: name, ...values, what, trace })); setLists((l) => ({ ...l, [what]: r.items })); }
     catch (e: any) { setError(e.message); }
     finally { setListing(null); }
   };
@@ -465,7 +467,7 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onC
       <span style={{ display: "flex", gap: 6 }}>{input}
         <button type="button" className="small" disabled={listing !== null} onClick={() => load(what)}
           title={tr("List the {0}s of the server, then type to search", f.label.toLowerCase())}>
-          {listing === what ? "…" : tr("List ({0})", lists[what].length || "?")}</button>
+          {listing === what ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", lists[what].length || "?")}</button>
       </span>
       <datalist id={`extract-${what}`}>{lists[what].map((n) => <option key={n} value={n} />)}</datalist>
       {f.regex && <span className="muted small">{tableRules(spec?.type || "")}</span>}
@@ -483,6 +485,7 @@ function DatabaseDialog({ onAdd, onClose }: { onAdd: (path: string) => void; onC
       {spec && (spec.error ? <div className="banner error">{spec.error}</div>
         : <DeclaredFields entry={spec} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} extra={withList} />)}
       {!!sources?.length && <p className="muted small">{tr("Written to a temporary file (readable by you only) that the data loader reads, removed when the server stops.")}</p>}
+      <DbLog lines={dbLog.lines} busy={listing !== null} />
       {error && <div className="banner error">{error}</div>}
     </Dialog>
   );

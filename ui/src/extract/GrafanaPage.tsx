@@ -21,6 +21,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { needs } from "../auth";
 import { get, post } from "../api";
+import { DbLog, useDbLog } from "./DbLog";
 import { DeclaredFields, type Declared } from "./ExtractPage";
 import { tr, trx } from "../i18n";
 
@@ -139,9 +140,10 @@ export function GrafanaPage() {
     setDatabase(d.fields.find((f) => f.key === "database" && f.fixed)?.value || "");
   }
   const target: GrafanaTarget | null = dest ? { destination: name, db: values, database } : null;
+  const dbLog = useDbLog("tools");
   const list = async () => {
     setBusy("list"); setError(null);
-    try { setDatabases((await post<{ items: string[] }>("tools/grafana/databases", { destination: name, db: values })).items); }
+    try { setDatabases((await dbLog.track((trace) => post<{ items: string[] }>("tools/grafana/databases", { destination: name, db: values, trace }))).items); }
     catch (e: any) { setError(e.message); } finally { setBusy(null); }
   };
   const create = async () => {
@@ -169,8 +171,9 @@ export function GrafanaPage() {
           <label className="small field-col">{tr("Database")}{fixedDb && <span className="muted">{" "}{tr("· fixed")}</span>}
             <span style={{ display: "flex", gap: 6 }}>
               <input className="mono" style={{ flex: 1 }} list="grafana-databases" value={database} disabled={!!fixedDb} onChange={(e) => { setDatabase(e.target.value); setResult(null); }} />
-              {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={list}>{busy === "list" ? "…" : tr("List ({0})", databases.length || "?")}</button>}
+              {!fixedDb && <button className="small" disabled={!!busy || !dest} onClick={list}>{busy === "list" ? <span className="spinner" aria-hidden="true" /> : tr("List ({0})", databases.length || "?")}</button>}
             </span></label>
+          <DbLog lines={dbLog.lines} busy={busy === "list"} />
           <datalist id="grafana-databases">{databases.map((n) => <option key={n} value={n} />)}</datalist>
           <p className="muted small">{tr("One datasource per database: its tables are picked in each panel's query.")}</p>
         </section>

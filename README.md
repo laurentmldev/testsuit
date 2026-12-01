@@ -397,7 +397,8 @@ have the server killed.
   period and rate, gaps (and the largest), min, max, mean and standard deviation, copied as CSV in one click. *Extract these…* opens Extract
   with the same inputs, parameters, derived parameters and dates.
 - **Delete DB data** deletes data of a destination declaring `roles_delete`, for a user with one of those roles and
-  the editor app role: it lists the databases, tables and parameters, and deletes the parameters ticked, a whole table
+  the editor app role: it lists the databases, tables and parameters (a spinner shows while a *List* request runs, and
+  a small log under it shows the calls made to the database as they happen, their token and password hidden), and deletes the parameters ticked, a whole table
   or a whole database, within an optional time range (both bounds included, to the microsecond, the nanosecond where
   the database stores it). Dropping a database or a table (without a time range) needs the admin app role and its name
   typed again. What can be deleted depends on the database: ClickHouse everything (a column dropped, or its values in

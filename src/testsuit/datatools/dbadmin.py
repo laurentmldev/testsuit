@@ -30,6 +30,8 @@ from __future__ import annotations
 from abc import ABC
 from datetime import datetime, timedelta, timezone
 
+from testsuit.datatools import dblog
+
 # what each kind of deletion is: database, table (all of it), params (all their data), paramsRange (within a time
 # range), range (every parameter of a table within a time range)
 NO_CAPS = {"database": False, "table": False, "params": False, "paramsRange": False, "range": False}
@@ -47,6 +49,7 @@ class DbAdmin(ABC):
 
     def __init__(self, conf: dict, token: str | None):
         self.conf, self.token = conf, token
+        dblog.hide(token, conf.get("password"))
 
     def list_databases(self) -> list[str]:
         raise DbAdminError("listing is not available for this type")
@@ -101,6 +104,7 @@ class ClickhouseAdmin(DbAdmin):
         try:
             out = []
             for q, params in queries:
+                dblog.note(f"ClickHouse {self.conf.get('host') or self.conf.get('url')}: {q}" + (f"  {params}" if params else ""))
                 out = client.execute(q, params) if params else client.execute(q)
             return out
         except DbAdminError:
@@ -230,12 +234,14 @@ class InfluxV2Admin(DbAdmin):
 
     def list_databases(self) -> list[str]:
         def run(c):
+            dblog.note(f"InfluxDB 2 {self.conf['url']}: list the buckets of the organization '{self.conf.get('org')}'")
             return sorted(b.name for b in c.buckets_api().find_buckets_iter(org=self.conf.get("org"))
                           if not b.name.startswith("_"))
         return self._do(run)
 
     def _query_values(self, flux: str) -> list[str]:
         def run(c):
+            dblog.note(f"InfluxDB 2 {self.conf['url']}: Flux  {' '.join(flux.split())}")
             return [str(r.get_value()) for t in c.query_api().query(flux, org=self.conf.get("org")) for r in t.records]
         return sorted(set(self._do(run)))
 
@@ -307,6 +313,7 @@ class InfluxV3Admin(DbAdmin):
         def run():
             sql = ("SELECT column_name FROM information_schema.columns WHERE table_schema = 'iox' AND table_name = '"
                    + table.replace("'", "''") + "'")
+            dblog.note(f"InfluxDB 3 {self.conf['url']}: POST /api/v3/query_sql  db={database}  {sql}")
             r = requests.post(self.conf["url"].rstrip("/") + "/api/v3/query_sql", json={"db": database, "q": sql},
                               headers=self._w()._influx3Headers(self.token, "application/json"), timeout=60)
             r.raise_for_status()
@@ -319,6 +326,7 @@ class InfluxV3Admin(DbAdmin):
         import requests
 
         def run():
+            dblog.note(f"InfluxDB 3 {self.conf['url']}: DELETE {path}  {params}")
             r = requests.delete(self.conf["url"].rstrip("/") + path, params=params,
                                 headers=self._w()._influx3Headers(self.token), timeout=120)
             if r.status_code >= 400:

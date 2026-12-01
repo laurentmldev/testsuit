@@ -473,6 +473,9 @@ class InfluxdbV3Data2Db(Data2Db):
     def _listInflux3Databases(self, dbconf, token) -> list:
         """List existing database names on the InfluxDB v3 instance (same endpoint as DbAccess.py)."""
         import requests
+        from testsuit.datatools import dblog
+        dblog.hide(token)
+        dblog.note(f"InfluxDB 3 {dbconf['url']}: GET /api/v3/configure/database")
 
         response=requests.get(dbconf["url"].rstrip("/")+"/api/v3/configure/database",
                               params={"format":"json"},
@@ -491,6 +494,9 @@ class InfluxdbV3Data2Db(Data2Db):
     def _listInflux3Tables(self, dbconf, token, database) -> list:
         """List existing table names in 'database' (same SQL as DbAccess.py 'list_tables')."""
         import requests
+        from testsuit.datatools import dblog
+        dblog.hide(token)
+        dblog.note(f"InfluxDB 3 {dbconf['url']}: POST /api/v3/query_sql  db={database}  list the tables")
 
         response=requests.post(dbconf["url"].rstrip("/")+"/api/v3/query_sql",
                                json={"db":database,

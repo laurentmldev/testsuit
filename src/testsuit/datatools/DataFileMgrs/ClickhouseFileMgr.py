@@ -140,6 +140,9 @@ class ClickhouseFileMgr(ADatabaseFileMgr):
 
     def _execute(self, query: str, params: dict | None = None, columnar: bool = False) -> list:
         self._connect()
+        from testsuit.datatools import dblog
+        dblog.hide(self._password)
+        dblog.note(f"ClickHouse {self._host}:{self._port}: {' '.join(query.split())}" + (f"  {params}" if params else ""))
         try:
             return self._client.execute(query, params, columnar=columnar)
         except Exception as e:
@@ -150,6 +153,9 @@ class ClickhouseFileMgr(ADatabaseFileMgr):
 
     def listDatabases(self) -> list[str]:
         """The databases of the server, but its own (system, information_schema)."""
+        from testsuit.datatools import dblog
+        dblog.hide(self._password)
+        dblog.note(f"ClickHouse {self._host}:{self._port}: connect as '{self._user}'")
         self._connect(needsDatabase=False)
         rows = self._execute("SELECT name FROM system.databases ORDER BY name")
         return [row[0] for row in rows if row[0] not in self.SYSTEM_DATABASES]
