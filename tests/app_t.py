@@ -544,6 +544,8 @@ def test_server_exploit_only_and_local_only_routes(tmp_path, home):
         info = client.get("/app/info").json()
         assert info["modes"] == ["exploit"] and info["sequencer"] is None and info["stoppable"] is False
         assert info["logo"] == "app/logo.svg" and client.get("/app/logo.svg").status_code == 200   # testsuit's icon
+        assert info["icon"] == "app/icon.ico" and client.get("/app/icon.ico").status_code == 200   # the tab icon: testsuit's own
+        assert client.get("/app/icon.png").status_code == 404
         assert client.get("/x/mode").json()["folder"] is None          # nothing remembered: the folder picker
         assert client.get("/seq/health").status_code == 404
         assert client.post("/app/stop").status_code == 400
@@ -676,3 +678,19 @@ def test_behind_a_reverse_proxy(tmp_path, home, fake_tsqd):
 def load_config_text(tmp_path, text):
     (tmp_path / "t.toml").write_text(text)
     return load_config(tmp_path / "t.toml")
+
+
+def test_tab_icon_of_the_toml(tmp_path):
+    """icon of testsuit.toml: a file served for the browser tab, or an http(s) URL."""
+    from fastapi.testclient import TestClient
+
+    from testsuit.app.server import create_app
+    (tmp_path / "lab.png").write_bytes(b"\x89PNG")
+    for icon, expected in (("lab.png", "app/icon.png"), ("https://example.org/f.ico", "https://example.org/f.ico"),
+                           ("missing.ico", None)):
+        file = tmp_path / "testsuit.toml"
+        file.write_text(f'icon = "{icon}"\n')
+        with TestClient(create_app(load_config(file), plugins=False)) as client:
+            assert client.get("/app/info").json()["icon"] == expected
+            if expected == "app/icon.png":
+                assert client.get("/app/icon.png").content == b"\x89PNG"

@@ -198,6 +198,13 @@ function App({ initial }: { initial: AppInfo }) {
   const editing = (page === "edit" && !!route.parts[1]) || (page === "criteria" && (!!route.parts[1] || xPage));
   const plotting = page === "plot" || page === "tools" || (page === "exploit" && (route.parts[1] === "plot" || route.parts[1] === "tools"));
   useEffect(() => { setAppName(title); }, [title]);
+  // the icon of the browser tab (icon of testsuit.toml, else testsuit's own)
+  useEffect(() => {
+    if (!info.icon) return;
+    const link = document.querySelector<HTMLLinkElement>("link[rel~='icon']") ?? document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" }));
+    link.removeAttribute("type");
+    link.href = /^https?:/.test(info.icon) ? info.icon : url(info.icon);
+  }, [info.icon]);
   const seqNav: string[][] = seqOn ? [
     ["runs", tr("Runs"), tr("Runs waiting, running and done")], ...(editor ? [["datapacks", tr("Datapacks"), tr("Test definitions, campaigns, requirements and issues: edit, generate, run")]] : []),
     ["lab", tr("Infra"), tr("The lab: its components, their state, the resources")],

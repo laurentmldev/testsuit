@@ -120,7 +120,7 @@ python_files = ["*_t.py"]
 "testsuit.sequencer" = ["gitlab/*", "*.md"]
 # the web UI of the testsuit app (built from ui/: npm run build)
 # and the sample testsuit.toml, with its variant for a personal local use (testsuit.app.sample_config)
-"testsuit.app" = ["ui/*", "ui/assets/*", "logo.svg", "samples/*.toml"]
+"testsuit.app" = ["ui/*", "ui/assets/*", "logo.svg", "testsuit.ico", "samples/*.toml"]
 
 [tool.setuptools_scm]
 root = "."  # ".git" is in the parent directory

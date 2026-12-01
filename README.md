@@ -194,6 +194,7 @@ their credentials when they are used.
 modes = ["sequencer", "exploit"]   # default ["exploit"]
 title = "Rail lab"                 # the title of the UI (top bar and browser tab); default "testsuit"
 logo = "logo.svg"                  # an image before the title: a file, or an http(s) URL; default testsuit's icon
+icon = "testsuit.ico"              # the icon of the browser tab: a .ico (or png, svg) file, or an http(s) URL; default testsuit's
 
 [ui]
 listen = "127.0.0.1:8650"          # the one port of the UI and of every API behind it
