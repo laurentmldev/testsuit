@@ -69,7 +69,8 @@ Run "create-shortcut makes a shortcut to testsuit.cmd" {
     & "$Dir\create-shortcut.cmd" "$Work\links"
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$Work\links\testsuit.lnk")
     if ($link.Arguments -notlike "*$Dir\testsuit.cmd*") { throw "the shortcut runs '$($link.Arguments)'" }
-    if (-not (Test-Path "$Dir\testsuit.ico")) { throw "testsuit.ico is not in the zip" }
+    if (-not (Test-Path "$Dir\testsuit_legacy.ico")) { throw "testsuit_legacy.ico is not in the zip" }
+    if (Test-Path "$Dir\testsuit.ico") { throw "testsuit.ico must not be in the zip (it is the user to customize)" }
     $global:LASTEXITCODE = 0
 }
 Run "the app imports, with its web UI" { & $py -c "import fastapi, uvicorn, scipy, matplotlib, plotly, boto3, testsuit.app.server as s; assert (s.UI_DIR / 'index.html').is_file(), 'no web UI'; print('ok')" }

@@ -90,7 +90,7 @@ PY
 echo "libraries id: $DEPS_ID"
 printf '%s\n' "$DEPS_ID" > "$BUILD/app/deps-needed.txt"
 printf 'The libraries (Python and Lib\\site-packages) of this folder, id %s: see app\\deps-needed.txt.\n' "$DEPS_ID" > "$BUILD/deps-$DEPS_ID.txt"
-cp "$HERE/tsdata.cmd" "$HERE/testsuit.cmd" "$HERE/create-shortcut.cmd" "$HERE/create-shortcut.ps1" "$HERE/testsuit.ico" "$BUILD/"
+cp "$HERE/tsdata.cmd" "$HERE/testsuit.cmd" "$HERE/create-shortcut.cmd" "$HERE/create-shortcut.ps1" "$HERE/testsuit_legacy.ico" "$BUILD/"
 # the settings for a personal local use, copied to %APPDATA%\testsuit\testsuit.toml by testsuit.cmd when there is none
 cp "$ROOT/src/testsuit/app/samples/testsuit-local.toml" "$BUILD/testsuit-local.toml"
 cp "$ROOT/LICENSE" "$BUILD/LICENSE.txt"
@@ -113,7 +113,7 @@ src, stem, app_zip, folder, edition, limit = Path(sys.argv[1]), sys.argv[2], sys
 # the top-level names of Lib/site-packages that go to part 2 (normalized: their dist-info and .libs follow)
 HEAVY = {"scipy", "matplotlib", "mpl_toolkits", "plotly", "pillow", "pil", "boto3", "botocore", "s3transfer", "lxml",
          "fonttools", "contourpy", "kiwisolver", "cycler", "narwhals", "jmespath", "pyparsing"}
-APP_FILES = {"tsdata.cmd", "testsuit.cmd", "create-shortcut.cmd", "create-shortcut.ps1", "testsuit.ico", "README.txt", "LICENSE.txt",
+APP_FILES = {"tsdata.cmd", "testsuit.cmd", "create-shortcut.cmd", "create-shortcut.ps1", "testsuit_legacy.ico", "README.txt", "LICENSE.txt",
              "testsuit-local.toml"}
 
 

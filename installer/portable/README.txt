@@ -25,7 +25,7 @@ for a personal local use (the exploit mode alone, on this machine only), or a co
 same file as the first one.
 
 For a shortcut to testsuit on the Desktop and in the Start menu, run create-shortcut.cmd (no administrator right
-needed): it points to the testsuit.cmd of this folder, wherever it is, and uses the testsuit icon. To pin it to the
+needed): it points to the testsuit.cmd of this folder, wherever it is, and uses the icon testsuit.ico of this folder if you put one there (never shipped, so an update never overwrites it), else the bundled testsuit_legacy.ico. To pin it to the
 taskbar, right-click the shortcut on the Desktop, then Pin to taskbar (Show more options first, on Windows 11). A
 folder of your own works too: create-shortcut.cmd C:\somewhere. Run it again if you move this folder.
 

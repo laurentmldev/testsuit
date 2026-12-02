@@ -48,7 +48,7 @@ modes = ["exploit"]
 # Default: "testsuit" and testsuit's own icon.
 #title = "Rail lab"
 #logo = "logo.svg"
-# The icon of the browser tab: an .ico file (or png, svg), or an http(s) URL. Default: testsuit's own icon.
+# The icon of the browser tab: an .ico file (or png, svg), or an http(s) URL. Default: testsuit's own icon (to use your own, put it beside this file, e.g. testsuit.ico).
 #icon = "testsuit.ico"
 
 # ── [ui]: the web UI ─────────────────────────────────────────────────────────────────────────────────────────

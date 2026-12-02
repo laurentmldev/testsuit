@@ -18,6 +18,8 @@ param([string]$Folder = "")
 $ErrorActionPreference = "Stop"
 $dir = $PSScriptRoot
 $targets = if ($Folder) { @($Folder) } else { @([Environment]::GetFolderPath("Desktop"), [Environment]::GetFolderPath("Programs")) }
+# testsuit.ico, when the user has put one there (never shipped, so never overwritten by an upgrade), else the bundled testsuit_legacy.ico
+$icon = if (Test-Path "$dir\testsuit.ico") { "$dir\testsuit.ico" } else { "$dir\testsuit_legacy.ico" }
 $shell = New-Object -ComObject WScript.Shell
 foreach ($t in $targets) {
     New-Item -ItemType Directory -Force -Path $t | Out-Null
@@ -25,7 +27,7 @@ foreach ($t in $targets) {
     $link.TargetPath = $env:ComSpec
     $link.Arguments = "/c `"`"$dir\testsuit.cmd`"`""
     $link.WorkingDirectory = $dir
-    $link.IconLocation = "$dir\testsuit.ico"
+    $link.IconLocation = $icon
     $link.WindowStyle = 7      # minimized: the console of the server stays out of the way
     $link.Description = "testsuit"
     $link.Save()
