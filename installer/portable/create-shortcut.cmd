@@ -14,5 +14,9 @@ rem see <https://www.gnu.org/licenses/>.
 
 rem create-shortcut.cmd [folder]: a testsuit shortcut to the testsuit.cmd beside this file, on the Desktop and in the Start
 rem menu (or in the folder given), which can then be pinned to the taskbar. See create-shortcut.ps1.
+rem The zips ship create-shortcut_legacy.ps1 and testsuit_legacy.ico only, so that a customized create-shortcut.ps1 or
+rem testsuit.ico is never overwritten by an update: when there is none, it is created from the legacy one.
+if not exist "%~dp0create-shortcut.ps1" copy /y "%~dp0create-shortcut_legacy.ps1" "%~dp0create-shortcut.ps1" >nul
+if not exist "%~dp0testsuit.ico" copy /y "%~dp0testsuit_legacy.ico" "%~dp0testsuit.ico" >nul
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0create-shortcut.ps1" %*
 exit /b %ERRORLEVEL%
