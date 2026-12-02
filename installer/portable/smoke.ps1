@@ -66,11 +66,12 @@ Run "the launchers refuse libraries that are not the ones needed" {
     $global:LASTEXITCODE = 0
 }
 Run "create-shortcut makes a shortcut to testsuit.cmd" {
+    if (-not (Test-Path "$Dir\testsuit_legacy.ico") -or -not (Test-Path "$Dir\create-shortcut_legacy.ps1")) { throw "the legacy icon or script is not in the zip" }
+    if ((Test-Path "$Dir\testsuit.ico") -or (Test-Path "$Dir\create-shortcut.ps1")) { throw "testsuit.ico and create-shortcut.ps1 must not be in the zip (the user may customize them)" }
     & "$Dir\create-shortcut.cmd" "$Work\links"
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$Work\links\testsuit.lnk")
     if ($link.Arguments -notlike "*$Dir\testsuit.cmd*") { throw "the shortcut runs '$($link.Arguments)'" }
-    if (-not (Test-Path "$Dir\testsuit_legacy.ico")) { throw "testsuit_legacy.ico is not in the zip" }
-    if (Test-Path "$Dir\testsuit.ico") { throw "testsuit.ico must not be in the zip (it is the user to customize)" }
+    if (-not (Test-Path "$Dir\testsuit.ico") -or -not (Test-Path "$Dir\create-shortcut.ps1")) { throw "create-shortcut.cmd did not create testsuit.ico and create-shortcut.ps1 from the legacy ones" }
     $global:LASTEXITCODE = 0
 }
 Run "the app imports, with its web UI" { & $py -c "import fastapi, uvicorn, scipy, matplotlib, plotly, boto3, testsuit.app.server as s; assert (s.UI_DIR / 'index.html').is_file(), 'no web UI'; print('ok')" }
