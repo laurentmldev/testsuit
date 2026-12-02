@@ -25,3 +25,11 @@ try:
     __version__ = version("testsuit")
 except PackageNotFoundError:  # running from a source tree without install
     __version__ = "0+unknown"
+
+# Two third-party warnings that testsuit can do nothing about, shown at each start of the sequencer (asyncssh
+# still builds its DSA key classes on `cryptography`, which deprecates DSA; `requests` complains about a newer
+# urllib3 or charset_normalizer than it knows). Silenced by their text, so that any other warning still shows.
+import warnings as _warnings
+
+_warnings.filterwarnings("ignore", message=r"DSA is deprecated", module=r"asyncssh(\.|$)")
+_warnings.filterwarnings("ignore", message=r"urllib3 \(.*\) or chardet \(.*\)/charset_normalizer \(.*\) doesn't match a supported version")
