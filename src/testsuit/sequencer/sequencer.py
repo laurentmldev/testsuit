@@ -39,7 +39,7 @@ from testsuit.sequencer.config import Config
 from testsuit.sequencer.engine import (DEFAULT_STOP_GRACE, ERROR, FAILED, SKIPPED, SUCCEEDED, BoundSlot, PhaseRunner, RunContext,
                                        StepRecord, StepRunner, worst)
 from testsuit.sequencer.intake import Datapack, check_against_lab, load_datapack, unpack
-from testsuit.sequencer.lab import Lab, checkout, load_lab, pull_lab
+from testsuit.sequencer.lab import UNUSABLE, Lab, checkout, load_lab, pull_lab, unusable_lab
 from testsuit.sequencer.cmdparams import default_params
 from testsuit.sequencer.library import without_comments
 from testsuit.sequencer.model import FlatStep, Step
@@ -135,7 +135,12 @@ class Sequencer:
                 raise SequencerError(f"cannot create the storage folder '{folder}': {e.strerror} ({where}). "
                                      f"Create it for this user, or point sequencer.storage.root elsewhere.") from e
         self.store = store or Store(config.storage_path("database"))
-        self.lab: Lab = load_lab(config.lab_folder, config.inventory_file, config.lab.require_tag)
+        try:
+            self.lab: Lab = load_lab(config.lab_folder, config.inventory_file, config.lab.require_tag)
+        except SequencerError as e:
+            # tsqd starts all the same: the UI shows why, the lab is fixed (the Editor) and reloaded meanwhile
+            self.lab = unusable_lab(config.lab_folder, config.inventory_file, config.lab.require_tag, str(e))
+            log.error(f"tsqd: {UNUSABLE}: {e}")
         self.monitor = Monitor(self.store, config.monitor.interval, self.notify)
         self._transports: dict[str, Transport] = {}
         self._root_lookups: dict[str, tuple[Transport, asyncio.Task]] = {}   # manual_commands: remote root being resolved
@@ -215,9 +220,13 @@ class Sequencer:
         previous = pull_lab(folder, revision) if pull else None
         try:
             lab = load_lab(folder, self.config.inventory_file, self.config.lab.require_tag)
-        except SequencerError:
+        except SequencerError as e:
             if previous:
                 checkout(folder, previous)
+            if self.lab.error:                  # still unusable: the error shown is the one of this reload
+                self.lab = unusable_lab(folder, self.config.inventory_file, self.config.lab.require_tag, str(e))
+                self.monitor.attach(self.lab, self.transport_for)
+                self.notify("lab", {"git": self.lab.git, "warnings": self.lab.warnings})
             raise
         old = self._transports
         self.lab, self._transports = lab, {}
@@ -691,6 +700,15 @@ class Sequencer:
     # ── scheduling ─────────────────────────────────────────────────────
     def schedule(self) -> list[str]:
         """Walk the queue once and activate what can run; return the activated run ids."""
+        if self.lab.error:                              # nothing runs on a lab that does not load: the runs wait
+            waiting = f"{UNUSABLE}: {self.lab.error}"
+            for run in self.store.queue():
+                if run["local"] != self.local or run["id"] in self.executions:
+                    continue
+                if run["waiting_for"] != waiting or run["state"] != "waiting_resources":
+                    self.store.update_run(run["id"], state="waiting_resources", waiting_for=waiting)
+                    self.notify("run", {"run": run["id"], "state": "waiting_resources", "waiting_for": waiting})
+            return []
         avail = self.availability()
         reserved: set[tuple[str, str]] = set()
         started = []

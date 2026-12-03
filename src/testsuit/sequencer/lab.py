@@ -81,10 +81,13 @@ class Lab:
     loaded_at: str = field(default_factory=now)
     extra_commands: dict[str, list[str]] = field(default_factory=dict)   # host -> commands none of its roles lists
     files: dict[str, tuple[int, int]] = field(default_factory=dict)      # lab_files of the files read, as read
+    error: str | None = None             # why the lab cannot be used (unusable_lab): tsqd runs, its runs are held
 
     @property
     def warnings(self) -> list[str]:
         problems = []
+        if self.error:
+            problems.append(f"{UNUSABLE}: {self.error}")
         if self.git is None:
             problems.append(f"lab folder '{self.folder}' is not a git work tree")
         else:
@@ -269,6 +272,23 @@ class Lab:
                                for c in self.inventory.components.values()},
                 "roles": {r.name: {"extends": r.extends, "source": r.source, "commands": sorted(r.commands)}
                           for r in self.library.roles.values()}}
+
+
+UNUSABLE = "the lab cannot be used, runs are held until it is fixed and reloaded"
+
+
+def unusable_lab(folder: Path, inventory_file: Path, require_tag: bool, error: str) -> Lab:
+    """The lab of a tsqd whose lab does not load (an inventory missing or wrong, a class lacking a command of its
+    role...): read as far as it goes (unknown roles and commands accepted, as in the Editor), else empty, with the
+    error. tsqd starts on it, so that the UI shows the error and the lab can be fixed (the Editor) and reloaded;
+    no run is activated meanwhile."""
+    try:
+        lab = load_lab(folder, inventory_file, require_tag, strict=False)
+    except Exception:
+        lab = Lab(folder=folder, inventory=Inventory(inventory_file, {}, {}, {}), library=Library({}, {}, strict=False),
+                  git=git_state(folder), require_tag=require_tag, files=lab_files([inventory_file], []))
+    lab.error = error
+    return lab
 
 
 def load_lab(folder: Path, inventory_file: Path, require_tag: bool = True, strict: bool = True) -> Lab:

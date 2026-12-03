@@ -467,7 +467,7 @@ to the exploit mode or to tsqd, is checked on the server by the user's **app rol
 |---|---|
 | `guest` | see the runs, campaigns, the lab and the workspaces (read only); plot data, inspect it and check criteria (exploit_runner); read run files and reports in the browser. No data file (HDF5, CSV, TDMS, MDF..., archives), no download, no export, no extraction, no change |
 | `editor` | edit the workspaces' files, commit and push, pull, revert; add and remove their own personal workspaces (see Workspaces); generate and post datapacks and campaigns, cancel, kill, retry; reviews and issues; extract, download data, reports and exports; delete parameters of a destination (with its `roles_delete`); create Grafana datasources (in the organizations of `[grafana.orgs]` open to them); probe the lab, put components on hold or in maintenance, run their commands by hand, self-test |
-| `admin` | drop a database or a table (Delete DB data); add and remove shared workspaces (tests repositories, folders of the exploit mode), download their files, see every personal one; edit the lab (its Editor session, its layout), reload it; the Configuration tab's tsqd log and restart, stop testsuit, change the default exploit workspace |
+| `admin` | drop a database or a table (Delete DB data); add and remove shared workspaces (tests repositories, folders of the exploit mode), download their files, see every personal one; edit the lab (its Editor session, its layout), reload it; the Configuration tab's logs (launch log, tsqd log) and tsqd restart, stop testsuit, change the default exploit workspace |
 
 ```toml
 [auth]
@@ -627,7 +627,12 @@ Apache (`mod_proxy_http`): `ProxyPass /testsuit/ http://127.0.0.1:8650/testsuit/
 root of a host instead, leave `base_path` out and proxy `/` to `http://127.0.0.1:8650/`.
 
 What each launch did is in `testsuit.log`, and what tsqd printed in `tsqd.log`, both in the user's configuration
-folder (`testsuit.log` stays under 256 kB; `tsqd.log` rolls at midnight and keeps `[log] keep`, 30 days by default, of old ones, so the logs never fill the disk; the logs of a run go with its run folder, `sequencer.storage.retention`): read them when a launch from a shortcut, which shows no console, seems to do nothing.
+folder (`testsuit.log` stays under 256 kB; `tsqd.log` rolls at midnight and keeps `[log] keep`, 30 days by default, of old ones, so the logs never fill the disk; the logs of a run go with its run folder, `sequencer.storage.retention`): read them when a launch from a shortcut, which shows no console, seems to do nothing. The Configuration tab lists both
+(`tsqd.log` with the sequencer mode): a click on one shows its end, live, to admins. When tsqd ends by itself, `testsuit.log`
+and the banner of the UI say why, its exit code and its error (exit code 2: tsqd could not use its configuration, for
+instance a storage folder it cannot create), and the banner links to `tsqd.log`. A lab that does not load (its inventory
+missing, a class lacking a command of its role...) does not stop tsqd: a banner shows the error, no run starts until the lab
+is fixed and reloaded (its **Reload the lab** button), and the lab's Editor stays usable to fix it.
 
 On Linux, `testsuit` (and `tsq view`) open the browser with the desktop's own openers (`$BROWSER`, `xdg-open`,
 `gio open`, then the usual browsers), run without the conda environment's folders on their `PATH`: the `gio` of a

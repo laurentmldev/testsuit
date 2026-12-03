@@ -289,6 +289,7 @@ POST    /app/config/reload                          admin
 GET     /app/plugins                                guest
 GET     /app/about                                  guest
 POST    /app/stop                                   admin
+GET     /app/log                                    admin
 GET     /app/sequencer/log                          admin
 POST    /app/sequencer/restart                      admin
 """
