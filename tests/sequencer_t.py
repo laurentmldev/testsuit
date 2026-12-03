@@ -15,6 +15,7 @@
 import asyncio
 import copy
 import json
+import re
 import socket
 import time
 import zipfile
@@ -27,6 +28,7 @@ from testsuit.datatools.datapack import datapack_tools
 from testsuit.datatools.datapack.datapack_tools import datapack, verify_datapack
 from testsuit.sequencer.config import Config
 from testsuit.sequencer.inventory import load_inventory
+from testsuit.sequencer.lab import load_lab
 from testsuit.sequencer.sequencer import EXIT_CODES, Sequencer
 from testsuit.sequencer.store import Store
 
@@ -1081,8 +1083,9 @@ def test_probe_via(tmp_path, no_git):
     types["component_classes"]["obc"]["status"]["via"] = "nobody"
     write(tmp_path / "lab" / "classes" / "bench.yml", yaml.safe_dump(types))
     from testsuit.sequencer.util import SequencerError
-    with pytest.raises(SequencerError, match="goes via 'nobody'"):
-        bench.sequencer()
+    with pytest.raises(SequencerError, match="goes via 'nobody'"):     # tsqd starts, the lab flagged with it
+        load_lab(Path(bench.config.lab.folder), bench.config.inventory_file, require_tag=False)
+    assert re.search("goes via 'nobody'", bench.sequencer().lab.error)
 
 
 def test_commands_via(tmp_path, no_git):
@@ -1122,14 +1125,16 @@ def test_commands_via(tmp_path, no_git):
     from testsuit.sequencer.util import SequencerError
     inventory["all"]["hosts"]["seq_2"] = {"tsq_role": "sequencer", "tsq_lock": "none", "tsq_transport": "local"}
     write(tmp_path / "lab" / "inventory.yml", yaml.safe_dump(inventory))
-    with pytest.raises(SequencerError, match="several ad hoc components"):
-        bench.sequencer()
+    with pytest.raises(SequencerError, match="several ad hoc components"):     # tsqd starts, the lab flagged with it
+        load_lab(Path(bench.config.lab.folder), bench.config.inventory_file, require_tag=False)
+    assert re.search("several ad hoc components", bench.sequencer().lab.error)
 
     start["via"] = "nobody"
     del inventory["all"]["hosts"]["seq_2"]
     write(tmp_path / "lab" / "inventory.yml", yaml.safe_dump(inventory))
-    with pytest.raises(SequencerError, match="command 'start' goes via 'nobody'"):
-        bench.sequencer()
+    with pytest.raises(SequencerError, match="command 'start' goes via 'nobody'"):     # tsqd starts, the lab flagged with it
+        load_lab(Path(bench.config.lab.folder), bench.config.inventory_file, require_tag=False)
+    assert re.search("command 'start' goes via 'nobody'", bench.sequencer().lab.error)
 
 
 def test_lab_view(tmp_path, no_git):
@@ -1221,8 +1226,9 @@ def test_lab_view(tmp_path, no_git):
 
     inventory["all"]["hosts"]["seq_host"]["tsq_links"] = ["nobody"]
     write(tmp_path / "lab" / "inventory.yml", yaml.safe_dump(inventory))
-    with pytest.raises(SequencerError, match="tsq_links: 'nobody' is not another host"):
-        bench.sequencer()
+    with pytest.raises(SequencerError, match="tsq_links: 'nobody' is not another host"):     # tsqd starts, the lab flagged with it
+        load_lab(Path(bench.config.lab.folder), bench.config.inventory_file, require_tag=False)
+    assert re.search("tsq_links: 'nobody' is not another host", bench.sequencer().lab.error)
 
 
 def test_lab_file_changes(tmp_path, no_git):
@@ -1569,6 +1575,44 @@ def test_maintenance_blocks(bench):
     waiting, done = asyncio.run(main())
     assert waiting["state"] == "waiting_resources" and "maintenance" in waiting["waiting_for"]
     assert done["verdict"] == "succeeded" and done["binding"]["stage_slots"]["bench"] == "bench_2"
+
+
+def test_unusable_lab_holds_the_runs(bench):
+    """A lab that does not load (here a class lacking a command of its role) does not stop tsqd: the lab is read as
+    far as it goes and flagged, the runs wait, and they run once the lab is fixed and reloaded."""
+    from testsuit.sequencer.util import SequencerError
+    lab_folder = Path(bench.config.lab.folder)
+    good = (lab_folder / "classes" / "bench.yml").read_text()
+    components = copy.deepcopy(LAB_COMPONENTS)
+    del components["component_classes"]["counter_host"]["commands"]["ready"]
+    write(lab_folder / "classes" / "bench.yml", yaml.safe_dump(components))
+
+    async def main():
+        seq = bench.sequencer()
+        flagged = seq.lab.warnings
+        assert "counter_1" in seq.lab.inventory.components          # read as far as it goes
+        run = seq.submit(bench.build())
+        assert seq.schedule() == []
+        waiting = seq.store.get_run(run["id"])
+        with pytest.raises(SequencerError):                         # still broken: the lab stays flagged
+            await seq.reload_lab()
+        assert seq.lab.error
+        write(lab_folder / "classes" / "bench.yml", good)
+        await seq.reload_lab()
+        [done] = await run_until_done(seq, [run["id"]])
+        await seq.close()
+        return flagged, waiting, done
+    flagged, waiting, done = asyncio.run(main())
+    assert "the lab cannot be used" in flagged[0] and "does not implement ready" in flagged[0]
+    assert waiting["state"] == "waiting_resources" and "does not implement ready" in waiting["waiting_for"]
+    assert done["verdict"] == "succeeded"
+
+
+def test_unusable_lab_without_inventory(tmp_path):
+    from testsuit.sequencer.lab import unusable_lab
+    lab = unusable_lab(tmp_path, tmp_path / "lab.yml", False, "lab inventory not found")
+    assert lab.error and not lab.inventory.components and lab.warnings[0].endswith("lab inventory not found")
+    assert lab.describe()["components"] == {}
 
 
 def test_later_phase_waits_and_retries(bench):

@@ -67,6 +67,10 @@ function LabBanner({ editor }: { editor: boolean }) {
       {(d.warnings || []).map((w: string) => (
         <div className="banner warn" key={w}>
           {w}
+          {/* a lab that does not load: tsqd runs on what it could read, and no run is activated until a reload works */}
+          {w.startsWith("the lab cannot be used") &&
+            <button className="small" onClick={async () => { await attempt(() => post("lab/reload", {}), tr("lab reloaded")); lab.refresh(); }}
+                    {...needs("admin", tr("Read the lab again, once its files are fixed (the Lab tab's Editor, or the lab folder)"))}>{tr("Reload the lab")}</button>}
           {/* local changes of the lab folder: committed and pushed in the user's name, with their own credentials */}
           {/* a lab on a tag (detached HEAD) too: its changes are pushed to the upstream default branch */}
           {w.endsWith("has local changes") && d.git?.commit && !editor &&
@@ -170,7 +174,7 @@ function SequencerBanner({ info }: { info: AppInfo }) {
     <div className={classes("banner", starting ? "info" : "warn")}>
       {starting ? <>{trx("The sequencer is starting (tsqd{0}): its tabs fill in once it answers.", s.detail ? `, ${s.detail}` : "")}</>
         : <>{trx("The sequencer (tsqd at {0}) is {1}{2}.", <code>{s.url}</code>, <strong>{s.state}</strong>, s.detail ? `: ${s.detail}` : "")}</>}
-      {" "}<a href="#/config">{tr("Configuration")}</a>
+      {" "}{starting || !s.log ? <a href="#/config">{tr("Configuration")}</a> : <a href="#/config?log=tsqd">{tr("tsqd log")}</a>}
     </div>
   );
 }

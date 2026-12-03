@@ -35,6 +35,7 @@ from __future__ import annotations
 import contextlib
 import ipaddress
 import sys
+from collections import deque
 from pathlib import Path
 from typing import Callable
 
@@ -411,6 +412,18 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
             raise HTTPException(400, "this server cannot be stopped from the UI")
         stop()
         return {"stopping": True}
+
+    @app.get("/app/log")
+    async def launch_log(lines: int = 300):
+        """The end of testsuit's launch log (testsuit.log): its starts, and why the tsqd it started ended."""
+        if log is None:
+            raise HTTPException(404, "no launch log")
+        try:
+            with open(log, encoding="utf-8", errors="replace") as f:
+                text = "".join(deque(f, maxlen=min(max(lines, 1), 5000)))
+        except OSError:
+            text = ""
+        return {"text": text, "file": str(log)}
 
     @app.get("/app/sequencer/log")
     async def sequencer_log(lines: int = 300):

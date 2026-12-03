@@ -16,8 +16,9 @@ ends by itself, and stopped with ``testsuit``.
 
 tsqd runs in a process of its own (its own asyncio loop, its runs and their processes): a crash of one
 side leaves the other one up. What it prints goes to ``tsqd.log`` (next to testsuit.log), which rolls at midnight and keeps ``[log] keep``
-(30 days) of old ones, and which the Configuration tab shows. When ``sequencer.url`` names a tsqd running elsewhere, nothing is started: its state
-is only probed.
+(30 days) of old ones, and which the Configuration tab shows. Each time tsqd ends by itself, why (its exit code
+and the last line it printed, its error) goes to testsuit's launch log too, and into the state the banner of the UI
+shows. When ``sequencer.url`` names a tsqd running elsewhere, nothing is started: its state is only probed.
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
+from typing import Callable
 
 import requests
 
@@ -40,6 +42,7 @@ STOP_WAIT = 15.0            # tsqd kills its runs and packs their results meanwh
 BACKOFF = (1, 2, 5, 10, 30)
 MAX_QUICK_EXITS = 5         # exits within QUICK seconds of their start in a row: tsqd cannot start, given up
 QUICK = 30.0
+TAIL = 40                   # lines of what tsqd printed kept, for why it ended
 
 
 def _die_with_parent() -> None:
@@ -50,6 +53,28 @@ def _die_with_parent() -> None:
         ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGTERM)    # PR_SET_PDEATHSIG
     except (OSError, AttributeError):
         pass
+
+
+def exit_text(code: int) -> str:
+    """An exit code, the signal named when it is one (negative on POSIX: killed)."""
+    if code is not None and code < 0:
+        try:
+            return f"killed by {signal.Signals(-code).name}"
+        except ValueError:
+            return f"killed by signal {-code}"
+    return f"exit code {code}"
+
+
+def reason(lines) -> str:
+    """Why tsqd ended, from the last lines it printed: its own error line (``tsqd: ...``), else the last line of a
+    traceback, else its last line (empty: it printed nothing)."""
+    lines = [line.strip() for line in lines if line.strip()]
+    for line in reversed(lines):
+        if line.startswith("tsqd: ") and not line.startswith("tsqd: configuration"):
+            return line[len("tsqd: "):]
+    if any(line.startswith("Traceback") for line in lines):
+        return lines[-1]
+    return lines[-1] if lines else ""
 
 
 def tsqd_command() -> list[str]:
@@ -73,17 +98,22 @@ class Tsqd:
     its port (``adopted``)."""
 
     def __init__(self, url: str, listen: str | None, config: Path | None, log: Path, restart: bool = True,
-                 command: list[str] | None = None, keep_days: int = 30) -> None:
+                 command: list[str] | None = None, keep_days: int = 30,
+                 on_exit: Callable[[str], None] | None = None) -> None:
         """:param listen: host:port of the tsqd to start (None: a tsqd running elsewhere, at url)
         :param config: the testsuit.toml it reads its [sequencer] settings from (None: its own lookup)
         :param command: the command starting tsqd (tests), its --listen and --config added
-        :param keep_days: the log rolls at midnight and this many days of old ones are kept (0: all of them)"""
+        :param keep_days: the log rolls at midnight and this many days of old ones are kept (0: all of them)
+        :param on_exit: told each time tsqd ends by itself, with why (testsuit's launch log)"""
         self.url = url
         self.listen = listen
         self.config = config
         self.log = log
         self.restart = restart
         self.keep_days = keep_days
+        self.on_exit = on_exit
+        self._tail: deque[str] = deque(maxlen=TAIL)
+        self._pumping: threading.Thread | None = None
         self._rolling: logging.Handler | None = None
         self.command = command or tsqd_command()
         self.state = "stopped" if listen else "remote"
@@ -136,9 +166,13 @@ class Tsqd:
             kwargs["start_new_session"] = True
             if sys.platform.startswith("linux"):
                 kwargs["preexec_fn"] = _die_with_parent
+        # its stderr with its stdout: its errors (a configuration it cannot use, a traceback) are in its log
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 **kwargs)
-        threading.Thread(target=self._pump, args=(proc.stdout,), name="tsqd-log", daemon=True).start()
+        self._tail = deque(maxlen=TAIL)
+        self._pumping = threading.Thread(target=self._pump, args=(proc.stdout, self._tail), name="tsqd-log",
+                                         daemon=True)
+        self._pumping.start()
         return proc
 
     def _write_log(self, line: str) -> None:
@@ -151,11 +185,13 @@ class Tsqd:
             record = logging.LogRecord("tsqd", logging.INFO, "", 0, line, None, None)
             self._rolling.handle(record)
 
-    def _pump(self, stream) -> None:
-        """What tsqd prints, into its rolling log, until it ends."""
+    def _pump(self, stream, tail: deque) -> None:
+        """What tsqd prints, into its rolling log (and its last lines into tail), until it ends."""
         try:
             for raw in iter(stream.readline, b""):
-                self._write_log(raw.decode("utf-8", errors="replace").rstrip("\r\n"))
+                line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                tail.append(line)
+                self._write_log(line)
         except (OSError, ValueError):
             pass
         finally:
@@ -181,17 +217,26 @@ class Tsqd:
             self.last_exit = code
             if self._stopping.is_set():
                 break
+            if self._pumping:
+                self._pumping.join(2)               # its last lines read: they say why
             lived = time.time() - self.started_at
+            why = reason(self._tail)
+            ended = f"{exit_text(code)}{': ' + why if why else ''}"
+            self._write_log(f"── {time.strftime('%Y-%m-%d %H:%M:%S')} tsqd ended after {lived:.1f} s ({ended})")
+            if self.on_exit:
+                try:
+                    self.on_exit(f"sequencer: tsqd ended after {lived:.1f} s ({ended}); its log: {self.log}")
+                except Exception:
+                    pass
             quick = quick + 1 if lived < QUICK else 0
             if not self.restart:
-                self.state, self.detail = "failed", f"tsqd ended (exit code {code}); sequencer.restart is off"
+                self.state, self.detail = "failed", f"tsqd ended ({ended}); sequencer.restart is off"
                 return
             if quick >= MAX_QUICK_EXITS:
-                self.state, self.detail = "failed", (f"tsqd ended {quick} times right after its start (exit code "
-                                                     f"{code}): see its log")
+                self.state, self.detail = "failed", f"tsqd ended {quick} times right after its start ({ended})"
                 return
             delay = BACKOFF[min(quick, len(BACKOFF) - 1)]
-            self.state, self.detail = "restarting", f"tsqd ended (exit code {code}), restarted in {delay} s"
+            self.state, self.detail = "restarting", f"tsqd ended ({ended}), restarted in {delay} s"
             self.restarts += 1
             if self._stopping.wait(delay):
                 break

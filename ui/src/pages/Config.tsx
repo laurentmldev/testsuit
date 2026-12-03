@@ -15,12 +15,12 @@
 // exploit mode's folder, the sequencer's tsqd (its state, its log) and its own configuration (the [sequencer] settings of testsuit.toml, the
 // settings in use with where each value comes from, as tsq config prints them); the plugins of each process.
 import { can, needs } from "../auth";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { get, post, useResource } from "../api";
 import { NavIcon } from "../navicons";
 import { PluginsSection } from "../plugins";
 import { StopApp } from "../criteria/FolderPicker";
-import { ago, notify } from "../util";
+import { ago, notify, useRoute } from "../util";
 import type { AppInfo } from "../appinfo";
 import { tr, trx } from "../i18n";
 
@@ -35,6 +35,17 @@ function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** A long table of settings, folded by default: its title opens it (read from the server once opened). */
+function Folded({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="config-folded" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary><h4>{title}</h4></summary>
+      {open && children}
+    </details>
   );
 }
 
@@ -90,11 +101,54 @@ function VersionsSection({ info, about }: { info: AppInfo; about: Record<string,
   );
 }
 
+/** The log files of testsuit, by the ?log= of the page (launch: testsuit.log, its starts and why the tsqd it started
+ *  ended; tsqd: what tsqd prints). A click on the path of one shows it below, live (read again every 2 s, kept at its
+ *  end while scrolled there); the banner of a failed tsqd opens #/config?log=tsqd. */
+const LOGS: Record<string, string> = { launch: "app/log", tsqd: "app/sequencer/log" };
+
+function LogLink({ which, file }: { which: string; file: string | null | undefined }) {
+  const route = useRoute();
+  if (!file) return null;
+  if (!can("admin")) return <span {...needs("admin")}>{file}</span>;
+  const open = route.query.get("log") === which;
+  return <a href={open ? "#/config" : `#/config?log=${which}`} className={open ? "config-log-open" : undefined}
+            title={open ? tr("Hide the log") : tr("Show its end, live")}>{file}</a>;
+}
+
+function LiveLog() {
+  const which = useRoute().query.get("log") || "";
+  const path = LOGS[which];
+  const [text, setText] = useState<string | null>(null);
+  const pre = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    setText(null);
+    if (!path || !can("admin")) return;
+    let alive = true;
+    const read = () => get<{ text: string }>(path).then((l) => {
+      if (!alive) return;
+      const el = pre.current;
+      const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      setText(l.text || tr("(empty)"));
+      if (atEnd) requestAnimationFrame(() => { if (pre.current) pre.current.scrollTop = pre.current.scrollHeight; });
+    }).catch((e) => alive && setText(String(e.message || e)));
+    read();
+    const t = window.setInterval(read, 2000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [path]);
+  if (!path) return null;
+  return (
+    <div className="config-live-log">
+      <div className="page-head"><h4>{which === "tsqd" ? tr("tsqd log") : tr("launch log")}</h4>
+        <span className="muted small">{tr("live: read again every 2 s")}</span>
+        <span className="spacer" /><a href="#/config">{tr("Hide the log")}</a></div>
+      <pre ref={pre} className="config-log">{text ?? "…"}</pre>
+    </div>
+  );
+}
+
 function SequencerSection({ info, editor, refresh }: { info: AppInfo; editor: boolean; refresh: () => void }) {
   const s = info.sequencer;
-  const [log, setLog] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const showLog = () => get<{ text: string }>("app/sequencer/log").then((l) => setLog(l.text || "(empty)")).catch((e) => notify(String(e.message || e), "error"));
   const restart = async () => {
     setBusy(true);
     try {
@@ -113,7 +167,6 @@ function SequencerSection({ info, editor, refresh }: { info: AppInfo; editor: bo
         <span className="muted">{s?.managed ? tr("tsqd, started and watched by testsuit (restarted if it ends)") : tr("a tsqd testsuit does not start (sequencer.url, or one already running on its port)")}</span>
         <span className="spacer" />
         {editor && <a href="#/edit" title={tr("Every editing session, and the repositories they can open")}>{tr("Editing sessions")}</a>}
-        {s?.log && <button className="small" {...needs("admin")} onClick={log === null ? showLog : () => setLog(null)}>{log === null ? tr("tsqd log") : tr("Hide the log")}</button>}
         {s?.managed && <button className="small" disabled={busy || !can("admin")} onClick={restart} {...needs("admin", tr("Stop tsqd and start it again (its active runs are killed, their results packed)"))}>{tr("Restart tsqd")}</button>}
       </div>
       {s && <Rows rows={[
@@ -121,12 +174,12 @@ function SequencerSection({ info, editor, refresh }: { info: AppInfo; editor: bo
         ["tsqd", s.url],
         ...(s.managed ? [["started", s.started_at ? `${ago(new Date(s.started_at * 1000).toISOString())}${s.restarts ? `, ${s.restarts} restart(s)` : ""}${s.last_exit !== null ? `, last exit code ${s.last_exit}` : ""}` : ""]] as [string, string][] : []),
         ...(s.config ? [[tr("its configuration"), s.config]] as [string, string][] : []),
-        ...(s.log ? [[tr("its log"), s.log]] as [string, string][] : []),
+        ...(s.log ? [[tr("its log"), <LogLink which="tsqd" file={s.log} />]] as [string, React.ReactNode][] : []),
       ]} />}
-      {log !== null && <pre className="config-log">{log}</pre>}
       {running && <>
-        <h4>{trx("tsqd settings {0}", <span className="muted small">{tr("its configuration file, environment variables and defaults, as tsqd uses them")}</span>)}</h4>
-        <SettingsTable path="seq/config" />
+        <Folded title={trx("tsqd settings {0}", <span className="muted small">{tr("its configuration file, environment variables and defaults, as tsqd uses them")}</span>)}>
+          <SettingsTable path="seq/config" />
+        </Folded>
         <PluginsSection server="tsqd" path="seq/plugins" />
       </>}
     </section>
@@ -176,11 +229,14 @@ export function ConfigPage({ info, editor, refresh, onStopped }: {
           [tr("modes on"), info.modes.join(", ") + (info.modes.length !== info.available.length ? tr(" (here: {0}; the exploit mode only from the machine testsuit runs on)", info.available.join(", ") || "none") : "")],
           ["address", `${info.url}/ui/`],
           [tr("configuration file"), info.config || tr("none: the defaults (the exploit mode alone)")],
-          [tr("launch log"), about.data?.log],
+          [tr("launch log"), <LogLink which="launch" file={about.data?.log} />],
+          ...(info.sequencer?.log ? [[tr("tsqd log"), <LogLink which="tsqd" file={info.sequencer.log} />]] as [string, React.ReactNode][] : []),
         ]} />
-        <h4>{tr("testsuit.toml settings")}</h4>
-        {/* the sections of the modes off are left out */}
-        <SettingsTable path="app/config" hide={["exploit", "sequencer"].filter((m) => !info.modes.includes(m))} />
+        <LiveLog />
+        <Folded title={tr("testsuit.toml settings")}>
+          {/* the sections of the modes off are left out */}
+          <SettingsTable path="app/config" hide={["exploit", "sequencer"].filter((m) => !info.modes.includes(m))} />
+        </Folded>
         <PluginsSection server="testsuit" path="app/plugins" />
       </section>
       {on("exploit") && <ExploitSection seq={on("sequencer")} />}

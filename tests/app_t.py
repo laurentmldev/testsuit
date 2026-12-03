@@ -444,14 +444,28 @@ def test_tsqd_that_cannot_start_is_given_up(tmp_path, fake_tsqd, monkeypatch):
     monkeypatch.setattr(supervisor, "BACKOFF", (0.05,))
     monkeypatch.setenv("FAKE_TSQD_FAIL", "1")
     config = AppConfig(modes=["sequencer"], sequencer={"listen": f"127.0.0.1:{free_port()}"})
-    tsqd = tsqd_of(config, fake_tsqd, tmp_path / "tsqd.log")
+    told = []
+    tsqd = tsqd_of(config, fake_tsqd, tmp_path / "tsqd.log", on_exit=told.append)
     tsqd.start()
     try:
         wait_for(lambda: tsqd.state == "failed", 60)
         assert "right after its start" in tsqd.detail and tsqd.last_exit == 2
-        assert tsqd.log_tail().count("sequencer settings not valid") == supervisor.MAX_QUICK_EXITS
+        # why it ended: in the state the banner shows, in its log, and told to testsuit's launch log each time
+        assert "exit code 2: sequencer settings not valid" in tsqd.detail
+        assert tsqd.log_tail().count("sequencer settings not valid") == 2 * supervisor.MAX_QUICK_EXITS
+        assert len(told) == supervisor.MAX_QUICK_EXITS and "sequencer settings not valid" in told[0]
     finally:
         tsqd.stop()
+
+
+def test_why_tsqd_ended():
+    from testsuit.app.supervisor import exit_text, reason
+    assert reason(["2026-12-03 INFO testsuit.sequencer: tsqd: configuration /app/config.toml",
+                   "tsqd: lab inventory not found: '/app/lab/lab.yml'"]) == "lab inventory not found: '/app/lab/lab.yml'"
+    assert reason(["Traceback (most recent call last):", '  File "x.py"', "ImportError: no module x", ""]) \
+        == "ImportError: no module x"
+    assert reason(["something", "last words"]) == "last words" and reason([]) == ""
+    assert exit_text(2) == "exit code 2" and exit_text(-9) == "killed by SIGKILL"
 
 
 def test_tsqd_elsewhere_or_already_running(tmp_path, fake_tsqd):
@@ -540,6 +554,17 @@ def test_server_both_modes(tmp_path, home, fake_tsqd):
         server.thread.join(10)
 
 
+def test_launch_log_in_every_mode(tmp_path, home):
+    from fastapi.testclient import TestClient
+
+    from testsuit.app.server import create_app
+    log = tmp_path / "testsuit.log"
+    log.write_text("".join(f"line {i}\n" for i in range(10)) + "sequencer: tsqd ended (exit code 2: no lab)\n")
+    with TestClient(create_app(AppConfig(), plugins=False, log=log)) as client:      # the exploit mode alone
+        r = client.get("/app/log", params={"lines": 2}).json()
+        assert r["file"] == str(log) and r["text"] == "line 9\nsequencer: tsqd ended (exit code 2: no lab)\n"
+
+
 def test_server_exploit_only_and_local_only_routes(tmp_path, home):
     from fastapi.testclient import TestClient
 
@@ -555,6 +580,7 @@ def test_server_exploit_only_and_local_only_routes(tmp_path, home):
         assert client.get("/seq/health").status_code == 404
         assert client.post("/app/stop").status_code == 400
         assert client.get("/app/sequencer/log").status_code == 404
+        assert client.get("/app/log").status_code == 404                # no launch log given
         # through a reverse proxy on this machine: not local
         assert client.get("/x/mode", headers={"X-Forwarded-For": "10.1.2.3"}).status_code == 403
         assert client.get("/app/info", headers={"Forwarded": "for=10.1.2.3"}).json()["available"] == []
