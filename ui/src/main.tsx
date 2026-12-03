@@ -233,7 +233,7 @@ function App({ initial }: { initial: AppInfo }) {
   // the exploit mode alone: one Criteria tab, its Edit and Run subtabs (#/criteria, #/exploit); with the sequencer
   // on, the criteria are edited on its Datapacks tab: the Criteria tab runs them (#/exploit)
   const xNav = xOn ? EXPLOIT_TABS.filter(([key]) => (key === "criteria" ? xCriteria : key !== "exploit" || !xCriteria))
-    .map((t) => (t[0] === "exploit" ? ["exploit", tr("Criteria"), t[2]] : t)) : [];
+    .map((t) => (t[0] === "exploit" ? ["exploit", tr("Criteria"), t[2], "criteria"] : t)) : [];   // the Criteria tab: the ticked box
   const criteriaSub = xCriteria && (page === "criteria" || page === "exploit") && !route.parts[1];
   const nav = [...seqNav, ...xNav, ["config", tr("Configuration"), tr("What this testsuit app runs: its modes, their settings, the plugins")]];
   // the Runs tab groups the queue and the list of all runs as its subtabs
@@ -276,10 +276,10 @@ function App({ initial }: { initial: AppInfo }) {
           {title}
         </a>
         <nav>
-          {nav.map(([key, label, hint], i) => (
+          {nav.map(([key, label, hint, icon], i) => (
             <a key={key} href={key === "runs" ? (homeOn ? "#/runs-home" : "#/") : `#/${key}`} title={hint}
                className={classes(tabOf(page) === key && "active", seqNav.length > 0 && xNav.length > 0 && (i === seqNav.length || i === seqNav.length + xNav.length) && "group-start")}>
-              <NavIcon name={key} />{label}</a>
+              <NavIcon name={icon || key} />{label}</a>
           ))}
         </nav>
         <div className="topbar-right">

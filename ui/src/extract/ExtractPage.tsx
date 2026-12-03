@@ -180,6 +180,9 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   useEffect(() => { get<Info>("exploit").then(setInfo).catch(() => setInfo(null)); }, []);
   useEffect(() => { get<{ folder: string | null; downloads?: string | null; local?: boolean }>("extract/info").then((i) => { setFolder(i.folder); setDownloads(i.downloads || null); setLocal(!!i.local); }).catch(() => undefined).finally(() => setInfoRead(true)); }, []);
   useEffect(() => { get<typeof outputs>("extract/outputs").then(setOutputs).catch(() => undefined); }, []);
+  // Database… only when testsuit.toml declares a database source ([sources.<name>]), or cannot be read (its dialog says why)
+  const [dbSources, setDbSources] = useState(false);
+  useEffect(() => { get<{ sources: Declared[]; error: string | null }>("extract/sources").then((r) => setDbSources(r.sources.length > 0 || !!r.error)).catch(() => setDbSources(false)); }, []);
   // format: "hdf5", "csv", or "db:<name>" (a destination declared)
   const dest = format.startsWith("db:") ? outputs.destinations.find((d) => d.name === format.slice(3)) : undefined;
   const isFile = !format.startsWith("db:");
@@ -258,7 +261,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
         <section className="card plot-section">
           <div className="card-head"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
             <span style={{ flex: 1 }} /><button className="small" disabled={running} onClick={() => setPicker(true)}>{tr("File…")}</button>
-            <button className="small" disabled={running} onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button></div>
+            {dbSources && <button className="small" disabled={running} onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button>}</div>
           <PathList paths={sources} roots={roots} labels={dbLabels} onEdit={(p) => setEditing(p)} onRemove={(p) => setSources((s) => s.filter((x) => x !== p))}
             empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them.")} />
           {(opening || (error && openLog.lines.length > 0)) && <p className="small" style={{ display: "flex", alignItems: "center", gap: 8 }}>

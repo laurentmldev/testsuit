@@ -22,6 +22,7 @@ import { handKeys, KeysByHand, rememberedKeys, rememberKeys, type HandKey } from
 import { Address, ago, attempt, Badge, classes, CommentsNote, ConsoleText, LiveConsole, MenuButton, openInNewTab, setQuery, time, useRoute, ViaRoute, ViaTag } from "../util";
 import { ComponentDialog, LabGraph, LinksDialog, offNote, Rendered, StageDialog, type LabLink, type LabView } from "./LabGraph";
 import { LogsDialog } from "./Logs";
+import { NavIcon } from "../navicons";
 import { Named } from "../kinds";
 import { tr, trx, trc } from "../i18n";
 
@@ -582,7 +583,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
         ]} />
         <button disabled={probing} onClick={probeNow} title={tr("Probe the state of every component now (they are also probed periodically, and when this page opens)")} {...needs("editor")}>{probing ? tr("Probing…") : tr("Probe now")}</button>
         <button onClick={() => setSelftest(null)} {...needs("editor")}>{tr("Self-test the lab")}</button>
-        {editor && <button onClick={() => editLab()} title={tr("Open the lab inventory, roles and classes in the Editor (in place), in a new browser tab")}>{tr("Edit lab config")}</button>}
+        {editor && <button className="edit-testdef" onClick={() => editLab()} title={tr("Open the lab inventory, roles and classes in the Editor (in place), in a new browser tab")}>{trx("{0}Edit", <NavIcon name="edit" size={16} />)}</button>}
         <button onClick={() => setLogs(true)} title={tr("The events of the sequencer, its warnings and errors")}>{tr("Logs")}</button>
       </div>
       {logs && <LogsDialog onClose={() => setLogs(false)} />}
