@@ -266,7 +266,7 @@ button to a tab this app does not show is greyed out. `roles`: with login on, th
 user's roles. Without buttons, one for each top-level tab and each tool of the app. With the Home page and the
 sequencer, the Runs tab is `#/runs-home` (its Queue or All runs subtab, as before).
 
-**Data sources and destinations.** The databases the **Extract** tool reads (*Database…*) and writes (*Output*) are
+**Data sources and destinations.** The databases the **Extract** tool reads (*Database…*, shown only when a source is declared) and writes (*Output*) are
 the ones declared here, by a stable name; there is no ad-hoc database form any more. A field given a value is fixed:
 the page shows it read-only (a secret only as set) and the server uses it as declared, whatever the browser sends; a
 field left blank (or not given) is filled in by the user. An entry with only its `type` is a database the user
