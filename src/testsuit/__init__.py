@@ -25,3 +25,10 @@ try:
     __version__ = version("testsuit")
 except PackageNotFoundError:  # running from a source tree without install
     __version__ = "0+unknown"
+
+# asyncssh still builds its DSA key classes on `cryptography`, which deprecates DSA: a warning at each start of
+# the sequencer that testsuit can do nothing about (it never uses DSA). Silenced by its text and module, so that
+# any other warning still shows.
+import warnings as _warnings
+
+_warnings.filterwarnings("ignore", message=r"DSA is deprecated", module=r"asyncssh(\.|$)")
