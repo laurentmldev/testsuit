@@ -2957,7 +2957,8 @@ def test_traced_comments():
 
 def test_manual_command_via_unreachable(tmp_path, no_git):
     """In maintenance, a command run through another component runs even when its own component does not answer:
-    a warning says so, its keys use its remote root as configured. A command run on it still needs it."""
+    its keys use its remote root as configured, with no ssh lookup and no warning (its host may not even be an
+    address). A command run on it still needs it."""
     bench = Bench(tmp_path, stages=1)
     inventory = yaml.safe_load((tmp_path / "lab" / "inventory.yml").read_text())
     counter = inventory["all"]["children"]["bench_1"]["hosts"]["counter_1"]
@@ -2970,15 +2971,17 @@ def test_manual_command_via_unreachable(tmp_path, no_git):
         seq = bench.sequencer()
         seq.monitor.on_idle = None
         seq.set_flag("counter_1", "maintenance", True)
-        out = {"build": await seq.manual_command("counter_1", "build"),
-               "version": await seq.manual_command("counter_1", "version")}
+        out = {"build": await seq.manual_command("counter_1", "build")}
+        out["looked_up"] = "counter_1" in seq._root_lookups     # no ssh attempt to it for a command via another
+        out["version"] = await seq.manual_command("counter_1", "version")
         await seq.close()
         return out
     out = asyncio.run(main())
     build = out["build"]
     assert build["ok"], build
     assert "built for device0.invalid in " in build["output"] and build["via"] == "seq_host"
-    assert "device0.invalid" in build["warning"]
+    assert "warning" not in build, build
+    assert not out["looked_up"]
     assert out["version"]["ok"] is False and "cannot reach device0.invalid" in out["version"]["error"]
 
 

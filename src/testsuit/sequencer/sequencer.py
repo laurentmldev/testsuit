@@ -1201,30 +1201,42 @@ class Sequencer:
             return transport._root, (f"cannot reach {transport.host} ({e}): its commands are shown with its remote "
                                      f"root as configured ({transport._root})")
 
-    async def manual_commands(self, comp_id: str, keys: dict | None = None) -> dict:
+    async def manual_commands(self, comp_id: str, keys: dict | None = None, only: str | None = None) -> dict:
         """The commands of a component (as the lab resolves them), whether each can be run by hand, and each
         run or http command as it would run (``segments``: its text, with the key behind each value).
 
         keys: keys set by hand (dotted name -> value), over the keys of the lab. ``keys`` of the answer says
         what each does (it sets a key the lab does not define, or overrides one), ``missing`` the keys the
-        commands read that are still undefined."""
+        commands read that are still undefined.
+
+        only: that command alone (to run it). Its component is then looked up (its remote root) only when the
+        command runs on it: one through another component never reaches it, whose host may not even be an
+        address (a name given to a tool)."""
         by_hand = keys
         nested, flat = self._by_hand(by_hand)
         comp = self.lab.inventory.components[comp_id]
         stage = self.lab.inventory.stages[comp.stages[0]] if comp.stages else None
         resolved = self.lab.resolve(comp, stage)
 
-        root, root_note = await self._manual_root(comp_id)
+        scope = ({only: resolved.commands[only]} if only in resolved.commands else resolved.commands)
+        if only is None or any(isinstance(spec, dict) and "run" in spec and not spec.get("via")
+                               for spec in scope.values()):
+            root, root_note = await self._manual_root(comp_id)
+        else:
+            root, root_note = str(self.transport_for(comp_id)._root), None
         base_keys: dict = {}
 
-        def lab_keys_for(via) -> dict:
-            """The keys of the lab for a command (through via or not), computed once per via."""
-            key = via.id if via is not None else None
+        configured = str(self.transport_for(comp_id)._root)
+
+        def lab_keys_for(via, on_itself: bool = True) -> dict:
+            """The keys of the lab for a command (through via or not), computed once per via. One that does not run
+            on the component (through via, an http request) has its remote root as configured, as when it runs."""
+            key = (via.id if via is not None else None, on_itself)
             if key not in base_keys:
-                base_keys[key] = self._manual_keys(comp, stage, root, via)
+                base_keys[key] = self._manual_keys(comp, stage, root if on_itself else configured, via)
             return base_keys[key]                       # never changed: deep_merge makes new dicts
         commands = []
-        for name, spec in sorted(resolved.commands.items()):
+        for name, spec in sorted(scope.items()):
             spec = dict(spec or {})
             kind = ("run" if "run" in spec else "http" if "http" in spec else "signal" if "signal" in spec
                     else f"builtin {spec['builtin']}" if "builtin" in spec else next(iter(k for k in spec if k != "params"), "?"))
@@ -1246,7 +1258,7 @@ class Sequencer:
                     http = spec["http"] if isinstance(spec["http"], dict) else {"url": spec["http"]}
                     method = str(http.get("method") or "GET")
                     template = f"{method if '{{' in method else method.upper()} {http.get('url', '')}"
-                seen = lab_keys_for(via)
+                seen = lab_keys_for(via, kind == "run" and not spec.get("via"))
                 defaults = default_params(spec, name)
                 if defaults:                            # its parameters' default values, as params.*
                     seen = {**seen, "params": _manual_defaults(defaults, seen)}
@@ -1275,7 +1287,7 @@ class Sequencer:
         output is sent as it comes, in ``manual_output`` events (``token``: the caller's, to tell its run from
         others)."""
         by_hand = keys
-        info = await self.manual_commands(comp_id, by_hand)
+        info = await self.manual_commands(comp_id, by_hand, only=name)
         if not info["maintenance"]:
             raise SequencerError(f"component '{comp_id}' is not in maintenance: put it (or its stage) in maintenance "
                                  "to run its commands by hand")
@@ -1294,15 +1306,16 @@ class Sequencer:
         transport = self.transport_for(comp_id)
         result: dict = {"component": comp_id, "command": name, "kind": command["kind"], "at": now()}
         vias = self.lab.command_vias(comp, stage)
-        # a command run through another component does not need this one to answer (it may be out of reach of
-        # the sequencer): its remote root, for its keys, is then the configured one; signal and kill reach what
-        # was started through other components even when it does not answer
-        if command["kind"] in ("run", "http"):
-            through = bool(spec.get("via"))
-        else:
-            through = bool(vias)
+        # a command that does not run on the component (through another one, or an http request) never reaches
+        # it: its host may not even be an address the sequencer can reach (behind its via), or one at all (a name
+        # given to a tool). Its remote root, for its keys, is then the one configured, with no ssh lookup and no
+        # warning. signal and kill reach what was started through other components even when it does not
+        # answer, and warn that what was started on it was not reached
         reached = True
-        if through:
+        if command["kind"] == "http" or (command["kind"] == "run" and spec.get("via")):
+            root = str(transport._root)
+            reached = False
+        elif command["kind"] != "run" and vias:
             root, unreached = await self._manual_root(comp_id)
             reached = unreached is None
             if unreached:                           # a warning, not an error: the command still runs
