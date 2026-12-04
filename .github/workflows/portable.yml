@@ -13,9 +13,10 @@
 # The portable Windows edition of testsuit: zips with its own Python, to unzip in any folder (nothing to install, no admin
 # right, no .exe for Windows to block), checked by unzipping it elsewhere and running its commands (installer/portable/smoke.ps1):
 #   testsuit-<version>-Windows-x86_64-app.zip   testsuit and its web UI (about 4 MB), and
-#         testsuit-deps-<id>-Windows-x86_64-part1-of-2.zip and -part2-of-2.zip   its Python and libraries, two zips under
-#         115 MB (a download limit); all unzipped in the same folder. A release gets the library zips only when their <id>
-#         differs from the previous release: the app zip alone is a new version of testsuit
+#         testsuit-deps-<id1>-Windows-x86_64-part1-of-2.zip and testsuit-deps-<id2>-...-part2-of-2.zip   its Python and
+#         libraries, two zips under 115 MB (a download limit), each with an id of its own; all unzipped in the same folder.
+#         A release gets a library zip only when its <id> differs from the previous release: the app zip alone is a new
+#         version of testsuit, and a change of the libraries of one part is that part alone
 # Kept as the artifacts of the run (the .zip itself, not zipped again): on a v* tag, a pull request touching what they are
 # made of, or by hand from the Actions tab. README.md, "Windows".
 name: portable

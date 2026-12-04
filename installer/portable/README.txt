@@ -2,12 +2,13 @@ testsuit, portable edition
 ==========================
 
 Nothing to install, no administrator right needed: this folder is the whole program, with its own Python.
-It comes in layers, all unzipped in the same folder (merge when Windows asks): the libraries, testsuit-deps-ID-...-part1-of-2.zip
-then part2-of-2.zip (two zips to stay under the download limits; without part 2 only tsdata.cmd works: no plots, S3 or
+It comes in layers, all unzipped in the same folder (merge when Windows asks): the libraries, testsuit-deps-ID1-...-part1-of-2.zip
+then testsuit-deps-ID2-...-part2-of-2.zip (two zips to stay under the download limits; without part 2 only tsdata.cmd works: no plots, S3 or
 filters), then the app, testsuit-VERSION-...-app.zip (testsuit itself, a few MB).
 A new version of testsuit is the app zip alone: delete the app folder here and unzip the new app zip. If it needs other
-libraries (the ID in its app\deps-needed.txt, the file deps-ID.txt here), testsuit.cmd says so: unzip the new libraries
-into a new folder with the app zip, and install your plugins again.
+libraries (the IDs of part 1 and part 2 in its app\deps-needed.txt, the files deps-part1-ID1.txt and deps-part2-ID2.txt
+here), testsuit.cmd says so and names the zips: each part has an ID of its own, so it may be one part only. Unzip the new
+libraries into a new folder with the app zip (and the other part), and install your plugins again.
 Recommended folder: %APPDATA%\testsuit\install (type it in the Explorer address bar; usually
 C:\Users\YOU\AppData\Roaming\testsuit\install): no administrator right needed, beside the logs (testsuit.log,
 tsqd.log) that testsuit keeps in %APPDATA%\testsuit. Any other folder you can write to works (your Documents, not C:\Program Files). Delete the folder to
