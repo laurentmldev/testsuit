@@ -240,10 +240,10 @@ function Synthesis({ sid, ctx, testdef, config, setConfig }: {
       {data && (
         <>
           <Baseline datasets={data.baseline} edit={edit} onChange={() => setGenerate(true)} />
-          <CoveredRequirements reqs={data.requirements} edit={() => edit(testdef)} />
           <LogicalConfig data={data} edit={edit} sid={sid} config={config} />
-          <PipelineGraph sid={sid} testdef={testdef} config={config} edit={edit} />
           <Criteria sid={sid} testdef={testdef} />
+          <CoveredRequirements reqs={data.requirements} edit={() => edit(testdef)} />
+          <PipelineGraph sid={sid} testdef={testdef} config={config} edit={edit} />
           <Inputs data={data} edit={edit} />
           <Dictionaries data={data} edit={edit} />
         </>
@@ -422,7 +422,7 @@ function LogicalConfig({ data, edit, sid, config }: { data: any; edit: (f: strin
 function Inputs({ data, edit }: { data: any; edit: (f: string) => void }) {
   const count = data.slots.reduce((n: number, c: any) => n + c.inputs.length, 0);
   return (
-    <Section title={<>{trx("Template and input files {0}", <span className="muted small">{trx("{0} inputs", count)}</span>)}</>}>
+    <Section title={<>{trx("Input files {0}", <span className="muted small">{trx("{0} inputs", count)}</span>)}</>}>
       <table className="grid compact">
         <thead><tr><th>{tr("Slot")}</th><th>{tr("Target")}</th><th>{tr("Method")}</th><th>{tr("Source")}</th></tr></thead>
         <tbody>

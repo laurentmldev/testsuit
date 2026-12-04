@@ -29,6 +29,7 @@ import { abort, ACTIVE, PriorityInput, repost, RunStateBadge } from "./Queue";
 import { ExportButton, ReviewButtons, ReviewedVerdict, ReviewNotes, ReviewStateBadge, RunReviewTab } from "./Review";
 import { RunIssuesTab, TargetIssues, useRunIssues } from "./Issues";
 import { tr, trx } from "../i18n";
+import { NavIcon } from "../navicons";
 
 const ENDED = ["succeeded", "failed", "error", "skipped"];
 /** The id of a phase's finally lane in the graph (after "phase:<id>/"), a name no step or sub-pipeline can take. */
@@ -667,24 +668,32 @@ function commandPlace(ctx: any, lc: { name: string; component: string; source: s
   return ctx?.inventory ? { file: ctx.inventory, item: `host:${lc.component}`, command: lc.name } : {};
 }
 
-/** The lab command a failed 'do:' step ran, and a button opening the lab editor (in a new tab) on it, where it is
- *  defined: its class, its stage's or its own overrides in the inventory, or a host it extends. */
-function EditLabCommand({ record }: { record: any }) {
-  const lc = record?.lab_command;
-  if (!lc || !["failed", "error"].includes(record.state)) return null;
-  const where = lc.source ? tr("defined in {0}", lc.source) : tr("not defined for {0}", lc.component);
-  const edit = () => openInNewTab((async () => {
+/** Opens the lab in the Editor (in place, in a new browser tab) on a lab command, where it is defined (commandPlace):
+ *  the Run page's step and the Infra tab's Commands dialog. */
+export function editLabCommand(lc: { name: string; component: string; source: string }) {
+  openInNewTab((async () => {
     const s = await attempt(() => post("edit/sessions", { repo: "lab", local: true }));
     if (!s) return null;
     const ctx = await get<any>(`edit/sessions/${s.id}/context`).catch(() => null);
     return { path: `edit/${s.id}`, query: commandPlace(ctx, lc) };
   })());
+}
+
+/** The lab command a 'do:' step ran (whatever its state), and an Edit button opening the lab editor (in a new tab) on
+ *  it, where it is defined: its class, its stage's or its own overrides in the inventory, or a host it extends. It is
+ *  framed as a problem when the step failed. */
+function EditLabCommand({ record }: { record: any }) {
+  const lc = record?.lab_command;
+  if (!lc) return null;
+  const failed = ["failed", "error"].includes(record.state);
+  const where = lc.source ? tr("defined in {0}", lc.source) : tr("not defined for {0}", lc.component);
+  const edit = () => editLabCommand(lc);
   return (
-    <div className="edit-lab-command small">
+    <div className={classes("edit-lab-command small", failed && "failed")}>
       <span>{trx("lab command {0} of {1} {2}", <code>{lc.name}</code>, <code>{lc.component}</code>, <span className="muted">({where})</span>)}</span>
-      <button className="small" onClick={edit}
+      <button className="edit-testdef" onClick={edit}
         title={tr("Open the lab config in the Editor (in place), in a new browser tab, on the command '{0}' {1}", lc.name, lc.source ? `of ${lc.source}` : `(to implement it on ${lc.component})`)}>
-        {tr("Edit the command")}
+        {trx("{0}Edit", <NavIcon name="edit" size={16} />)}
       </button>
     </div>
   );

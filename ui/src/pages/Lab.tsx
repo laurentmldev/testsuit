@@ -21,8 +21,8 @@ import { Dialog } from "../fields";
 import { handKeys, KeysByHand, rememberedKeys, rememberKeys, type HandKey } from "../keysbyhand";
 import { Address, ago, attempt, Badge, classes, CommentsNote, ConsoleText, LiveConsole, MenuButton, openInNewTab, setQuery, time, useRoute, ViaRoute, ViaTag } from "../util";
 import { ComponentDialog, LabGraph, LinksDialog, offNote, Rendered, StageDialog, type LabLink, type LabView } from "./LabGraph";
-import { LogsDialog } from "./Logs";
 import { NavIcon } from "../navicons";
+import { editLabCommand } from "./Run";
 import { Named } from "../kinds";
 import { tr, trx, trc } from "../i18n";
 
@@ -66,8 +66,16 @@ const COMMANDS_GIVE_UP = 30000;      // ms: past this, it gives up, with a Retry
 /** The commands of a component in maintenance, each run by hand, with what it did (README section 7.6). */
 const HAND_KEYS = "tsq.manualKeys";
 
-function CommandsDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function CommandsDialog({ id, onClose, editor }: { id: string; onClose: () => void; editor?: boolean }) {
   const labelOf = useLabels();
+  // the commands unfolded to show their contents: folded at first, so that every command is in sight (long bodies
+  // would push the next ones out of the dialog)
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const toggle = (name: string) => setUnfolded((all) => {
+    const next = new Set(all);
+    if (!next.delete(name)) next.add(name);
+    return next;
+  });
   const [info, setInfo] = useState<any>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [results, setResults] = useState<any[]>([]);
@@ -148,27 +156,33 @@ function CommandsDialog({ id, onClose }: { id: string; onClose: () => void }) {
             {keysError && <div className="error-box">{keysError}</div>}
           </details>
           <div className="manual-commands">
-            {info.commands.map((c: any) => (
-              <section key={c.name} className={classes("manual-command", c.spec.via && "via-row", running === c.name && "running", !c.manual && "needs-run")}>
+            {info.commands.map((c: any) => { const code = c.segments || c.spec.run != null || c.spec.signal || c.spec.http;
+              const hasBody = code || c.params?.length > 0 || !!c.spec.comments; const open = hasBody && unfolded.has(c.name); return (
+              <section key={c.name} className={classes("manual-command", c.spec.via && "via-row", running === c.name && "running", !c.manual && "needs-run", !open && "folded")}>
                 <header>
-                  <code className="manual-command-name">{c.name}</code>
+                  {hasBody ? <button type="button" className="fold" onClick={() => toggle(c.name)} aria-expanded={open}
+                    title={open ? tr("Hide what it runs") : tr("Show what it runs")}>{open ? "▾" : "▸"}</button> : <span className="fold-none" />}
+                  <code className={classes("manual-command-name", hasBody && "foldable")} onClick={() => hasBody && toggle(c.name)}>{c.name}</code>
                   <span className="manual-command-kind">{c.kind}{c.spec.detach && tr(" · detached")}</span>
                   {c.spec.via && (c.via
                     ? <ViaTag via={c.via.id} label={labelOf(c.via.id)} host={c.via.host_alias || c.via.host}
                       title={tr("{0} runs on {1} ({2}), which reaches {3}: not on {4} itself", c.name, c.via.id, c.via.host, id, id)} />
                     : <span className="via-tag" title={c.via_error || ""}>{tr("↪ via")}{" "}<strong>{c.spec.via}</strong> <span className="bad-text">{tr("(not found)")}</span></span>)}
                   <span className="spacer" />
+                  {editor && <button className="edit-testdef small" onClick={() => editLabCommand({ name: c.name, component: id, source: c.source || "" })}
+                    title={tr("Open the lab config in the Editor (in place), in a new browser tab, on the command '{0}' {1}", c.name, c.source ? `of ${c.source}` : `(to implement it on ${id})`)}>
+                    {trx("{0}Edit", <NavIcon name="edit" size={14} />)}</button>}
                   {c.manual
                     ? <button className="small" disabled={!!blocked || !!running} onClick={() => run(c.name)} {...needs("editor")}>{running === c.name ? tr("Running…") : trc("verb", "Run")}</button>
                     : <span className="muted small" title={tr("deploy, collect, wait_for and python commands need a datapack")}>{tr("needs a run")}</span>}
                 </header>
-                <div className="manual-command-body">
-                  {(c.segments || c.spec.run != null || c.spec.signal || c.spec.http) && <div className="manual-command-code mono small">{c.segments ? <Rendered segments={c.segments} /> : c.spec.run ?? (c.spec.signal ? tr("signal {0}", c.spec.signal) : typeof c.spec.http === "string" ? tr("GET {0}", c.spec.http) : `${String(c.spec.http.method || "GET").toUpperCase()} ${c.spec.http.url}`)}</div>}
+                {open && <div className="manual-command-body">
+                  {code && <div className="manual-command-code mono small">{c.segments ? <Rendered segments={c.segments} /> : c.spec.run ?? (c.spec.signal ? tr("signal {0}", c.spec.signal) : typeof c.spec.http === "string" ? tr("GET {0}", c.spec.http) : `${String(c.spec.http.method || "GET").toUpperCase()} ${c.spec.http.url}`)}</div>}
                   {c.params?.length > 0 && <div className="muted small" title={tr("Its parameters: their defaults are used; set params.<name> by hand for another value")}>{trx("params: {0}", c.params.map((p: any) => <code key={p.name} title={p.description || ""}>{p.name}{p.default !== undefined && p.default !== null ? `=${typeof p.default === "string" ? p.default : JSON.stringify(p.default)}` : " (no default)"} </code>))}</div>}
                   <CommentsNote text={c.spec.comments} compact />
-                </div>
+                </div>}
               </section>
-            ))}
+            ); })}
           </div>
           {running && current && (
             <div className="manual-result">
@@ -484,7 +498,6 @@ export function LabPage({ editor }: { editor?: boolean }) {
   const stages = useResource<any[]>("stages", ["resource", "release", "run", "lab"]);
   const [selftest, setSelftest] = useState<string | null | undefined>(undefined);
   const [reloading, setReloading] = useState(false);
-  const [logs, setLogs] = useState(false);
   const [probing, setProbing] = useState(false);
   const [details, setDetails] = useState<string | null>(null);
   const [commands, setCommands] = useState<string | null>(null);
@@ -584,9 +597,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
         <button disabled={probing} onClick={probeNow} title={tr("Probe the state of every component now (they are also probed periodically, and when this page opens)")} {...needs("editor")}>{probing ? tr("Probing…") : tr("Probe now")}</button>
         <button onClick={() => setSelftest(null)} {...needs("editor")}>{tr("Self-test the lab")}</button>
         {editor && <button className="edit-testdef" onClick={() => editLab()} title={tr("Open the lab inventory, roles and classes in the Editor (in place), in a new browser tab")}>{trx("{0}Edit", <NavIcon name="edit" size={16} />)}</button>}
-        <button onClick={() => setLogs(true)} title={tr("The events of the sequencer, its warnings and errors")}>{tr("Logs")}</button>
       </div>
-      {logs && <LogsDialog onClose={() => setLogs(false)} />}
       {changed && <div className="banner warn">
         <span>{trx("The lab files changed since the lab was loaded ({0}): reload to use them.", changeSummary(changed))}</span>
         <button className="small" disabled={reloading} onClick={() => reload(false)} title={tr("Read the lab folder again as it is (tsq lab reload)")} {...needs("admin")}>{tr("Reload local files")}</button>
@@ -651,7 +662,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
         setDetails(null);
         refresh();
       }} />}
-      {commands && <CommandsDialog id={commands} onClose={() => setCommands(null)} />}
+      {commands && <CommandsDialog id={commands} editor={editor} onClose={() => setCommands(null)} />}
       {selftest !== undefined && <SelftestDialog target={selftest} onClose={() => {
         setSelftest(undefined);
         refresh();

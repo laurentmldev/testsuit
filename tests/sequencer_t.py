@@ -1114,6 +1114,9 @@ def test_commands_via(tmp_path, no_git):
     # so do the commands run by hand from the Lab page
     shown = {c["name"]: c for c in info["commands"]}
     assert shown["start"]["via"]["id"] == "seq_host" and "via" not in shown["stop"]
+    # and where each is defined, for its Edit button: the host's override, the others from its class
+    assert shown["start"]["source"] == "host counter_1", shown["start"]["source"]
+    assert shown["stop"]["source"].startswith("class "), shown["stop"]["source"]
     assert not list((tmp_path / "remote" / "seq_host" / ".tsq").glob(f"{done['id']}/counter_1/*.pid"))
 
     # a role not in its stage: the ad hoc component of that role (seq_host is the ad hoc 'sequencer')

@@ -55,6 +55,11 @@ function LabBanner({ editor }: { editor: boolean }) {
     const done = await attempt(() => post("lab/reload", { pull: true, revision }), tr("lab reloaded on {0}", revision?.slice(0, 12)));
     if (done) lab.refresh();
   };
+  // local changes come first: once they are committed the folder is on a new commit anyway, so "not on a tag" is
+  // only shown for a clean folder
+  const warnings: string[] = d.warnings || [];
+  const dirty = warnings.some((w) => w.endsWith("has local changes"));
+  const shown = dirty ? warnings.filter((w) => !w.endsWith("is not on a tag")) : warnings;
   return (
     <>
       {d.published?.newer && (
@@ -64,7 +69,7 @@ function LabBanner({ editor }: { editor: boolean }) {
           <span className="muted">{" "}{tr("Running datapacks keep their components; the new lab applies to the next activations.")}</span>
         </div>
       )}
-      {(d.warnings || []).map((w: string) => (
+      {shown.map((w: string) => (
         <div className="banner warn" key={w}>
           {w}
           {/* a lab that does not load: tsqd runs on what it could read, and no run is activated until a reload works */}

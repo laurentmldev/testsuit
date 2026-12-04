@@ -28,6 +28,7 @@ import { Named } from "../kinds";
 import { ComponentIcon } from "../labicons";
 import { ago, attempt, Badge, classes, navigate, STATE_COLORS, time, ViaTag } from "../util";
 import { tr, trx } from "../i18n";
+import { NavIcon } from "../navicons";
 
 export interface LabView {
   links: LabLink[];
@@ -743,7 +744,7 @@ export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe
         {actions}
         <span className="spacer" />
         <button onClick={onTable} title={tr("The Table tab, on this component")}>{tr("Show in the table")}</button>
-        {onEdit && <button onClick={onEdit} title={tr("Open the lab inventory in the Editor, on this component")}>{tr("Edit in the Editor")}</button>}
+        {onEdit && <button className="edit-testdef" onClick={onEdit} title={tr("Open the lab inventory in the Editor, on this component")}>{trx("{0}Edit", <NavIcon name="edit" size={16} />)}</button>}
       </>}>
       <div className="lab-dialog-head">
         <span className={classes("lab-icon big", STATE_COLORS[comp.state] || "muted")}><ComponentIcon icon={icon} src={src} size={44} /></span>

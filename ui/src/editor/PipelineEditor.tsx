@@ -110,6 +110,16 @@ function label(step: any, plugins: string[]): string {
   return `${what}${target ? ` · ${target}` : ""}${step.if ? " · if…" : ""}`;
 }
 
+/** The name of a step type, as the step form shows it. */
+function stepTypeLabel(action: string): string {
+  const names: Record<string, string> = {
+    do: tr("a command"), run: "shell", python: tr("Python"), http: tr("REST API"), exploit: tr("check criteria"),
+    manual: tr("manual operation"), wait_for: tr("wait for"), delay: "delay", uses: "sub-pipeline", push: tr("push files"),
+    pull: tr("pull files"),
+  };
+  return names[action] || tr("{0} (plugin step type)", action);
+}
+
 function StepGraph({ lanes, selected, onSelect, onConnect, onDisconnect, onDelete, problems, plugins, subs, target, onTarget,
   comments, selectedComment, onSelectComment, onMoveComment, onDeleteComments, graph }: {
   lanes: { part: string; title: string; steps: any[] }[]; selected: string[]; onSelect: (ids: string[]) => void;
@@ -1013,23 +1023,6 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
     if (mode === "role") next.for_each = roles[0] || "";
     onChange(next);
   };
-  const setAction = (a: string | null) => {
-    if (!a || a === action) return;
-    const next = { ...step };
-    for (const k of [...ACTIONS, ...plugins, "with"]) delete next[k];
-    if (a === "do") next.do = commandChoices[0]?.value || "start";
-    if (a === "run") next.run = "";
-    if (a === "python") next.python = { code: "import sys\n\nsys.exit(0)\n" };
-    if (a === "http") next.http = { url: "http://localhost:8080/api/status" };
-    if (a === "exploit") { next.exploit = { criteria: [], data: [] }; delete next.slot; delete next.for_each; }
-    if (a === "manual") { next.manual = { title: "", text: "", checks: [] }; delete next.slot; delete next.for_each; }
-    if (a === "delay") next.delay = "30s";
-    if (a === "wait_for") next.wait_for = { state: "running", timeout: "30s" };
-    if (a === "uses") next.uses = Object.keys(subs)[0] || "";
-    if (a === "push" || a === "pull") next[a] = { from: "", to: "" };
-    if (plugins.includes(a)) next[a] = {};
-    onChange(next);
-  };
   const others = siblings.filter((s) => s.id !== step.id).map((s) => ({ value: s.id, description: label(s, plugins) }));
   const ifChoices: Choice[] = others.flatMap((o) => [
     { value: tr("not succeeded('{0}')", o.value), description: tr("when {0} did not succeed: cleanup after a failure", o.value) },
@@ -1048,14 +1041,11 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
       {targetMode === "list" && <Field label={tr("Slots")} help={help("for_each")}><Tags value={step.for_each} onChange={(v) => set("for_each", v)} choices={comps} /></Field>}
       {targetMode === "role" && <Field label={tr("Role")}><Combo value={step.for_each} onChange={(v) => set("for_each", v)} choices={roles.map((r) => ({ value: r }))} /></Field>}
       {targetMode === "expr" && <Field label="for_each" help={help("for_each")}><Text keys mono value={step.for_each} onChange={(v) => set("for_each", v)} /></Field>}
-      <Field label={tr("Does")} help={help(action || "do")}>
-        <Choices value={action} onChange={setAction} choices={[
-          { value: "do", label: tr("a command") }, { value: "run", label: "shell" }, { value: "python", label: tr("Python") }, { value: "http", label: tr("REST API") },
-          { value: "exploit", label: tr("check criteria"), description: tr("mexploit scenarios on outputs of the run") },
-          { value: "manual", label: tr("manual operation"), description: tr("a person on the bench: the run waits for Done") }, { value: "wait_for", label: tr("wait for") }, { value: "delay", label: "delay" },
-          { value: "uses", label: "sub-pipeline" }, { value: "push", label: tr("push files") }, { value: "pull", label: tr("pull files") },
-          ...plugins.map((p) => ({ value: p, label: p, description: tr("plugin step type") })),
-        ]} />
+      {/* what the step does is set by the step type picked in the palette (left panel), not changed here: this panel
+          configures the step as it is; another type is another step */}
+      <Field label={tr("Does")} help={help(action || "do")}
+        hint={action ? null : tr("no step type: add a step of the type wanted from the left panel, then delete this one")}>
+        <span className={classes("badge step-type", !action && "bad")}>{action ? stepTypeLabel(action) : tr("nothing")}</span>
       </Field>
       {action === "do" && (
         <Field label={tr("Command")} help={help("do")} hint={!targets.length ? tr("pick the slot(s) first: their roles give the commands") : null}>
