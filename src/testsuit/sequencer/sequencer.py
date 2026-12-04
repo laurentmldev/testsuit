@@ -1241,6 +1241,7 @@ class Sequencer:
             kind = ("run" if "run" in spec else "http" if "http" in spec else "signal" if "signal" in spec
                     else f"builtin {spec['builtin']}" if "builtin" in spec else next(iter(k for k in spec if k != "params"), "?"))
             entry = {"name": name, "kind": kind, "spec": spec, "manual": kind in self.MANUAL_KINDS,
+                     "source": resolved.command_sources.get(name, ""),     # where it is defined: "class M", "host H"...
                      "params": [{"name": p, "description": d, "default": default_params(spec, name).get(p)}
                                 for p, d in resolved.command_params.get(name, {}).items()]}
             if kind in ("run", "http"):

@@ -313,24 +313,28 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
         {(topic) => (
           <div className="session">
             <div className="session-bar">
-              <button className="link muted" onClick={() => leave()} title={tr("Back to the {0} page", back.label)}>{back.label}</button>
-              {info.repo === "lab" ? <strong>{tr("Lab")}</strong> : <WorkspaceSwitch current={session.ctx.repository} local={info.local} />}
-              {info.local && <span className="badge info" title={tr("Files are saved directly in {0}, where the sequencer reads them. Closing the session keeps them.", info.source)}>{tr("in place")}</span>}
-              {!can(info.repo === "lab" ? "admin" : "editor") && <span className="badge warn" title={tr("Your role cannot save here: {0}. You can read everything and run the checks.", info.repo === "lab" ? "the lab is edited by admins" : "the workspaces are edited by editors and admins")}>{tr("read only")}</span>}
-              {info.git === false ? <span className="muted">{tr("not a git work tree: files only")}</span> : (
-                <span className="muted">{tr("branch")}{" "}<code>{info.branch || "detached"}</code>{!info.changed && tr(" · no change yet")}</span>
-              )}
-              {info.git !== false && info.changed > 0 && (
-                <span className="banner warn inline" title={tr("Changed in this session and not pushed yet: Review and push… commits and pushes them")}>
-                  {info.changed}{" "}{tr("changed file")}{info.changed > 1 ? "s" : ""}{info.local ? "" : tr(", not pushed")}
-                </span>
-              )}
-              {session.ctx.lab_error && <span className="badge bad" title={session.ctx.lab_error}>{tr("the lab files do not load as they are (see the problems)")}</span>}
-              <span className="spacer" />
-              <button onClick={validateAll} disabled={checking} title={tr("Check every file, as tsq lab reload and tsq validate would")}>{checking ? <>{trx("{0}Checking…", <span className="spinner" aria-hidden="true" />)}</> : tr("Check everything")}</button>
-              {info.kind === "workspace" && <button onClick={() => setDialog("generate")} title={tr("Run the datapack tool on a test definition, as datapack <testdef> would")}>{tr("Generate a datapack")}</button>}
-              {info.git !== false && <button className="primary" onClick={() => setDialog("publish")}>{tr("Review and push…")}</button>}
-              <button onClick={async () => {
+              {/* everything but Close, which stays at the right end of the first line: these wrap below it when the
+                  bar is too narrow */}
+              <div className="session-bar-main">
+                <button className="link muted" onClick={() => leave()} title={tr("Back to the {0} page", back.label)}>{back.label}</button>
+                {info.repo === "lab" ? <strong>{tr("Lab")}</strong> : <WorkspaceSwitch current={session.ctx.repository} local={info.local} />}
+                {info.local && <span className="badge info" title={tr("Files are saved directly in {0}, where the sequencer reads them. Closing the session keeps them.", info.source)}>{tr("in place")}</span>}
+                {!can(info.repo === "lab" ? "admin" : "editor") && <span className="badge warn" title={tr("Your role cannot save here: {0}. You can read everything and run the checks.", info.repo === "lab" ? "the lab is edited by admins" : "the workspaces are edited by editors and admins")}>{tr("read only")}</span>}
+                {info.git === false ? <span className="muted">{tr("not a git work tree: files only")}</span> : (
+                  <span className="muted">{tr("branch")}{" "}<code>{info.branch || "detached"}</code>{!info.changed && tr(" · no change yet")}</span>
+                )}
+                {info.git !== false && info.changed > 0 && (
+                  <span className="banner warn inline" title={tr("Changed in this session and not pushed yet: Review and push… commits and pushes them")}>
+                    {info.changed}{" "}{tr("changed file")}{info.changed > 1 ? "s" : ""}{info.local ? "" : tr(", not pushed")}
+                  </span>
+                )}
+                {session.ctx.lab_error && <span className="badge bad" title={session.ctx.lab_error}>{tr("the lab files do not load as they are (see the problems)")}</span>}
+                <span className="spacer" />
+                <button onClick={validateAll} disabled={checking} title={tr("Check every file, as tsq lab reload and tsq validate would")}>{checking ? <>{trx("{0}Checking…", <span className="spinner" aria-hidden="true" />)}</> : tr("Check everything")}</button>
+                {info.kind === "workspace" && <button onClick={() => setDialog("generate")} title={tr("Run the datapack tool on a test definition, as datapack <testdef> would")}>{tr("Generate a datapack")}</button>}
+                {info.git !== false && <button className="primary" onClick={() => setDialog("publish")}>{tr("Review and push…")}</button>}
+              </div>
+              <button className="session-close" onClick={async () => {
                 if (!info.local && info.changed && !window.confirm(tr("Close the session and drop the changes that were not pushed?"))) return;
                 await leave(true, () => attempt(() => del(`edit/sessions/${id}`)));
               }} title={tr("Close the session and this tab, back to the {0} page", back.label)}>{tr("Close")}</button>
