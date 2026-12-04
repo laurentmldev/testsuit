@@ -876,9 +876,11 @@ class Sequencer:
                                  + ": no step of it runs here now")
         return run, execution
 
-    def set_control(self, run_id: str, mode: str | None = None, breakpoints: list[str] | None = None) -> dict:
+    def set_control(self, run_id: str, mode: str | None = None, breakpoints: list[str] | None = None,
+                    cleared: list[str] | None = None) -> dict:
         """Step-by-step mode of a run, queued or running: 'off', 'each' (pause after every step) or 'breakpoints'
-        (after the steps listed, '<phase>:<step>' or '<step>'). Turning it off lets paused steps go on."""
+        (after the steps listed, '<phase>:<step>' or '<step>', and those whose pipeline writes a 'breakpoint', but
+        the ones in 'cleared'). Turning it off lets paused steps go on."""
         run = self.require_run(run_id)
         if run["state"] in DONE_STATES:
             raise SequencerError(f"run {run['id']} is {run['state']}")
@@ -889,16 +891,19 @@ class Sequencer:
             control["mode"] = mode
         if breakpoints is not None:
             control["breakpoints"] = [str(b) for b in breakpoints]
+        if cleared is not None:
+            control["cleared"] = [str(b) for b in cleared]
         control.setdefault("mode", "off")
         control.setdefault("breakpoints", [])
+        control.setdefault("cleared", [])
         execution = self.executions.get(run["id"])
         ctx = execution.ctx if execution is not None else None
         if ctx is not None:
-            ctx.step_mode = {"mode": control["mode"], "breakpoints": control["breakpoints"]}
+            ctx.step_mode = {"mode": control["mode"], "breakpoints": control["breakpoints"], "cleared": control["cleared"]}
             runner = ctx.phase_runner
             if runner is not None:                       # paused steps the new mode no longer stops at
                 for pause in list(ctx.pauses.values()):
-                    if not runner.pauses_after(pause["step"]):
+                    if not runner.pauses_after(pause["step"], pause.get("ran", pause["verdict"])):
                         runner.resume(pause["step"])
             execution.save_control()
         else:
@@ -1566,7 +1571,10 @@ class RunExecution:
                           expect_state=lambda concrete, state: self.store.set_expected(concrete, state),
                           on_state_mismatch=self.datapack.pipeline.on_state_mismatch,
                           max_output=self.seq.config.storage.max_run_output, lab=self.seq.lab)
-        ctx.step_mode = {"mode": control.get("mode") or "off", "breakpoints": list(control.get("breakpoints") or [])}
+        # a pipeline that writes breakpoints pauses at them unless an operator turned the step mode off
+        written = any(fs.step.breakpoint in ("always", "on_error") for flat in self.datapack.phases for fs in flat.steps)
+        ctx.step_mode = {"mode": control.get("mode") or ("breakpoints" if written else "off"),
+                         "breakpoints": list(control.get("breakpoints") or []), "cleared": list(control.get("cleared") or [])}
         return ctx
 
     def save_control(self) -> None:

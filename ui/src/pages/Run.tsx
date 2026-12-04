@@ -21,7 +21,7 @@ import { get, getText, post, url, useLabels, useResource } from "../api";
 import { FileBrowser } from "../files";
 import { COMMENT_WIDTH, CommentNode, PinEdge, pinEdge } from "../comments";
 import { layout, mergeGroupEdges } from "../graph";
-import { ago, attempt, Badge, classes, ConsoleText, Elapsed, openInNewTab, setQuery, Spinner, STATE_COLORS, time, useTick, ViaTag } from "../util";
+import { ago, attempt, Badge, BreakpointTag, classes, ConsoleText, Elapsed, openInNewTab, setQuery, Spinner, STATE_COLORS, time, useTick, ViaTag } from "../util";
 import { Named } from "../kinds";
 import { ManualOperations, rerun } from "./Manual";
 import { Interventions, PauseBanners, StepActions, StepModeControl } from "./Operator";
@@ -81,6 +81,7 @@ function StepNode({ data }: NodeProps) {
       title={d.title}>
       <Handle type="target" position={Position.Left} />
       <div className="step-id">{d.label}</div>
+      {d.part !== "finally" && <BreakpointTag mode={d.breakpoint} cleared={d.cleared} />}
       {(d.items || []).some((i: any) => i.state === "running" && i.manual && !i.manual.outcome)
         ? <div className="step-action step-manual" title={tr("Waits for a manual operation: open it from the banner above")}>{tr("✋ waits for you")}</div>
         : <div className="step-action">{d.action}</div>}
@@ -143,8 +144,10 @@ function commentHeight(text: string): number {
   return 14 + lines * 17;
 }
 
-export function RunGraph({ pipeline, records, selected, onSelect, focus }: {
+export function RunGraph({ pipeline, records, selected, onSelect, focus, control }: {
   pipeline: any; records: any[]; selected: string | null; onSelect: (key: string, step: any, phase: string) => void;
+  /** the run's step mode: the written breakpoints an operator cleared show struck */
+  control?: any;
   focus?: string | null;                         // a step ('phase:step') to bring into view, at the same zoom
 }) {
   const flow = useRef<ReactFlowInstance | null>(null);
@@ -317,7 +320,8 @@ export function RunGraph({ pipeline, records, selected, onSelect, focus }: {
     return {
       ...n, data: {
         ...n.data, label: step.id.split(".").pop(), action: `${step.action === "do" ? step.do : step.action}${target ? ` · ${target}` : ""}${paramText ? ` · ${paramText.length > 40 ? paramText.slice(0, 39) + "…" : paramText}` : ""}${met ? ` · ${met}` : ""}`,
-        state, items, part: step.part, selected: isOfStep(selected, phase, step.id),
+        state, items, part: step.part, selected: isOfStep(selected, phase, step.id), breakpoint: step.breakpoint,
+        cleared: (control?.cleared || []).includes(`${phase}:${step.id}`) || control?.mode === "off",
         selectedSlot: isOfStep(selected, phase, step.id) ? (selected!.match(/\[(.*)\]$/)?.[1] ?? slotOf(items[0])) : null,
         onPickSlot: (slot: string) => onSelect(stepKey(phase, step.id, slot), step, phase),
         title: tr("{0}:{1}\n{2}{3}{4}{5}\nneeds: {6}\n{7}", phase, step.id, step.action, step.do ? " " + step.do : "", paramText ? `\nparameters: ${paramText}` : "", step.if ? `\nif ${step.if}` : "", step.needs.join(", ") || "-", items.map((i: any) => `${slotOf(i) || "-"}: ${i.state}${i.reason ? " (" + i.reason + ")" : ""}`).join("\n")),
@@ -545,6 +549,8 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
   // the log to show: the selected record, or the first slot of a step run on several; none before it starts
   const logRecord = selected ? recordFor(selected) || records.find((s) => selected === `${s.phase}:${s.id}`) : null;
   const logKey = logRecord ? stepKey(logRecord.phase, logRecord.id, slotOf(logRecord)) : null;
+  // the step selected ('phase:id' or 'phase:id[slot]'), started or not
+  const selectedStep = selected ? { phase: selected.slice(0, selected.indexOf(":")), id: selected.slice(selected.indexOf(":") + 1).replace(/\[.*\]$/, "") } : null;
   if (run.error) return <div className="page"><div className="error-box">{run.error}</div></div>;
   if (!r) return <div className="page muted">{tr("Loading…")}</div>;
   const tabs: [string, string][] = [["pipeline", tr("Pipeline")], ["steps", tr("Steps ({0})", records.length)], ["files", tr("Files")], ["resources", tr("Resources")]];
@@ -565,7 +571,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         {ended && <TargetIssues runId={r.id} known={known.data} target={{ kind: "run" }} label={tr("the verdict")} onChanged={known.refresh} />}
         <span className="spacer" />
         {r.state === "queued" || r.state === "waiting_resources" ? <>{trx("priority {0}", <PriorityInput run={r} onDone={run.refresh} />)}</> : null}
-        {live && <StepModeControl run={r} onChanged={run.refresh} />}
+        {live && <StepModeControl run={r} pipeline={pipeline.data} onChanged={run.refresh} />}
         {live && <button onClick={() => abort(r, "cancel")} {...needs("editor")}>{tr("Cancel")}</button>}
         {live && <button className="danger" onClick={() => abort(r, "kill")} {...needs("editor")}>{tr("Kill")}</button>}
         {["done", "cancelled"].includes(r.state) && r.campaign_run && <button title={tr("Run its datapack again in its campaign, unchanged: a new run, this one kept as an earlier attempt")}
@@ -598,7 +604,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
       {tab === "pipeline" && (
         <div className="split run-split">
           <div className="split-main">
-            {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => pick(k)}
+            {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => pick(k)} control={live ? r.control : undefined}
               focus={!pinned && running ? `${running.phase}:${running.id}` : null} />
               : <p className="muted">{pipeline.error || tr("Loading the pipeline…")}</p>}
           </div>
@@ -607,7 +613,8 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
               <>
                 {live && pinned && <button className="small" onClick={followRunning} title={tr("Select the step running now, and keep following the steps as they run (clicking a running step does it too)")}>{tr("Follow the running step")}</button>}
                 {live && !pinned && runningKey && <p className="muted small">{tr("Following the running step: click another to stop, a running one to follow again.")}</p>}
-                <StepActions run={r} record={logRecord} part={finals.has(`${logRecord?.phase}:${logRecord?.id}`) ? "finally" : undefined} onChanged={run.refresh} />
+                <StepActions run={r} pipeline={pipeline.data} phase={selectedStep!.phase} stepId={selectedStep!.id} record={logRecord}
+                  part={finals.has(`${selectedStep!.phase}:${selectedStep!.id}`) ? "finally" : undefined} onChanged={run.refresh} />
                 <StepFacts record={logRecord} records={records.filter((s) => isOfStep(selected, s.phase, s.id))} />
                 {editor && logRecord && <EditLabCommand record={logRecord} />}
                 <ExploitChecks runId={r.id} record={logRecord} run={r} onReviewed={run.refresh} known={known.data} onIssues={known.refresh} />
@@ -814,9 +821,12 @@ function CompChip({ c, logical }: { c: any; logical?: string }) {
   const labelOf = useLabels();
   const notes = [c.role && tr("role {0}", c.role), c.extends && tr("extends {0}", c.extends), tr("lock {0}", c.lock), c.maintenance && tr("in maintenance"), c.held_by?.length && tr("held by {0}", c.held_by.join(", "))];
   const color = c.maintenance || ["broken", "offline"].includes(c.state) ? "bad" : c.held_by?.length ? "wait" : STATE_COLORS[c.state] || "muted";
+  // its state opens the lab, in a new tab, on the probe dialog of the component: what was tested and why this state
   return (
     <span className={classes("chip", color)} title={notes.filter(Boolean).join(" · ")}>
-      {labelOf(c.id)}{logical && <> = {logical}</>} · {c.state}
+      {labelOf(c.id)}{logical && <> = {logical}</>} ·{" "}
+      <a className="chip-state-link" href={`#/lab?probe=${encodeURIComponent(c.id)}`} target="_blank" rel="noreferrer"
+        title={tr("Open the lab in a new tab, on what its probe tested and why it is {0}", c.state)}>{c.state}</a>
     </span>
   );
 }

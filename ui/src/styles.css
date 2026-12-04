@@ -238,6 +238,10 @@ tr.finally-row td { color: var(--muted); }
 .frame-node.finally.run { border-color: var(--run); border-style: solid; }
 .frame-node.finally.bad { border-color: var(--bad); }
 .chip.finally-tag { font-size: 11px; border: 1px dashed var(--muted); }
+.step-node { position: relative; }
+.chip.breakpoint-tag { position: absolute; top: -9px; right: 6px; font-size: 10.5px; line-height: 16px; padding: 0 6px; background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); white-space: nowrap; pointer-events: none; }
+.chip.breakpoint-tag.on-error { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.chip.breakpoint-tag.cleared { text-decoration: line-through; opacity: 0.6; }
 .step-node { background: var(--panel); border: 1.5px solid var(--border); border-left-width: 5px; border-radius: 7px; padding: 5px 8px; font-size: 12px; cursor: pointer; }
 .step-node.ok { border-left-color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); background: var(--ok-soft); }
 .step-node.run { border-left-color: var(--run); border-color: var(--run); }
@@ -1760,3 +1764,5 @@ table.grid tr.slot-inputs > td { padding-top: 0; }
 .choices-field.folded .choices { flex: 1; }
 .choices-unfold { white-space: nowrap; }
 button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; align-items: center; }
+.chip a.chip-state-link { color: inherit; text-decoration: underline dotted; }
+.chip a.chip-state-link:hover { text-decoration: underline; }

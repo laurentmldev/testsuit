@@ -151,7 +151,7 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 
 | Mode | Tabs | What runs |
 |---|---|---|
-| `exploit` (default) | **Criteria**, with its subtabs *Edit* (the criteria editor) and *Run* (exploit_runner) (with the sequencer mode on, the criteria are edited in the datapack editor of its **Datapacks** tab, and **Criteria** only runs them), **Plot**, **Tools** (Extract, Inspect, Delete DB data, Grafana datasource) | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
+| `exploit` (default) | **Criteria**, with its subtabs *Edit* (the criteria editor) and *Run* (exploit_runner) (with the sequencer mode on, the criteria are edited in the datapack editor of its **Datapacks** tab, and **Criteria** only runs them), **Plot**, **Tools** (Extract, Inspect, Delete DB data, Grafana datasource); with the sequencer mode on too, **Criteria** and **Plot** are the first subtabs of **Tools** | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
 **Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the
@@ -347,7 +347,8 @@ exploit mode its folder is not touched; a tests repository added by URL is remov
 ### The Tools tab
 
 The **Tools** tab (`#/tools/<tool>`; in the sequencer mode, the *Tools* subtab of **Exploit**) holds the tools turned
-on in `testsuit.toml` (all by default):
+on in `testsuit.toml` (all by default). With both modes on, its first subtabs are **Criteria** (exploit_runner) and
+**Plot** of the exploit mode, then the tools:
 
 ```toml
 [tools]

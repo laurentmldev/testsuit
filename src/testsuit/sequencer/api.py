@@ -395,7 +395,7 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
                     s = fs.step
                     steps.append({"id": fs.id, "part": part, "needs": fs.needs, "group": fs.group, "action": s.action,
                                   "do": s.do, "slot": s.slot, "for_each": s.for_each,
-                                  "if": s.if_, "label": s.do or s.run or s.uses or (python_label(s.python) if s.python else None)
+                                  "if": s.if_, "breakpoint": s.breakpoint, "label": s.do or s.run or s.uses or (python_label(s.python) if s.python else None)
                                   or (f"manual: {s.manual.get('title') or fs.id}" if s.manual else s.action)})
             phases.append({"id": flat.phase.id, "needs": flat.phase.needs, "stage_slots": flat.phase.stage_slots,
                            "slots": flat.phase.slots, "groups": flat.groups, "steps": steps,
@@ -451,9 +451,10 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
 
     @app.post("/runs/{run_id}/control")
     async def control(run_id: str, body: dict):
-        """Step-by-step mode: {"mode": "off" | "each" | "breakpoints", "breakpoints": ["<phase>:<step>", ...]}."""
+        """Step-by-step mode: {"mode": "off" | "each" | "breakpoints", "breakpoints": ["<phase>:<step>", ...],
+        "cleared": ["<phase>:<step>", ...]} (the breakpoints the pipeline writes, turned off for this run)."""
         try:
-            return seq.set_control(run_or_404(run_id)["id"], body.get("mode"), body.get("breakpoints"))
+            return seq.set_control(run_or_404(run_id)["id"], body.get("mode"), body.get("breakpoints"), body.get("cleared"))
         except SequencerError as e:
             raise HTTPException(409, str(e)) from e
 

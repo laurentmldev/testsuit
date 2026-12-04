@@ -34,7 +34,7 @@ import { ConfigPage } from "./pages/Config";
 import { EditorHome } from "./editor/EditorHome";
 import { DatapacksPage } from "./pages/Datapacks";
 import { ExploitPage } from "./exploit/ExploitPage";
-import { ToolsPage } from "./extract/ToolsPage";
+import { ToolsPage, ToolsSubtabs, type LeadTab } from "./extract/ToolsPage";
 import { PlotPage } from "./plot/PlotPage";
 import { SessionPage } from "./editor/Session";
 import { LabPushDialog } from "./editor/Publish";
@@ -176,6 +176,12 @@ const EXPLOIT_TABS = [
   ["tools", tr("Tools"), tr("Extract and inspect parameters of data files, delete data of databases")],
 ];
 
+// With both modes on, the exploit mode's Criteria (#/exploit) and Plot (#/plot) are the first subtabs of its Tools tab
+const TOOLS_LEAD: LeadTab[] = [
+  ["exploit", tr("Criteria"), tr("Run exploit_runner on scenarios and data, open its reports")],
+  ["plot", tr("Plot"), tr("Plot the parameters of data files by hand")],
+];
+
 /** app/info, again every few seconds while the sequencer's tsqd is not running (it may be starting). */
 function useAppInfo(initial: AppInfo): [AppInfo, () => void] {
   const [info, setInfo] = useState(initial);
@@ -212,6 +218,8 @@ function App({ initial }: { initial: AppInfo }) {
   // (the data of its runs: the Files tab of a run opens them). With the sequencer on, the criteria are edited
   // on the Datapacks tab (#/criteria/<session>): the exploit mode has no Criteria tab then
   const xCriteria = xOn && !seqOn;
+  // with both modes on, Criteria and Plot are subtabs of the Tools tab
+  const xTools = xOn && seqOn;
   const xPage = xOn && ((((page === "criteria" && xCriteria) || page === "exploit") && !route.parts[1]) || page === "plot" || page === "tools");
   setApiScope(xPage ? "x" : "seq");
   const connected = useConnected();
@@ -259,17 +267,21 @@ function App({ initial }: { initial: AppInfo }) {
   ] : [];
   // the exploit mode alone: one Criteria tab, its Edit and Run subtabs (#/criteria, #/exploit); with the sequencer
   // on, the criteria are edited on its Datapacks tab: the Criteria tab runs them (#/exploit)
-  const xNav = xOn ? EXPLOIT_TABS.filter(([key]) => (key === "criteria" ? xCriteria : key !== "exploit" || !xCriteria))
-    .map((t) => (t[0] === "exploit" ? ["exploit", tr("Criteria"), t[2], "criteria"] : t)) : [];   // the Criteria tab: the ticked box
+  const xNav = xTools ? [["tools", tr("Tools"), tr("Check criteria (exploit_runner), plot the parameters of data files by hand, extract and inspect them, delete data of databases")]]
+    : xOn ? EXPLOIT_TABS.filter(([key]) => (key === "criteria" ? xCriteria : key !== "exploit" || !xCriteria))
+      .map((t) => (t[0] === "exploit" ? ["exploit", tr("Criteria"), t[2], "criteria"] : t)) : [];   // the Criteria tab: the ticked box
   const criteriaSub = xCriteria && (page === "criteria" || page === "exploit") && !route.parts[1];
   const nav = [...seqNav, ...xNav, ["config", tr("Configuration"), tr("What this testsuit app runs: its modes, their settings, the plugins")]];
   // the Runs tab groups the queue and the list of all runs as its subtabs
   const tabOf = (key: string) => (key === "queue" || key === "" || key === "campaigns" || key === "runs-home" ? "runs"
+    : xTools && (key === "exploit" || key === "plot") ? "tools"
     : xOn && key === "exploit" && route.parts[1] ? route.parts[1] : xCriteria && key === "exploit" ? "criteria" : key);
-  const tabLabel = page === "edit" ? tr("Editor") : nav.find(([key]) => key === tabOf(page))?.[1] ?? tr("Runs");
+  const tabLabel = page === "edit" ? tr("Editor")
+    : xTools && xPage && (page === "exploit" || page === "plot") ? TOOLS_LEAD.find(([key]) => key === page)![1]
+    : nav.find(([key]) => key === tabOf(page))?.[1] ?? tr("Runs");
   useTabTitle(editing ? undefined : isHome ? tr("Home") : tabLabel);
   if (stopped) return <div className="app"><main><AppStopped /></main></div>;
-  if (isHome) return <><HomePage home={info.home!} ctx={{ tabs: nav, seqOn, xOn, tools: info.tools || [] }} versions={{ testsuit: info.testsuit, app: info.app_version ?? null }} /><Toasts /></>;
+  if (isHome) return <><HomePage home={info.home!} ctx={{ tabs: xTools ? [...nav, ...TOOLS_LEAD] : nav, seqOn, xOn, tools: info.tools || [] }} versions={{ testsuit: info.testsuit, app: info.app_version ?? null }} /><Toasts /></>;
   let content;
   const needsFolder = xPage && (page === "criteria" || page === "exploit") && xMode && !currentWorkspace(xMode);
   // the workspace of this browser first (x/mode): the pages of the exploit mode call its API
@@ -278,7 +290,7 @@ function App({ initial }: { initial: AppInfo }) {
   else if (xPage && page === "criteria") content = xMode ? <ExploitCriteriaPage mode={xMode} onFolder={() => setPicking(true)} /> : null;
   else if (xPage && page === "exploit") content = <ExploitPage />;
   else if (xPage && page === "plot") content = <PlotPage />;
-  else if (xPage && page === "tools") content = <ToolsPage base="tools" tool={route.parts[1] || ""} />;
+  else if (xPage && page === "tools") content = <ToolsPage base="tools" tool={route.parts[1] || ""} lead={xTools ? TOOLS_LEAD : undefined} />;
   else if (page === "config") content = <ConfigPage info={info} editor={editor} refresh={refreshInfo} onStopped={() => setStopped(true)} />;
   else if (!seqOn) content = null;
   else if (!seqUp) content = <div className="page"><p className="muted">{tr("Waiting for the sequencer…")}</p></div>;
@@ -329,6 +341,7 @@ function App({ initial }: { initial: AppInfo }) {
         {seqUp && (page === "queue" || (page === "runs" && !route.parts[1])) && <RunsSubtabs page={page} />}
         {seqUp && !xOn && page === "exploit" && <ExploitSubtabs sub={route.parts[1] || ""} />}
         {criteriaSub && !needsFolder && <CriteriaSubtabs page={page} />}
+        {xTools && xPage && (page === "exploit" || page === "plot") && <ToolsSubtabs base="tools" lead={TOOLS_LEAD} page={page} />}
         {content}
       </main>
       <Toasts />
