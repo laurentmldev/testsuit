@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Combo, Field, GrowText, helpText, IdText, KeyValues, scalar, Section, Tags, Text, type Choice } from "../fields";
 import { send } from "../api";
-import { classes, joinPath, useRoute } from "../util";
+import { barToggle, classes, joinPath, useRoute } from "../util";
 import { clone, useSession, type Doc } from "./state";
 import { tr, trx, trc } from "../i18n";
 
@@ -270,10 +270,10 @@ function SourceCard({ name, spec, doc, isDefault, taken, backends, backendChoice
   const credRows = [...new Set([...Object.keys(credentials), ...knownCredentials])];
   return (
     <div ref={card} className={classes("req-source", isDefault && "default", target && "target", !open && "folded")}>
-      <div className="req-source-head">
+      <div className="req-source-head bar-toggle" onClick={barToggle(() => setOpen(!open))}>
         <button className="fold" onClick={() => setOpen(!open)} title={open ? tr("Fold it") : tr("Edit it")}>{open ? "▾" : "▸"}</button>
         <IdText value={name} taken={taken} onChange={onRename} />
-        {!open && <span className="req-source-sum small muted" onClick={() => setOpen(true)}>
+        {!open && <span className="req-source-sum small muted">
           <code>{ofClass ? `class:${ofClass}` : spec.backend || "?"}</code>{spec.label ? ` · ${spec.label}` : ""}
           {ofClass && Object.keys(spec.vars || {}).length > 0 ? ` · ${Object.entries<any>(spec.vars).map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}</span>}
         <label className="toggle" title={tr("The source of the references without a prefix")}>
@@ -565,7 +565,7 @@ function ClassCard({ name, def, doc, taken, users, backends, backendChoices, hel
   const credRows = [...new Set([...Object.keys(credentials), ...Object.keys(backend?.credentials || {})])];
   return (
     <div className={classes("req-source req-class", !open && "folded")}>
-      <div className="req-source-head">
+      <div className="req-source-head bar-toggle" onClick={barToggle(() => setOpen(!open))}>
         <button className="fold" onClick={() => setOpen(!open)} title={open ? tr("Fold it") : tr("Edit it")}>{open ? "▾" : "▸"}</button>
         <span className="req-class-tag">{tr("class")}</span>
         <IdText value={name} taken={taken} onChange={onRename} />
@@ -839,7 +839,7 @@ function RequirementRow({ id, body, taken, open, pathChoices, help, onToggle, on
   const h = (k: string) => help(["requirements", id, k]);
   return (
     <>
-      <tr className={classes(open && "open", inactive && "inactive")}>
+      <tr className={classes("bar-toggle", open && "open", inactive && "inactive")} onClick={barToggle(onToggle)}>
         <td><button className="fold" title={open ? tr("Hide its text") : tr("Edit its text")} onClick={onToggle}>{open ? "▾" : "▸"}</button></td>
         <td><ReqIdText value={id} taken={taken} onChange={onRename} /></td>
         <td title={body.path && pathChoices.find((c) => c.value === body.path)?.description || undefined}><Combo mono value={body.path} onChange={(v) => set("path", v.replace(/^\/+|\/+$/g, ""))} choices={pathChoices} placeholder="SYS/BRAKE" /></td>

@@ -14,7 +14,7 @@
 // History of runs, filtered by state; the runs of a campaign grouped under it.
 import { Fragment, useState } from "react";
 import { useResource } from "../api";
-import { ago, Badge, classes, Elapsed, time } from "../util";
+import { barToggle, ago, Badge, classes, Elapsed, time } from "../util";
 import { CampaignBadge, CampaignProgress } from "./Campaigns";
 import { PausedFlag } from "./Operator";
 import { ManualFlag } from "./Manual";
@@ -111,7 +111,7 @@ export function RunsPage() {
             const closed = isFolded(c);
             return (
               <Fragment key={c.id}>
-                <tr className="campaign-row">
+                <tr className="campaign-row bar-toggle" onClick={barToggle(() => setFolded({ ...folded, [c.id]: !closed }))}>
                   <td>
                     <button className="fold" onClick={() => setFolded({ ...folded, [c.id]: !closed })}
                       title={closed ? tr("Show its runs") : tr("Hide its runs")}>{closed ? "▸" : "▾"}</button>{" "}

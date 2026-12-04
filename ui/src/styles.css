@@ -619,7 +619,8 @@ button.state-button:hover .badge { outline: 2px solid var(--accent-soft); }
 .manual-command > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel-2); border-radius: 7px 7px 0 0; }
 .manual-command:not(:has(.manual-command-body > *)) > header { border-radius: 7px; }
 .manual-command > header > .fold { margin-right: -4px; }
-.manual-command > header > .manual-command-name.foldable { cursor: pointer; }
+.bar-toggle { cursor: pointer; }
+.bar-toggle input, .bar-toggle textarea, .bar-toggle select { cursor: auto; }
 .manual-command > header > .fold-none { width: 14px; margin-right: -4px; }
 .manual-command-name { font-weight: 700; font-size: 13.5px; background: none; padding: 0; }
 .manual-command-kind { font-size: 11.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 10px; padding: 0 7px; }
@@ -1758,3 +1759,4 @@ table.grid tr.slot-inputs > td { padding-top: 0; }
 .choices-field.folded { display: flex; align-items: center; gap: 8px; }
 .choices-field.folded .choices { flex: 1; }
 .choices-unfold { white-space: nowrap; }
+button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; align-items: center; }

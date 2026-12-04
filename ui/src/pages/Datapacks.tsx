@@ -29,7 +29,7 @@ import { WorkspacePicker, WorkspaceScope } from "../editor/workspace";
 import { RunGraph } from "./Run";
 import { Named } from "../kinds";
 import { Dialog, Field, Section, Text } from "../fields";
-import { attempt, classes, Markdown, navigate, notify, openInNewTab, setQuery, Spinner, type Route } from "../util";
+import { barToggle, attempt, classes, Markdown, navigate, notify, openInNewTab, setQuery, Spinner, type Route } from "../util";
 import { tr, trx } from "../i18n";
 
 const INTRO = tr("Each **test definition** gives one datapack: pick one to see what it is made of, update the versions it is built from, and generate it. The files are read and changed where the sequencer reads them (in place); **Edit workspace files…** (on the right of the workspace bar) opens them in the Editor in a new browser tab, where they can be reviewed and pushed; **Edit** beside **Generate…** opens the test definition picked there.");
@@ -457,7 +457,7 @@ function Dictionaries({ data, edit }: { data: any; edit: (f: string) => void }) 
         <tbody>
           {data.dictionaries.map((d: any) => (
             <Fragment key={d.path}>
-              <tr>
+              <tr className="bar-toggle" onClick={barToggle(() => setOpen({ ...open, [d.path]: !open[d.path] }))}>
                 <td>{d.layer === "testdef" ? tr("test definition") : d.layer}</td>
                 <td><FileLink path={d.path} edit={edit} /></td>
                 <td>

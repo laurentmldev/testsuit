@@ -119,6 +119,17 @@ const RANGE_KEYS = ["dateUnit", "minDate", "maxDate"];
  *  the temporary file that holds their connection. */
 export const dbLabels = new Map<string, string>();
 /** What each database input was made of (its datasource and the fields typed, but not the secrets): to change it. */
+/** Whether to offer Database… (Extract and Plot): only when testsuit.toml declares a database source
+ *  ([sources.<name>]), or when they cannot be read (its dialog then says why). */
+export function useDbSources(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    get<{ sources: Declared[]; error: string | null }>("extract/sources")
+      .then((r) => setOn(r.sources.length > 0 || !!r.error)).catch(() => setOn(false));
+  }, []);
+  return on;
+}
+
 export const dbEntries = new Map<string, { source: string; values: Record<string, string> }>();
 // the pieces of the name of a path (built apart: a regular expression right in the page trips the bundler's analysis)
 const PATH_SEP = new RegExp("[\\\\/]");
@@ -180,9 +191,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   useEffect(() => { get<Info>("exploit").then(setInfo).catch(() => setInfo(null)); }, []);
   useEffect(() => { get<{ folder: string | null; downloads?: string | null; local?: boolean }>("extract/info").then((i) => { setFolder(i.folder); setDownloads(i.downloads || null); setLocal(!!i.local); }).catch(() => undefined).finally(() => setInfoRead(true)); }, []);
   useEffect(() => { get<typeof outputs>("extract/outputs").then(setOutputs).catch(() => undefined); }, []);
-  // Database… only when testsuit.toml declares a database source ([sources.<name>]), or cannot be read (its dialog says why)
-  const [dbSources, setDbSources] = useState(false);
-  useEffect(() => { get<{ sources: Declared[]; error: string | null }>("extract/sources").then((r) => setDbSources(r.sources.length > 0 || !!r.error)).catch(() => setDbSources(false)); }, []);
+  const dbSources = useDbSources();
   // format: "hdf5", "csv", or "db:<name>" (a destination declared)
   const dest = format.startsWith("db:") ? outputs.destinations.find((d) => d.name === format.slice(3)) : undefined;
   const isFile = !format.startsWith("db:");

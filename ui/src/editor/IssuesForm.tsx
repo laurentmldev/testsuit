@@ -17,7 +17,7 @@
 import { useState } from "react";
 import { Combo, Field, IdText, KeyValues, Section, Tags, Text, Toggle, type Choice } from "../fields";
 import { send } from "../api";
-import { classes } from "../util";
+import { barToggle, classes } from "../util";
 import { IssueTypes } from "../pages/Issues";
 import { ClassSourceForm, ClassVars, Credentials } from "./RequirementsForm";
 import { clone, useSession, type Doc } from "./state";
@@ -175,10 +175,10 @@ function IssueSource({ name, spec, data, backends, taken, isDefault, startOpen, 
   };
   return (
     <div className={classes("req-source", isDefault && "default", !open && "folded")}>
-      <div className="req-source-head">
+      <div className="req-source-head bar-toggle" onClick={barToggle(() => setOpen(!open))}>
         <button className="fold" onClick={() => setOpen(!open)} title={open ? tr("Fold it") : tr("Edit it")}>{open ? "▾" : "▸"}</button>
         <IdText value={name} taken={taken} onChange={onRename} />
-        {!open && <span className="req-source-sum small muted" onClick={() => setOpen(true)}>
+        {!open && <span className="req-source-sum small muted">
           <code>{spec.backend || "?"}</code>{where ? ` · ${where}` : ""}{spec.label ? ` · ${spec.label}` : ""}</span>}
         <label className="toggle" title={tr("The source of references without a prefix (#42), and of new issues no route picks")}>
           <input type="radio" checked={isDefault} onChange={onDefault} />{" "}{tr("default")}
@@ -413,10 +413,10 @@ function ClassCard({ name, def, used, taken, backends, startOpen, onChange, onRe
   const vars = Object.keys(def.vars || {});
   return (
     <div className={classes("req-source", !open && "folded")}>
-      <div className="req-source-head">
+      <div className="req-source-head bar-toggle" onClick={barToggle(() => setOpen(!open))}>
         <button className="fold" onClick={() => setOpen(!open)} title={open ? tr("Fold it") : tr("Edit it")}>{open ? "▾" : "▸"}</button>
         <IdText value={name} taken={taken} onChange={onRename} />
-        {!open && <span className="req-source-sum small muted" onClick={() => setOpen(true)}>
+        {!open && <span className="req-source-sum small muted">
           <code>{def.backend || "?"}</code>{vars.length ? tr(" · variables {0}", vars.join(", ")) : ""}</span>}
         <span className="grow" />
         <span className="muted small">{used.length ? tr("used by {0}", used.join(", ")) : tr("no source uses it")}</span>
