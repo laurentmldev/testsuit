@@ -93,6 +93,9 @@ class Step(BaseModel):
     # True: steps that need it run even when it does not succeed, and it is left out of the phase verdict.
     # None (not written): False, except for an exploit step, whose dependants run anyway while it still counts.
     continue_on_error: bool | None = None
+    # pause the run after the step for the operator's Next: 'manual' (not written: only when an operator marks it
+    # during the run), 'always' (after every run of it), 'on_error' (when it failed or is in error)
+    breakpoint: Literal["manual", "always", "on_error"] | None = None
     env: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="before")

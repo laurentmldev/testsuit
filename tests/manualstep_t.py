@@ -379,3 +379,53 @@ def test_continue_past_a_failed_step(tmp_path, monkeypatch):
     run = asyncio.run(main())
     assert run["verdict"] == "succeeded" and record_of(run, "run")["state"] == "succeeded"
     assert record_of(run, "probe")["reason"].startswith("continued anyway: probe wired the other way round (was failed")
+
+
+def test_written_breakpoints(tmp_path, monkeypatch):
+    """a pipeline's 'breakpoint: always' pauses after the step, 'on_error' only when it failed (continue_on_error
+    or not); an operator can clear a written breakpoint for the run, and 'off' turns them all off"""
+    with pytest.raises(ValueError, match="breakpoint"):
+        Step.model_validate({"id": "s", "run": "true", "breakpoint": "sometimes"})
+    monkeypatch.setattr(datapack_tools, "git_state", lambda folder: {"commit": "0" * 40, "tag": None, "clean": False})
+    bench = Bench(tmp_path, stages=1)
+    pipeline = copy.deepcopy(PIPELINE)
+    steps = pipeline["phases"][0]["steps"]
+    steps[1]["breakpoint"] = "always"                                    # start
+    steps[2]["breakpoint"] = "on_error"                                  # ready: succeeds, no pause
+    steps.insert(3, {"id": "probe", "run": "exit 1", "needs": ["ready"], "breakpoint": "on_error",
+                     "continue_on_error": True})
+    steps.insert(4, {"id": "probe2", "run": "exit 1", "needs": ["probe"], "breakpoint": "on_error",
+                     "continue_on_error": True})
+    steps[5]["needs"] = ["probe2"]                                       # run
+    zip_path = bench.build("breaks", pipeline, duration=0)
+
+    async def main():
+        seq = bench.sequencer()
+        run = seq.submit(zip_path)
+
+        async def operator(seq):
+            await paused(seq, run["id"], "test_run:start")
+            assert seq.executions[run["id"]].ctx.step_mode["mode"] == "breakpoints"   # written ones: on by default
+            await seq.step_action(run["id"], "test_run:start", "next")
+            await paused(seq, run["id"], "test_run:probe")
+            ctx = seq.executions[run["id"]].ctx
+            assert list(ctx.pauses) == ["test_run:probe"] and ctx.pauses["test_run:probe"]["ran"] == "failed"
+            assert ctx.records["test_run:ready[dut]"].state == "succeeded"
+            seq.set_control(run["id"], "breakpoints", [], ["test_run:probe", "test_run:probe2"])  # cleared: goes on
+            while "test_run:probe" in ctx.pauses:
+                await asyncio.sleep(0.02)
+        [run] = await run_until_done(seq, [run["id"]], during=operator)
+        await seq.close()
+        return run
+    run = asyncio.run(main())
+    assert run["verdict"] == "succeeded" and run["paused"] == []
+    assert record_of(run, "probe2")["state"] == "failed" and record_of(run, "stop")["state"] == "succeeded"
+
+    async def off():
+        seq = bench.sequencer()
+        run = seq.submit(zip_path)
+        seq.set_control(run["id"], "off")
+        [run] = await run_until_done(seq, [run["id"]])
+        await seq.close()
+        return run
+    assert asyncio.run(off())["verdict"] == "succeeded"

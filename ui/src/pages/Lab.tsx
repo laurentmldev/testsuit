@@ -156,7 +156,8 @@ function CommandsDialog({ id, onClose, editor }: { id: string; onClose: () => vo
             {keysError && <div className="error-box">{keysError}</div>}
           </details>
           <div className="manual-commands">
-            {info.commands.map((c: any) => { const code = c.segments || c.spec.run != null || c.spec.signal || c.spec.http;
+            {/* by name, in alphabetical order: a command is found at once however the inventory lists them */}
+            {[...info.commands].sort((a: any, b: any) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })).map((c: any) => { const code = c.segments || c.spec.run != null || c.spec.signal || c.spec.http;
               const hasBody = code || c.params?.length > 0 || !!c.spec.comments; const open = hasBody && unfolded.has(c.name); return (
               <section key={c.name} className={classes("manual-command", c.spec.via && "via-row", running === c.name && "running", !c.manual && "needs-run", !open && "folded")}>
                 <header className={classes(hasBody && "bar-toggle")} onClick={hasBody ? barToggle(() => toggle(c.name)) : undefined}>
@@ -500,7 +501,8 @@ export function LabPage({ editor }: { editor?: boolean }) {
   const [selftest, setSelftest] = useState<string | null | undefined>(undefined);
   const [reloading, setReloading] = useState(false);
   const [probing, setProbing] = useState(false);
-  const [details, setDetails] = useState<string | null>(null);
+  // ?probe=<component>: its probe dialog open at once (a run's Resources tab opens the lab so, in a new tab)
+  const [details, setDetails] = useState<string | null>(route.query.get("probe"));
   const [commands, setCommands] = useState<string | null>(null);
   const stageById: Record<string, any> = Object.fromEntries((stages.data || []).map((s) => [s.id, s]));
   // "probed 3s ago" kept true: redrawn every second, the components read again after each probe (events),
@@ -661,6 +663,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
       </div>}
       {details && <ProbeDialog id={details} onClose={() => {
         setDetails(null);
+        if (route.query.get("probe")) setQuery("probe", null);
         refresh();
       }} />}
       {commands && <CommandsDialog id={commands} editor={editor} onClose={() => setCommands(null)} />}

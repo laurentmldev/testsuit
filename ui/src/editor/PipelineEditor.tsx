@@ -23,7 +23,7 @@ import { COMMENT_COLORS, COMMENT_WIDTH, CommentNode, commentCard, commentColor, 
 import { Choices, Combo, Dialog, Field, helpText, IdText, KeysProvider, KeyValues, Section, Tags, Text, Toggle, useHelp, type Choice } from "../fields";
 import { layout } from "../graph";
 import { Named } from "../kinds";
-import { barToggle, attempt, classes, freeName, idInput, idProblem, Markdown, notify, relPath, slug } from "../util";
+import { barToggle, attempt, BreakpointTag, classes, freeName, idInput, idProblem, Markdown, notify, relPath, slug } from "../util";
 import { ExpectEditor, HttpEditor, httpSummary, PythonEditor, pythonSummary, summary, WaitForEditor } from "./commands";
 import { clone, hostLabel, useSession, useTestKeys, type Doc } from "./state";
 import { tr, trx } from "../i18n";
@@ -61,6 +61,7 @@ function EditStepNode({ data, selected }: NodeProps) {
       <Handle type="target" position={Position.Left} />
       <div className="step-id">{d.step.id}</div>
       <div className="step-action">{d.label}</div>
+      {d.part !== "finally" && <BreakpointTag mode={d.step.breakpoint} />}
       {d.inner && <div className="step-inner">{d.inner.map((s: string) => <span key={s}>{s}</span>)}</div>}
       <Handle type="source" position={Position.Right} />
     </div>
@@ -1088,7 +1089,7 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
       )}
       {plugins.includes(action) && <Field label={tr("Options")} help={tr("Given to the plugin step type.")}><KeyValues value={step[action]} onChange={(v) => set(action, v)} /></Field>}
       <Field label={tr("Needs")} help={help("needs")}><Tags value={step.needs} onChange={(v) => set("needs", v)} choices={others} /></Field>
-      <Section title={tr("Options")} collapsed={!(step.if || step.timeout || step.retries || step.expect || step.detach !== undefined || step.continue_on_error || step.env)}>
+      <Section title={tr("Options")} collapsed={!(step.if || step.timeout || step.retries || step.expect || step.detach !== undefined || step.continue_on_error || step.env || (step.breakpoint && step.breakpoint !== "manual"))}>
         <Field label={tr("Only if")} help={help("if")}><Combo keys mono value={step.if} onChange={(v) => set("if", v)} choices={ifChoices} /></Field>
         <div className="inline-fields">
           <Field label={tr("Timeout")} help={help("timeout")}><Text keys value={step.timeout} onChange={(v) => set("timeout", v)} placeholder="none" /></Field>
@@ -1108,6 +1109,11 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
           ? <Field label={tr("Go on after a failure")} help={help("continue_on_error")}><Toggle value={step.continue_on_error !== false} onChange={(v) => onChange(v ? (({ continue_on_error: _, ...rest }) => rest)(step) : { ...step, continue_on_error: false })}
             label={step.continue_on_error === true ? tr("steps that need it still run, and it is left out of the verdict") : tr("steps that need it still run (its checks still count in the verdict)")} /></Field>
           : <Field label={tr("Go on after a failure")} help={help("continue_on_error")}><Toggle value={step.continue_on_error} onChange={(v) => set("continue_on_error", v)} label={tr("steps that need it still run")} /></Field>}
+        {part !== "finally" && <Field label={tr("Breakpoint")} help={help("breakpoint")}>
+          <Choices value={step.breakpoint && step.breakpoint !== "manual" ? step.breakpoint : null} onChange={(v) => set("breakpoint", v || undefined)} allowNone={tr("manual")}
+            choices={[{ value: "always", label: tr("always"), description: tr("pause the run after it, every time") },
+              { value: "on_error", label: tr("on error"), description: tr("pause the run after it when it failed or is in error") }]} />
+        </Field>}
         <Field label={tr("Environment")} help={help("env")}><KeyValues keys value={step.env} onChange={(v) => set("env", Object.keys(v).length ? v : undefined)} /></Field>
       </Section>
       {part === "finally" && <p className="muted small">{tr("A finally step runs at the end of the phase in every case, cancel included.")}</p>}

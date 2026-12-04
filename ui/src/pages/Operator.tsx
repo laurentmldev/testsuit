@@ -35,18 +35,52 @@ async function stepAction(runId: string, step: string, action: string, reason = 
     action === "next" ? tr("{0}: goes on", step) : action === "run_again" ? tr("{0}: runs again", step) : tr("{0}: continued anyway", step));
 }
 
+/** The step mode of a run: as set by an operator, else 'breakpoints' when its pipeline writes breakpoints (always,
+ *  on_error), else 'off'. */
+export function stepMode(run: any, pipeline?: any): string {
+  return run.control?.mode || (writesBreakpoints(pipeline) ? "breakpoints" : "off");
+}
+
+function writesBreakpoints(pipeline?: any): boolean {
+  return (pipeline?.phases || []).some((ph: any) => ph.steps.some((s: any) => s.part !== "finally" && (s.breakpoint === "always" || s.breakpoint === "on_error")));
+}
+
 /** Step-by-step mode of a run not ended: off, after each step, or at breakpoints. */
-export function StepModeControl({ run, onChanged }: { run: any; onChanged: () => void }) {
-  const mode = run.control?.mode || "off";
+export function StepModeControl({ run, pipeline, onChanged }: { run: any; pipeline?: any; onChanged: () => void }) {
+  const mode = stepMode(run, pipeline);
   const set = (m: string) => attempt(() => post(`runs/${run.id}/control`, { mode: m }), m === "off" ? tr("step mode off") : tr("pauses {0}", m === "each" ? "after each step" : "at breakpoints")).then(onChanged);
+  const count = (run.control?.breakpoints?.length || 0) + (pipeline?.phases || []).reduce((n: number, ph: any) => n + ph.steps.filter((s: any) => s.part !== "finally"
+    && (s.breakpoint === "always" || s.breakpoint === "on_error") && !(run.control?.cleared || []).includes(`${ph.id}:${s.id}`)).length, 0);
   return (
-    <label className="small step-mode" title={tr("Pause the run after each step, or after the steps marked as breakpoints, for the operator's Next")}>
+    <label className="small step-mode" title={tr("Pause the run after each step, or after the steps marked as breakpoints (by an operator, or in the pipeline), for the operator's Next")}>
       {tr("Step mode")}{" "}
       <select value={mode} onChange={(e) => set(e.target.value)}>
         <option value="off">{tr("off")}</option>
         <option value="each">{tr("pause after each step")}</option>
-        <option value="breakpoints">{tr("pause at breakpoints")}{run.control?.breakpoints?.length ? ` (${run.control.breakpoints.length})` : ""}</option>
+        <option value="breakpoints">{tr("pause at breakpoints")}{count ? ` (${count})` : ""}</option>
       </select>
+    </label>
+  );
+}
+
+/** A step's breakpoint in a run not ended, started or not: ticked, the run pauses after it (step mode breakpoints).
+ *  A breakpoint its pipeline writes (always, on_error) is ticked at first, unticking it clears it for this run. */
+export function BreakpointBox({ run, pipeline, phase, stepId, onChanged }: { run: any; pipeline?: any; phase: string; stepId: string; onChanged: () => void }) {
+  const step = `${phase}:${stepId}`;
+  const written: string | undefined = pipeline?.phases?.find((ph: any) => ph.id === phase)?.steps.find((s: any) => s.id === stepId)?.breakpoint;
+  const writes = written === "always" || written === "on_error";
+  const breakpoints: string[] = run.control?.breakpoints || [];
+  const cleared: string[] = run.control?.cleared || [];
+  const marked = breakpoints.includes(step) || breakpoints.includes(stepId);
+  const on = stepMode(run, pipeline) !== "off" && (marked || (writes && !cleared.includes(step)));
+  const toggle = () => attempt(() => post(`runs/${run.id}/control`, on
+    ? { mode: stepMode(run, pipeline) === "each" ? "each" : "breakpoints", breakpoints: breakpoints.filter((b) => b !== step && b !== stepId), cleared: writes ? [...new Set([...cleared, step])] : cleared }
+    : { mode: stepMode(run, pipeline) === "each" ? "each" : "breakpoints", breakpoints: writes || marked ? breakpoints : [...breakpoints, step], cleared: cleared.filter((b) => b !== step) }),
+  on ? tr("{0}: no breakpoint", step) : tr("{0}: breakpoint", step)).then(onChanged);
+  return (
+    <label className="small breakpoint-box" title={tr("Pause the run after this step, for the operator's Next (step mode: breakpoints)")}>
+      <input type="checkbox" checked={on} onChange={toggle} /> {tr("Breakpoint")}
+      {writes && <span className="muted">{" "}{written === "always" ? tr("(always, from the pipeline)") : tr("(on error, from the pipeline)")}</span>}
     </label>
   );
 }
@@ -97,24 +131,24 @@ export function PauseBanners({ run, onChanged }: { run: any; onChanged: () => vo
   );
 }
 
-/** The operator actions on the selected step, when it belongs to the phase running now. */
-export function StepActions({ run, record, part, onChanged }: { run: any; record: any; part?: string; onChanged: () => void }) {
+/** The operator actions on the selected step: its breakpoint in a run not ended (started or not), and Run again and
+ *  Continue anyway when it belongs to the phase running now. */
+export function StepActions({ run, pipeline, phase, stepId, record, part, onChanged }: {
+  run: any; pipeline?: any; phase: string; stepId: string; record?: any; part?: string; onChanged: () => void;
+}) {
   const [continuing, setContinuing] = useState(false);
-  if (!record || !run.running_phase || record.phase !== run.running_phase || part === "finally") return null;
-  const step = `${record.phase}:${record.id}`;
-  const ended = ["succeeded", "failed", "error", "skipped"].includes(record.state);
-  const breakpoints: string[] = run.control?.breakpoints || [];
-  const isBreak = breakpoints.includes(step) || breakpoints.includes(record.id);
-  const toggleBreak = () => attempt(() => post(`runs/${run.id}/control`, {
-    mode: "breakpoints", breakpoints: isBreak ? breakpoints.filter((b) => b !== step && b !== record.id) : [...breakpoints, step],
-  })).then(onChanged);
+  const live = !["done", "cancelled"].includes(run.state);
+  if (!live || part === "finally") return null;
+  const step = `${phase}:${stepId}`;
+  const inRunning = !!record && !!run.running_phase && record.phase === run.running_phase;
+  const ended = record && ["succeeded", "failed", "error", "skipped"].includes(record.state);
   return (
     <div className="step-actions">
-      {ended && record.state !== "skipped" && <button className="small" onClick={() => stepAction(run.id, step, "run_again").then(onChanged)} title={tr("Run this step again, and every step that needs it (their earlier runs are kept)")}>{tr("Run again")}</button>}
-      {(record.state === "running" || record.state === "failed" || record.state === "error") &&
+      {inRunning && ended && record.state !== "skipped" && <button className="small" onClick={() => stepAction(run.id, step, "run_again").then(onChanged)} title={tr("Run this step again, and every step that needs it (their earlier runs are kept)")}>{tr("Run again")}</button>}
+      {inRunning && (record.state === "running" || record.state === "failed" || record.state === "error") &&
         <button className="small danger" onClick={() => setContinuing(true)} title={tr("Count it as succeeded and go on (the run is then not conform)")}>{tr("Continue anyway…")}</button>}
-      <button className={classes("small", isBreak && "selected")} onClick={toggleBreak} title={tr("Pause the run after this step (step mode: breakpoints)")}>{isBreak ? tr("● Breakpoint") : tr("○ Breakpoint")}</button>
-      {record.passes > 1 && <span className="muted small">{trx("pass {0}", record.passes)}</span>}
+      <BreakpointBox run={run} pipeline={pipeline} phase={phase} stepId={stepId} onChanged={onChanged} />
+      {record?.passes > 1 && <span className="muted small">{trx("pass {0}", record.passes)}</span>}
       {continuing && <ContinueDialog runId={run.id} step={step} onClose={() => setContinuing(false)} onDone={onChanged} />}
     </div>
   );

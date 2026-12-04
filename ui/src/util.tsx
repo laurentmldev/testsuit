@@ -626,3 +626,13 @@ export function barToggle(toggle: () => void) {
     toggle();
   };
 }
+
+/** On a step card: the breakpoint its pipeline writes ('always', 'on_error'; none for 'manual'), struck when an
+ *  operator cleared it for the run. */
+export function BreakpointTag({ mode, cleared }: { mode?: string | null; cleared?: boolean }) {
+  if (mode !== "always" && mode !== "on_error") return null;
+  const title = cleared ? tr("Its breakpoint is cleared for this run")
+    : mode === "always" ? tr("Breakpoint: the run pauses after this step") : tr("Breakpoint on error: the run pauses after this step when it fails");
+  return <span className={classes("chip", "breakpoint-tag", mode === "on_error" && "on-error", cleared && "cleared")} title={title}>
+    {mode === "always" ? tr("⏸ breakpoint") : tr("⏸ on error")}</span>;
+}

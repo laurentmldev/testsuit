@@ -212,7 +212,7 @@ class RunContext:
     # (record key -> reason) and the tasks that execute each record, the records replaced by a run again, and every
     # operator action
     phase_runner: Any = None
-    step_mode: dict = field(default_factory=lambda: {"mode": "off", "breakpoints": []})
+    step_mode: dict = field(default_factory=lambda: {"mode": "off", "breakpoints": [], "cleared": []})
     pauses: dict[str, dict] = field(default_factory=dict)
     forced: dict[str, str] = field(default_factory=dict)
     step_tasks: dict[str, asyncio.Task] = field(default_factory=dict)
@@ -1008,12 +1008,12 @@ class PhaseRunner:
                 verdicts[fs.id] = ERROR
                 return
             results = await asyncio.gather(*[self.run_target(fs, t) for t in targets])
-            verdict = worst(results)
+            verdict = ran = worst(results)
             if fs.step.goes_on and verdict != SUCCEEDED:
                 verdict = SUCCEEDED
             verdicts[fs.id] = verdict
-            if not in_finally and not self.ctx.abort_mode and self.pauses_after(fs.id):
-                await self.pause(fs, verdict)
+            if not in_finally and not self.ctx.abort_mode and self.pauses_after(fs.id, ran):
+                await self.pause(fs, verdict, ran)
         except asyncio.CancelledError:
             verdicts.setdefault(fs.id, ERROR)
             raise
@@ -1132,18 +1132,30 @@ class PhaseRunner:
                     todo.append(fs.id)
         return [fs.id for fs in self.flat.steps if fs.id in found]
 
-    def pauses_after(self, step_id: str) -> bool:
+    def pauses_after(self, step_id: str, ran: str = SUCCEEDED) -> bool:
+        """Whether the run pauses after a step that ended 'ran' (its own verdict, before continue_on_error): every
+        step in mode 'each'; in mode 'breakpoints', the steps an operator marked, and those whose pipeline writes
+        'breakpoint: always' (or 'on_error', when it failed or is in error) unless an operator cleared it."""
         mode = self.ctx.step_mode or {}
         if mode.get("mode") == "each":
             return True
-        points = mode.get("breakpoints") or []
-        return mode.get("mode") == "breakpoints" and (f"{self.id}:{step_id}" in points or step_id in points)
+        if mode.get("mode") != "breakpoints":
+            return False
+        key = f"{self.id}:{step_id}"
+        if key in (mode.get("breakpoints") or []) or step_id in (mode.get("breakpoints") or []):
+            return True
+        if key in (mode.get("cleared") or []):
+            return False
+        found = next((fs for fs in self.flat.steps if fs.id == step_id), None)
+        written = found.step.breakpoint if found is not None else None
+        return written == "always" or (written == "on_error" and ran in (FAILED, ERROR))
 
-    async def pause(self, fs: FlatStep, verdict: str) -> None:
+    async def pause(self, fs: FlatStep, verdict: str, ran: str | None = None) -> None:
         """Step-by-step mode: wait after a step for the operator's Next (its dependants wait too)."""
         key = f"{self.id}:{fs.id}"
         future = asyncio.get_running_loop().create_future()
-        self.ctx.pauses[key] = {"phase": self.id, "step": fs.id, "verdict": verdict, "since": now(), "future": future}
+        self.ctx.pauses[key] = {"phase": self.id, "step": fs.id, "verdict": verdict, "ran": ran or verdict,
+                                "since": now(), "future": future}
         self.ctx.notify("pause", {"run": self.ctx.run_id, "step": key, "verdict": verdict, "state": "paused"})
         try:
             await future

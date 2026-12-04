@@ -760,6 +760,11 @@ STEP_FIELDS = {
                            "Not written: `false`, except for an `exploit` step, whose dependants run anyway while its "
                            "verdict still counts (`false` stops them).",
                            type="boolean"),
+    "breakpoint": h("Pause the run after this step for the operator's Next (step mode `breakpoints`, on by default "
+                    "when the pipeline writes one): `manual` (the default) only when an operator marks it during the "
+                    "run, `always` after every run of it, `on_error` when it failed or is in error (even with "
+                    "`continue_on_error`). A skipped step never pauses, nor a finally step. An operator can clear it "
+                    "for one run.", type="string", enum=["manual", "always", "on_error"]),
     "env": h("Environment variables of the step's command.", type="object"),
 }
 

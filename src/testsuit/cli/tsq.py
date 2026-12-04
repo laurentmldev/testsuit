@@ -571,11 +571,13 @@ def cmd_step(args, client: Client) -> int:
 
 
 def cmd_step_mode(args, client: Client) -> int:
-    body = {"mode": args.mode, **({"breakpoints": args.breakpoint} if args.breakpoint is not None else {})}
+    body = {"mode": args.mode, **({"breakpoints": args.breakpoint} if args.breakpoint is not None else {}),
+            **({"cleared": args.clear} if args.clear is not None else {})}
     run = client.post(f"/runs/{args.run}/control", json=body)
     control = run.get("control") or {}
     print(f"run {run['id']}: step mode {control.get('mode')}"
           + (f", breakpoints {', '.join(control.get('breakpoints') or [])}" if control.get("breakpoints") else "")
+          + (f", written breakpoints cleared {', '.join(control.get('cleared') or [])}" if control.get("cleared") else "")
           + "".join(f"\n  paused after {p['step']} ({p['verdict']})" for p in run.get("paused") or []))
     return 0
 
@@ -931,6 +933,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("run")
     s.add_argument("mode", choices=["off", "each", "breakpoints"])
     s.add_argument("--breakpoint", action="append", metavar="STEP", help="'<phase>:<step>', repeatable")
+    s.add_argument("--clear", action="append", metavar="STEP",
+                   help="'<phase>:<step>' whose pipeline 'breakpoint' (always, on_error) is off for this run, repeatable")
     s.set_defaults(fn=cmd_step_mode)
     for name in ("stages", "components"):
         sub.add_parser(name, help=f"{name}: monitored state, lock state, holder").set_defaults(fn=cmd_resources)
