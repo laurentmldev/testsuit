@@ -111,6 +111,18 @@ printf 'The libraries of part 2 (scipy, matplotlib, plotly, boto3... in Lib\\sit
 cp "$HERE/tsdata.cmd" "$HERE/testsuit.cmd" "$HERE/create-shortcut.cmd" "$HERE/create-shortcut_legacy.ps1" "$HERE/testsuit_legacy.ico" "$BUILD/"
 # the settings for a personal local use, copied to %APPDATA%\testsuit\testsuit.toml by testsuit.cmd when there is none
 cp "$ROOT/src/testsuit/app/samples/testsuit-local.toml" "$BUILD/testsuit-local.toml"
+# the count of Python modules a start of the app loads in its local use (the exploit mode), the total of the progress bar
+# that a very first start shows (testsuit --background): measured by starting it once from this folder, its own Python and
+# libraries, then the compiled files that start wrote removed (the zips hold none)
+COUNT="$(mktemp -d)"
+COUNT_W="$(cygpath -w "$COUNT" 2>/dev/null || echo "$COUNT")"
+printf 'modes = ["exploit"]\n[ui]\nlisten = "127.0.0.1:8659"\nbrowser = false\n' > "$COUNT/testsuit.toml"
+APPDATA="$COUNT_W" TESTSUIT_CONFIG="$COUNT_W\\testsuit.toml" "$BUILD/python.exe" -m testsuit.app --background --no-browser
+APPDATA="$COUNT_W" TESTSUIT_CONFIG="$COUNT_W\\testsuit.toml" "$BUILD/python.exe" -m testsuit.app stop
+grep -E '^exploit [0-9]+' "$COUNT/testsuit/testsuit-startup.txt" > "$BUILD/app/testsuit/app/startup-modules.txt"
+echo "a start loads $(cut -d' ' -f2 "$BUILD/app/testsuit/app/startup-modules.txt") modules"
+find "$BUILD" -type d -name __pycache__ -prune -exec rm -rf {} +
+rm -rf "$COUNT"
 cp "$ROOT/LICENSE" "$BUILD/LICENSE.txt"
 cp "$HERE/README.txt" "$BUILD/README.txt"
 du -sh "$BUILD"

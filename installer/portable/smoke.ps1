@@ -79,6 +79,10 @@ Run "create-shortcut makes a shortcut to testsuit.cmd" {
     if (-not (Test-Path "$Dir\testsuit.ico") -or -not (Test-Path "$Dir\create-shortcut.ps1")) { throw "create-shortcut.cmd did not create testsuit.ico and create-shortcut.ps1 from the legacy ones" }
     $global:LASTEXITCODE = 0
 }
+Run "the count of modules of a start is shipped (the progress bar of a first start)" {
+    if (-not (Select-String -Quiet -Path "$Dir\app\testsuit\app\startup-modules.txt" -Pattern "^exploit \d+$")) { throw "no app\testsuit\app\startup-modules.txt" }
+    $global:LASTEXITCODE = 0
+}
 Run "the app imports, with its web UI" { & $py -c "import fastapi, uvicorn, scipy, matplotlib, plotly, boto3, testsuit.app.server as s; assert (s.UI_DIR / 'index.html').is_file(), 'no web UI'; print('ok')" }
 Run "the app starts and answers" {
     $env:APPDATA = Join-Path $Work "appdata"
@@ -107,6 +111,8 @@ Run "with no argument, the app starts in the background, and a second launch fin
         if ($LASTEXITCODE -ne 0) { throw "second --background launch: exit status $LASTEXITCODE" }
     } finally { & "$Dir\testsuit.cmd" stop | Out-Null; Remove-Item Env:TESTSUIT_CONFIG, Env:TESTSUIT_NOPAUSE -ErrorAction SilentlyContinue }
     if (-not (Test-Path "$env:APPDATA\testsuit\testsuit-console.log")) { throw "no testsuit-console.log" }
+    # the count of modules of that start, the progress bar of the next one
+    if (-not (Select-String -Quiet -Path "$env:APPDATA\testsuit\testsuit-startup.txt" -Pattern "^exploit \d+$")) { throw "no testsuit-startup.txt" }
     $global:LASTEXITCODE = 0
 }
 
