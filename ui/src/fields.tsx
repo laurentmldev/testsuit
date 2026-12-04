@@ -345,17 +345,38 @@ export interface Inherit {
 /** Radio-like choice with a description per option, for small fixed sets (lock mode, method).
  * With `inherit`, no value means the inherited one: its own card shows selected, marked as inherited (dashed
  * border, a tag saying where it comes from), and a link goes back to inheriting once another value is set. */
-export function Choices({ value, onChange, choices, allowNone, inherit }: {
+export function Choices({ value, onChange, choices, allowNone, inherit, folded }: {
   value?: string | null; onChange: (v: string | null) => void; choices: Choice[]; allowNone?: string; inherit?: Inherit;
+  /** shown folded at first: the card picked alone, a click on it (or "change…") unfolds the others; picking folds */
+  folded?: boolean;
 }) {
+  const [open, setOpen] = useState(!folded);
   // an inherited value the choices do not list (a plugin transport gone…) still shows, as its own card
   const all = inherit && !choices.some((c) => c.value === inherit.value) ? [{ value: inherit.value }, ...choices] : choices;
   const inheriting = !!inherit && !value;
+  const pickedCard = all.find((c) => c.value === value || (inheriting && c.value === inherit!.value));
+  if (!open && (pickedCard || (allowNone && !inherit && !value))) {
+    return (
+      <div className="choices-field folded">
+        <div className={classes("choices", pickedCard?.description && "described")}>
+          <button type="button" className="choice selected" onClick={() => setOpen(true)} title={tr("Change it")}>
+            <strong>{pickedCard ? pickedCard.label || pickedCard.value : allowNone}</strong>
+            {pickedCard?.description && <span><Markdown text={pickedCard.description} /></span>}
+          </button>
+        </div>
+        <button type="button" className="link small choices-unfold" onClick={() => setOpen(true)}>{tr("change…")}</button>
+      </div>
+    );
+  }
+  const pick = (v: string | null) => {
+    onChange(v);
+    if (folded) setOpen(false);
+  };
   return (
     <div className="choices-field">
       <div className={classes("choices", all.some((c) => c.description) && "described")}>
         {allowNone && !inherit && (
-          <button type="button" className={classes("choice", !value && "selected")} onClick={() => onChange(null)}>
+          <button type="button" className={classes("choice", !value && "selected")} onClick={() => pick(null)}>
             <strong>{allowNone}</strong>
           </button>
         )}
@@ -363,7 +384,7 @@ export function Choices({ value, onChange, choices, allowNone, inherit }: {
           const inherited = inheriting && c.value === inherit!.value;
           return (
             <button type="button" key={c.value} className={classes("choice", (value === c.value || inherited) && "selected", inherited && "inherited")}
-              onClick={() => onChange(c.value)} title={inherited ? tr("{0}: click to set it here", inherit!.from) : c.description}>
+              onClick={() => pick(c.value)} title={inherited ? tr("{0}: click to set it here", inherit!.from) : c.description}>
               <strong>{c.label || c.value}{inherited && <em className="inherited-tag">{inherit!.from}</em>}</strong>
               {c.description && <span><Markdown text={c.description} /></span>}
             </button>
