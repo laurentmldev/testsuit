@@ -107,6 +107,8 @@ Run "with no argument, the app starts in the background, and a second launch fin
         if ($LASTEXITCODE -ne 0) { throw "second --background launch: exit status $LASTEXITCODE" }
     } finally { & "$Dir\testsuit.cmd" stop | Out-Null; Remove-Item Env:TESTSUIT_CONFIG, Env:TESTSUIT_NOPAUSE -ErrorAction SilentlyContinue }
     if (-not (Test-Path "$env:APPDATA\testsuit\testsuit-console.log")) { throw "no testsuit-console.log" }
+    # the count of modules of that start, the progress bar of the next one
+    if (-not (Select-String -Quiet -Path "$env:APPDATA\testsuit\testsuit-startup.txt" -Pattern "^exploit \d+$")) { throw "no testsuit-startup.txt" }
     $global:LASTEXITCODE = 0
 }
 

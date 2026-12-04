@@ -17,7 +17,7 @@
 Launched again while it runs (a second click on the shortcut), it opens the browser on the running app
 instead of failing on its port. ``--background`` (what the portable ``testsuit.cmd`` does when started with no
 argument, from its shortcut) starts the server as a process of its own, with no console window, waits for it to
-answer, opens the browser and returns: ``testsuit stop`` or the Stop button of the Configuration tab stop it. What each launch did is in ``testsuit.log``, in the user's testsuit
+answer (showing how its start goes: StartupProgress, ProgressView), opens the browser and returns: ``testsuit stop`` or the Stop button of the Configuration tab stop it. What each launch did is in ``testsuit.log``, in the user's testsuit
 configuration folder: read it when a launch from a shortcut, which shows no console, seems to do nothing.
 """
 from __future__ import annotations
@@ -96,6 +96,143 @@ def running_app(url: str) -> dict | None:
 # ── testsuit (start) ─────────────────────────────────────────────────────
 
 BACKGROUND_WAIT = 180.0     # a first start in a new folder can be long (the imports scanned by an antivirus)
+SLOW_START = 20.0           # seconds beyond which the launch says why a first start is slow
+PROGRESS_ENV = "TESTSUIT_STARTUP_PROGRESS"
+
+
+def startup_file() -> Path:
+    """How many Python modules the server had loaded once it answered, at its last start (per set of modes): what the
+    progress bar of the next --background launch counts towards."""
+    from testsuit.app.config import user_config_dir
+    return user_config_dir() / "testsuit-startup.txt"
+
+
+def expected_modules(modes: list[str]) -> int | None:
+    try:
+        for line in startup_file().read_text(encoding="utf-8").splitlines():
+            key, _, count = line.partition(" ")
+            if key == ",".join(modes) and count.strip().isdigit():
+                return int(count)
+    except OSError:
+        pass
+    return None
+
+
+def first_start() -> bool:
+    """Whether the server's modules were never loaded from this folder (no compiled .pyc of them yet: a new folder, or
+    the app zip unzipped over it): the start that may take a minute."""
+    import importlib.util
+    for name in ("fastapi", "testsuit.app.server"):
+        try:
+            origin = importlib.util.find_spec(name).origin
+            if origin and origin.endswith(".py") and not Path(importlib.util.cache_from_source(origin)).is_file():
+                return True
+        except (ImportError, AttributeError, ValueError, NotImplementedError):
+            pass
+    return False
+
+
+class StartupProgress:
+    """The server started by --background, while it starts: what it is doing and how many Python modules it has
+    loaded so far (len(sys.modules), and the last one), one line rewritten every 0.25 s in the file of
+    $TESTSUIT_STARTUP_PROGRESS, for the launch waiting on it to show. Loading the modules is most of a start: a first
+    one in a new folder may take a minute, Python compiling them and an antivirus scanning each file it reads."""
+
+    def __init__(self, path: str):
+        self.path = Path(path)
+        self.phase = "reading the configuration"
+        self.done = threading.Event()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def set(self, phase: str) -> None:
+        self.phase = phase
+
+    def finish(self, modes: list[str]) -> None:
+        """Listening: the last line, and the count of modules kept for the next start."""
+        self.done.set()
+        count = len(sys.modules)
+        self._write(f"{count}\t\tready")
+        try:
+            path = startup_file()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            lines = [line for line in (path.read_text(encoding="utf-8").splitlines() if path.is_file() else [])
+                     if line.partition(" ")[0] != ",".join(modes)]
+            path.write_text("\n".join(lines + [f"{','.join(modes)} {count}"]) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+
+    def _write(self, line: str) -> None:
+        try:
+            self.path.write_text(line + "\n", encoding="utf-8")
+        except OSError:
+            pass
+
+    def _run(self) -> None:
+        while not self.done.wait(0.25):
+            try:
+                last = next(reversed(sys.modules)).split(".")[0]
+            except (RuntimeError, StopIteration):    # changed by the import going on meanwhile: the next time
+                continue
+            if not self.done.is_set():
+                self._write(f"{len(sys.modules)}\t{last}\t{self.phase}")
+
+
+class ProgressView:
+    """What --background prints while the server starts, from its StartupProgress file. In a console: one line
+    redrawn (the time so far, a bar when the count of modules of the last start is known, what it is doing, the
+    modules loaded and the last one); elsewhere (a log, a CI runner): a line at each new phase."""
+
+    WIDTH = 79
+
+    def __init__(self, path: Path, expected: int | None):
+        self.path, self.expected = path, expected
+        self.started = time.monotonic()
+        self.phase = None
+        self.drawn = 0
+        try:
+            self.tty = sys.stdout is not None and sys.stdout.isatty()
+        except (OSError, ValueError):
+            self.tty = False
+
+    def read(self) -> tuple[int, str, str]:
+        try:
+            count, last, phase = self.path.read_text(encoding="utf-8").strip("\n").split("\t")
+            return int(count), last, phase
+        except (OSError, ValueError):     # not written yet, or caught while being written
+            return 0, "", self.phase or "starting Python"
+
+    def line(self, count: int, last: str, phase: str) -> str:
+        text = f"  {time.monotonic() - self.started:3.0f} s  "
+        if self.expected and count:
+            done = min(count / self.expected, 0.99)
+            text += f"[{'#' * round(12 * done):-<12}] {100 * done:2.0f}%  "
+        text += phase
+        if count:
+            text += f" ({count} modules" + (f", {last})" if last else ")")
+        return text[:self.WIDTH]
+
+    def show(self) -> None:
+        count, last, phase = self.read()
+        if self.tty:
+            text = self.line(count, last, phase)
+            self._print("\r" + text.ljust(self.drawn), end="")
+            self.drawn = len(text)
+        elif phase != self.phase:
+            self._print(f"  {phase} (+{time.monotonic() - self.started:.0f} s)")
+        self.phase = phase
+
+    def end(self) -> float:
+        """The line closed; the seconds the start took."""
+        if self.tty and self.drawn:
+            self._print("\r" + " " * self.drawn + "\r", end="")
+        return time.monotonic() - self.started
+
+    @staticmethod
+    def _print(text: str, end: str = "\n") -> None:
+        try:
+            print(text, end=end, flush=True)
+        except (OSError, ValueError, UnicodeError, AttributeError):
+            pass
 
 
 def console_file() -> Path:
@@ -136,19 +273,29 @@ def start_background(args) -> int:
     else:
         kwargs["start_new_session"] = True
     out = console_file()
+    progress = out.with_name("testsuit-starting.txt")
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
+        progress.unlink(missing_ok=True)
         with out.open("w", encoding="utf-8") as f:
-            proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, **kwargs)
+            proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT,
+                                    env={**os.environ, PROGRESS_ENV: str(progress)}, **kwargs)
     except OSError as e:
         say(f"testsuit: cannot start the server in the background: {e}", error=True)
         return 2
-    log(f"started in the background: pid {proc.pid}, its output in {out}")
+    first = first_start()
+    log(f"started in the background: pid {proc.pid}, its output in {out}{', a first start' if first else ''}")
     say(f"testsuit is starting in the background (pid {proc.pid})…")
+    if first:
+        say("This is its first start from this folder: it may take a minute or so, which is expected (Python compiles "
+            "its modules once, and an antivirus scans each file it reads). The next starts are much quicker.")
+    view = ProgressView(progress, expected_modules(config.modes))
     deadline = time.monotonic() + BACKGROUND_WAIT
     while running_app(url) is None:
+        view.show()
         code = proc.poll()
         if code is not None and running_app(url) is None:   # (not another launch that won the port meanwhile)
+            view.end()
             try:
                 text = out.read_text(encoding="utf-8", errors="replace").strip()
             except OSError:
@@ -158,10 +305,16 @@ def start_background(args) -> int:
             say(f"testsuit: the server ended at its start (exit code {code}); its output: {out}", error=True)
             return code or 1
         if time.monotonic() > deadline:
+            view.end()
             say(f"testsuit: the server (pid {proc.pid}) does not answer at {url} after {BACKGROUND_WAIT:.0f} s: "
                 f"see {log_file()} and {out}", error=True)
             return 1
         time.sleep(0.3)
+    took = view.end()
+    log(f"answered after {took:.1f} s")
+    if took > SLOW_START and not first:
+        say(f"testsuit took {took:.0f} s to start: Windows may have been scanning its files again (an antivirus "
+            f"update, a cold disk cache)")
     say(f"testsuit ({', '.join(config.modes)}) runs in the background: {url}/ui/  "
         f"('testsuit stop', or Stop testsuit on the Configuration tab, to stop it)")
     if config.ui.browser and not args.no_browser:
@@ -174,6 +327,13 @@ def start(args) -> int:
 
     def step(what: str) -> None:
         log(f"{what} (+{time.monotonic() - LOADED:.1f} s)")
+
+    # started by --background: what it is doing, for the launch waiting on it (not passed on to tsqd)
+    progress = StartupProgress(os.environ.pop(PROGRESS_ENV)) if os.environ.get(PROGRESS_ENV) else None
+
+    def phase(what: str) -> None:
+        if progress is not None:
+            progress.set(what)
 
     try:
         config = load_config(args.config)
@@ -211,24 +371,28 @@ def start(args) -> int:
             open_browser(f"{url}/ui/")
         return 0
 
+    phase("loading the web server")
     try:
         import uvicorn
     except ImportError:
         say("testsuit needs FastAPI and uvicorn: pip install testsuit", error=True)
         return 2
     if config.on("sequencer"):
+        phase("loading the sequencer")
         try:
             import asyncssh  # noqa: F401  (the sequencer's extra)
         except ImportError:
             say("the sequencer mode needs the sequencer extra: pip install 'testsuit[sequencer]'", error=True)
             return 2
 
+    phase("loading the plugins")
     from testsuit.plugins import load_plugins
     plugins = load_plugins()
     step(f"plugins loaded: {', '.join(plugins) or 'none'}")
 
     tsqd = None
     if config.on("sequencer"):
+        phase("starting the sequencer")
         from testsuit.app.supervisor import Tsqd
         seq = config.sequencer
         tsqd = Tsqd(config.sequencer_url, None if seq.url else seq.listen, config.file,
@@ -237,6 +401,7 @@ def start(args) -> int:
         tsqd.start()
         step(f"sequencer: {'tsqd at ' + seq.url if seq.url else 'tsqd started on ' + seq.listen} ({tsqd.state})")
 
+    phase("loading the app")
     from testsuit.app.server import create_app
     server: uvicorn.Server | None = None
 
@@ -244,6 +409,7 @@ def start(args) -> int:
         if server is not None:
             server.should_exit = True
 
+    phase("opening the app")
     app = create_app(config, tsqd=tsqd, stop=stop, folder=folder, log=log_file())
     if config.on("exploit"):
         current = app.state.exploit.state.workspace.folder
@@ -261,6 +427,7 @@ def start(args) -> int:
     proxies = config.ui.trusted_proxies
     server = Server(uvicorn.Config(app, host=host, port=port, log_level="warning", timeout_graceful_shutdown=10,
                                    proxy_headers=bool(proxies), forwarded_allow_ips=",".join(proxies) or None))
+    phase("starting the web server")
 
     def announce() -> None:
         try:
@@ -269,6 +436,8 @@ def start(args) -> int:
                     return
                 time.sleep(0.1)
             step("listening")
+            if progress is not None:
+                progress.finish(config.modes)
             public = f"  (behind its reverse proxy: {config.public_url}/ui/)" if config.ui.public_url else ""
             say(f"testsuit ({', '.join(config.modes)}): {url}/ui/{public}  (Ctrl+C or 'testsuit stop' to stop)")
             if browser:

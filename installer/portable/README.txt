@@ -16,6 +16,8 @@ remove it.
 
   testsuit.cmd               starts the testsuit app (its server and web UI) in the background, with no console window
                              left open, and opens it in the browser; run again, it opens the browser on the running one
+                             (while it starts, its window shows the progress; the first start from a new folder can
+                             take a minute: Python compiles its modules once and an antivirus scans them, as expected)
   testsuit.cmd status        what is running; testsuit.cmd stop (or Stop testsuit, on the Configuration tab) stops it
                              (double-clicked, it keeps its window open on the error message if it fails; what the
                              server prints is in testsuit-console.log, beside testsuit.log)

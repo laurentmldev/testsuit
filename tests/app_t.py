@@ -670,7 +670,36 @@ def test_command_background(tmp_path, home, monkeypatch, capsys):
     finally:
         cli.main(["stop"])
     assert cli.running_app(url) is None
-    assert "started in the background: pid" in cli.log_file().read_text()
+    text = cli.log_file().read_text()
+    assert "started in the background: pid" in text and "answered after" in text
+    assert cli.expected_modules(["exploit"]) > 100       # the count of modules of that start, for the next one
+
+def test_startup_progress(tmp_path, home, monkeypatch, capsys):
+    """What --background shows while the server starts: the phase and the modules loaded, from the file the server
+    rewrites; a bar once the count of the last start of the same modes is known."""
+    file = tmp_path / "starting.txt"
+    progress = cli.StartupProgress(str(file))
+    progress.set("loading the app")
+    wait_for(lambda: file.is_file() and "loading the app" in file.read_text())
+    count, last, phase = file.read_text().strip("\n").split("\t")
+    assert int(count) > 10 and last and phase == "loading the app"
+    assert cli.expected_modules(["exploit"]) is None
+    progress.finish(["exploit"])
+    assert file.read_text().endswith("\tready\n")
+    assert cli.expected_modules(["exploit"]) == len(sys.modules) and cli.expected_modules(["sequencer"]) is None
+    cli.StartupProgress(str(file)).finish(["exploit", "sequencer"])       # one count per set of modes
+    assert cli.expected_modules(["exploit"]) and cli.expected_modules(["exploit", "sequencer"])
+
+    file.write_text("500\tfastapi\tloading the app\n")
+    view = cli.ProgressView(file, 1000)
+    assert view.line(*view.read()).endswith("[######------] 50%  loading the app (500 modules, fastapi)")
+    assert "%" not in cli.ProgressView(file, None).line(*view.read())
+    file.write_text("5")                                          # caught while being written
+    assert view.read() == (0, "", "starting Python")
+    file.write_text("500\tfastapi\tloading the app\n")
+    view.show()     # not a console (pytest): a line per new phase
+    view.show()
+    assert capsys.readouterr().out.count("loading the app (+") == 1
 
 
 def test_command_errors(tmp_path, home, capsys):
