@@ -21,13 +21,20 @@ rem error message (:fail), instead of closing at once. With arguments, in a term
 rem set, it just exits with the status.
 set "TS_ARGS=%*"
 
-rem The full edition is in layers: the libraries (python.exe, Lib\) come in their own zips, app\ holds testsuit. app\deps-needed.txt
-rem says which libraries this testsuit needs, and the zip of those has the file deps-ID.txt: refuse a mismatch with a clear message.
+rem The full edition is in layers: the libraries (python.exe, Lib\) come in two zips, each with an id of its own, app\ holds
+rem testsuit. app\deps-needed.txt says which ones this testsuit needs (the id of part 1, then of part 2), and the zip of each
+rem part has the file deps-partN-ID.txt: refuse a mismatch with a clear message naming the zips to unzip.
 if not exist "%~dp0app\deps-needed.txt" goto start
-set /p DEPS_NEEDED=<"%~dp0app\deps-needed.txt"
-if exist "%~dp0deps-%DEPS_NEEDED%.txt" goto start
-echo This testsuit needs the libraries set "%DEPS_NEEDED%", and this folder has not got it: 1>&2
-echo unzip testsuit-deps-%DEPS_NEEDED%-Windows-x86_64-part1-of-2.zip and part2-of-2.zip in this folder (or a new one, with the app zip). 1>&2
+for /f "usebackq tokens=1,2" %%a in ("%~dp0app\deps-needed.txt") do (set "DEPS1=%%a" & set "DEPS2=%%b")
+set "DEPS_MISSING="
+if not exist "%~dp0deps-part1-%DEPS1%.txt" set "DEPS_MISSING=testsuit-deps-%DEPS1%-Windows-x86_64-part1-of-2.zip"
+if exist "%~dp0deps-part2-%DEPS2%.txt" goto checked
+if defined DEPS_MISSING set "DEPS_MISSING=%DEPS_MISSING% and "
+set "DEPS_MISSING=%DEPS_MISSING%testsuit-deps-%DEPS2%-Windows-x86_64-part2-of-2.zip"
+:checked
+if not defined DEPS_MISSING goto start
+echo This testsuit needs other libraries than the ones of this folder: 1>&2
+echo unzip %DEPS_MISSING% in this folder (or in a new one, with the app zip and the other part of the libraries). 1>&2
 set "TS_CODE=3"
 goto fail
 :start

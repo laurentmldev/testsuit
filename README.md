@@ -33,7 +33,7 @@ The web UI is [the testsuit app](#the-testsuit-app): `testsuit`.
 
 For a Windows machine with no Python (or with another Python, or Anaconda, which it leaves alone): a **portable zip**,
 two layers of one folder: the **app zip**, `testsuit-<version>-Windows-x86_64-app.zip` (about 4 MB: testsuit, its web UI and the
-launchers), and the **libraries**, `testsuit-deps-<id>-Windows-x86_64-part1-of-2.zip` and `-part2-of-2.zip` (about 170 MB, in two
+launchers), and the **libraries**, `testsuit-deps-<id1>-Windows-x86_64-part1-of-2.zip` and `testsuit-deps-<id2>-Windows-x86_64-part2-of-2.zip` (about 170 MB, in two
 files each under 115 MB, for the download limits of some companies): its own Python and all the dependencies, part 1 the
 data formats, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...). There is nothing to install: unzip
 the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks). The recommended folder is
@@ -41,9 +41,10 @@ the libraries (both parts), then the app zip, **in the same folder** (merge when
 it needs no administrator right, it sits beside the logs (`testsuit.log`, `tsqd.log`) that testsuit keeps in
 `%APPDATA%\testsuit`, and the shortcut below can point to it. Any other folder you can write to works as well (your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
 the new one over it (unzipping it over the old `app` folder without deleting it also works, and keeps your `testsuit.toml`; the old
-files of modules that no longer exist just stay unused). The `<id>` of the libraries changes only when what testsuit requires does, and the app zip says which it
-needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` refuse to start, with a message naming the zips to unzip, when
-the folder has not got them. Run `testsuit.cmd`:
+files of modules that no longer exist just stay unused). Each part of the libraries has an `<id>` of its own, which changes only when what testsuit requires of that part does
+(a new boto3 or scipy is a new part 2 alone; part 2 also follows numpy and the Python, which its compiled libraries are built
+against), and the app zip says which ones it needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` (part 1 only)
+refuse to start, with a message naming the zips to unzip, when the folder has not got them. Run `testsuit.cmd`:
 it starts [the testsuit app](#the-testsuit-app) **in the background** and opens it in the browser. Run with no argument
 (double-clicked, or from its shortcut), it starts the server as a process of its own with no console window
 (`testsuit --background`), and its own window closes once the server answers; run again, it just opens a browser tab on
@@ -88,7 +89,7 @@ unzips it elsewhere, runs `tsdata` on samples and starts the app before keeping 
 
 ```bash
 (cd ui && npm ci && npm run build)
-bash installer/portable/build.sh      # installer-out/: the app zip and testsuit-deps-<id>-...-part1-of-2.zip, -part2-of-2.zip
+bash installer/portable/build.sh      # installer-out/: the app zip, testsuit-deps-<id1>-...-part1-of-2.zip and testsuit-deps-<id2>-...-part2-of-2.zip
 ```
 
 ### tsdata

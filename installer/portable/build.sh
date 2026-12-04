@@ -17,10 +17,12 @@
 # no admin right, no registry, no installer .exe for Windows to block. In installer-out/:
 # two layers, unzipped in the same folder:
 #   testsuit-<version>-Windows-x86_64-app.zip   the testsuit code and web UI, the launchers (about 4 MB)
-#   testsuit-deps-<id>-Windows-x86_64-part1-of-2.zip and -part2-of-2.zip   the Python and all the libraries, two zips
-#                           under 115 MB. <id> is the hash of what testsuit requires: a new version of testsuit is the
-#                           small app zip alone, unzipped over the folder, as long as the id stays the same (the app zip
-#                           says which one it needs, app/deps-needed.txt, and the launchers check it)
+#   testsuit-deps-<id1>-Windows-x86_64-part1-of-2.zip and testsuit-deps-<id2>-Windows-x86_64-part2-of-2.zip
+#                           the Python and all the libraries, two zips under 115 MB, each with an id of its own: the hash
+#                           of what testsuit requires of the libraries of that part. A new version of testsuit is the small
+#                           app zip alone, unzipped over the folder, as long as both ids stay the same, and a change of the
+#                           libraries of one part only is that part alone (the app zip says which ids it needs,
+#                           app/deps-needed.txt, and the launchers check them)
 # Run on Windows (Git Bash) with Python 3.12 (64-bit), from the root of the repository; the .github/workflows/portable.yml
 # job runs it (after `npm run build` of ui/, so that the wheel carries the web UI). What it does:
 #   1. the wheel of testsuit (its version from the git tags: setuptools-scm)
@@ -78,18 +80,33 @@ mv "$SITE/testsuit" "$SITE"/testsuit-*.dist-info "$BUILD/app/"
 # the version record under a fixed name (importlib.metadata finds testsuit-*.dist-info whatever follows the dash): a new
 # app zip unzipped over an old install replaces it, instead of leaving two, the old one possibly read for the version
 mv "$BUILD"/app/testsuit-*.dist-info "$BUILD/app/testsuit-app.dist-info"
-# what the libraries are: the hash of what the wheel requires (not of the versions pip found today), and of the Python
-DEPS_ID="$(python - "$WHEEL" "$PY_VERSION" <<'PY'
-import hashlib, sys, zipfile
+# the top-level names of Lib/site-packages that go to part 2 of the libraries, the heavy ones of the plots, filters and S3
+# (normalized: their dist-info and .libs follow); also, the requirements of testsuit counted in the id of part 2
+HEAVY="scipy matplotlib mpl_toolkits plotly pillow pil boto3 botocore s3transfer lxml fonttools contourpy kiwisolver cycler narwhals jmespath pyparsing"
+# what each part of the libraries is: the hash of what the wheel requires of it (not of the versions pip found today), and of
+# the Python. Part 1 (the Python and the rest): the requirements not in HEAVY, dwdatareader and pip. Part 2: the requirements
+# in HEAVY, and numpy, which its compiled libraries are built against (a new numpy may need new ones). One id per part: a
+# change of what testsuit requires of one part leaves the other one as it is, nothing new to download for it
+read -r DEPS1_ID DEPS2_ID < <(python - "$WHEEL" "$PY_VERSION" "$HEAVY" <<'PY'
+import hashlib, re, sys, zipfile
 wheel = zipfile.ZipFile(sys.argv[1])
 meta = wheel.read(next(n for n in wheel.namelist() if n.endswith(".dist-info/METADATA"))).decode()
+heavy = {h.replace("_", "") for h in sys.argv[3].split()}
+def name(line):
+    return re.sub(r"[-_.]", "", re.match(r"Requires-Dist:\s*([A-Za-z0-9._-]+)", line).group(1).lower())
 requires = sorted(line for line in meta.splitlines() if line.startswith("Requires-Dist:"))
-print(hashlib.sha256("\n".join([sys.argv[2], "dwdatareader", "pip", *requires]).encode()).hexdigest()[:10])
+part1 = [r for r in requires if name(r) not in heavy]
+part2 = [r for r in requires if name(r) in heavy or name(r) == "numpy"]
+def digest(*lines):
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:10]
+print(digest(sys.argv[2], "dwdatareader", "pip", *part1), digest("part2", sys.argv[2], *part2))
 PY
-)"
-echo "libraries id: $DEPS_ID"
-printf '%s\n' "$DEPS_ID" > "$BUILD/app/deps-needed.txt"
-printf 'The libraries (Python and Lib\\site-packages) of this folder, id %s: see app\\deps-needed.txt.\n' "$DEPS_ID" > "$BUILD/deps-$DEPS_ID.txt"
+)
+[ -n "${DEPS2_ID:-}" ] || { echo "the ids of the libraries could not be computed" >&2; exit 1; }
+echo "libraries ids: part 1 $DEPS1_ID, part 2 $DEPS2_ID"
+printf '%s %s\n' "$DEPS1_ID" "$DEPS2_ID" > "$BUILD/app/deps-needed.txt"
+printf 'The libraries of part 1 (the Python and Lib\\site-packages but those of part 2) of this folder, id %s: see app\\deps-needed.txt.\n' "$DEPS1_ID" > "$BUILD/deps-part1-$DEPS1_ID.txt"
+printf 'The libraries of part 2 (scipy, matplotlib, plotly, boto3... in Lib\\site-packages) of this folder, id %s: see app\\deps-needed.txt.\n' "$DEPS2_ID" > "$BUILD/deps-part2-$DEPS2_ID.txt"
 cp "$HERE/tsdata.cmd" "$HERE/testsuit.cmd" "$HERE/create-shortcut.cmd" "$HERE/create-shortcut_legacy.ps1" "$HERE/testsuit_legacy.ico" "$BUILD/"
 # the settings for a personal local use, copied to %APPDATA%\testsuit\testsuit.toml by testsuit.cmd when there is none
 cp "$ROOT/src/testsuit/app/samples/testsuit-local.toml" "$BUILD/testsuit-local.toml"
@@ -105,14 +122,13 @@ du -sh "$BUILD"
 TSVERSION="${VERSION//+/_}"
 MAX_PART_MB="${MAX_PART_MB:-115}"
 rm -f installer-out/"$NAME"-*.zip
-STEM="installer-out/$NAME-deps-$DEPS_ID-Windows-x86_64"
-python - "$BUILD" "$STEM" "installer-out/$NAME-$TSVERSION-Windows-x86_64-app.zip" "$FOLDER" "$EDITION" "$MAX_PART_MB" <<'PY'
+python - "$BUILD" "installer-out/$NAME-deps-$DEPS1_ID-Windows-x86_64" "installer-out/$NAME-deps-$DEPS2_ID-Windows-x86_64" \
+    "installer-out/$NAME-$TSVERSION-Windows-x86_64-app.zip" "$FOLDER" "$EDITION" "$MAX_PART_MB" "$HEAVY" <<'PY'
 import re, sys, zipfile
 from pathlib import Path
-src, stem, app_zip, folder, edition, limit = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6])
-# the top-level names of Lib/site-packages that go to part 2 (normalized: their dist-info and .libs follow)
-HEAVY = {"scipy", "matplotlib", "mpl_toolkits", "plotly", "pillow", "pil", "boto3", "botocore", "s3transfer", "lxml",
-         "fonttools", "contourpy", "kiwisolver", "cycler", "narwhals", "jmespath", "pyparsing"}
+src, stem1, stem2, app_zip, folder, edition, limit = (Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5],
+                                                       sys.argv[6], int(sys.argv[7]))
+HEAVY = set(sys.argv[8].split())
 APP_FILES = {"tsdata.cmd", "testsuit.cmd", "create-shortcut.cmd", "create-shortcut_legacy.ps1", "testsuit_legacy.ico", "README.txt", "LICENSE.txt",
              "testsuit-local.toml"}
 
@@ -124,13 +140,15 @@ def part_of(rel: Path) -> int:
         return 1
     if parts[0] == "app" or rel.as_posix() in APP_FILES:
         return 0
+    if len(parts) == 1 and parts[0].startswith("deps-part2-"):
+        return 2
     if parts[:2] != ("Lib", "site-packages") or len(parts) < 3:
         return 1
     name = re.split(r"[-.]", parts[2], maxsplit=1)[0].lower().replace("_", "")
     return 2 if name in {h.replace("_", "") for h in HEAVY} else 1
 
 
-names = [f"{stem}.zip"] if edition != "full" else [app_zip, f"{stem}-part1-of-2.zip", f"{stem}-part2-of-2.zip"]
+names = [f"{stem1}.zip"] if edition != "full" else [app_zip, f"{stem1}-part1-of-2.zip", f"{stem2}-part2-of-2.zip"]
 zips = [zipfile.ZipFile(n, "w", zipfile.ZIP_DEFLATED, compresslevel=9) for n in names]
 for f in sorted(src.rglob("*")):
     if f.is_file():

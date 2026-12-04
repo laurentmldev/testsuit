@@ -59,10 +59,15 @@ Run "pip is there, for plugins" { & $py -m pip --version }
 
 Run "filter needing scipy works" { & $ts extract $csv -o "$Work\x.h5" --overwrite --step "lowpass:method=butterworth,cutoff=5" }
 Run "the launchers refuse libraries that are not the ones needed" {
-    $need = (Get-Content "$Dir\app\deps-needed.txt").Trim()
-    Rename-Item "$Dir\deps-$need.txt" "deps-$need.off"
-    try { & $ts --version; $c = $LASTEXITCODE; & "$Dir\testsuit.cmd" status; $d = $LASTEXITCODE } finally { Rename-Item "$Dir\deps-$need.off" "deps-$need.txt" }
-    if ($c -ne 3 -or $d -ne 3) { throw "exit status $c and $d, 3 and 3 expected" }
+    # app\deps-needed.txt: the id of part 1, then of part 2; tsdata needs part 1 only, the app both
+    $need1, $need2 = (Get-Content "$Dir\app\deps-needed.txt").Trim() -split "\s+"
+    foreach ($case in @(@("deps-part1-$need1", 3, 3), @("deps-part2-$need2", 0, 3))) {
+        $mark, $want1, $want2 = $case
+        if (-not (Test-Path "$Dir\$mark.txt")) { throw "$mark.txt is not in the folder" }
+        Rename-Item "$Dir\$mark.txt" "$mark.off"
+        try { & $ts --version; $c = $LASTEXITCODE; & "$Dir\testsuit.cmd" status; $d = $LASTEXITCODE } finally { Rename-Item "$Dir\$mark.off" "$mark.txt" }
+        if ($c -ne $want1 -or $d -ne $want2) { throw "without $mark.txt: exit status $c and $d, $want1 and $want2 expected" }
+    }
     $global:LASTEXITCODE = 0
 }
 Run "create-shortcut makes a shortcut to testsuit.cmd" {
