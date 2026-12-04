@@ -102,6 +102,7 @@ def digest(*lines):
 print(digest(sys.argv[2], "dwdatareader", "pip", *part1), digest("part2", sys.argv[2], *part2))
 PY
 )
+DEPS2_ID="${DEPS2_ID%$'\r'}"   # the Python of Windows ends its line with \r\n
 [ -n "${DEPS2_ID:-}" ] || { echo "the ids of the libraries could not be computed" >&2; exit 1; }
 echo "libraries ids: part 1 $DEPS1_ID, part 2 $DEPS2_ID"
 printf '%s %s\n' "$DEPS1_ID" "$DEPS2_ID" > "$BUILD/app/deps-needed.txt"
