@@ -15,7 +15,9 @@
 ``testsuit status``, ``testsuit stop``.
 
 Launched again while it runs (a second click on the shortcut), it opens the browser on the running app
-instead of failing on its port. What each launch did is in ``testsuit.log``, in the user's testsuit
+instead of failing on its port. ``--background`` (what the portable ``testsuit.cmd`` does when started with no
+argument, from its shortcut) starts the server as a process of its own, with no console window, waits for it to
+answer, opens the browser and returns: ``testsuit stop`` or the Stop button of the Configuration tab stop it. What each launch did is in ``testsuit.log``, in the user's testsuit
 configuration folder: read it when a launch from a shortcut, which shows no console, seems to do nothing.
 """
 from __future__ import annotations
@@ -92,6 +94,80 @@ def running_app(url: str) -> dict | None:
 
 
 # ── testsuit (start) ─────────────────────────────────────────────────────
+
+BACKGROUND_WAIT = 180.0     # a first start in a new folder can be long (the imports scanned by an antivirus)
+
+
+def console_file() -> Path:
+    """What the server started by --background prints (it has no console): uvicorn's errors, a traceback."""
+    from testsuit.app.config import user_config_dir
+    return user_config_dir() / "testsuit-console.log"
+
+
+def start_background(args) -> int:
+    """The server started in a process of its own, without a console (Windows: no window; elsewhere: its own
+    session), testsuit returning once it answers, after opening the browser. When one runs already, as start():
+    the browser opens on it."""
+    import subprocess
+    from testsuit.app.config import ConfigError, load_config
+
+    try:
+        config = load_config(args.config)
+    except ConfigError as e:
+        say(f"testsuit: {e}", error=True)
+        return 2
+    if args.listen:
+        config.ui.listen = args.listen
+    url = config.local_url
+    if running_app(url) is not None:
+        return start(args)
+    command = [sys.executable, "-m", "testsuit.app", "start", "--no-browser"]
+    if config.file:
+        command += ["--config", str(Path(config.file).resolve())]
+    if args.listen:
+        command += ["--listen", args.listen]
+    if args.folder is not None:
+        command += ["--folder", str(Path(args.folder).expanduser().resolve())]
+    kwargs: dict = {}
+    if os.name == "nt":
+        # a console of its own that is never shown (its children, console programs, share it: no window pops up
+        # either), and out of the group of the console that launched it (closing that window does not stop it)
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+    else:
+        kwargs["start_new_session"] = True
+    out = console_file()
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open("w", encoding="utf-8") as f:
+            proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, **kwargs)
+    except OSError as e:
+        say(f"testsuit: cannot start the server in the background: {e}", error=True)
+        return 2
+    log(f"started in the background: pid {proc.pid}, its output in {out}")
+    say(f"testsuit is starting in the background (pid {proc.pid})…")
+    deadline = time.monotonic() + BACKGROUND_WAIT
+    while running_app(url) is None:
+        code = proc.poll()
+        if code is not None and running_app(url) is None:   # (not another launch that won the port meanwhile)
+            try:
+                text = out.read_text(encoding="utf-8", errors="replace").strip()
+            except OSError:
+                text = ""
+            if text:
+                say(text, error=True)
+            say(f"testsuit: the server ended at its start (exit code {code}); its output: {out}", error=True)
+            return code or 1
+        if time.monotonic() > deadline:
+            say(f"testsuit: the server (pid {proc.pid}) does not answer at {url} after {BACKGROUND_WAIT:.0f} s: "
+                f"see {log_file()} and {out}", error=True)
+            return 1
+        time.sleep(0.3)
+    say(f"testsuit ({', '.join(config.modes)}) runs in the background: {url}/ui/  "
+        f"('testsuit stop', or Stop testsuit on the Configuration tab, to stop it)")
+    if config.ui.browser and not args.no_browser:
+        open_browser(f"{url}/ui/")
+    return 0
+
 
 def start(args) -> int:
     from testsuit.app.config import ConfigError, load_config, user_config_dir
@@ -304,6 +380,9 @@ def main(argv: list[str] | None = None) -> int:
                           help="the folder of the exploit mode, instead of exploit.folder or the folder opened last")
     starting.add_argument("--no-browser", action="store_true", default=argparse.SUPPRESS,
                           help="do not open the browser")
+    starting.add_argument("--background", action="store_true", default=argparse.SUPPRESS,
+                          help="start the server in a process of its own, with no console window, and return once "
+                               "it answers ('testsuit stop' stops it); when it runs already, open the browser on it")
     for group in (common, starting):
         for action in group._actions:
             parser._add_action(action)
@@ -313,14 +392,15 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--json", action="store_true", help="print /app/info as JSON")
     sub.add_parser("stop", parents=[common], help="stop the app (and the tsqd it started)")
     args = parser.parse_args(argv)
-    for name, default in (("config", None), ("listen", None), ("folder", None), ("no_browser", False)):
+    for name, default in (("config", None), ("listen", None), ("folder", None), ("no_browser", False),
+                          ("background", False)):
         if not hasattr(args, name):
             setattr(args, name, default)
     if args.command == "status":
         return status(args)
     if args.command == "stop":
         return stop(args)
-    return start(args)
+    return start_background(args) if args.background else start(args)
 
 
 if __name__ == "__main__":

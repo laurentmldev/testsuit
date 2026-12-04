@@ -13,6 +13,9 @@ rem Public License for more details.
 rem You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 rem see <https://www.gnu.org/licenses/>.
 
+rem Started with no argument (a double-click, the shortcut), the server runs in the background (--background: a process of
+rem its own, with no console window), this window closing once it answers and the browser is open; started again, the
+rem browser opens on the running one. 'testsuit.cmd stop', or Stop testsuit on the Configuration tab, stops it.
 rem When it fails and was started with no argument by a double-click or a shortcut (cmd /c), the window stays open on its
 rem error message (:fail), instead of closing at once. With arguments, in a terminal or a script, or with TESTSUIT_NOPAUSE
 rem set, it just exits with the status.
@@ -47,7 +50,12 @@ copy /y "%APPDATA%\testsuit\testsuit.toml" "%~dp0testsuit.toml" >nul
 :setconfig
 set "TESTSUIT_CONFIG=%~dp0testsuit.toml"
 :run
+if not defined TS_ARGS goto background
 "%~dp0python.exe" -m testsuit.app %*
+goto ran
+:background
+"%~dp0python.exe" -m testsuit.app --background
+:ran
 set "TS_CODE=%ERRORLEVEL%"
 if not "%TS_CODE%"=="0" goto fail
 exit /b 0
@@ -57,6 +65,6 @@ if defined TESTSUIT_NOPAUSE exit /b %TS_CODE%
 if defined TS_ARGS exit /b %TS_CODE%
 echo %cmdcmdline% | find /i "/c" >nul || exit /b %TS_CODE%
 echo.
-echo testsuit stopped with an error (status %TS_CODE%): see the message above and testsuit.log in %APPDATA%\testsuit.
+echo testsuit stopped with an error (status %TS_CODE%): see the message above, and testsuit.log and testsuit-console.log in %APPDATA%\testsuit.
 pause
 exit /b %TS_CODE%

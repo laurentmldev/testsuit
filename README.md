@@ -44,7 +44,13 @@ the new one over it (unzipping it over the old `app` folder without deleting it 
 files of modules that no longer exist just stay unused). The `<id>` of the libraries changes only when what testsuit requires does, and the app zip says which it
 needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` refuse to start, with a message naming the zips to unzip, when
 the folder has not got them. Run `testsuit.cmd`:
-it starts [the testsuit app](#the-testsuit-app) and opens it in the browser. Nothing is written outside that folder
+it starts [the testsuit app](#the-testsuit-app) **in the background** and opens it in the browser. Run with no argument
+(double-clicked, or from its shortcut), it starts the server as a process of its own with no console window
+(`testsuit --background`), and its own window closes once the server answers; run again, it just opens a browser tab on
+the running one. Stop it with **Stop testsuit…** on the Configuration tab, or `testsuit.cmd stop`. What the background
+server prints (an error at its start, a traceback) is in `testsuit-console.log`, beside `testsuit.log` in
+`%APPDATA%\testsuit`. With any argument (`testsuit.cmd --no-browser`, `--folder D`), it runs in its window instead, as
+before (Ctrl+C stops it). Nothing is written outside that folder
 except the configuration below, so no administrator right is needed and there is no installer `.exe` for Windows
 (SmartScreen, Smart App Control, an antivirus or a company policy) to block; delete the folder to remove it. Get it from
 the `portable` workflow (the three artifacts of a run, the app zip and the two library zips; attach the library zips to a release only when their `<id>` differs from the previous one, on each `v*` tag or by hand from
@@ -167,6 +173,7 @@ module (or of its top package), for a module named in `TESTSUIT_PLUGINS` that is
 
 ```bash
 testsuit                         # start (opens the browser); launched again, it opens the running one
+testsuit --background            # the same, the server in a process of its own (no console window), returning once it answers
 testsuit --folder ~/tests        # the exploit mode on this folder (its default workspace)
 testsuit status                  # running or not, its modes, the state of its tsqd (--json: all of it)
 testsuit stop                    # stop it, and the tsqd it started
