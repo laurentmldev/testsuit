@@ -144,13 +144,16 @@ function commentHeight(text: string): number {
   return 14 + lines * 17;
 }
 
-export function RunGraph({ pipeline, records, selected, onSelect, focus, control }: {
+export function RunGraph({ pipeline, records, selected, onSelect, focus, focusAt = 0.5, control, className }: {
   pipeline: any; records: any[]; selected: string | null; onSelect: (key: string, step: any, phase: string) => void;
   /** the run's step mode: the written breakpoints an operator cleared show struck */
   control?: any;
   focus?: string | null;                         // a step ('phase:step') to bring into view, at the same zoom
+  focusAt?: number;                              // where across the graph it is brought: 0.5 the middle, 1/3 its left third
+  className?: string;
 }) {
   const flow = useRef<ReactFlowInstance | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const structure = useMemo(() => JSON.stringify(pipeline), [pipeline]);
@@ -336,11 +339,14 @@ export function RunGraph({ pipeline, records, selected, onSelect, focus, control
     const n = f.getInternalNode(focusNode);
     if (!n?.measured.width) return;
     const { x, y } = n.internals.positionAbsolute;
-    f.setCenter(x + n.measured.width / 2, y + (n.measured.height || 0) / 2, { zoom: f.getZoom(), duration: 400 });
+    // the step at focusAt of the width: the center of the view moved right of it by (0.5 - focusAt) of the width
+    const zoom = f.getZoom();
+    const shift = ((box.current?.clientWidth || 0) * (0.5 - focusAt)) / zoom;
+    f.setCenter(x + n.measured.width / 2 + shift, y + (n.measured.height || 0) / 2, { zoom, duration: 400 });
   }, [focusNode, nodes]);
 
   return (
-    <div className="graph-box">
+    <div className={classes("graph-box", className)} ref={box}>
       <ReactFlow nodes={live} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView minZoom={0.2} onInit={(f) => { flow.current = f as any; }}
         // the sizes React Flow measures are kept in the nodes: a node given again without them is hidden until
         // measured again, which does not happen when its size did not change (the graph went blank on an update)
@@ -531,6 +537,15 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
   // whether a key ('phase:id' for the whole step, or 'phase:id[slot]') is of a step running now
   const isRunningKey = (key: string | null) => !!key && records.some((s) => s.state === "running"
     && (stepKey(s.phase, s.id, slotOf(s)) === key || key === `${s.phase}:${s.id}`));
+  // the details of the selected step: a panel over the right of the graph, opened by a click on a step, closed with
+  // its × or Escape (the running step is still followed, selected, while it is closed)
+  const [panel, setPanel] = useState(false);
+  useEffect(() => {
+    if (!panel) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panel]);
   const pick = (key: string | null) => {
     setSelected(key);
     setPinned(!(live && isRunningKey(key)));
@@ -602,16 +617,15 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         {tabs.map(([key, label]) => <button key={key} className={tab === key ? "selected" : ""} onClick={() => setQuery("tab", key)}>{label}</button>)}
       </div>
       {tab === "pipeline" && (
-        <div className="split run-split">
-          <div className="split-main">
-            {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => pick(k)} control={live ? r.control : undefined}
-              focus={!pinned && running ? `${running.phase}:${running.id}` : null} />
+        <>
+          <div className="run-pipeline">
+            {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => { pick(k); setPanel(true); }} control={live ? r.control : undefined}
+              focus={!pinned && running ? `${running.phase}:${running.id}` : null} focusAt={1 / 3} className="run-graph" />
               : <p className="muted">{pipeline.error || tr("Loading the pipeline…")}</p>}
-          </div>
-          <div className="split-side">
-            {selected ? (
-              <>
-                {live && pinned && <button className="small" onClick={followRunning} title={tr("Select the step running now, and keep following the steps as they run (clicking a running step does it too)")}>{tr("Follow the running step")}</button>}
+            {live && (pinned || !selected) && runningKey && <button className="small run-follow" onClick={followRunning} title={tr("Select the step running now, and keep following the steps as they run (clicking a running step does it too)")}>{tr("Follow the running step")}</button>}
+            {panel && selected && (
+              <div className="run-step-overlay">
+                <button className="link run-step-close" onClick={() => setPanel(false)} title={tr("Close (Escape): the pipeline takes the whole width")} aria-label={tr("Close")}>×</button>
                 {live && !pinned && runningKey && <p className="muted small">{tr("Following the running step: click another to stop, a running one to follow again.")}</p>}
                 <StepActions run={r} pipeline={pipeline.data} phase={selectedStep!.phase} stepId={selectedStep!.id} record={logRecord}
                   part={finals.has(`${selectedStep!.phase}:${selectedStep!.id}`) ? "finally" : undefined} onChanged={run.refresh} />
@@ -620,10 +634,11 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
                 <ExploitChecks runId={r.id} record={logRecord} run={r} onReviewed={run.refresh} known={known.data} onIssues={known.refresh} />
                 {ended && logRecord && <StepReview run={r} record={logRecord} onDone={run.refresh} known={known.data} onIssues={known.refresh} />}
                 {logKey && <LogTail key={logKey} runId={r.id} step={logKey} live={!!live && !ENDED.includes(logRecord?.state)} />}
-              </>
-            ) : <p className="muted">{tr("Click a step to see its log. Colors: green succeeded, blue pulsing running, red failed or error, grey pending or skipped; the finally steps, in their dashed lane after the steps, always run at the end, cancel and kill included.")}</p>}
+              </div>
+            )}
           </div>
-        </div>
+          <p className="muted small">{tr("Click a step to see its details and log. Colors: green succeeded, blue pulsing running, red failed or error, grey pending or skipped; the finally steps, in their dashed lane after the steps, always run at the end, cancel and kill included.")}</p>
+        </>
       )}
       {tab === "steps" && (
         <div className="split run-split">

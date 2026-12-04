@@ -1766,3 +1766,10 @@ table.grid tr.slot-inputs > td { padding-top: 0; }
 button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; align-items: center; }
 .chip a.chip-state-link { color: inherit; text-decoration: underline dotted; }
 .chip a.chip-state-link:hover { text-decoration: underline; }
+/* the Run page's Pipeline tab: the graph on the whole width, the selected step's details over its right side */
+.run-pipeline { position: relative; }
+.graph-box.run-graph { height: max(560px, calc(100vh - 330px)); }
+.run-step-overlay { position: absolute; top: 8px; right: 8px; bottom: 8px; width: max(420px, 46%); max-width: calc(100% - 16px); z-index: 6; opacity: 0.9;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); padding: 10px; overflow: auto; overflow-x: hidden; }
+.run-step-close { position: sticky; top: 0; float: right; font-size: 20px; line-height: 1; padding: 0 4px; text-decoration: none; z-index: 1; }
+.run-follow { position: absolute; top: 8px; left: 8px; z-index: 5; }
