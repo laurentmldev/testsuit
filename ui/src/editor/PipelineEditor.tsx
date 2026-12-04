@@ -1032,7 +1032,7 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
     <div className="step-form">
       <Field label={tr("Id")} help={help("id")}><IdText value={step.id} taken={siblings.map((s) => s.id)} onChange={(v) => set("id", v)} /></Field>
       {action !== "exploit" && action !== "manual" && <Field label={tr("On")} help={help("for_each")}>
-        <Choices value={targetMode === "expr" ? null : targetMode} onChange={setTarget} allowNone={tr("no slot")} choices={[
+        <Choices folded value={targetMode === "expr" ? null : targetMode} onChange={setTarget} allowNone={tr("no slot")} choices={[
           { value: "slot", label: tr("a slot") }, { value: "all", label: tr("every slot"), description: tr("of the phase, in parallel") },
           { value: "list", label: tr("some slots"), description: tr("in parallel") }, { value: "role", label: tr("a role") },
         ]} />

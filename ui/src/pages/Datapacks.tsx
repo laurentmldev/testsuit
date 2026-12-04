@@ -239,13 +239,12 @@ function Synthesis({ sid, ctx, testdef, config, setConfig }: {
       )}
       {data && (
         <>
-          <Baseline datasets={data.baseline} edit={edit} onChange={() => setGenerate(true)} />
           <LogicalConfig data={data} edit={edit} sid={sid} config={config} />
           <Criteria sid={sid} testdef={testdef} />
-          <CoveredRequirements reqs={data.requirements} edit={() => edit(testdef)} />
           <PipelineGraph sid={sid} testdef={testdef} config={config} edit={edit} />
-          <Inputs data={data} edit={edit} />
+          <Baseline datasets={data.baseline} edit={edit} onChange={() => setGenerate(true)} />
           <Dictionaries data={data} edit={edit} />
+          <CoveredRequirements reqs={data.requirements} edit={() => edit(testdef)} />
         </>
       )}
       {generate && <GenerateDatapack sid={sid} workspace={ctx.workspace} repository={ctx.repository} testdef={testdef} config={config || data?.testdef?.setup_config} onClose={() => setGenerate(false)} />}
@@ -392,7 +391,7 @@ function LogicalConfig({ data, edit, sid, config }: { data: any; edit: (f: strin
   const td = data.testdef;
   const [keysOf, setKeysOf] = useState<string | null>(null);
   return (
-    <Section title={<>{trx("Logical configuration {0}", <span className="muted small">{td.setup_config}{" "}{tr("of")}{" "}{data.setup?.name || data.setup?.id}</span>)}</>}
+    <Section title={<>{trx("Slots and input files {0}", <span className="muted small">{td.setup_config}{" "}{tr("of")}{" "}{data.setup?.name || data.setup?.id}{" · "}{trx("{0} inputs", data.slots.reduce((n: number, c: any) => n + c.inputs.length, 0))}</span>)}</>}
       actions={<FileLink path={td.setup_file} edit={edit} />}>
       {Object.keys(data.stage_slots).length > 0 && (
         <p className="small">{trx("Stage slots: {0}", Object.entries(data.stage_slots).map(([s, t]: [string, any]) => <span key={s} className="chip"><Named kind="stage_slot" name={s} />: <Named kind="stage_type" name={t} /></span>))}</p>
@@ -401,7 +400,8 @@ function LogicalConfig({ data, edit, sid, config }: { data: any; edit: (f: strin
         <thead><tr><th><Named kind="role" name="">{tr("Role")}</Named></th><th><Named kind="slot" name="">{tr("Slot")}</Named></th><th><Named kind="slot_class" name="">{tr("Slot class")}</Named></th><th>{tr("Configuration")}</th><th><Named kind="stage_slot" name="">{tr("Stage slot")}</Named></th><th>{tr("Needs")}</th><th /></tr></thead>
         <tbody>
           {data.slots.map((c: any) => (
-            <tr key={c.id}>
+            <Fragment key={c.id}>
+            <tr className={classes(c.inputs.length > 0 && "with-inputs")}>
               <td>{c.role ? <Named kind="role" name={c.role} /> : <span className="muted">{tr("none")}</span>}</td>
               <td><strong>{c.id}</strong><div className="muted small">{c.name}</div></td>
               <td><code>{c.slot_class}</code></td>
@@ -411,6 +411,13 @@ function LogicalConfig({ data, edit, sid, config }: { data: any; edit: (f: strin
               <td><button className="small" onClick={() => setKeysOf(c.id)}
                 title={tr("Browse the keys its commands and its template files can use, with the lab component it would be bound to now")}>{tr("Keys…")}</button></td>
             </tr>
+            {c.inputs.length > 0 && (
+              <tr className="slot-inputs">
+                <td />
+                <td colSpan={6}><SlotInputs inputs={c.inputs} edit={edit} /></td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -419,28 +426,25 @@ function LogicalConfig({ data, edit, sid, config }: { data: any; edit: (f: strin
   );
 }
 
-function Inputs({ data, edit }: { data: any; edit: (f: string) => void }) {
-  const count = data.slots.reduce((n: number, c: any) => n + c.inputs.length, 0);
+/** The input files of a slot, under its row of the logical configuration: each target, how it is made (a template, a
+ *  copy, a generator) and from what. */
+function SlotInputs({ inputs, edit }: { inputs: any[]; edit: (f: string) => void }) {
   return (
-    <Section title={<>{trx("Input files {0}", <span className="muted small">{trx("{0} inputs", count)}</span>)}</>}>
-      <table className="grid compact">
-        <thead><tr><th>{tr("Slot")}</th><th>{tr("Target")}</th><th>{tr("Method")}</th><th>{tr("Source")}</th></tr></thead>
-        <tbody>
-          {data.slots.map((c: any) => c.inputs.map((i: any, n: number) => (
-            <tr key={`${c.id}:${n}`}>
-              {n === 0 && <td rowSpan={c.inputs.length}><strong>{c.id}</strong></td>}
-              <td className="mono small">{i.target}</td>
-              <td><span className={classes("badge", i.method === "template" && "info")}>{i.method}{i.generator ? `: ${i.generator}` : ""}</span>{i.optional && <span className="muted small">{" "}{tr("optional")}</span>}</td>
-              <td>
-                {i.dataset ? <span className="small">{tr("dataset")}{" "}<strong>{i.dataset}</strong> <code>{i.source}</code></span>
-                  : i.files.length ? i.files.map((f: string) => <div key={f}><FileLink path={f} edit={edit} /></div>)
-                    : <span className="small"><code>{i.source}</code> <span className="badge warn">{tr("not found")}</span></span>}
-              </td>
-            </tr>
-          )))}
-        </tbody>
-      </table>
-    </Section>
+    <table className="slot-input-list small">
+      <tbody>
+        {inputs.map((i: any, n: number) => (
+          <tr key={n}>
+            <td className="mono">{i.target}</td>
+            <td><span className={classes("badge", i.method === "template" && "info")}>{i.method}{i.generator ? `: ${i.generator}` : ""}</span>{i.optional && <span className="muted">{" "}{tr("optional")}</span>}</td>
+            <td>
+              {i.dataset ? <span>{tr("dataset")}{" "}<strong>{i.dataset}</strong> <code>{i.source}</code></span>
+                : i.files.length ? i.files.map((f: string) => <div key={f}><FileLink path={f} edit={edit} /></div>)
+                  : <span><code>{i.source}</code> <span className="badge warn">{tr("not found")}</span></span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

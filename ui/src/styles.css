@@ -1746,3 +1746,15 @@ input:disabled::placeholder { color: var(--weak); -webkit-text-fill-color: var(-
 .job-items-table .item-progress { width: 90px; height: 8px; vertical-align: middle; }
 /* the Edit and Run subtabs of Criteria: on the left edge, as the editor under them fills the window */
 .page.subtabs-row.criteria-subtabs { margin: 0; max-width: none; padding: 8px 12px 0; }
+/* the datapack overview's logical configuration: each slot's input files in a row under it */
+table.grid tr.with-inputs > td { border-bottom: none; }
+table.grid tr.slot-inputs > td { padding-top: 0; }
+.slot-input-list { border-collapse: collapse; width: 100%; border-left: 2px solid var(--border); }
+.slot-input-list td { padding: 2px 8px; border: none; vertical-align: top; }
+.slot-input-list td.mono { white-space: nowrap; }
+/* the warning tag on a top-bar tab's icon (Infra: a component in an unexpected state) */
+.nav-icon-wrap { position: relative; display: inline-flex; }
+.nav-alert { position: absolute; top: -6px; right: -7px; min-width: 13px; height: 13px; padding: 0 2px; border-radius: 7px; background: var(--warn); color: #fff; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; box-shadow: 0 0 0 2px var(--panel); }
+.choices-field.folded { display: flex; align-items: center; gap: 8px; }
+.choices-field.folded .choices { flex: 1; }
+.choices-unfold { white-space: nowrap; }

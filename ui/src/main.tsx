@@ -45,6 +45,24 @@ import { needs, NoRole, SessionEnded, setAuth, UserMenu } from "./auth";
 import { LanguageMenu } from "./langs";
 import { tr, trx } from "./i18n";
 
+/** Whether a component's state is not the one it should be: broken, offline or in error, or another state than the
+ *  one its inventory expects (as the sequencer's state_mismatch: unknown is not a mismatch, configured is fine for
+ *  idle). A component in maintenance is left out: someone is on it. */
+function unexpectedState(c: any): boolean {
+  if (c.maintenance) return false;
+  if (["broken", "offline", "error"].includes(c.state)) return true;
+  return !!c.expected && ![c.expected, "unknown"].includes(c.state) && !(c.expected === "idle" && c.state === "configured");
+}
+
+/** The small warning tag on the Infra tab's icon: some component is in an unexpected state. */
+function InfraAlert() {
+  const comps = useResource<any[]>("components", ["component", "probe", "lab"]);
+  const off = (comps.data || []).filter(unexpectedState);
+  if (!off.length) return null;
+  return <span className="nav-alert" role="img" aria-label={tr("{0} component(s) in an unexpected state", off.length)}
+    title={tr("In an unexpected state: {0}", off.map((c) => `${c.label || c.id} (${c.state}${c.expected && c.expected !== c.state ? `, expected ${c.expected}` : ""})`).join(", "))}>!</span>;
+}
+
 function LabBanner({ editor }: { editor: boolean }) {
   const lab = useResource<any>("lab", ["lab"]);
   const [pushing, setPushing] = useState(false);
@@ -288,7 +306,7 @@ function App({ initial }: { initial: AppInfo }) {
           {nav.map(([key, label, hint, icon], i) => (
             <a key={key} href={key === "runs" ? (homeOn ? "#/runs-home" : "#/") : `#/${key}`} title={hint}
                className={classes(tabOf(page) === key && "active", seqNav.length > 0 && xNav.length > 0 && (i === seqNav.length || i === seqNav.length + xNav.length) && "group-start")}>
-              <NavIcon name={icon || key} />{label}</a>
+              <span className="nav-icon-wrap"><NavIcon name={icon || key} />{key === "lab" && seqUp && <InfraAlert />}</span>{label}</a>
           ))}
         </nav>
         <div className="topbar-right">
