@@ -79,6 +79,10 @@ Run "create-shortcut makes a shortcut to testsuit.cmd" {
     if (-not (Test-Path "$Dir\testsuit.ico") -or -not (Test-Path "$Dir\create-shortcut.ps1")) { throw "create-shortcut.cmd did not create testsuit.ico and create-shortcut.ps1 from the legacy ones" }
     $global:LASTEXITCODE = 0
 }
+Run "the count of modules of a start is shipped (the progress bar of a first start)" {
+    if (-not (Select-String -Quiet -Path "$Dir\app\testsuit\app\startup-modules.txt" -Pattern "^exploit \d+$")) { throw "no app\testsuit\app\startup-modules.txt" }
+    $global:LASTEXITCODE = 0
+}
 Run "the app imports, with its web UI" { & $py -c "import fastapi, uvicorn, scipy, matplotlib, plotly, boto3, testsuit.app.server as s; assert (s.UI_DIR / 'index.html').is_file(), 'no web UI'; print('ok')" }
 Run "the app starts and answers" {
     $env:APPDATA = Join-Path $Work "appdata"

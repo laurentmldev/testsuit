@@ -683,7 +683,10 @@ def test_startup_progress(tmp_path, home, monkeypatch, capsys):
     wait_for(lambda: file.is_file() and "loading the app" in file.read_text())
     count, last, phase = file.read_text().strip("\n").split("\t")
     assert int(count) > 10 and last and phase == "loading the app"
+    monkeypatch.setattr(cli, "SHIPPED_STARTUP", tmp_path / "startup-modules.txt")
     assert cli.expected_modules(["exploit"]) is None
+    (tmp_path / "startup-modules.txt").write_text("exploit 1234\n")    # measured by the portable build
+    assert cli.expected_modules(["exploit"]) == 1234 and cli.expected_modules(["exploit", "sequencer"]) is None
     progress.finish(["exploit"])
     assert file.read_text().endswith("\tready\n")
     assert cli.expected_modules(["exploit"]) == len(sys.modules) and cli.expected_modules(["sequencer"]) is None

@@ -107,14 +107,20 @@ def startup_file() -> Path:
     return user_config_dir() / "testsuit-startup.txt"
 
 
+# the count of the portable edition's build (installer/portable/build.sh starts the app once): the bar of a very first start
+SHIPPED_STARTUP = Path(__file__).with_name("startup-modules.txt")
+
+
 def expected_modules(modes: list[str]) -> int | None:
-    try:
-        for line in startup_file().read_text(encoding="utf-8").splitlines():
-            key, _, count = line.partition(" ")
-            if key == ",".join(modes) and count.strip().isdigit():
-                return int(count)
-    except OSError:
-        pass
+    """The count of modules of the last start with these modes, else the one measured by the build (when it has one)."""
+    for path in (startup_file(), SHIPPED_STARTUP):
+        try:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                key, _, count = line.partition(" ")
+                if key == ",".join(modes) and count.strip().isdigit():
+                    return int(count)
+        except OSError:
+            pass
     return None
 
 
