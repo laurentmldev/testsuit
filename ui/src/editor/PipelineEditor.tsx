@@ -23,7 +23,7 @@ import { COMMENT_COLORS, COMMENT_WIDTH, CommentNode, commentCard, commentColor, 
 import { Choices, Combo, Dialog, Field, helpText, IdText, KeysProvider, KeyValues, Section, Tags, Text, Toggle, useHelp, type Choice } from "../fields";
 import { layout } from "../graph";
 import { Named } from "../kinds";
-import { attempt, classes, freeName, idInput, idProblem, Markdown, notify, relPath, slug } from "../util";
+import { barToggle, attempt, classes, freeName, idInput, idProblem, Markdown, notify, relPath, slug } from "../util";
 import { ExpectEditor, HttpEditor, httpSummary, PythonEditor, pythonSummary, summary, WaitForEditor } from "./commands";
 import { clone, hostLabel, useSession, useTestKeys, type Doc } from "./state";
 import { tr, trx } from "../i18n";
@@ -1203,7 +1203,7 @@ function PhaseForm({ phase, index, phases, palette, write, onDeleted, onMove }: 
   const [open, setOpen] = useState(true);
   return (
     <div className="phase-form">
-      <div className="form-title">
+      <div className="form-title bar-toggle" onClick={barToggle(() => setOpen(!open))}>
         <button className="fold" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</button>
         <strong>{tr("Phase")}</strong>
         <input className="inline-name" key={phase.id} defaultValue={phase.id} onBlur={(e) => e.target.value && set("id", slug(e.target.value))} />

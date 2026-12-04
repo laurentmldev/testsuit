@@ -614,3 +614,15 @@ export function MenuButton({ label, items, disabled, title }: {
     </span>
   );
 }
+
+/** The click handler of an accordion's bar: a click anywhere on the bar opens or closes it, except on what the bar
+ *  holds that does something else (a button, a link, a field, a menu) or while text is being selected. */
+export function barToggle(toggle: () => void) {
+  return (e: { target: EventTarget; currentTarget: EventTarget }) => {
+    const target = e.target as HTMLElement;
+    const inner = target.closest("button, a, input, select, textarea, label, summary, [contenteditable], [role=button], [role=combobox], .combo, .no-bar-toggle");
+    if (inner && inner !== e.currentTarget && (e.currentTarget as HTMLElement).contains(inner)) return;
+    if (window.getSelection()?.toString()) return;
+    toggle();
+  };
+}

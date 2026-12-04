@@ -15,7 +15,7 @@
 // focused or hovered, and its choices come with a description (component types with their commands,
 // roles with the components that have them...).
 import { createContext, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { classes, idInput, idProblem, Markdown, notify } from "./util";
+import { barToggle, classes, idInput, idProblem, Markdown, notify } from "./util";
 import { KindIcon, kindName, KINDS, nameClass, type Kind } from "./kinds";
 import { tr, trx } from "./i18n";
 
@@ -698,9 +698,9 @@ export function Section({ title, children, actions, help, collapsed }: {
   const setHelp = useHelp();
   return (
     <section className="form-section">
-      <header onMouseEnter={() => help && setHelp({ title: typeof title === "string" ? title : "", text: help })}>
+      <header className="bar-toggle" onClick={barToggle(() => setOpen(!open))} onMouseEnter={() => help && setHelp({ title: typeof title === "string" ? title : "", text: help })}>
         <button type="button" className="fold" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</button>
-        <h3 onClick={() => setOpen(!open)}>{title}</h3>
+        <h3>{title}</h3>
         <div className="actions">{actions}</div>
       </header>
       {open && <div className="form-body">{children}</div>}

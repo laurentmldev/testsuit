@@ -21,7 +21,7 @@ import { can, needs } from "../auth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
-import { DatabaseDialog, dbEntries, dbLabels } from "../extract/ExtractPage";
+import { DatabaseDialog, dbEntries, dbLabels, useDbSources } from "../extract/ExtractPage";
 import { classes, MenuButton, notify, setQuery, useRoute } from "../util";
 import { tr, trx } from "../i18n";
 
@@ -168,6 +168,7 @@ export function PlotPage() {
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [database, setDatabase] = useState(false);
+  const dbSources = useDbSources();        // Database… only when a database source is declared
   const [editing, setEditing] = useState<string | null>(null);     // the database input being changed (its temporary file)
   const [filter, setFilter] = useState("");
   const [picked, setPicked] = useState<string[]>([]);          // in the order they were ticked: X, Y, Z
@@ -369,7 +370,7 @@ export function PlotPage() {
         <section className="card plot-section">
           <div className="card-head"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
             <span style={{ flex: 1 }} /><button className="small" onClick={() => setPicker(true)}>{tr("File…")}</button>
-            <button className="small" onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button></div>
+            {dbSources && <button className="small" onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button>}</div>
           <PathList paths={sources} roots={roots} labels={dbLabels} onEdit={(p) => setEditing(p)} onRemove={removeSource} empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them, read as one source (a recording split in several files is merged in time).")} />
           {opening && <p className="muted small">{tr("Opening…")}</p>}
           {sourceError && <div className="banner error">{sourceError}</div>}
