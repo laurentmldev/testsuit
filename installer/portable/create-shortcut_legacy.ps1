@@ -26,7 +26,7 @@ foreach ($t in $targets) {
     $link.Arguments = "/c `"`"$dir\testsuit.cmd`"`""
     $link.WorkingDirectory = $dir
     $link.IconLocation = "$dir\testsuit.ico"
-    $link.WindowStyle = 7      # minimized: the console of the server stays out of the way
+    $link.WindowStyle = 7      # minimized: the launcher's console, open while the server starts in the background
     $link.Description = "testsuit"
     $link.Save()
     Write-Host "shortcut: $($link.FullName)"

@@ -643,6 +643,36 @@ def test_command_start_status_stop(tmp_path, home, fake_tsqd, monkeypatch, capsy
     assert cli.main(["stop"]) == 1
 
 
+def test_command_background(tmp_path, home, monkeypatch, capsys):
+    """--background (the portable testsuit.cmd from its shortcut): the server in a process of its own, testsuit
+    returning once it answers; launched again, the browser opens on it; testsuit stop stops it."""
+    from testsuit.misc import browser
+
+    opened = []
+    monkeypatch.setattr(browser, "uses_desktop_openers", lambda: False)
+    monkeypatch.setattr(browser.webbrowser, "open", lambda u: opened.append(u) or True)
+    port = free_port()
+    (tmp_path / "testsuit.toml").write_text(f'modes = ["exploit"]\n[ui]\nlisten = "127.0.0.1:{port}"\n')
+    url = f"http://127.0.0.1:{port}"
+    # a server that cannot start: why, from what it printed, and its exit code
+    assert cli.main(["--background", "--folder", str(tmp_path / "nope")]) == 2
+    assert "no folder" in capsys.readouterr().err and cli.running_app(url) is None
+    (tmp_path / "work").mkdir()
+    try:
+        assert cli.main(["--background", "--folder", "work"]) == 0
+        assert cli.running_app(url) is not None and opened == [f"{url}/ui/"]
+        assert "runs in the background" in capsys.readouterr().out
+        assert requests.get(f"{url}/x/mode").json()["folder"] == str(tmp_path / "work")
+        # clicked again: the browser opens on the running one, nothing else starts
+        assert cli.main(["--background"]) == 0
+        assert opened == [f"{url}/ui/"] * 2 and "already running" in capsys.readouterr().out
+        assert cli.main(["status"]) == 0
+    finally:
+        cli.main(["stop"])
+    assert cli.running_app(url) is None
+    assert "started in the background: pid" in cli.log_file().read_text()
+
+
 def test_command_errors(tmp_path, home, capsys):
     (tmp_path / "testsuit.toml").write_text('modes = ["exploit"]\n[ui]\nlisten = "x"\n')
     assert cli.main(["--no-browser"]) == 2

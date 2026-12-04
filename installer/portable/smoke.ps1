@@ -89,6 +89,21 @@ Run "the app starts and answers" {
     if (Test-Path "$env:APPDATA\testsuit\testsuit.toml") { throw "testsuit.toml was written to the user's configuration folder" }
     $global:LASTEXITCODE = 0
 }
+Run "with no argument, the app starts in the background, and a second launch finds it" {
+    $env:APPDATA = Join-Path $Work "appdata"
+    $env:TESTSUIT_NOPAUSE = "1"
+    try {
+        # what testsuit.cmd runs with no argument (the shortcut), the browser off: none on the runner
+        $env:TESTSUIT_CONFIG = "$Dir\testsuit.toml"
+        & "$Dir\python.exe" -m testsuit.app --background --no-browser
+        if ($LASTEXITCODE -ne 0) { throw "--background: exit status $LASTEXITCODE" }
+        Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8650/app/info" -TimeoutSec 5 | Out-Null
+        & "$Dir\python.exe" -m testsuit.app --background --no-browser
+        if ($LASTEXITCODE -ne 0) { throw "second --background launch: exit status $LASTEXITCODE" }
+    } finally { & "$Dir\testsuit.cmd" stop | Out-Null; Remove-Item Env:TESTSUIT_CONFIG, Env:TESTSUIT_NOPAUSE -ErrorAction SilentlyContinue }
+    if (-not (Test-Path "$env:APPDATA\testsuit\testsuit-console.log")) { throw "no testsuit-console.log" }
+    $global:LASTEXITCODE = 0
+}
 
 $size = (Get-ChildItem -Recurse -File $Dir | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("unzipped size: {0:N0} MB, zips: {1:N0} MB in {2}" -f $size, (($Zip | ForEach-Object { (Get-Item $_).Length } | Measure-Object -Sum).Sum / 1MB), $Zip.Count)

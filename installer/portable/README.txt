@@ -13,9 +13,12 @@ C:\Users\YOU\AppData\Roaming\testsuit\install): no administrator right needed, b
 tsqd.log) that testsuit keeps in %APPDATA%\testsuit. Any other folder you can write to works (your Documents, not C:\Program Files). Delete the folder to
 remove it.
 
-  testsuit.cmd               starts the testsuit app (its server and web UI) and opens it in the browser
-  testsuit.cmd status        what is running; testsuit.cmd stop stops it
-                             (double-clicked, it keeps its window open on the error message if it fails)
+  testsuit.cmd               starts the testsuit app (its server and web UI) in the background, with no console window
+                             left open, and opens it in the browser; run again, it opens the browser on the running one
+  testsuit.cmd status        what is running; testsuit.cmd stop (or Stop testsuit, on the Configuration tab) stops it
+                             (double-clicked, it keeps its window open on the error message if it fails; what the
+                             server prints is in testsuit-console.log, beside testsuit.log)
+  testsuit.cmd --no-browser  with any argument, it runs in its window instead (Ctrl+C stops it)
   tsdata.cmd --help          the Inspect and Extract tools of the app, from the command line
 
 testsuit.cmd always reads the testsuit.toml of THIS folder (not the one of %APPDATA%\testsuit, nor one of the folder it is
