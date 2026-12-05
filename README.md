@@ -158,7 +158,7 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 state and log of tsqd (with *Restart tsqd*), its own settings (the `[sequencer]` table of `testsuit.toml`), the plugins of each process with their
 version, and *Stop testsuit…*.
 
-**Languages and color themes.** The UI is in English, French, Italian, Spanish, German or Catalan: each user
+**Languages and color themes.** The UI is in English, French, Italian, Spanish, German, Catalan or Breton: each user
 picks theirs from the flag in the top bar, kept in their browser (no user profile). Only the tool is translated, its
 labels and contextual helps: what `testsuit.toml`, the lab and the test definitions name (titles, descriptions,
 tags...) shows as written, the same in every language. The color theme is the lab's choice, `ui.theme` in

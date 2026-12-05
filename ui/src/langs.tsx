@@ -16,7 +16,7 @@ import { lang, LANGUAGES, setLang, tr, type Lang } from "./i18n";
 import { classes } from "./util";
 
 // The language picker of the top bar: the flag of the language of the UI, a menu of the others. The flags are drawn
-// here (an emoji flag is two letters on Windows, and Catalonia has none).
+// here (an emoji flag is two letters on Windows, and Catalonia and Brittany have none).
 
 const FLAGS: Record<Lang, ReactNode> = {
   en: <>
@@ -31,6 +31,17 @@ const FLAGS: Record<Lang, ReactNode> = {
   es: <><rect width="60" height="40" fill="#aa151b" /><rect y="10" width="60" height="20" fill="#f1bf00" /></>,
   de: <><rect width="60" height="13.4" fill="#000" /><rect y="13.3" width="60" height="13.4" fill="#dd0000" /><rect y="26.6" width="60" height="13.4" fill="#ffce00" /></>,
   ca: <><rect width="60" height="40" fill="#fcdd09" />{[0, 1, 2, 3].map((i) => <rect key={i} y={4.44 * (2 * i + 1)} width="60" height="4.45" fill="#da121a" />)}</>,
+  // the Gwenn-ha-du: nine stripes, black on top, and a white canton of eleven ermine spots (4, 3, 4)
+  br: <>
+    <rect width="60" height="40" fill="#fff" />
+    {[0, 1, 2, 3, 4].map((i) => <rect key={i} y={(80 / 9) * i} width="60" height={40 / 9} fill="#000" />)}
+    <rect width="26" height={200 / 9} fill="#fff" />
+    {[[3.5, 2.6], [9.8, 2.6], [16.1, 2.6], [22.4, 2.6], [6.6, 9.4], [12.9, 9.4], [19.2, 9.4],
+      [3.5, 16.2], [9.8, 16.2], [16.1, 16.2], [22.4, 16.2]].map(([x, y], i) => (
+      <path key={`e${i}`} transform={`translate(${x} ${y})`} fill="#000"
+            d="M0 0.6a0.9 0.9 0 1 1 0.01 0zM-1.6 1.8a0.75 0.75 0 1 1 0.01 0zM1.6 1.8a0.75 0.75 0 1 1 0.01 0zM0 1.4L1.6 5.2L0 4.4L-1.6 5.2Z" />
+    ))}
+  </>,
 };
 
 export function Flag({ code }: { code: Lang }) {
