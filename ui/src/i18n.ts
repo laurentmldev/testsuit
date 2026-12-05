@@ -27,6 +27,7 @@ export const LANGUAGES = [
   { code: "es", name: "Español" },
   { code: "de", name: "Deutsch" },
   { code: "ca", name: "Català" },
+  { code: "br", name: "Brezhoneg" },
 ] as const;
 export type Lang = (typeof LANGUAGES)[number]["code"];
 
