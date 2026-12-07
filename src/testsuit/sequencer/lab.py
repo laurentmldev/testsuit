@@ -18,7 +18,7 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from testsuit.sequencer.inventory import Component, Inventory, Stage, load_inventory
+from testsuit.sequencer.inventory import Component, Inventory, Stage, load_inventory, ssh_by_hand
 from testsuit.sequencer.library import ComponentDef, Library, Resolved
 from testsuit.sequencer.util import SequencerError, now
 
@@ -260,6 +260,17 @@ class Lab:
         return {"changed": bool(added or removed or modified), "added": added, "removed": removed,
                 "modified": modified, "loaded_at": self.loaded_at}
 
+    def _ssh_by_hand(self, c: Component) -> dict:
+        """``ssh``: the OpenSSH commands a person logs in and collects by hand with, for a component reached with
+        the ssh transport (``ssh_by_hand``); {} for another transport, or a lab that does not resolve it."""
+        try:
+            stage = self.inventory.stages[c.stages[0]] if c.stages else None
+            if self.resolve(c, stage).transport != "ssh":
+                return {}
+            return {"ssh": ssh_by_hand(self.inventory.components, c.id)}
+        except (SequencerError, KeyError):
+            return {}
+
     def describe(self) -> dict:
         return {"folder": str(self.folder), "inventory": str(self.inventory.file), "git": self.git,
                 "description": self.inventory.description, "hosts": self.inventory.hosts,
@@ -268,7 +279,8 @@ class Lab:
                            for s in self.inventory.stages.values()},
                 "components": {c.id: {"role": c.role, "extends": c.extends, "host": c.host,
                                       "host_alias": c.host_alias, "lock": c.lock,
-                                      "stages": c.stages, "label": c.label, "description": c.description}
+                                      "stages": c.stages, "label": c.label, "description": c.description,
+                                      **self._ssh_by_hand(c)}
                                for c in self.inventory.components.values()},
                 "roles": {r.name: {"extends": r.extends, "source": r.source, "commands": sorted(r.commands)}
                           for r in self.library.roles.values()}}

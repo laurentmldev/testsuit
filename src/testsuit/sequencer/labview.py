@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from testsuit.sequencer.inventory import ICON_EXTENSIONS, ICONS, Component, Stage
+from testsuit.sequencer.inventory import ICON_EXTENSIONS, ICONS, Component, Stage, ssh_by_hand
 from testsuit.sequencer.library import without_comments
 from testsuit.sequencer.util import SequencerError
 
@@ -74,11 +74,15 @@ def templates(spec: Any) -> list[str]:
             for k, v in spec.items() if k not in skip]
 
 
+JUMP = "ssh login (tsq_ssh_jump)"            # the detail of a link from a jump host: the ssh command, by hand
+
+
 def lab_links(lab) -> list[dict]:
     """The links between components, deduced from the lab configuration, each ``{source, target, kind, label,
     details: [{title, commands}], stages: [...]}``, the arrow going from the source to the target:
 
-    - ``probe``: the target's status probe or some of its commands run through the source (``via``);
+    - ``probe``: the target's status probe or some of its commands run through the source (``via``), or its SSH
+      login goes through it (``tsq_ssh_jump``);
     - ``cmd``: the target's commands, probe, self-test or variables name the source (``stage.roles.<role>``,
       ``stage.components.<id>``, ``lab.components.<id>``);
     - ``link``: ``tsq_links`` of the source, a wiring the commands do not show (for the diagram only).
@@ -105,6 +109,12 @@ def lab_links(lab) -> list[dict]:
             link["label"] = label
 
     for comp in inv.components.values():
+        if comp.ssh_jump in inv.components:     # its SSH login goes through that host
+            try:
+                login = [ssh_by_hand(inv.components, comp.id)["login"]]
+            except SequencerError:
+                login = []
+            add(inv.components[comp.ssh_jump], comp, "probe", JUMP, login, None, label="ssh")
         for link in comp.links:
             target = inv.components.get(link["to"])
             if target is not None:
@@ -157,7 +167,7 @@ def rendered_links(seq, links: list[dict]) -> list[dict]:
         details = []
         for d in link["details"]:
             cid, sid, vid = d["_render"]
-            if d["title"] == "tsq_links":
+            if d["title"] in ("tsq_links", JUMP):       # text as it is, no keys
                 details.append({"title": d["title"], "commands": [[{"text": t, "key": None}] for t in d["commands"]]})
                 continue
             if (cid, sid, vid) not in keys_of:

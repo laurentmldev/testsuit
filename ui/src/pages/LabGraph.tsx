@@ -26,7 +26,7 @@ import { Dialog } from "../fields";
 import { layoutWithRoutes, type Point } from "../graph";
 import { Named } from "../kinds";
 import { ComponentIcon } from "../labicons";
-import { ago, attempt, Badge, classes, navigate, STATE_COLORS, time, ViaTag } from "../util";
+import { ago, attempt, Badge, classes, navigate, notify, STATE_COLORS, time, ViaTag } from "../util";
 import { tr, trx } from "../i18n";
 import { NavIcon } from "../navicons";
 
@@ -728,9 +728,31 @@ function LinkList({ links, labelOf, onComponent, me }: { links: LabLink[]; label
 }
 
 /** A component of the diagram: what it is, its state, what runs on it, its links, and its actions. */
-export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe, onComponent, onTable, onEdit }: {
+/** The OpenSSH commands that log in to a component and copy a slot's outputs by hand (the lab's ``ssh``), through
+ * its jump hosts (tsq_ssh_jump) as ``-J``; a click copies one. */
+export function SshByHand({ ssh, labelOf, onComponent }: {
+  ssh: { login: string; collect: string; jumps: string[] }; labelOf: (id: string) => string; onComponent: (id: string) => void;
+}) {
+  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => notify(tr("{0} copied", text)), () => notify(text));
+  return (
+    <div className="ssh-by-hand">
+      {ssh.jumps.length > 0 && <p className="muted small">{trx("Its SSH login goes through {0} (tsq_ssh_jump): the sequencer tunnels its commands and transfers, deploy and collect included, in that connection.",
+        <>{ssh.jumps.map((j, i) => <span key={j}>{i > 0 && " → "}<button type="button" className="link" onClick={() => onComponent(j)}>{labelOf(j)}</button></span>)}</>)}</p>}
+      <table className="grid compact">
+        <tbody>
+          <tr><td>{tr("Log in")}</td><td><code>{ssh.login}</code></td><td><button className="small" onClick={() => copy(ssh.login)}>{tr("Copy")}</button></td></tr>
+          <tr><td>{tr("Collect a slot's outputs")}</td><td><code>{ssh.collect}</code></td><td><button className="small" onClick={() => copy(ssh.collect)}>{tr("Copy")}</button></td></tr>
+        </tbody>
+      </table>
+      <p className="muted small">{trx("From a machine that reaches {0}, with your own SSH keys; replace {1} by the slot's name.", <code>{ssh.jumps.length ? labelOf(ssh.jumps[0]) : tr("the component")}</code>, <code>&lt;slot&gt;</code>)}</p>
+    </div>
+  );
+}
+
+export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe, onComponent, onTable, onEdit, ssh }: {
   comp: any; view: LabView | null; labelOf: (id: string) => string; actions: ReactNode; onClose: () => void;
   onProbe: () => void; onComponent: (id: string) => void; onTable: () => void; onEdit?: () => void;
+  ssh?: { login: string; collect: string; jumps: string[] };
 }) {
   const icon = view?.icons?.[comp.id];
   const src = icon?.file ? url(`lab/icons/${encodeURIComponent(comp.id)}`) : null;
@@ -768,6 +790,12 @@ export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe
         <>
           <h4>{tr("Run through another component")}</h4>
           <ViaList vias={vias} labelOf={labelOf} onComponent={onComponent} />
+        </>
+      )}
+      {ssh && (
+        <>
+          <h4>{tr("SSH by hand")}</h4>
+          <SshByHand ssh={ssh} labelOf={labelOf} onComponent={onComponent} />
         </>
       )}
       <h4>{tr("Runs")}</h4>

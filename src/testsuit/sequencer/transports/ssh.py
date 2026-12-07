@@ -18,7 +18,9 @@ Host variables used: ``ansible_host``, ``ansible_user``, ``ansible_port``, ``ans
 one of them, and ``known_hosts`` files are not read for that host),
 and ``tsq_ssh_options`` (extra ``asyncssh.connect`` keyword arguments, for example ``known_hosts: null``),
 ``tsq_shell`` (the shell commands run under: ``sh``, the default, for steps and commands; the login shell for
-short checks; with ``tsq_shell``, that shell for both). Commands run through ``setsid -w`` so that the whole process tree can be killed; the group id is
+short checks; with ``tsq_shell``, that shell for both), and ``tsq_ssh_jump`` (another host its login goes through,
+like ``ssh -J``: the connection is tunnelled in the SSH connection to that host, with that host's own settings,
+so commands, SFTP transfers and their progress work as for a host the sequencer reaches itself). Commands run through ``setsid -w`` so that the whole process tree can be killed; the group id is
 written to the step's pid file on the component.
 """
 from __future__ import annotations
@@ -83,6 +85,15 @@ def asyncssh_host_key_error() -> tuple:
     return (asyncssh.HostKeyNotVerifiable,)
 
 
+def asyncssh_tunnel_error() -> tuple:
+    """The exception asyncssh raises when a jump host refuses a tunnel, () without asyncssh."""
+    try:
+        import asyncssh
+    except ImportError:                     # pragma: no cover
+        return ()
+    return (asyncssh.ChannelOpenError,)
+
+
 class SshTransport(Transport):
 
     name = "ssh"
@@ -114,10 +125,20 @@ class SshTransport(Transport):
             pinned = self._pinned(asyncssh)
             if pinned:
                 options.update(pinned)
+            through = ""
+            if self.jump is not None:              # tsq_ssh_jump: tunnelled in the connection to that host
+                if not isinstance(self.jump, SshTransport):
+                    raise SequencerError(f"ssh to {self.host}: tsq_ssh_jump: {self.jump.component.id} does not use "
+                                         f"the ssh transport")
+                through = f" through {self.jump.component.id} ({self.jump.host})"
+                try:
+                    options["tunnel"] = await self.jump.connection()
+                except SequencerError as e:
+                    raise SequencerError(f"ssh to {self.host}{through}: {e}") from e
             try:
                 self._conn = await asyncssh.connect(self.host, **options)
             except (OSError, asyncssh.Error, asyncio.TimeoutError) as e:
-                raise SequencerError(f"ssh to {self.host}: {self._why(e, options)}") from e
+                raise SequencerError(f"ssh to {self.host}{through}: {self._why(e, options)}") from e
             return self._conn
 
     def _pinned(self, asyncssh) -> dict:
@@ -148,6 +169,9 @@ class SshTransport(Transport):
     def _why(self, e: BaseException, options: dict) -> str:
         """The reason of a failed login, never empty (a timeout has no message), with what to check."""
         port = options.get("port", 22)
+        if self.jump is not None and isinstance(e, asyncssh_tunnel_error()):
+            return (f"{e}: {self.jump.component.id} did not open the tunnel to port {port} (sshd there refusing "
+                    f"TCP forwarding, AllowTcpForwarding no, or the component down or unknown to it?)")
         if isinstance(e, asyncssh_host_key_error()):
             if self.vars.get("tsq_ssh_host_key"):
                 return (f"{e}: the server's key is not the one declared in tsq_ssh_host_key (key changed, or "
@@ -160,7 +184,7 @@ class SshTransport(Transport):
             why = f"connection refused on port {port} (sshd not running?)"
         else:
             why = str(e) or type(e).__name__
-        if self.host in ("localhost", "127.0.0.1", "::1"):
+        if self.host in ("localhost", "127.0.0.1", "::1") and self.jump is None:
             why += "; for a component on the sequencer host itself, set tsq_transport: local"
         return why
 

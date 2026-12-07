@@ -222,7 +222,7 @@ function useInvHelp() {
 }
 
 const VAR_KEYS = ["ansible_host", "ansible_user", "ansible_port", "ansible_ssh_private_key_file", "tsq_role", "tsq_lock",
-  "tsq_label", "tsq_icon", "tsq_links", "tsq_description", "tsq_tags", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_extends", "tsq_commands", "tsq_status", "tsq_selftest", "tsq_collect", "tsq_stage_type",
+  "tsq_label", "tsq_icon", "tsq_links", "tsq_description", "tsq_tags", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_ssh_jump", "tsq_extends", "tsq_commands", "tsq_status", "tsq_selftest", "tsq_collect", "tsq_stage_type",
   "tsq_library", "tsq_hosts"];
 
 function knownVars(schemas: any, path: Path, exclude: string[] = []): Choice[] {
@@ -539,9 +539,18 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
     update((d) => hostPlaces(d, name).forEach((p) => setAt(d, p, undefined)));
     onDeleted();
   };
+  // tsq_ssh_jump: the host its SSH login goes through (a stage group's value does not apply to that host itself)
+  const jump = effective("tsq_ssh_jump") && effective("tsq_ssh_jump") !== name ? String(effective("tsq_ssh_jump")) : "";
   const check = async () => {
     setReach({ detail: "checking…" });
     const transport = effective("tsq_transport") || "ssh";
+    if (jump && transport !== "local") {      // the sequencer only reaches the jump host itself
+      const jv = hostVars(inv, jump), js = groups(inv).find((g) => g.stage && g.hosts.includes(jump));
+      const jgiven = String(jv.ansible_host ?? js?.vars?.ansible_host ?? inv?.all?.vars?.ansible_host ?? jump);
+      const r = await attempt(() => post("edit/reachability", { host: names[jgiven] ?? jgiven, port: jv.ansible_port ?? js?.vars?.ansible_port ?? inv?.all?.vars?.ansible_port ?? 22, transport }));
+      setReach(r ? { ...r, detail: tr("through {0}: {1} (whether it reaches this component is not checked)", jump, r.detail) } : null);
+      return;
+    }
     const r = await attempt(() => post("edit/reachability", { host: address, port: effective("ansible_port") || 22, transport }));
     setReach(r || null);
   };
@@ -619,6 +628,15 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
             inherited={vars.tsq_ssh_host_key == null ? effective("tsq_ssh_host_key") : undefined} />
         </Field>
       )}
+      {(effective("tsq_transport") || base?.transport || "ssh") === "ssh" && (
+        <Field label={tr("SSH jump host")} help={help(["all", "hosts", "_", "tsq_ssh_jump"])}
+          hint={jump ? trx("logs in through {0}, like {1}: commands, deploy and collect are tunnelled in that connection", <ItemLinks kind="host" names={[jump]} />, <code>ssh -J</code>)
+            : tr("for a component the sequencer does not reach itself, behind a stage server or a bastion")}>
+          <Combo value={vars.tsq_ssh_jump} onChange={(v) => set("tsq_ssh_jump", v)} strict
+            placeholder={vars.tsq_ssh_jump == null && jump ? tr("{0} (inherited)", jump) : tr("none: reached directly")}
+            choices={allHosts(inv).filter((h) => h !== name).map((h) => ({ value: h, description: [hostVars(inv, h).tsq_label, hostRole(ctx, inv, h)].filter(Boolean).join(" · ") }))} />
+        </Field>
+      )}
       <Section title={tr("Its commands, as the lab resolves them")} collapsed={false}>
         <HostCard name={name} own={vars.tsq_commands || {}} onOverride={(c, spec) => set("tsq_commands", {
           ...(vars.tsq_commands || {}),
@@ -633,7 +651,7 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
       <SelftestEditor value={vars.tsq_selftest} onChange={(v) => set("tsq_selftest", v.length ? v : undefined)} inherited={(base?.selftest || []).map((c: any) => (typeof c === "string" ? { spec: { id: c }, from: baseName } : c))} />
       <Section title={tr("Other variables")} help={tr("Any variable: `ansible_user`, `ansible_port`, or your own, reachable as `{{ component.vars.<name> }}` in commands. A name like `custom_grp.keyA` is a key of a group of variables, written nested in the YAML and read as `{{ component.vars.custom_grp.keyA }}`.")}>
         <KeyValues nested value={vars} onChange={(v) => update((d) => setAt(d, path, v))} known={knownVars(schemas, ["all", "hosts", "_"])}
-          exclude={["tsq_label", "tsq_description", "tsq_icon", "tsq_links", "tsq_tags", "ansible_host", "tsq_role", "tsq_extends", "tsq_lock", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_commands", "tsq_status", "tsq_selftest"]} />
+          exclude={["tsq_label", "tsq_description", "tsq_icon", "tsq_links", "tsq_tags", "ansible_host", "tsq_role", "tsq_extends", "tsq_lock", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_ssh_jump", "tsq_commands", "tsq_status", "tsq_selftest"]} />
       </Section>
     </div>
   );
