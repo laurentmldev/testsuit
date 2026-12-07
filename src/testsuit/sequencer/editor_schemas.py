@@ -462,15 +462,11 @@ VARS = {
         type=["string", "array"], items={"type": "string"},
         examples=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...", "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8"]),
     "tsq_ssh_jump": h(
-        "Another host of the inventory its SSH login goes through, like `ssh -J` (ProxyJump): for a component in a "
-        "sub-network the sequencer does not reach, behind a stage server or a bastion. The sequencer logs in to "
-        "that host (with its own `ansible_user`, key, port and `tsq_ssh_host_key`), then to this component through "
-        "a tunnel in that connection: nothing is installed or left on the jump host. Everything then works as for "
-        "a host the sequencer reaches itself: its commands, status probe and self-test, the built-in `deploy` and "
-        "`collect` (with their progress), `push` and `pull`. The jump host's sshd must allow TCP forwarding (the "
-        "default, `AllowTcpForwarding yes`). The jump host can have its own `tsq_ssh_jump` (several hops); set on a "
-        "stage group, it applies to every component of the stage but the jump host itself. The Lab view's component "
-        "details give the matching `ssh -J` and `scp -J` commands, to log in or collect by hand.",
+        "Host the SSH login goes through, like `ssh -J`: for a component the sequencer does not reach itself. "
+        "Applies to SSH only: `run` commands, probes, self-tests, `deploy`, `collect`, `push`, `pull`. "
+        "HTTP commands are not tunnelled: give them a `via` (*Send it from*). "
+        "The jump host needs no setup but TCP forwarding (on by default). "
+        "On a stage group, applies to all its hosts but the jump host.",
         type="string", examples=["stage_server", "bastion"]),
     "tsq_role": h("Role of the component, a role of the lab library (section 7.1): the commands it must implement. "
                   "Not needed when the component it extends supports one role (it has that one); one of them when "
