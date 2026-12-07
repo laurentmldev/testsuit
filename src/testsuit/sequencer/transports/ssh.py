@@ -311,23 +311,60 @@ class SshTransport(Transport):
             return Result(None, error=f"transport: {e}")
 
 
-def openssh_command(hops: list[SshTransport], n: int, *, batch: bool = True) -> str:
-    """The OpenSSH command line that logs in to ``hops[n]`` from the sequencer host as the sequencer does: its user,
-    port and key, through ``hops[:n]`` each with its own key (nested ``ProxyCommand ... -W %h:%p``, as ``-J`` would
-    use the default key for the jump hosts)."""
+KNOWN_HOSTS = "/tmp/tsq_known_hosts"                # the pinned host keys, for the commands by hand
+
+
+def _known_hosts_lines(t: SshTransport) -> list[str]:
+    """The lines of a known_hosts file holding the host keys pinned for a host (tsq_ssh_host_key, fingerprints
+    left out: a known_hosts file cannot hold them)."""
+    port = str(t.vars.get("ansible_port") or 22)
+    name = t.host if port == "22" else f"[{t.host}]:{port}"
+    return [f"{name} {' '.join(entry.split()[:2])}" for entry in pinned_host_keys(t.vars.get("tsq_ssh_host_key"))
+            if not entry.startswith("SHA256:")]
+
+
+def _host_key_args(t: SshTransport) -> list[str]:
+    """The OpenSSH options checking a host's key as the sequencer does: its pinned keys (in KNOWN_HOSTS), none when
+    only fingerprints are pinned or ``known_hosts`` is null in tsq_ssh_options (the -v output then shows the key's
+    SHA256 fingerprint, to compare), else the user's known_hosts."""
+    if _known_hosts_lines(t):
+        return ["-o", f"UserKnownHostsFile={KNOWN_HOSTS}", "-o", "StrictHostKeyChecking=yes"]
+    options = t.vars.get("tsq_ssh_options") or {}
+    if t.vars.get("tsq_ssh_host_key") or ("known_hosts" in options and options["known_hosts"] is None):
+        return ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
+    return []
+
+
+def _ssh_args(hops: list[SshTransport], n: int, port_flag: str = "-p") -> list[str]:
+    """The options and destination reaching ``hops[n]``: its key, port, host key checks, and the hops before it
+    as a nested ``ProxyCommand ... -W %h:%p`` (each with its own key: ``-J`` would use the default one)."""
     t = hops[n]
     v = t.vars
-    parts = ["ssh"]
-    if batch:
-        parts += ["-o", "BatchMode=yes"]               # no password prompt, as the sequencer
+    args = []
     if v.get("ansible_ssh_private_key_file"):
-        parts += ["-i", str(v["ansible_ssh_private_key_file"])]
+        args += ["-i", str(v["ansible_ssh_private_key_file"])]
     if v.get("ansible_port") and str(v["ansible_port"]) != "22":
-        parts += ["-p", str(v["ansible_port"])]
+        args += [port_flag, str(v["ansible_port"])]
+    args += _host_key_args(t)
     if n:
-        parts += ["-o", shlex.quote("ProxyCommand=" + openssh_command(hops, n - 1, batch=False) + " -W %h:%p")]
-    parts.append((f"{v['ansible_user']}@" if v.get("ansible_user") else "") + t.host)
-    return " ".join(parts)
+        args += ["-o", shlex.quote("ProxyCommand=" + " ".join(["ssh", *_ssh_args(hops, n - 1)]) + " -W %h:%p")]
+    args.append((f"{v['ansible_user']}@" if v.get("ansible_user") else "") + t.host)
+    return args
+
+
+def openssh_command(hops: list[SshTransport], n: int, *, program: str = "ssh", options: tuple = ("-o", "BatchMode=yes"),
+                    after: str = "") -> str:
+    """The OpenSSH command line that logs in to ``hops[n]`` from the sequencer host as the sequencer does: its user,
+    port and key, its host key checked against the same keys, through ``hops[:n]`` each with its own settings. When
+    host keys are pinned (tsq_ssh_host_key), the command first writes them to KNOWN_HOSTS. ``after``: what follows
+    the destination (a remote command, ``-W host:port``)."""
+    lines = [line for t in hops[:n + 1] for line in _known_hosts_lines(t)]
+    prefix = f"printf '%s\\n' {' '.join(shlex.quote(line) for line in lines)} > {KNOWN_HOSTS} && " if lines else ""
+    args = _ssh_args(hops, n, "-P" if program == "sftp" else "-p")
+    if after.startswith("-W"):                     # an option: before the destination
+        args = [*args[:-1], after, args[-1]]
+        after = ""
+    return prefix + " ".join([program, *options, *args]) + (f" {after}" if after else "")
 
 
 async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
@@ -352,16 +389,17 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
         port = str(t.vars.get("ansible_port") or 22)
         if step == "reach":
             return (f"nc -zv {t.host} {port}" if n == 0 else
-                    openssh_command(hops, n - 1) + f" -W {t.host}:{port} </dev/null")
-        login = openssh_command(hops, n)
+                    openssh_command(hops, n - 1, after=f"-W {t.host}:{port}") + " </dev/null")
         if step in ("host key", "login"):
-            return login.replace("ssh ", "ssh -v ", 1) + " true"
+            return openssh_command(hops, n, options=("-v", "-o", "BatchMode=yes"), after="true")
         if step == "shell":
-            return login + " 'id -un; uname -sr'"
+            return openssh_command(hops, n, after="'id -un; uname -sr'")
         if step == "remote root":
-            return login + " " + shlex.quote(f'd={folder}; mkdir -p "$d" && test -w "$d" && echo "$d"')
+            return openssh_command(hops, n, after=shlex.quote(f'd={folder}; mkdir -p "$d" && test -w "$d" && echo "$d"'))
         if step == "sftp":
-            return "echo pwd | sftp" + login[3:].replace(" -p ", " -P ", 1).replace(" -o BatchMode=yes", " -b -", 1)
+            command = openssh_command(hops, n, program="sftp", options=("-b", "-"))
+            head, _, tail = command.rpartition("sftp -b -")
+            return f"{head}echo pwd | sftp -b -{tail}"
         return ""
 
     def add(t: SshTransport, step: str, ok: bool, detail: str, started: float, fixes: list[str] | None = None) -> bool:
@@ -414,13 +452,36 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
                         f"Test from the sequencer host: nc -zv {t.host} {port}. In a container, check its network can reach the lab.",
                         f"If {t.component.id} is only reachable through another host, set its tsq_ssh_jump to that host."])
                 else:
-                    add(t, "reach", False, f"through {via}: {why(e)}", started, [
+                    forwarding = [
                         f"Allow TCP forwarding on {via}: in /etc/ssh/sshd_config, AllowTcpForwarding yes (and no "
-                        f"'DisableForwarding yes'), then sudo systemctl reload ssh. Check: sudo sshd -T | grep -i forwarding.",
-                        f"Check {via} reaches {t.host}:{port}: on {via}, nc -zv {t.host} {port}.",
-                        f"Check the address of {t.component.id} (ansible_host: {t.host}) is the one {via} knows it by "
-                        f"(a name is resolved by {via}).",
-                        f"Start sshd on {t.component.id}: sudo systemctl enable --now ssh."])
+                        f"'DisableForwarding yes', nor a Match block turning it off for the user), then sudo systemctl "
+                        f"reload ssh. Check: sudo sshd -T | grep -i forwarding."]
+                    target = [
+                        f"Start sshd on {t.component.id}: sudo systemctl enable --now ssh (after a reset from scratch, "
+                        f"the image may have SSH off: on Raspberry Pi OS, an empty file named ssh on the boot partition "
+                        f"turns it on).",
+                        f"Check {via} reaches {t.host}:{port}: on {via}, nc -zv {t.host} {port}. 'Connection refused': "
+                        f"nothing listens there (sshd off, or another port: set ansible_port); a timeout: a firewall "
+                        f"or a wrong address.",
+                        f"Check the address of {t.component.id} (ansible_host: {t.host}) is the one {via} reaches it "
+                        f"by: a name is resolved by {via}, not by the sequencer.",
+                        f"Open port {port} in the firewall of {t.component.id} for {via}: sudo ufw allow from <address of "
+                        f"{via}> to any port {port} proto tcp."]
+                    code = getattr(e, "code", None)
+                    if code == asyncssh.OPEN_ADMINISTRATIVELY_PROHIBITED:
+                        detail, fixes = (f"{via} refuses to open tunnels (administratively prohibited: TCP forwarding "
+                                         f"off on {via}): {why(e)}"), forwarding + target[1:2]
+                    elif code == asyncssh.OPEN_CONNECT_FAILED:
+                        detail, fixes = (f"{via} accepts tunnels, but its own connection to {t.host}:{port} failed: "
+                                         f"{why(e)}"), target + forwarding
+                    else:
+                        detail, fixes = f"through {via}: {why(e)}", forwarding + target
+                    add(t, "reach", False, detail, started, fixes + [
+                        "Running this step's command by hand says 'Host key verification failed'? Then it is the "
+                        f"by-hand ssh that does not trust {via}'s key, not this step's failure: run the command as "
+                        f"shown, whole (it writes the pinned keys to {KNOWN_HOSTS} first), or add {via}'s key to your "
+                        f"~/.ssh/known_hosts (ssh-keyscan -p <port> {hops[n - 1].host}, compared with its "
+                        f"/etc/ssh/ssh_host_ed25519_key.pub)."])
                 return steps
             started = time.monotonic()
             try:
@@ -432,7 +493,11 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
                     f"Or copy it from a machine that already logs in to it: ssh-keygen -F {t.host} "
                     f"(-F '[{t.host}]:{port}' for port {port}), the part from ssh-ed25519 on.",
                     f"If {t.component.id} was reinstalled, its key changed: update tsq_ssh_host_key (or remove the "
-                    f"old line: ssh-keygen -R {t.host}) after checking it is really the expected machine."])
+                    f"old line: ssh-keygen -R {t.host}) after checking it is really the expected machine. To keep it "
+                    f"across resets, put fixed host keys in its image (/etc/ssh/ssh_host_*_key*, or cloud-init ssh_keys).",
+                    "If its key changes at every reset and it is only reachable through a jump host whose key is "
+                    "pinned, tsq_ssh_options: {known_hosts: null} on it alone skips the check (shown as not checked "
+                    "here)."])
                 return steps
             except asyncssh.PermissionDenied as e:
                 add(t, "host key", True, (f"accepted ({key_source(t)})" if key_source(t) else "not checked: known_hosts is null in tsq_ssh_options"), started)

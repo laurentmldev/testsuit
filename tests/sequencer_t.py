@@ -2488,11 +2488,15 @@ def test_ssh_connection_diagnosis(tmp_path, ssh_server):
             return create_transport("ssh", Component(name, {**login, "ansible_port": port, **extra}), root)
         try:
             good = await diagnose([hop("bastion", ports[0]), hop("dut", ports[2])])
+            # the host keys pinned: the commands by hand check them as the sequencer does (a known_hosts of their own)
+            public = (await asyncssh.get_server_host_key("127.0.0.1", ports[0])).export_public_key().decode().strip()
+            pinned = await diagnose([hop("bastion", ports[0], tsq_ssh_host_key=public, tsq_ssh_options={}),
+                                     hop("dut", ports[2], tsq_ssh_host_key=public, tsq_ssh_options={})])
+            assert all(s["ok"] for s in pinned) and "UserKnownHostsFile=/tmp/tsq_known_hosts" in pinned[-1]["command"]
             if shutil.which("ssh") and shutil.which("sftp"):     # each step's command does the same by hand
                 key_file.chmod(0o600)                            # as OpenSSH requires
-                for step in good:
-                    command = step["command"].replace("ssh -", "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -")
-                    command = command.replace("sftp -", "sftp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -")
+                for step in good + pinned:
+                    command = step["command"]
                     proc = await asyncio.create_subprocess_shell(command, stdout=asyncio.subprocess.PIPE,
                                                                  stderr=asyncio.subprocess.STDOUT)
                     out = (await asyncio.wait_for(proc.communicate(), 20))[0].decode()
@@ -2515,7 +2519,8 @@ def test_ssh_connection_diagnosis(tmp_path, ssh_server):
     assert all(s["command"] for s in good + refused + wrong_key + no_root)
     last = refused[-1]
     assert (last["host"], last["step"], last["ok"]) == ("dut", "reach", False), refused
-    assert "AllowTcpForwarding yes" in last["fixes"][0]
+    assert "its own connection to 127.0.0.1" in last["detail"] and "Start sshd" in last["fixes"][0]
+    assert any("AllowTcpForwarding yes" in f for f in last["fixes"]) and "Host key verification failed" in last["fixes"][-1]
     last = wrong_key[-1]
     assert (last["host"], last["step"], last["ok"]) == ("dut", "login", False), wrong_key
     assert "ssh-copy-id" in last["fixes"][0] and " -J 127.0.0.1 " in last["fixes"][0]
