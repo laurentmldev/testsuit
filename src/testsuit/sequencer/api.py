@@ -663,6 +663,17 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
                                      + (", probe, bypass)" if kind == "components" else ")"))
         return endpoint
 
+    @app.post("/components/{name}/connection")
+    async def component_connection(name: str):
+        """Its SSH connection tested step by step, through its tsq_ssh_jump hosts, with the usual fixes of a failed
+        step (``{component, steps, ok, by_hand}``)."""
+        try:
+            return await seq.check_connection(name)
+        except KeyError as e:
+            raise HTTPException(404, f"no component '{name}'") from e
+        except SequencerError as e:
+            raise HTTPException(400, str(e)) from e
+
     for kind in ("stages", "components"):
         app.post(f"/{kind}/{{name}}/{{action}}", name=f"{kind}_action")(resource_action(kind))
 

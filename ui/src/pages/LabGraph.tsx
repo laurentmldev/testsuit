@@ -21,7 +21,7 @@ import {
   Background, BaseEdge, Controls, EdgeLabelRenderer, Handle, NodeToolbar, Position, ReactFlow,
   type Edge, type EdgeProps, type Node, type NodeChange, type NodeProps,
 } from "@xyflow/react";
-import { put, url, useResource } from "../api";
+import { post, put, url, useResource } from "../api";
 import { Dialog } from "../fields";
 import { layoutWithRoutes, type Point } from "../graph";
 import { Named } from "../kinds";
@@ -730,13 +730,65 @@ function LinkList({ links, labelOf, onComponent, me }: { links: LabLink[]; label
 /** A component of the diagram: what it is, its state, what runs on it, its links, and its actions. */
 /** The OpenSSH commands that log in to a component and copy a slot's outputs by hand (the lab's ``ssh``), through
  * its jump hosts (tsq_ssh_jump) as ``-J``; a click copies one. */
-export function SshByHand({ ssh, labelOf, onComponent }: {
-  ssh: { login: string; collect: string; jumps: string[] }; labelOf: (id: string) => string; onComponent: (id: string) => void;
+type ConnectionStep = { host: string; address: string; step: string; ok: boolean; detail: string; command: string; fixes: string[]; ms: number };
+
+
+/** The SSH connection test of a component, step by step through its jump hosts: each step's result, the shell
+ * command that does the same check by hand, and the usual fixes of a failed one. */
+function ConnectionTest({ comp, labelOf }: { comp: string; labelOf: (id: string) => string }) {
+  const [result, setResult] = useState<{ ok: boolean; steps: ConnectionStep[]; by_hand: string } | null>(null);
+  const [running, setRunning] = useState(false);
+  const titles: Record<string, string> = {
+    reach: tr("reached"), "host key": tr("host key"), login: tr("login"), shell: tr("shell"), "remote root": tr("remote root"), sftp: tr("SFTP"),
+  };
+  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => notify(tr("{0} copied", text)), () => notify(text));
+  const run = async () => {
+    setRunning(true);
+    const r = await attempt(() => post(`components/${encodeURIComponent(comp)}/connection`));
+    setRunning(false);
+    if (r) setResult(r);
+  };
+  return (
+    <div className="connection-test">
+      <p>
+        <button className="small" disabled={running} onClick={run} title={tr("Log in again on new connections, one host after the other, and say which step fails and how to fix it")}>
+          {running ? tr("Testing…") : tr("Test the connection")}
+        </button>{" "}
+        {result && (result.ok ? <span className="ok-text">{tr("every step passed")}</span> : <span className="error-text">{tr("a step failed: see its fixes")}</span>)}
+      </p>
+      {result && (
+        <table className="grid compact">
+          <tbody>
+            {result.steps.map((s, i) => (
+              <tr key={i} className={s.ok ? "" : "failed-step"}>
+                <td className={s.ok ? "ok-text" : "error-text"}>{s.ok ? "✓" : "✗"}</td>
+                <td>{labelOf(s.host)} <span className="muted small">{titles[s.step] || s.step}</span></td>
+                <td>
+                  <div>{s.detail} <span className="muted small">{s.ms} ms</span></div>
+                  <div className="muted small">{tr("by hand:")} <code className="clickable" title={tr("Copy")} onClick={() => copy(s.command)}>{s.command}</code></div>
+                  {!s.ok && s.fixes.length > 0 && (
+                    <div className="connection-fixes"><strong>{tr("Usual fixes")}</strong>
+                      <ol>{s.fixes.map((f, j) => <li key={j}>{f}</li>)}</ol>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {result && <p className="muted small">{trx("All at once, verbose, with your own keys: {0}", <code>{result.by_hand}</code>)}</p>}
+    </div>
+  );
+}
+
+export function SshByHand({ ssh, comp, labelOf, onComponent }: {
+  ssh: { login: string; collect: string; jumps: string[] }; comp: string; labelOf: (id: string) => string; onComponent: (id: string) => void;
 }) {
   const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => notify(tr("{0} copied", text)), () => notify(text));
   return (
     <div className="ssh-by-hand">
-      {ssh.jumps.length > 0 && <p className="muted small">{trx("Its SSH login goes through {0} (tsq_ssh_jump): the sequencer tunnels its commands and transfers, deploy and collect included, in that connection.",
+      {ssh.jumps.length > 0 && <p className="muted small">{trx("Reached through {0} (tsq_ssh_jump): built-in commands (deploy, collect…) and custom SSH commands; not HTTP commands.",
         <>{ssh.jumps.map((j, i) => <span key={j}>{i > 0 && " → "}<button type="button" className="link" onClick={() => onComponent(j)}>{labelOf(j)}</button></span>)}</>)}</p>}
       <table className="grid compact">
         <tbody>
@@ -745,6 +797,7 @@ export function SshByHand({ ssh, labelOf, onComponent }: {
         </tbody>
       </table>
       <p className="muted small">{trx("From a machine that reaches {0}, with your own SSH keys; replace {1} by the slot's name.", <code>{ssh.jumps.length ? labelOf(ssh.jumps[0]) : tr("the component")}</code>, <code>&lt;slot&gt;</code>)}</p>
+      <ConnectionTest comp={comp} labelOf={labelOf} />
     </div>
   );
 }
@@ -795,7 +848,7 @@ export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe
       {ssh && (
         <>
           <h4>{tr("SSH by hand")}</h4>
-          <SshByHand ssh={ssh} labelOf={labelOf} onComponent={onComponent} />
+          <SshByHand ssh={ssh} comp={comp.id} labelOf={labelOf} onComponent={onComponent} />
         </>
       )}
       <h4>{tr("Runs")}</h4>

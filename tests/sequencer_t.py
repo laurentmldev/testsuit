@@ -16,6 +16,7 @@ import asyncio
 import copy
 import json
 import re
+import shutil
 import socket
 import time
 import zipfile
@@ -2466,6 +2467,62 @@ def test_ssh_jump_tunnels_everything(tmp_path, ssh_server):
     asyncio.run(main())
 
 
+def test_ssh_connection_diagnosis(tmp_path, ssh_server):
+    """The connection test (ssh.diagnose): every step of each hop passes on a good path; a jump host refusing
+    tunnels, a wrong key or an unwritable remote root stops at that step, with the usual fixes."""
+    asyncssh = pytest.importorskip("asyncssh")
+    from testsuit.sequencer.inventory import Component
+    from testsuit.sequencer.transports import create_transport
+    from testsuit.sequencer.transports.ssh import diagnose
+    start, key_file = ssh_server
+    other_key = tmp_path / "other_key"
+    asyncssh.generate_private_key("ssh-ed25519").write_private_key(str(other_key))
+
+    async def main():
+        jump_server, closed_server, target_server = await start(forwarding=True), await start(), await start()
+        ports = [s.sockets[0].getsockname()[1] for s in (jump_server, closed_server, target_server)]
+        login = {"ansible_host": "127.0.0.1", "ansible_user": "tsq", "ansible_ssh_private_key_file": str(key_file),
+                 "tsq_ssh_options": {"known_hosts": None}}
+
+        def hop(name, port, root=str(tmp_path / "r"), **extra):
+            return create_transport("ssh", Component(name, {**login, "ansible_port": port, **extra}), root)
+        try:
+            good = await diagnose([hop("bastion", ports[0]), hop("dut", ports[2])])
+            if shutil.which("ssh") and shutil.which("sftp"):     # each step's command does the same by hand
+                key_file.chmod(0o600)                            # as OpenSSH requires
+                for step in good:
+                    command = step["command"].replace("ssh -", "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -")
+                    command = command.replace("sftp -", "sftp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -")
+                    proc = await asyncio.create_subprocess_shell(command, stdout=asyncio.subprocess.PIPE,
+                                                                 stderr=asyncio.subprocess.STDOUT)
+                    out = (await asyncio.wait_for(proc.communicate(), 20))[0].decode()
+                    assert proc.returncode == 0, (step["step"], command, out)
+            refused = await diagnose([hop("closed", ports[1]), hop("dut", ports[2])])
+            wrong_key = await diagnose([hop("bastion", ports[0]), hop("dut", ports[2], ansible_ssh_private_key_file=str(other_key))])
+            (tmp_path / "file").write_text("")
+            no_root = await diagnose([hop("dut", ports[2], root=str(tmp_path / "file" / "sub"))])
+        finally:
+            for s in (jump_server, closed_server, target_server):
+                s.close()
+        return good, refused, wrong_key, no_root
+    good, refused, wrong_key, no_root = asyncio.run(main())
+    assert [(s["host"], s["step"], s["ok"]) for s in good] == [
+        ("bastion", "reach", True), ("bastion", "host key", True), ("bastion", "login", True),
+        ("dut", "reach", True), ("dut", "host key", True), ("dut", "login", True),
+        ("dut", "shell", True), ("dut", "remote root", True), ("dut", "sftp", True)], good
+    assert "opened a tunnel" in good[3]["detail"] and all(not s["fixes"] for s in good)
+    assert good[0]["command"].startswith("nc -zv 127.0.0.1 ") and " -W 127.0.0.1:" in good[3]["command"]
+    assert all(s["command"] for s in good + refused + wrong_key + no_root)
+    last = refused[-1]
+    assert (last["host"], last["step"], last["ok"]) == ("dut", "reach", False), refused
+    assert "AllowTcpForwarding yes" in last["fixes"][0]
+    last = wrong_key[-1]
+    assert (last["host"], last["step"], last["ok"]) == ("dut", "login", False), wrong_key
+    assert "ssh-copy-id" in last["fixes"][0] and " -J 127.0.0.1 " in last["fixes"][0]
+    last = no_root[-1]
+    assert (last["step"], last["ok"]) == ("remote root", False) and "tsq_remote_root" in last["fixes"][1], no_root
+
+
 def test_ssh_jump_in_the_inventory(tmp_path):
     """tsq_ssh_jump names another host: on a stage group it applies to all but the jump host itself; an unknown host
     or a loop stops the inventory; the Lab view gives the ssh -J and scp -J commands to log in and collect by hand,
@@ -2505,6 +2562,7 @@ def test_ssh_jump_lab_view_and_transport(tmp_path, no_git):
     stage = next(iter(inv["all"]["children"].values()))
     first, other = "seq_host", next(iter(stage["hosts"]))
     inv["all"]["hosts"][first]["tsq_transport"] = "ssh"
+    inv["all"]["hosts"]["loc"] = {"tsq_transport": "local", "tsq_role": "sequencer", "tsq_lock": "none"}
     stage["hosts"][other] = {**(stage["hosts"][other] or {}), "tsq_ssh_jump": first, "tsq_transport": "ssh"}
     bench.config.inventory_file.write_text(yaml.safe_dump(inv))
     seq = Sequencer(bench.config)
@@ -2514,6 +2572,9 @@ def test_ssh_jump_lab_view_and_transport(tmp_path, no_git):
     assert [(link["source"], link["target"], link["kind"]) for link in links] == [(first, other, "probe")]
     described = seq.lab.describe()["components"]
     assert described[other]["ssh"]["jumps"] == [first]
+    from testsuit.sequencer.util import SequencerError
+    with pytest.raises(SequencerError, match="not reached with the ssh transport"):
+        asyncio.run(seq.check_connection("loc"))
     assert links[0]["details"][0]["commands"][0][0]["text"] == described[other]["ssh"]["login"]
 
 

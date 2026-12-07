@@ -195,6 +195,7 @@ GET     /components/{name}/probe                    guest
 GET     /components/{name}/commands                 guest
 POST    /components/{name}/commands                 guest
 POST    /components/{name}/commands/{command}       editor
+POST    /components/{name}/connection               editor
 POST    /components/{name}/{action}                 editor
 POST    /selftest                                   editor
 GET     /lab                                        guest

@@ -630,8 +630,8 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
       )}
       {(effective("tsq_transport") || base?.transport || "ssh") === "ssh" && (
         <Field label={tr("SSH jump host")} help={help(["all", "hosts", "_", "tsq_ssh_jump"])}
-          hint={jump ? trx("logs in through {0}, like {1}: commands, deploy and collect are tunnelled in that connection", <ItemLinks kind="host" names={[jump]} />, <code>ssh -J</code>)
-            : tr("for a component the sequencer does not reach itself, behind a stage server or a bastion")}>
+          hint={jump ? trx("through {0}, like {1}: built-in commands (deploy, collect…) and custom SSH commands; not HTTP commands", <ItemLinks kind="host" names={[jump]} />, <code>ssh -J</code>)
+            : tr("for built-in commands (deploy, collect…) and custom SSH commands to a component behind a stage server or a bastion")}>
           <Combo value={vars.tsq_ssh_jump} onChange={(v) => set("tsq_ssh_jump", v)} strict
             placeholder={vars.tsq_ssh_jump == null && jump ? tr("{0} (inherited)", jump) : tr("none: reached directly")}
             choices={allHosts(inv).filter((h) => h !== name).map((h) => ({ value: h, description: [hostVars(inv, h).tsq_label, hostRole(ctx, inv, h)].filter(Boolean).join(" · ") }))} />

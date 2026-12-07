@@ -1799,3 +1799,10 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
   background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); padding: 10px; overflow: auto; overflow-x: hidden; }
 .run-step-close { position: sticky; top: 0; float: right; font-size: 20px; line-height: 1; padding: 0 4px; text-decoration: none; z-index: 1; }
 .run-follow { position: absolute; top: 8px; left: 8px; z-index: 5; }
+
+/* the SSH connection test of a component (Lab view) */
+.ok-text { color: var(--good, #1a7f37); }
+.connection-test .failed-step td { background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.connection-test code.clickable { cursor: pointer; word-break: break-all; }
+.connection-fixes { margin-top: 4px; }
+.connection-fixes ol { margin: 2px 0 0 18px; padding: 0; }
