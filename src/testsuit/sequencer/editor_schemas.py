@@ -465,6 +465,7 @@ VARS = {
         "Host the SSH login goes through, like `ssh -J`: for a component the sequencer does not reach itself. "
         "Applies to the built-in commands (`deploy`, `collect`, `kill`, `push`, `pull`) and custom SSH (`run`) "
         "commands, probes included; not to HTTP commands, which keep their `via` (*Send it from*). "
+        "Each host logs in with its own credentials (`ansible_user`, key, port, `tsq_ssh_host_key`). "
         "The jump host needs no setup but TCP forwarding (on by default). "
         "On a stage group, applies to all its hosts but the jump host.",
         type="string", examples=["stage_server", "bastion"]),

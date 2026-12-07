@@ -218,6 +218,23 @@ class Sequencer:
             self._transports[comp_id] = transport
         return self._transports[comp_id]
 
+    async def check_connection(self, comp_id: str) -> dict:
+        """The SSH connection to a component tested step by step on new connections, through its ``tsq_ssh_jump``
+        hosts (``ssh.diagnose``): ``{component, ok, steps, by_hand}``, ``by_hand`` the ssh command that does the same
+        with OpenSSH, verbose."""
+        from testsuit.sequencer.inventory import ssh_by_hand, ssh_jumps
+        from testsuit.sequencer.transports.ssh import SshTransport, diagnose
+        components = self.lab.inventory.components
+        comp = components[comp_id]
+        hops = [self.transport_for(h) for h in [*ssh_jumps(components, comp_id), comp_id]]
+        other = [t.component.id for t in hops if not isinstance(t, SshTransport)]
+        if other:
+            raise SequencerError(f"{', '.join(other)}: not reached with the ssh transport: no SSH connection to test")
+        steps = await diagnose(hops)
+        login = ssh_by_hand(components, comp_id)["login"]
+        return {"component": comp.id, "ok": bool(steps) and all(s["ok"] for s in steps), "steps": steps,
+                "by_hand": login.replace("ssh ", "ssh -v ", 1)}
+
     async def reload_lab(self, pull: bool = False, revision: str | None = None) -> Lab:
         folder = self.config.lab_folder
         previous = pull_lab(folder, revision) if pull else None
