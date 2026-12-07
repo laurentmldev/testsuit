@@ -463,8 +463,8 @@ VARS = {
         examples=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...", "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8"]),
     "tsq_ssh_jump": h(
         "Host the SSH login goes through, like `ssh -J`: for a component the sequencer does not reach itself. "
-        "Applies to SSH only: `run` commands, probes, self-tests, `deploy`, `collect`, `push`, `pull`. "
-        "HTTP commands are not tunnelled: give them a `via` (*Send it from*). "
+        "Applies to the built-in commands (`deploy`, `collect`, `kill`, `push`, `pull`) and custom SSH (`run`) "
+        "commands, probes included; not to HTTP commands, which keep their `via` (*Send it from*). "
         "The jump host needs no setup but TCP forwarding (on by default). "
         "On a stage group, applies to all its hosts but the jump host.",
         type="string", examples=["stage_server", "bastion"]),

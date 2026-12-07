@@ -736,7 +736,7 @@ export function SshByHand({ ssh, labelOf, onComponent }: {
   const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => notify(tr("{0} copied", text)), () => notify(text));
   return (
     <div className="ssh-by-hand">
-      {ssh.jumps.length > 0 && <p className="muted small">{trx("SSH through {0} (tsq_ssh_jump): shell commands, deploy and collect; not HTTP commands.",
+      {ssh.jumps.length > 0 && <p className="muted small">{trx("Reached through {0} (tsq_ssh_jump): built-in commands (deploy, collect…) and custom SSH commands; not HTTP commands.",
         <>{ssh.jumps.map((j, i) => <span key={j}>{i > 0 && " → "}<button type="button" className="link" onClick={() => onComponent(j)}>{labelOf(j)}</button></span>)}</>)}</p>}
       <table className="grid compact">
         <tbody>
