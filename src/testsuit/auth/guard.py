@@ -215,6 +215,7 @@ GET     /edit/repositories/{repo_id}/diff           guest
 POST    /edit/repositories/{repo_id}/revert         editor
 GET     /edit/repositories/{repo_id}/archive        editor
 POST    /edit/repositories/{repo_id}/pull           editor
+GET     /edit/runs/{run_id}/testdef                 guest
 POST    /edit/sessions                              guest
 GET     /edit/sessions/{sid}                        guest
 DELETE  /edit/sessions/{sid}                        guest
