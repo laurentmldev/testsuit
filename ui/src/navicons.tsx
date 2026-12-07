@@ -44,6 +44,8 @@ const PATHS: Record<string, string> = {
   gauge: "M3.5 17a9 9 0 1 1 17 0M12 14l4-5M12 13a1 1 0 1 0 0 2a1 1 0 1 0 0-2z",
   // in buttons
   edit: "M4 20h4l10.5-10.5a2.83 2.83 0 0 0-4-4L4 16zM13.5 6.5l4 4",   // a pencil
+  // in the pipeline graphs
+  subpipeline: "M12 3l9 4.5l-9 4.5l-9-4.5zM3 12l9 4.5l9-4.5M3 16.5l9 4.5l9-4.5",   // layers: steps grouped
 };
 
 export function hasNavIcon(name: string): boolean { return name in PATHS; }

@@ -539,6 +539,28 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
     from testsuit.exploit.editor.routes import source_routes
     app.include_router(source_routes(lambda: remote_files), prefix="/sources")
 
+    @app.get("/edit/runs/{run_id}/testdef")
+    async def run_testdef(run_id: str):
+        """Where the test definition of a run is now, in a tests repository the user sees (the Run page's Edit):
+        {repo, file, label, match}, or {repo: null} when none has it any more."""
+        record = seq.store.get_run(run_id)
+        if record is None:
+            raise HTTPException(404, f"no run '{run_id}'")
+
+        def manifest() -> dict:
+            import yaml
+            import zipfile
+            path = Path(record["dir"] or "") / "datapack.yml" if record.get("dir") else None
+            if path is not None and path.is_file():
+                return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            if record.get("zip") and Path(record["zip"]).is_file():      # its folder gone: the datapack zip
+                with zipfile.ZipFile(record["zip"]) as archive:
+                    name = next((n for n in archive.namelist() if n.count("/") == 1 and n.endswith("/datapack.yml")), None)
+                    if name:
+                        return yaml.safe_load(archive.read(name)) or {}
+            return {}
+        return await run(lambda: editor.run_testdef(manifest(), record.get("testdef") or ""))
+
     @app.get("/plot/runs/{run_id}/{path:path}")
     async def run_data_file(run_id: str, path: str):
         """A file of a run (its Files tab) the Plot page can open: {path (on this host), format, fields}; 404

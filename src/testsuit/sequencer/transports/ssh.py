@@ -33,6 +33,7 @@ import posixpath
 import shlex
 import stat
 from pathlib import Path
+from typing import Callable
 
 from testsuit.sequencer.transports import LogSink, Process, Result, Transport, env_prefix
 from testsuit.sequencer.util import SequencerError
@@ -255,16 +256,15 @@ class SshTransport(Transport):
                 else:
                     await sftp.put(str(path), target, preserve=True)
 
-    async def get(self, remote: str, local: Path) -> int:
+    async def get(self, remote: str, local: Path, progress: Callable[[int, int], None] | None = None) -> int:
         conn = await self.connection()
         remote = await self._expand(remote)
-        total = 0
         async with conn.start_sftp_client() as sftp:
             if not await sftp.isdir(remote):
                 return 0
+            files: list[tuple[str, Path, int]] = []          # listed first: the total of the progress
 
             async def walk(folder: str, target: Path):
-                nonlocal total
                 target.mkdir(parents=True, exist_ok=True)
                 for entry in await sftp.readdir(folder):
                     if entry.filename in (".", ".."):
@@ -274,10 +274,20 @@ class SshTransport(Transport):
                     if stat.S_ISDIR(mode):
                         await walk(source, target / entry.filename)
                     elif stat.S_ISREG(mode):
-                        await sftp.get(source, str(target / entry.filename), preserve=True)
-                        total += entry.attrs.size or 0
+                        files.append((source, target / entry.filename, entry.attrs.size or 0))
             await walk(remote, local)
-        return total
+            total = sum(size for _, _, size in files)
+            done = 0
+            if progress:
+                progress(0, total)
+            def told(before: int):                      # asyncssh's progress_handler of one file
+                return lambda _src, _dst, copied, _size: progress(min(total, before + copied), total)
+            for source, target, size in files:
+                await sftp.get(source, str(target), preserve=True, progress_handler=told(done) if progress else None)
+                done += size
+                if progress:
+                    progress(done, total)
+        return done
 
     async def _expand(self, path: str) -> str:
         if path.startswith("~"):

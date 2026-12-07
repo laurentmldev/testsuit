@@ -105,8 +105,9 @@ class Transport:
         """Copy the local folder to the remote path (created, contents replaced)."""
         raise NotImplementedError
 
-    async def get(self, remote: str, local: Path) -> int:
-        """Copy the remote folder into the local one; return the number of bytes copied."""
+    async def get(self, remote: str, local: Path, progress: Callable[[int, int], None] | None = None) -> int:
+        """Copy the remote folder into the local one; return the number of bytes copied. progress(copied, total), when
+        given, is told the bytes copied so far as it goes (the Run page's bar of a collect), the total read first."""
         raise NotImplementedError
 
     async def close(self) -> None:

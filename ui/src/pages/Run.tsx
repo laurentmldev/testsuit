@@ -73,8 +73,10 @@ function StepNode({ data }: NodeProps) {
   const d = data as any;
   // its command runs through another component (a command's via): said on the step itself
   const vias = [...new Set<string>((d.items || []).map((i: any) => i.via).filter(Boolean))];
-  // a file being sent (a REST API call's body file): its progress on the step
+  // a file being sent (a REST API call's body file) or outputs being received (collect, pull): its progress on the step
   const uploading = (d.items || []).find((i: any) => i.state === "running" && i.progress);
+  // a delay running: a bar and what is left of it
+  const waiting = (d.items || []).find((i: any) => i.state === "running" && i.delay);
   return (
     <div className={classes("step-node", STATE_COLORS[d.state] || "muted", d.selected && "selected", d.part === "finally" && "finally",
       (d.items || []).some((i: any) => i.state === "running") && "pulsing")}
@@ -86,6 +88,7 @@ function StepNode({ data }: NodeProps) {
         ? <div className="step-action step-manual" title={tr("Waits for a manual operation: open it from the banner above")}>{tr("✋ waits for you")}</div>
         : <div className="step-action">{d.action}</div>}
       {uploading && <UploadBar progress={uploading.progress} compact />}
+      {waiting && <DelayBar delay={waiting.delay} compact />}
       {vias.length > 0 && <div className="step-via">{vias.map((v) => <ViaTag key={v} via={v} title={tr("its command runs on {0}, which reaches the component of its slot", v)} />)}</div>}
       {d.items?.length > 1 && (
         <div className="step-items nowheel" style={{ maxHeight: SLOT_ROWS_SHOWN * SLOT_ROW }}>
@@ -109,14 +112,40 @@ function sizeText(n: number): string {
   return i ? `${n.toFixed(1)} ${units[i]}` : `${n} B`;
 }
 
-/** The progress of a file a step sends (a REST API call's body file), as the sequencer last told it. */
-export function UploadBar({ progress, compact }: { progress: { sent: number; total: number }; compact?: boolean }) {
-  const pct = progress.total > 0 ? Math.min(100, Math.floor((progress.sent * 100) / progress.total)) : 100;
-  const text = tr("{0} of {1} sent ({2}%)", sizeText(progress.sent), sizeText(progress.total), pct);
+/** The progress of a transfer of a step, as the sequencer last told it: a file it sends (a REST API call's body
+ *  file), or the files it receives (collect, pull). */
+export function UploadBar({ progress, compact }: { progress: { sent?: number; received?: number; total: number }; compact?: boolean }) {
+  const done = progress.received ?? progress.sent ?? 0;
+  const pct = progress.total > 0 ? Math.min(100, Math.floor((done * 100) / progress.total)) : 100;
+  const text = progress.received !== undefined ? tr("{0} of {1} received ({2}%)", sizeText(done), sizeText(progress.total), pct)
+    : tr("{0} of {1} sent ({2}%)", sizeText(done), sizeText(progress.total), pct);
   return (
     <div className={classes("upload-progress", compact && "compact")} title={text}>
       <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div style={{ width: `${pct}%` }} /></div>
       {compact ? <span className="small">{pct}%</span> : <span className="small">{text}</span>}
+    </div>
+  );
+}
+
+/** "1:05:09", "4:05" or "0:09": a duration left, for a countdown. */
+function countdownText(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  const [h, m, sec] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  const two = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
+}
+
+/** A delay step running: how much of it has passed, and a countdown of what is left. */
+export function DelayBar({ delay, compact }: { delay: { seconds: number; since: string }; compact?: boolean }) {
+  useTick(true);
+  const passed = (Date.now() - new Date(delay.since).getTime()) / 1000;
+  const left = Math.max(0, delay.seconds - passed);
+  const pct = delay.seconds > 0 ? Math.min(100, Math.max(0, Math.floor((passed * 100) / delay.seconds))) : 100;
+  const text = tr("{0} left of {1} ({2}%)", countdownText(left), countdownText(delay.seconds), pct);
+  return (
+    <div className={classes("upload-progress delay-progress", compact && "compact")} title={text}>
+      <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div style={{ width: `${pct}%` }} /></div>
+      {compact ? <span className="small mono">{countdownText(left)}</span> : <span className="small">{text}</span>}
     </div>
   );
 }
@@ -126,7 +155,7 @@ function FrameNode({ data }: NodeProps) {
   return (
     <div className={classes("frame-node", d.kind, d.state && STATE_COLORS[d.state])}>
       {(d.kind === "finally" || d.kind === "sub" || d.kind === "steps") && <Handle type="target" position={Position.Left} />}
-      <div className="frame-title">{d.label}{d.state && <Badge value={d.state} />}</div>
+      <div className="frame-title">{d.kind === "sub" && <NavIcon name="subpipeline" size={14} />}{d.label}{d.state && <Badge value={d.state} />}</div>
       {/* a sub-pipeline's arrows, merged into one when they all go to the same place (mergeGroupEdges) */}
       {(d.kind === "sub" || d.kind === "steps") && <Handle type="source" position={Position.Right} />}
     </div>
@@ -144,8 +173,10 @@ function commentHeight(text: string): number {
   return 14 + lines * 17;
 }
 
-export function RunGraph({ pipeline, records, selected, onSelect, focus, focusAt = 0.5, control, className }: {
+export function RunGraph({ pipeline, records, selected, onSelect, onBackground, focus, focusAt = 0.5, control, className }: {
   pipeline: any; records: any[]; selected: string | null; onSelect: (key: string, step: any, phase: string) => void;
+  /** a click on the graph but on a step: its background, a phase or sub-pipeline frame, a comment card */
+  onBackground?: () => void;
   /** the run's step mode: the written breakpoints an operator cleared show struck */
   control?: any;
   focus?: string | null;                         // a step ('phase:step') to bring into view, at the same zoom
@@ -351,8 +382,9 @@ export function RunGraph({ pipeline, records, selected, onSelect, focus, focusAt
         // the sizes React Flow measures are kept in the nodes: a node given again without them is hidden until
         // measured again, which does not happen when its size did not change (the graph went blank on an update)
         onNodesChange={(changes) => setNodes((ns) => applyNodeChanges(changes.filter((c) => c.type === "dimensions"), ns))} nodesConnectable={false} proOptions={{ hideAttribution: true }}
+        onPaneClick={() => onBackground?.()}
         onNodeClick={(_, n) => {
-          if (n.type !== "step") return;
+          if (n.type !== "step") return onBackground?.();
           const { step, phase } = n.data as any;
           const items = byStep[`${phase}:${step.id}`] || [];
           onSelect(stepKey(phase, step.id, slotOf(items[0])), step, phase);
@@ -594,6 +626,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         {["done", "cancelled"].includes(r.state) && !r.campaign_run && <button title={tr("Clean its outputs and put the datapack back in the queue")} onClick={() => repost(r).then(() => { run.refresh(); pipeline.refresh(); })}>{tr("Re-post")}</button>}
         {r.results && <a className="button" href={url(`runs/${r.id}/files/results.zip?results=true`)}>{tr("Results zip")}</a>}
         {ended && <ExportButton kind="run" id={r.id} />}
+        {editor && <EditRunTestdef runId={r.id} testdef={r.testdef} />}
       </div>
       <div className="run-facts">
         <span>{trx("run {0}", <code>{r.id}</code>)}</span>
@@ -619,7 +652,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
       {tab === "pipeline" && (
         <>
           <div className="run-pipeline">
-            {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => { pick(k); setPanel(true); }} control={live ? r.control : undefined}
+            {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => { pick(k); setPanel(true); }} onBackground={() => setPanel(false)} control={live ? r.control : undefined}
               focus={!pinned && running ? `${running.phase}:${running.id}` : null} focusAt={1 / 3} className="run-graph" />
               : <p className="muted">{pipeline.error || tr("Loading the pipeline…")}</p>}
             {live && (pinned || !selected) && runningKey && <button className="small run-follow" onClick={followRunning} title={tr("Select the step running now, and keep following the steps as they run (clicking a running step does it too)")}>{tr("Follow the running step")}</button>}
@@ -674,6 +707,29 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
       {tab === "review" && ended && <RunReviewTab run={r} onChanged={run.refresh} />}
       {tab === "issues" && ended && <RunIssuesTab runId={r.id} known={known.data} onChanged={known.refresh} />}
     </div>
+  );
+}
+
+/** Edit: opens the test definition the run was generated from in the Editor (in place, in a new browser tab), when
+ *  a tests repository still has it (GET edit/runs/{id}/testdef); nothing when none has it any more. */
+function EditRunTestdef({ runId, testdef }: { runId: string; testdef: string }) {
+  const [where, setWhere] = useState<any>(null);
+  useEffect(() => {
+    let live = true;
+    get<any>(`edit/runs/${runId}/testdef`).then((w) => live && setWhere(w)).catch(() => live && setWhere(null));
+    return () => { live = false; };
+  }, [runId]);
+  if (!where?.repo) return null;
+  const edit = () => openInNewTab((async () => {
+    const s = await attempt(() => post("edit/sessions", { repo: where.repo, local: true }));
+    return s ? { path: `edit/${s.id}`, query: { file: where.file } } : null;
+  })());
+  const how = where.match === "id" ? tr(" (found by its id {0}: the file it was generated from is gone)", testdef) : "";
+  return (
+    <button className="edit-testdef" onClick={edit}
+      title={tr("Open its test definition {0} of {1} in the Editor, in a new browser tab: as it is now in the workspace, maybe changed since this run{2}", where.file, where.label, how)}>
+      {trx("{0}Edit", <NavIcon name="edit" size={16} />)}
+    </button>
   );
 }
 
@@ -806,6 +862,7 @@ function StepFacts({ record, records }: { record: any; records: any[] }) {
           {record.attempts > 1 && <>{" "}{trx("· {0} tries", record.attempts)}</>}
           {record.started && <> · <Elapsed from={record.started} to={record.ended || null} /></>}
           {record.state === "running" && record.progress && <UploadBar progress={record.progress} />}
+          {record.state === "running" && record.delay && <DelayBar delay={record.delay} />}
           {record.via && (
             <div className="step-via-note">
               <ViaTag via={record.via} title={tr("its command ran on {0}, not on the component of its slot", record.via)}>{tr("run on")}</ViaTag>
@@ -834,14 +891,18 @@ function CandidateState({ c }: { c: any }) {
 
 function CompChip({ c, logical }: { c: any; logical?: string }) {
   const labelOf = useLabels();
-  const notes = [c.role && tr("role {0}", c.role), c.extends && tr("extends {0}", c.extends), tr("lock {0}", c.lock), c.maintenance && tr("in maintenance"), c.held_by?.length && tr("held by {0}", c.held_by.join(", "))];
-  const color = c.maintenance || ["broken", "offline"].includes(c.state) ? "bad" : c.held_by?.length ? "wait" : STATE_COLORS[c.state] || "muted";
+  const notes = [c.role && tr("role {0}", c.role), c.extends && tr("extends {0}", c.extends), tr("lock {0}", c.lock), c.maintenance && tr("in maintenance"), c.hold && tr("on hold"), c.held_by?.length && tr("held by {0}", c.held_by.join(", "))];
+  const color = c.maintenance || c.hold || ["broken", "offline"].includes(c.state) ? "bad" : c.held_by?.length ? "wait" : STATE_COLORS[c.state] || "muted";
+  // its probed state, and why it is kept out anyway when an operator put it in maintenance or on hold (red while idle)
+  const flags = [c.maintenance && tr("maintenance"), c.hold && tr("hold")].filter(Boolean).join(", ");
+  const stateText = flags ? tr("{0} ({1})", c.state, flags) : c.state;
   // its state opens the lab, in a new tab, on the probe dialog of the component: what was tested and why this state
   return (
     <span className={classes("chip", color)} title={notes.filter(Boolean).join(" · ")}>
       {labelOf(c.id)}{logical && <> = {logical}</>} ·{" "}
       <a className="chip-state-link" href={`#/lab?probe=${encodeURIComponent(c.id)}`} target="_blank" rel="noreferrer"
-        title={tr("Open the lab in a new tab, on what its probe tested and why it is {0}", c.state)}>{c.state}</a>
+        title={tr("Open the lab in a new tab, on what its probe tested and why it is {0}", c.state)
+          + (flags ? tr(". It cannot be used meanwhile: {0}", [c.maintenance && tr("an operator put it in maintenance"), c.hold && tr("an operator put it on hold")].filter(Boolean).join(tr(" and "))) : "")}>{stateText}</a>
     </span>
   );
 }
