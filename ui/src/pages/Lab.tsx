@@ -627,7 +627,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
         : <p className="muted">{tr("Reading the lab…")}</p>)}
       {view.error && tab === "diagram" && <div className="error-box">{view.error}</div>}
       {picked?.kind === "component" && byId[picked.id] && (
-        <ComponentDialog comp={byId[picked.id]} view={view.data} labelOf={labelOf} onClose={() => setPicked(null)}
+        <ComponentDialog comp={byId[picked.id]} view={view.data} labelOf={labelOf} onClose={() => setPicked(null)} ssh={lab.data?.components?.[picked.id]?.ssh}
           onProbe={() => setDetails(picked.id)} onComponent={(id) => setPicked({ kind: "component", id })}
           onTable={() => { setPicked(null); setQuery("focus", picked.id); setQuery("view", "table"); }}
           onEdit={editor ? () => editLab(picked.id) : undefined}

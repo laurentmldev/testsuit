@@ -496,6 +496,19 @@ all:
   ```
 
   A malformed value stops the lab from loading. A value in a stage group or `all.vars` applies to all its hosts, for hosts cloned from one image.
+- `tsq_ssh_jump` names another host of the inventory that the SSH login of a component goes through, like `ssh -J` (ProxyJump): for a component in a sub-network the sequencer does not reach, behind a stage server or a bastion. The sequencer logs in to that host (with its own `ansible_user`, key, port and `tsq_ssh_host_key`), then to the component through a tunnel in that connection, checking the component's own host key end to end. Nothing is installed, copied or left on the jump host. Everything then works as for a host the sequencer reaches itself: the commands, the status probe and self-test, the built-in `deploy` and `collect` (with the collect's progress), `push` and `pull`. The jump host's sshd must allow TCP forwarding (`AllowTcpForwarding yes`, its default); when it refuses, the login fails with a message saying so. The jump host can have its own `tsq_ssh_jump` (several hops). Set on a stage group, it applies to every component of the stage but the jump host itself:
+
+  ```yaml
+  bench_1:
+    vars:
+      tsq_stage_type: hil_bench
+      tsq_ssh_jump: bench_1_srv                 # every component of the stage, through its server
+    hosts:
+      bench_1_srv: {ansible_host: 10.42.1.2}    # the one the sequencer reaches
+      dut_1: {ansible_host: 192.168.7.2}        # on the server's private network
+  ```
+
+  An unknown host or a loop stops the lab from loading. The Lab view draws the link (`ssh`, from the jump host), and a component's details give, under **SSH by hand**, the OpenSSH commands to log in and to collect a slot's outputs by hand through the same hosts, to copy: `ssh -J tsq@10.42.1.2 tsq@192.168.7.2` and `scp -r -J tsq@10.42.1.2 'tsq@192.168.7.2:/opt/testrun/<slot>/output' .` (with your own keys). In the Editor, it is the component's **SSH jump host** field, and **Check reachability** checks the jump host.
 - `tsq_type` and `tsq_types` are gone: `tsq_role` and `tsq_extends`, and `tsq_library`, replace them.
 - In a library file, `models:` (and before it `components:`) is now `component_classes:`; a file still using either is refused, with a message saying to rename the key.
 - `tsq_lock` is the lock mode of a component:
@@ -691,7 +704,7 @@ A default is a template, rendered at run time with the step's keys. A command ov
 | Name | Role: commands offered | Component: implementation and state |
 |---|---|---|
 | `component` | none: the abstract root, for components that are not Linux systems (a switch or a clock driven through their own API) | `unknown` state unless a `status` probe is defined |
-| `linux_system` (extends `component`) | `deploy`, `collect`, `kill` | `deploy`: push `data/<slot>/input/` to `<remote_root>/<slot>/input/` (scp/sftp over SSH, key-based); `collect`: pull `<remote_root>/<slot>/output/` back to `data/<slot>/output/`; `kill`: kill the process trees started by the run (section 11). State: `offline` when SSH fails, `running` while a unit started by the sequencer is active, `idle` otherwise |
+| `linux_system` (extends `component`) | `deploy`, `collect`, `kill` | `deploy`: push `data/<slot>/input/` to `<remote_root>/<slot>/input/` (scp/sftp over SSH, key-based, through its `tsq_ssh_jump` host when it has one); `collect`: pull `<remote_root>/<slot>/output/` back to `data/<slot>/output/`; `kill`: kill the process trees started by the run (section 11). State: `offline` when SSH fails, `running` while a unit started by the sequencer is active, `idle` otherwise |
 
 ### 7.4 Where commands come from
 
@@ -711,10 +724,10 @@ A datapack does not redefine commands: what a test runs that the role does not o
 
 A `run` command can run **through another component** too, with `via` (a role of the component's stage, or another host), like a status probe (section 7.5): for a component in a sub-network behind the stage server, `start: {run: "obc-ctl --host {{ component.host }} start", detach: true, via: stage_server}`. Its processes and pid files are on that component, so `signal`, `kill`, an abort and the end of the run stop them there. The component's own host is then not needed to bind it (with an absolute `tsq_remote_root`, the default).
 
-`via` only moves where the shell runs: the inputs are not copied to the `via` component. The built-in `deploy` (and `collect`) always go straight from the sequencer to the component itself, into `<remote_root>/<slot>/input`, and `{{ component.input_dir }}` still names that folder on the component, not on the `via` one (there is no `via.input_dir`). So:
+`via` only moves where the shell runs: the inputs are not copied to the `via` component. The built-in `deploy` (and `collect`) always go from the sequencer to the component itself (through its `tsq_ssh_jump` host when it has one, section 6), into `<remote_root>/<slot>/input`, and `{{ component.input_dir }}` still names that folder on the component, not on the `via` one (there is no `via.input_dir`). So:
 
 - if the sequencer reaches the component, `deploy` works and a `via` command uses the files there, through the component: `run: "ssh {{ component.host }} app --config {{ component.input_dir }}/app.yml", via: stage_server`;
-- if the component can **only** be reached through the `via` component, `deploy` cannot push its inputs. Move the commands that need input files to the `via` component instead: give it a slot of its own whose inputs are those files, `deploy` them there, and run the command on it (with `{{ component.input_dir }}` then naming its own input folder), copying what the component needs from there if it reads them itself.
+- if the component can **only** be reached through the `via` component, give it `tsq_ssh_jump: <that component>` (section 6): the sequencer then reaches it through that component's SSH connection, `deploy` and `collect` included, with no file stashed there, and its commands need no `via` at all. Without SSH forwarding on that component, `deploy` cannot push its inputs: move the commands that need input files to the `via` component instead: give it a slot of its own whose inputs are those files, `deploy` them there, and run the command on it (with `{{ component.input_dir }}` then naming its own input folder), copying what the component needs from there if it reads them itself.
 
 **REST API commands.** A command (or a pipeline step, or a status probe, or a `wait_for`) can be an HTTP request rather than a shell command, for an instrument or a service driven through a REST API:
 

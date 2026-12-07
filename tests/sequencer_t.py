@@ -2294,8 +2294,12 @@ def ssh_server(tmp_path):
             process.stdout.write(chunk)
         process.exit(await proc.wait())
 
-    async def start():
-        return await asyncssh.create_server(asyncssh.SSHServer, "127.0.0.1", 0, server_host_keys=[host_key],
+    class Forwarding(asyncssh.SSHServer):          # a jump host: opens the tunnels a client asks for
+        def connection_requested(self, dest_host, dest_port, orig_host, orig_port):
+            return True
+
+    async def start(forwarding: bool = False):
+        return await asyncssh.create_server(Forwarding if forwarding else asyncssh.SSHServer, "127.0.0.1", 0, server_host_keys=[host_key],
                                             authorized_client_keys=authorized, process_factory=handle,
                                             sftp_factory=True, encoding=None)
     return start, key_file
@@ -2376,6 +2380,104 @@ def test_ssh_transport(tmp_path, ssh_server):
             await transport.close()
             server.close()
     asyncio.run(main())
+
+
+def test_ssh_jump_tunnels_everything(tmp_path, ssh_server):
+    """tsq_ssh_jump: the login to a component goes through another host's SSH connection (ProxyJump), so that
+    commands and the built-in transfers (deploy, collect) work for a component the sequencer does not reach; a
+    jump host refusing tunnels, or one that does not answer, says so."""
+    from testsuit.sequencer.inventory import Component
+    from testsuit.sequencer.transports import create_transport
+    start, key_file = ssh_server
+
+    async def main():
+        jump_server = await start(forwarding=True)
+        closed_server = await start()                 # sshd with AllowTcpForwarding no
+        target_server = await start()
+        jump_port, closed_port, target_port = (s.sockets[0].getsockname()[1] for s in (jump_server, closed_server, target_server))
+        login = {"ansible_user": "tsq", "ansible_ssh_private_key_file": str(key_file), "tsq_ssh_options": {"known_hosts": None}}
+        jump = create_transport("ssh", Component("bastion", {"ansible_host": "127.0.0.1", "ansible_port": jump_port, **login}))
+        refusing = create_transport("ssh", Component("closed", {"ansible_host": "127.0.0.1", "ansible_port": closed_port, **login}))
+        target_comp = Component("dut", {"ansible_host": "127.0.0.1", "ansible_port": target_port, "tsq_ssh_jump": "bastion", **login})
+        target = create_transport("ssh", target_comp, str(tmp_path / "remote"))
+        target.jump = jump
+        try:
+            result = await target.run("echo through")
+            assert (result.exit_status, result.output) == (0, "through\n"), result
+            assert jump._conn is not None and not jump._conn.is_closed()     # the tunnel's own connection
+            (tmp_path / "local").mkdir()
+            (tmp_path / "local" / "app.yml").write_text("x: 1")
+            await target.put(tmp_path / "local", str(tmp_path / "remote" / "dut" / "input"))
+            size = await target.get(str(tmp_path / "remote" / "dut" / "input"), tmp_path / "back")
+            assert size == 4 and (tmp_path / "back" / "app.yml").read_text() == "x: 1"
+
+            blocked = create_transport("ssh", target_comp, str(tmp_path / "remote"))
+            blocked.jump = refusing
+            refused = await blocked.shell("true")
+            assert "through closed (127.0.0.1)" in refused.error and "TCP forwarding" in refused.error, refused.error
+            down = create_transport("ssh", target_comp, str(tmp_path / "remote"))
+            down.jump = create_transport("ssh", Component("gone", {"ansible_host": "127.0.0.1", "ansible_port": 1, **login}))
+            unreached = await down.shell("true")
+            assert "through gone (127.0.0.1): ssh to 127.0.0.1: connection refused" in unreached.error, unreached.error
+            for t in (blocked, down, down.jump):
+                await t.close()
+        finally:
+            for t in (target, jump, refusing):
+                await t.close()
+            for s in (jump_server, closed_server, target_server):
+                s.close()
+    asyncio.run(main())
+
+
+def test_ssh_jump_in_the_inventory(tmp_path):
+    """tsq_ssh_jump names another host: on a stage group it applies to all but the jump host itself; an unknown host
+    or a loop stops the inventory; the Lab view gives the ssh -J and scp -J commands to log in and collect by hand,
+    draws the link, and the sequencer tunnels the component's transport in its jump host's."""
+    from testsuit.sequencer.inventory import ssh_by_hand, ssh_jumps
+    from testsuit.sequencer.util import SequencerError
+    path = tmp_path / "inv.yml"
+
+    def inventory(hosts, **group_vars):
+        path.write_text(yaml.safe_dump({"all": {
+            "hosts": {"bastion": {"ansible_host": "gw.lab.example", "ansible_user": "ops", "ansible_port": 2200}},
+            "children": {"st": {"vars": {"tsq_stage_type": "t", "ansible_user": "tsq", **group_vars}, "hosts": hosts}}}}))
+        return load_inventory(path)
+
+    inv = inventory({"server": {"ansible_host": "10.0.0.1", "tsq_ssh_jump": "bastion"},
+                     "dut": {"ansible_host": "192.168.7.2", "tsq_remote_root": "/opt/run"}}, tsq_ssh_jump="server")
+    assert [inv.components[c].ssh_jump for c in ("bastion", "server", "dut")] == ["", "bastion", "server"]
+    assert ssh_jumps(inv.components, "dut") == ["bastion", "server"]
+    assert ssh_by_hand(inv.components, "dut") == {
+        "jumps": ["bastion", "server"],
+        "login": "ssh -J ops@gw.lab.example:2200,tsq@10.0.0.1 tsq@192.168.7.2",
+        "collect": "scp -r -J ops@gw.lab.example:2200,tsq@10.0.0.1 'tsq@192.168.7.2:/opt/run/<slot>/output' ."}
+    assert ssh_by_hand(inv.components, "bastion")["login"] == "ssh -p 2200 ops@gw.lab.example"
+    for hosts, why in (({"dut": {"tsq_ssh_jump": "nowhere"}}, "'nowhere' is not a host"),
+                       ({"a": {"tsq_ssh_jump": "b"}, "b": {"tsq_ssh_jump": "a"}}, "a loop (a -> b -> a)"),
+                       ({"dut": {"tsq_ssh_jump": ["bastion"]}}, "the inventory name of one host")):
+        with pytest.raises(SequencerError, match=re.escape(why)):
+            inventory(hosts)
+
+
+def test_ssh_jump_lab_view_and_transport(tmp_path, no_git):
+    """With a bench, a component given tsq_ssh_jump: its transport goes through its jump host's, the Lab view
+    draws the link with the ssh command, and /lab gives the commands by hand."""
+    from testsuit.sequencer.labview import lab_view
+    bench = Bench(tmp_path, stages=1)
+    inv = yaml.safe_load(bench.config.inventory_file.read_text())
+    stage = next(iter(inv["all"]["children"].values()))
+    first, other = "seq_host", next(iter(stage["hosts"]))
+    inv["all"]["hosts"][first]["tsq_transport"] = "ssh"
+    stage["hosts"][other] = {**(stage["hosts"][other] or {}), "tsq_ssh_jump": first, "tsq_transport": "ssh"}
+    bench.config.inventory_file.write_text(yaml.safe_dump(inv))
+    seq = Sequencer(bench.config)
+    transport = seq.transport_for(other)
+    assert transport.jump is seq.transport_for(first)
+    links = [link for link in lab_view(seq)["links"] if link["label"] == "ssh"]
+    assert [(link["source"], link["target"], link["kind"]) for link in links] == [(first, other, "probe")]
+    described = seq.lab.describe()["components"]
+    assert described[other]["ssh"]["jumps"] == [first]
+    assert links[0]["details"][0]["commands"][0][0]["text"] == described[other]["ssh"]["login"]
 
 
 def test_ssh_host_key_pinned(tmp_path, ssh_server):

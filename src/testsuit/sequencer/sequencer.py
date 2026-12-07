@@ -212,7 +212,10 @@ class Sequencer:
             comp = self.lab.inventory.components[comp_id]
             stage = self.lab.inventory.stages[comp.stages[0]] if comp.stages else None
             resolved = self.lab.resolve(comp, stage)
-            self._transports[comp_id] = create_transport(resolved.transport, comp)
+            transport = create_transport(resolved.transport, comp)
+            if comp.ssh_jump:                   # its SSH login goes through another host (checked: no loop)
+                transport.jump = self.transport_for(comp.ssh_jump)
+            self._transports[comp_id] = transport
         return self._transports[comp_id]
 
     async def reload_lab(self, pull: bool = False, revision: str | None = None) -> Lab:

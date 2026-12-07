@@ -89,6 +89,7 @@ class Transport:
         self.vars = getattr(component, "settings", component.vars)   # its stage group's ansible_user... too
         self._root = remote_root if remote_root is not None else str(self.vars.get("tsq_remote_root", "/tmp/tsq"))
         self.shell_command = shell_of(component)
+        self.jump: Transport | None = None      # tsq_ssh_jump: the transport its SSH login is tunnelled through
 
     def in_shell(self, script: str) -> str:
         """The script as the component's shell (tsq_shell) runs it: itself under /bin/sh, the default."""

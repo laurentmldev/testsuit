@@ -107,6 +107,18 @@ class Component:
         return _links(self.vars.get("tsq_links"))
 
     @property
+    def ssh_jump(self) -> str:
+        """``tsq_ssh_jump``: the host its SSH login goes through, like ``ssh -J`` (ProxyJump): its connection is
+        tunnelled in the one to that host. '' when none, or when it names the component itself (a value given to a
+        whole stage group, the stage server included)."""
+        value = self.settings.get("tsq_ssh_jump")
+        if value is None or value == "":
+            return ""
+        if not isinstance(value, str):
+            raise SequencerError("tsq_ssh_jump: give the inventory name of one host")
+        return "" if value.strip() == self.id else value.strip()
+
+    @property
     def adhoc(self) -> bool:
         return not self.stages
 
@@ -357,6 +369,7 @@ def load_inventory(path: Path) -> Inventory:
         try:
             pinned_host_keys(merged.get("tsq_ssh_host_key"))
             component.links
+            component.ssh_jump
         except SequencerError as e:
             raise SequencerError(f"inventory '{path}': component '{host}': {e}") from None
         if not isinstance(merged.get("tsq_icon") or "", str):
@@ -372,4 +385,51 @@ def load_inventory(path: Path) -> Inventory:
             if link["to"] not in components or link["to"] == component.id:
                 raise SequencerError(f"inventory '{path}': component '{component.id}': tsq_links: '{link['to']}' is "
                                      "not another host of the inventory")
+        try:
+            ssh_jumps(components, component.id)
+        except SequencerError as e:
+            raise SequencerError(f"inventory '{path}': {e}") from None
     return Inventory(file=path.resolve(), vars=root_vars, components=components, stages=stages)
+
+
+def ssh_jumps(components: dict[str, Component], start: str) -> list[str]:
+    """The hosts the SSH login of a component goes through (``tsq_ssh_jump``), the first one first: its jump
+    host's own jump, then its jump host (as ``ssh -J first,second``). Checked: each is a host of the inventory,
+    with no loop."""
+    chain, current = [], components[start]
+    while current.ssh_jump:
+        name = current.ssh_jump
+        if name not in components:
+            raise SequencerError(f"component '{current.id}': tsq_ssh_jump: '{name}' is not a host of the inventory")
+        if name == start or name in chain:
+            raise SequencerError(f"component '{start}': tsq_ssh_jump: a loop ({' -> '.join([start, *reversed(chain), name])})")
+        chain.insert(0, name)
+        current = components[name]
+    return chain
+
+
+def _ssh_target(component: Component) -> str:
+    """``user@address`` (``address`` without ``ansible_user``), its port when not 22 as ``:port``."""
+    settings = component.settings
+    user = str(settings.get("ansible_user") or "")
+    port = str(settings.get("ansible_port") or "")
+    return (f"{user}@" if user else "") + component.host + (f":{port}" if port and port != "22" else "")
+
+
+def ssh_by_hand(components: dict[str, Component], comp_id: str) -> dict:
+    """How a person logs in to a component and copies its outputs with OpenSSH, from a machine that reaches the
+    first host of the way (as the sequencer does): ``{"login", "collect", "jumps"}``. The jump hosts
+    (``tsq_ssh_jump``) are ``-J`` of both, the outputs of a slot those of ``<remote_root>/<slot>/output`` (the
+    slot's name left for the person to give). The keys are the person's own: no ``-i``."""
+    component = components[comp_id]
+    jumps = ssh_jumps(components, comp_id)
+    settings = component.settings
+    user = str(settings.get("ansible_user") or "")
+    port = str(settings.get("ansible_port") or "")
+    address = (f"{user}@" if user else "") + component.host
+    jump = f" -J {','.join(_ssh_target(components[j]) for j in jumps)}" if jumps else ""
+    root = str(settings.get("tsq_remote_root", "/tmp/tsq")).rstrip("/") or "/"
+    return {"jumps": jumps,
+            "login": f"ssh{jump}" + (f" -p {port}" if port and port != "22" else "") + f" {address}",
+            "collect": f"scp -r{jump}" + (f" -P {port}" if port and port != "22" else "")
+                       + f" '{address}:{root}/<slot>/output' ."}

@@ -137,6 +137,7 @@ Sequencer variables (prefix `tsq_`, plus the standard `ansible_host`, `ansible_u
 | `tsq_hosts` | `all.vars` | name → address table. Addresses equal to a name are translated by the sequencer (SSH, HTTP, `component.host`); nothing is written to `/etc/hosts`. Names MUST NOT chain |
 | `tsq_shell` | any | shell for commands. Default: `/bin/sh` for steps and commands, login shell for probes and self-tests. MUST be POSIX |
 | `tsq_ssh_host_key` | any | pinned host key(s) or `SHA256:` fingerprint(s). When set, `known_hosts` is not consulted. A malformed value MUST fail the load |
+| `tsq_ssh_jump` | any | host id the SSH login goes through (ProxyJump): the connection is tunnelled (`direct-tcpip`) in the SSH connection to that host, made with that host's own settings, so commands, probes, self-tests, `deploy`, `collect`, `push` and `pull` behave as for a host reached directly. Ignored on the host it names (a stage group value). The jump host MAY have its own (chained hops). An unknown host or a loop MUST fail the load. The Lab view gives the matching `ssh -J` and `scp -J` commands |
 | `tsq_python` | any | interpreter for `python` steps |
 | `tsq_library` | `all.vars` | folders of the lab library (§4.2) |
 | `tsq_description`, `tsq_label`, `tsq_icon`, `tsq_links` | | documentation and diagram only; MUST NOT affect execution, locking or binding. A `tsq_links` target absent from the inventory MUST fail the load |
@@ -226,7 +227,7 @@ Every implementation MAY carry `comments` (Markdown). Comments MUST NOT be execu
 - The script MUST be executed as one shell script with `set -e`: lines share one shell, and the first failing line ends it with its status.
 - Steps and commands run by hand MUST be traced (`set -x`, prefix `+tsq$ `). Standalone comment lines are emitted as no-op commands so they appear in the trace. `expect.stdout/stderr` MUST be matched against output excluding trace lines.
 - `detach: true` starts the process and returns; it stays tracked by its pid file (§10.2).
-- `via: <ref>` runs the shell on another component (`<ref>` is a role of the component's stage, an ad hoc role, or a host id). Pid files are on the `via` component. Inputs are NOT copied to it: `deploy`/`collect` always target the component itself, and `component.input_dir` names the folder on the component.
+- `via: <ref>` runs the shell on another component (`<ref>` is a role of the component's stage, an ad hoc role, or a host id). Pid files are on the `via` component. Inputs are NOT copied to it: `deploy`/`collect` always target the component itself, and `component.input_dir` names the folder on the component. For a component only reachable through another host, `tsq_ssh_jump` (§4.1) makes `deploy`/`collect` reach it through that host.
 
 #### 4.5.2 `http`
 
@@ -713,7 +714,7 @@ baseline.yml            completed with the run part (§5.3)
 ```
 
 - BagIt manifests MUST be recomputed over all contents. Output: `storage.results/<run>/<datapack>_results[_NONCONFORM].zip`.
-- `collect` streams over SFTP and honours `tsq_collect: {include, exclude, max_size}`.
+- `collect` streams over SFTP (tunnelled through `tsq_ssh_jump` when set) and honours `tsq_collect: {include, exclude, max_size}`.
 - Zip64; files over `large_files.threshold` and already compressed formats are stored uncompressed. With `mode: external`, such files stay in `<datapack>_results.data/` and are listed in BagIt `fetch.txt` with size and checksum.
 - Outputs over `max_run_output` end the run in `error` after `finally`.
 - Outputs are readable in the run folder while the run is in progress.
@@ -938,7 +939,7 @@ Plugins register through `testsuit.plugins` (entry points or `TESTSUIT_PLUGINS`)
 
 - Without `auth` in `testsuit.toml`, there is no authentication or authorisation: deployments with the Editor enabled SHOULD then sit behind an authenticating reverse proxy, in front of the testsuit app's one port. With `auth` (§12.5), every route of the app and of `tsqd` is checked by app role, on the server, and `tsqd` checks the user's token itself. `tsqd` SHOULD listen on the loopback interface only, either way. TLS to the OIDC provider MUST be verified (`auth.ca_file` for a private CA); the client secret is read from a file or the environment, never shown.
 - The testsuit app's exploit mode runs the user's code and reads any file: it answers only local, non-forwarded requests (§12.5).
-- SSH uses key-based authentication only. Host keys are checked against `tsq_ssh_host_key` when given, else `known_hosts`; a key is never trusted on first use.
+- SSH uses key-based authentication only. Host keys are checked against `tsq_ssh_host_key` when given, else `known_hosts`; a key is never trusted on first use. Through a `tsq_ssh_jump` host, both the jump host's and the component's keys are checked, end to end: the jump host only relays the encrypted connection, and no key or file is left on it.
 - Secrets in templates come from inventory variables; secret-looking HTTP headers are masked in logs and UI.
 - Issues: credentials only by reference; a person's own token for creating an issue is used for that call only, never stored nor logged; tokens are masked in errors and traces. An issue's text is shown, editable, before it is sent, since logs can hold secrets.
 - The Editor never stores git credentials, refuses URLs embedding credentials, and pushes only in the user's name.
