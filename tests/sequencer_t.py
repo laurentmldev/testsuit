@@ -1682,10 +1682,12 @@ def test_resource_overview(bench):
         seq = bench.sequencer()
         seq.set_flag("bench_1", "maintenance", True)
         seq.set_flag("bench_2", "maintenance", True)
+        seq.set_flag("counter_1", "hold", True)                    # a component of bench_1, on hold
         run = seq.submit(bench.build())
         seq.schedule()
         dp = load_datapack(Path(run["dir"]))
         waiting = resource_overview(seq.lab, dp.needs, dp.pipeline.phases, seq.availability(), run["id"])
+        seq.set_flag("counter_1", "hold", False)
         seq.set_flag("bench_2", "maintenance", False)
         [done] = await run_until_done(seq, [run["id"]])
         binding = Binding.from_dict(done["binding"])
@@ -1697,11 +1699,40 @@ def test_resource_overview(bench):
     assert stage["logical"] == "bench" and stage["bound"] is None and stage["phases"]
     assert {c["id"]: c["why"] for c in stage["candidates"]} == {
         "bench_1": "bench_1 in maintenance or held", "bench_2": "bench_2 in maintenance or held"}
-    assert all(c["maintenance"] and c["roles"] for c in stage["candidates"])
+    assert all(c["maintenance"] and not c["hold"] and c["roles"] for c in stage["candidates"])
+    # why a component is red while idle: in maintenance, on hold (the Run page's "idle (hold)")
+    components = {k["id"]: k for c in stage["candidates"] for k in c["components"]}
+    assert components["counter_1"]["hold"] and not components["counter_1"]["maintenance"]
+    assert not any(k["hold"] or k["maintenance"] for i, k in components.items() if i != "counter_1")
     [stage] = bound["stage_slots"]
     assert stage["bound"] == "bench_2"
     assert {c["id"]: (c["bound"], c["why"]) for c in stage["candidates"]} == {
         "bench_1": (False, "bench_1 in maintenance or held"), "bench_2": (True, None)}
+
+
+def test_delay_countdown_and_collect_progress(bench):
+    """A delay running tells its duration and start (the Run page's countdown), a collect the bytes received (its
+    progress bar); neither is kept once the step ended."""
+    async def main():
+        seq = bench.sequencer()
+        events = []
+        notify = seq.notify
+        seq.notify = lambda kind, data: (events.append((kind, copy.deepcopy(data))), notify(kind, data))[1]
+        run = seq.submit(bench.build())
+        [run] = await run_until_done(seq, [run["id"]])
+        await seq.close()
+        return run, [d for k, d in events if k == "step"]
+    run, steps = asyncio.run(main())
+    assert run["verdict"] == "succeeded", run["reason"]
+    delays = [s["delay"] for s in steps if s["id"] == "run" and s.get("delay")]
+    assert delays and delays[0]["seconds"] == 0.5 and delays[0]["since"]
+    received = [s["progress"] for s in steps if s["id"] == "collect" and s.get("progress")]
+    assert received and all(set(p) == {"received", "total"} for p in received)
+    assert any(p["received"] == p["total"] > 0 for p in received)
+    log = read_member(run, "logs/test_run/collect[dut].log")
+    assert "received 0 B of" in log and "(100%)" in log
+    for s in yaml.safe_load(read_member(run, "run.yml"))["steps"]:
+        assert "delay" not in s and "progress" not in s
 
 
 def test_rejected_datapack(bench):
@@ -2357,6 +2388,12 @@ def test_ssh_transport(tmp_path, ssh_server):
             assert (tmp_path / "remote" / "box" / "input" / "sub" / "a.txt").read_text() == "A"
             size = await transport.get(f"{root}/box/input", tmp_path / "back")
             assert size == 1 and (tmp_path / "back" / "sub" / "a.txt").read_text() == "A"
+            told = []                                     # its progress: the total listed first (a collect's bar)
+            (tmp_path / "local" / "b.bin").write_bytes(b"x" * 300_000)
+            await transport.put(tmp_path / "local", f"{root}/box/input")
+            size = await transport.get(f"{root}/box/input", tmp_path / "again", progress=lambda n, t: told.append((n, t)))
+            assert size == 300_001 and told[0] == (0, 300_001) and told[-1] == (300_001, 300_001)
+            assert all(a[0] <= b[0] for a, b in zip(told, told[1:]))
 
             # a detached process tree, then a timeout: the whole group is killed through its pid file
             pid_dir = f"{root}/.tsq/r1/box"

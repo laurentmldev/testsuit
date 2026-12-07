@@ -85,13 +85,22 @@ class Availability:
     """What binding needs to know about the lab right now."""
     states: dict[str, str] = field(default_factory=dict)                    # component -> monitored state
     maintenance: set[tuple[str, str]] = field(default_factory=set)          # (kind, id) in maintenance or held
+    # which of the two keeps each of them out (kind, id) -> {"maintenance", "hold"}: what the Run page says of it
+    flags: dict[tuple[str, str], set[str]] = field(default_factory=dict)
     holders: dict[tuple[str, str], list[tuple[str, str]]] = field(default_factory=dict)  # -> [(run, mode)]
     usage: dict[str, dict] = field(default_factory=dict)
+
+    def flags_of(self, kind: str, rid: str) -> set[str]:
+        """Why a resource is kept out by an operator: maintenance, hold, both, or none."""
+        key = (kind, rid)
+        if key not in self.maintenance:
+            return set()
+        return self.flags.get(key) or {"maintenance"}
 
     def component_usable(self, comp: Component) -> str | None:
         """Why a component cannot be used at all now (None when it can)."""
         if ("component", comp.id) in self.maintenance:
-            return f"{comp.id} in maintenance"
+            return f"{comp.id} in maintenance" if "maintenance" in self.flags_of("component", comp.id) else f"{comp.id} on hold"
         state = self.states.get(comp.id, "unknown")
         if state in UNAVAILABLE_STATES:
             return f"{comp.id} {state}"
@@ -287,7 +296,8 @@ def resource_overview(lab: Lab, needs: Needs, phases: list[Phase], avail: Availa
     def comp_facts(comp: Component) -> dict:
         return {"id": comp.id, "extends": comp.extends, "role": comp.role, "tags": comp.tags, "lock": comp.lock,
                 "state": avail.states.get(comp.id, "unknown"),
-                "maintenance": ("component", comp.id) in avail.maintenance,
+                "maintenance": "maintenance" in avail.flags_of("component", comp.id),
+                "hold": "hold" in avail.flags_of("component", comp.id),
                 "held_by": [h for h, _ in avail.holders.get(("component", comp.id), []) if h != run_id]}
 
     stages = []
@@ -301,7 +311,8 @@ def resource_overview(lab: Lab, needs: Needs, phases: list[Phase], avail: Availa
                 "id": stage.id, "tags": stage.tags, "bound": binding.stage_slots.get(logical) == stage.id,
                 "why": None if binding.stage_slots.get(logical) == stage.id
                 else stage_problem(lab, needs, logical, stage, avail, run_id),
-                "maintenance": ("stage", stage.id) in avail.maintenance,
+                "maintenance": "maintenance" in avail.flags_of("stage", stage.id),
+                "hold": "hold" in avail.flags_of("stage", stage.id),
                 "held_by": [h for h, _ in avail.holders.get(("stage", stage.id), []) if h != run_id],
                 "roles": roles, "components": [comp_facts(inv.components[c]) for c in stage.components]})
         stages.append({

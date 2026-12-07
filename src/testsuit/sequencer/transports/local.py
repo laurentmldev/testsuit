@@ -19,6 +19,7 @@ import os
 import shutil
 import signal as signal_module
 from pathlib import Path
+from typing import Callable
 
 from testsuit.sequencer.transports import LogSink, Process, Result, Transport
 
@@ -84,10 +85,24 @@ class LocalTransport(Transport):
         target.parent.mkdir(parents=True, exist_ok=True)
         await asyncio.to_thread(shutil.copytree, local, target, symlinks=True)
 
-    async def get(self, remote: str, local: Path) -> int:
+    async def get(self, remote: str, local: Path, progress: Callable[[int, int], None] | None = None) -> int:
         source = Path(os.path.expanduser(remote))
         if not source.is_dir():
             return 0
         local.mkdir(parents=True, exist_ok=True)
-        await asyncio.to_thread(shutil.copytree, source, local, symlinks=True, dirs_exist_ok=True)
+        total = sum(p.stat().st_size for p in source.rglob("*") if p.is_file() and not p.is_symlink())
+        if progress is None:
+            await asyncio.to_thread(shutil.copytree, source, local, symlinks=True, dirs_exist_ok=True)
+            return sum(p.stat().st_size for p in source.rglob("*") if p.is_file())
+        loop, copied = asyncio.get_running_loop(), 0
+        progress(0, total)
+
+        def copy(src, dst):
+            nonlocal copied
+            result = shutil.copy2(src, dst)
+            if not Path(src).is_symlink():
+                copied += Path(src).stat().st_size
+                loop.call_soon_threadsafe(progress, min(copied, total), total)
+            return result
+        await asyncio.to_thread(shutil.copytree, source, local, symlinks=True, dirs_exist_ok=True, copy_function=copy)
         return sum(p.stat().st_size for p in source.rglob("*") if p.is_file())

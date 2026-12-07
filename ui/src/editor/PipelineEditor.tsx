@@ -23,10 +23,12 @@ import { COMMENT_COLORS, COMMENT_WIDTH, CommentNode, commentCard, commentColor, 
 import { Choices, Combo, Dialog, Field, helpText, IdText, KeysProvider, KeyValues, Section, Tags, Text, Toggle, useHelp, type Choice } from "../fields";
 import { layout } from "../graph";
 import { Named } from "../kinds";
-import { barToggle, attempt, BreakpointTag, classes, freeName, idInput, idProblem, Markdown, notify, relPath, slug } from "../util";
+import { barToggle, attempt, BreakpointTag, classes, CommentsNote, freeName, idInput, idProblem, Markdown, notify, relPath, slug } from "../util";
+import { editLabCommand } from "../pages/Run";
 import { ExpectEditor, HttpEditor, httpSummary, PythonEditor, pythonSummary, summary, WaitForEditor } from "./commands";
 import { clone, hostLabel, useSession, useTestKeys, type Doc } from "./state";
 import { tr, trx } from "../i18n";
+import { NavIcon } from "../navicons";
 
 type Scope = { kind: "phase"; index: number } | { kind: "sub"; name: string } | { kind: "settings" } | { kind: "flat" };
 const ACTIONS = ["do", "run", "python", "http", "exploit", "manual", "push", "pull", "delay", "wait_for", "uses"];
@@ -59,7 +61,7 @@ function EditStepNode({ data, selected }: NodeProps) {
   return (
     <div className={classes("step-node edit", selected && "selected", d.problem && "has-problem", d.part === "finally" && "finally", d.action === "uses" && "uses", d.action === "exploit" && "exploit")} title={d.problem || ""}>
       <Handle type="target" position={Position.Left} />
-      <div className="step-id">{d.step.id}</div>
+      <div className="step-id">{d.action === "uses" && <NavIcon name="subpipeline" size={13} />}{d.step.id}</div>
       <div className="step-action">{d.label}</div>
       {d.part !== "finally" && <BreakpointTag mode={d.step.breakpoint} />}
       {d.inner && <div className="step-inner">{d.inner.map((s: string) => <span key={s}>{s}</span>)}</div>}
@@ -962,6 +964,58 @@ function ExploitKeys({ testdef, criteria, value, onChange, help }: {
   );
 }
 
+/** The lab command a 'do:' step runs, as the lab gives it to each of its slots: what the role offers (its
+ *  description and parameters), and how each lab component that can be bound implements it (what it runs, where it is
+ *  defined, its comments), each with Edit: the lab config in the Editor, in a new browser tab, on that command. */
+function CommandDialog({ command, targets, palette, onClose }: { command: string; targets: string[]; palette: any; onClose: () => void }) {
+  const rows = targets.map((t) => ({ slot: t, info: palette?.slots?.[t], cmd: palette?.slots?.[t]?.commands?.[command] }));
+  // the places it is defined: one Edit in the footer when there is only one
+  const places = new Map<string, { name: string; component: string; source: string }>();
+  for (const r of rows) for (const [host, impl] of Object.entries<any>(r.cmd?.implementations || {}))
+    if (!places.has(impl.from || `host ${host}`)) places.set(impl.from || `host ${host}`, { name: command, component: host, source: impl.from || "" });
+  const only = places.size === 1 ? [...places.values()][0] : null;
+  const editButton = (lc: { name: string; component: string; source: string }, small?: boolean) => (
+    <button className={classes("edit-testdef", small && "small")} onClick={() => editLabCommand(lc)}
+      title={tr("Open the lab config in the Editor (in place), in a new browser tab, on the command '{0}' {1}", lc.name, lc.source ? `of ${lc.source}` : `(to implement it on ${lc.component})`)}>
+      {trx("{0}Edit", <NavIcon name="edit" size={small ? 14 : 16} />)}</button>
+  );
+  return (
+    <Dialog title={tr("Command {0}", command)} onClose={onClose} wide footer={<>{only && editButton(only)}<button onClick={onClose}>{tr("Close")}</button></>}>
+      {rows.map(({ slot, info, cmd }) => (
+        <section key={slot} className="command-details">
+          <h4><Named kind="slot" name={slot} />{info && <>{" "}<Named kind="role" name={info.role} className="muted small" /></>}{cmd?.from && <span className="muted small">{" "}{trx("· offered by {0}", cmd.from)}</span>}</h4>
+          {!cmd ? <p className="warn-text small">{info ? tr("The role of this slot offers no command '{0}'.", command) : tr("This slot is not in the setup configuration.")}</p> : <>
+            {(cmd.description || cmd.help) && <Markdown text={cmd.description || cmd.help} className="small" />}
+            {Object.keys(cmd.params || {}).length > 0 && (
+              <div className="small">{tr("Parameters")}:{" "}{Object.entries<any>(cmd.params).map(([n, d], i) => <span key={n}>{i > 0 && ", "}<code title={typeof d === "string" ? d : d?.description || ""}>{n}</code></span>)}</div>
+            )}
+            {Object.keys(cmd.implementations || {}).length === 0
+              ? <p className="muted small">{tr("No lab component that this slot can be bound to implements it.")}</p>
+              : (
+                <table className="grid compact command-impls">
+                  <thead><tr><th>{tr("Lab component")}</th><th>{tr("Defined in")}</th><th>{tr("Runs")}</th><th /></tr></thead>
+                  <tbody>
+                    {Object.entries<any>(cmd.implementations).map(([host, impl]) => (
+                      <tr key={host}>
+                        <td><code>{host}</code></td>
+                        <td>{impl.from || <span className="muted">-</span>}</td>
+                        <td><code className="small">{summary(impl.spec)}</code>
+                          {impl.spec?.params && Object.keys(impl.spec.params).length > 0 && <div className="muted small">{trx("defaults: {0}", Object.entries<any>(impl.spec.params).map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(", "))}</div>}
+                          <CommentsNote text={impl.spec?.comments} compact /></td>
+                        <td>{editButton({ name: command, component: host, source: impl.from || "" }, true)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+          </>}
+        </section>
+      ))}
+      {!rows.length && <p className="muted small">{tr("Pick the slot(s) of the step first: their roles give the command.")}</p>}
+    </Dialog>
+  );
+}
+
 function useStepHelp(schemas: any) {
   return (field: string) => helpText(schemas.testdef, ["pipeline", "phases", 0, "steps", 0, field]);
 }
@@ -1024,6 +1078,7 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
     if (mode === "role") next.for_each = roles[0] || "";
     onChange(next);
   };
+  const [showCommand, setShowCommand] = useState(false);
   const others = siblings.filter((s) => s.id !== step.id).map((s) => ({ value: s.id, description: label(s, plugins) }));
   const ifChoices: Choice[] = others.flatMap((o) => [
     { value: tr("not succeeded('{0}')", o.value), description: tr("when {0} did not succeed: cleanup after a failure", o.value) },
@@ -1051,8 +1106,11 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
       {action === "do" && (
         <Field label={tr("Command")} help={help("do")} hint={!targets.length ? tr("pick the slot(s) first: their roles give the commands") : null}>
           <Combo value={step.do} onChange={(v) => set("do", v)} choices={commandChoices} strict={commandChoices.length > 0} />
+          {step.do && palette && <button className="link small command-details-link" onClick={() => setShowCommand(true)}
+            title={tr("What the command '{0}' runs on each lab component its slots can be bound to, with Edit to open it in the lab", step.do)}>{tr("Command details…")}</button>}
         </Field>
       )}
+      {showCommand && step.do && <CommandDialog command={step.do} targets={targets} palette={palette} onClose={() => setShowCommand(false)} />}
       {action === "do" && <CommandParams declared={paramInfo.declared} defaults={paramInfo.defaults} value={step.with} onChange={(v) => set("with", v)} help={help("with")} />}
       {action === "run" && <Field label={tr("Command")} help={help("run")} wide><Text keys mono multiline value={step.run} onChange={(v) => set("run", v)} /></Field>}
       {action === "python" && <PythonEditor value={step.python} onChange={(v) => set("python", v)} uri={`inmemory:///step/${part}/${step.id}.py`}
