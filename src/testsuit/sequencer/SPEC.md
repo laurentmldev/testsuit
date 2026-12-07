@@ -137,6 +137,7 @@ Sequencer variables (prefix `tsq_`, plus the standard `ansible_host`, `ansible_u
 | `tsq_hosts` | `all.vars` | name → address table. Addresses equal to a name are translated by the sequencer (SSH, HTTP, `component.host`); nothing is written to `/etc/hosts`. Names MUST NOT chain |
 | `tsq_shell` | any | shell for commands. Default: `/bin/sh` for steps and commands, login shell for probes and self-tests. MUST be POSIX |
 | `tsq_ssh_host_key` | any | pinned host key(s) or `SHA256:` fingerprint(s). When set, `known_hosts` is not consulted. A malformed value MUST fail the load |
+| `tsq_file_transfer` | any | `auto` (default): SFTP, else scp when the host has no SFTP subsystem; `sftp` \| `scp` force one. Used by `deploy`, `collect`, `push`, `pull` |
 | `tsq_ssh_jump` | any | host id the SSH login goes through (ProxyJump): the connection is tunnelled (`direct-tcpip`) in the SSH connection to that host, made with that host's own settings (the component's login keeps its own credentials), so commands, probes, self-tests, `deploy`, `collect`, `push` and `pull` behave as for a host reached directly. It applies to the built-in commands and custom SSH (`run`) commands only: `http` commands and probes are not tunnelled. Ignored on the host it names (a stage group value). The jump host MAY have its own (chained hops). An unknown host or a loop MUST fail the load. The Lab view gives the matching `ssh -J` and `scp -J` commands |
 | `tsq_python` | any | interpreter for `python` steps |
 | `tsq_library` | `all.vars` | folders of the lab library (§4.2) |

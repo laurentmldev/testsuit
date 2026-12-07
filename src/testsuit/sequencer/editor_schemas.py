@@ -469,6 +469,11 @@ VARS = {
         "The jump host needs no setup but TCP forwarding (on by default). "
         "On a stage group, applies to all its hosts but the jump host.",
         type="string", examples=["stage_server", "bastion"]),
+    "tsq_file_transfer": h(
+        "How `deploy`, `collect`, `push` and `pull` copy files over SSH: `auto` (default) uses SFTP, and scp when the "
+        "host has no SFTP server (Dropbear without one, an image you cannot change); `sftp` or `scp` forces one. "
+        "scp needs the `scp` command on the host.",
+        type="string", enum=["auto", "sftp", "scp"]),
     "tsq_role": h("Role of the component, a role of the lab library (section 7.1): the commands it must implement. "
                   "Not needed when the component it extends supports one role (it has that one); one of them when "
                   "it supports several; any role when it lists none. Datapacks bind their slots by "
