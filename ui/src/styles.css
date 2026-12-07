@@ -198,6 +198,9 @@ td .description { margin: 2px 0 0; max-width: 40ch; }
 .upload-progress .progress { flex: 1; min-width: 60px; }
 .upload-progress.compact .progress { margin: 3px 0; height: 5px; }
 .upload-progress .progress > div { transition: width 0.4s ease; }
+/* a delay: a passive wait, its bar grey (a transfer's is blue) */
+.delay-progress .progress > div { background: var(--muted); transition: width 1s linear; }
+.step-node .delay-progress .progress { background: color-mix(in srgb, var(--muted) 22%, var(--panel)); }
 table.grid { border-collapse: collapse; width: 100%; background: var(--panel); }
 table.grid th, table.grid td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
 table.grid th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel-2); }
@@ -238,6 +241,29 @@ tr.finally-row td { color: var(--muted); }
 .frame-node.finally.run { border-color: var(--run); border-style: solid; }
 .frame-node.finally.bad { border-color: var(--bad); }
 .chip.finally-tag { font-size: 11px; border: 1px dashed var(--muted); }
+/* a sub-pipeline (steps grouped under a name, run with uses:): a stack of cards in the violet of sub-pipelines, with
+   their layers icon, in the run graph (its frame) and in the pipeline editor (its uses step); apart from the dashed
+   finally lane and from the plain steps, in light and dark themes alike */
+.frame-node.sub, .step-node.uses {
+  --sub-edge: color-mix(in srgb, var(--wait) 60%, var(--border));
+  border: 1.5px solid var(--sub-edge); background: color-mix(in srgb, var(--wait) 7%, var(--panel));
+  box-shadow: 4px 4px 0 -1.5px var(--panel), 4px 4px 0 0 color-mix(in srgb, var(--wait) 45%, var(--border)),
+    8px 8px 0 -1.5px var(--panel), 8px 8px 0 0 color-mix(in srgb, var(--wait) 25%, var(--border));
+}
+/* in the run graph (live monitoring), the frame stands out more: a thicker border, a stronger tint, its title a tab */
+.frame-node.sub { border: 2px solid var(--wait); background: color-mix(in srgb, var(--wait) 11%, var(--panel)); }
+.frame-node.sub > .frame-title { color: var(--wait); display: inline-flex; margin: -1px 0 0 -1px; padding: 3px 10px 4px 8px;
+  background: color-mix(in srgb, var(--wait) 22%, var(--panel)); border-radius: 8px 0 8px 0; }
+.frame-node.sub > .frame-title .nav-icon, .step-node.uses .step-id .nav-icon { flex: none; vertical-align: -2px; margin-right: 4px; color: var(--wait); }
+.step-node.edit.uses { border-left: 5px solid var(--wait); }
+.step-node.edit.uses.has-problem { border-color: var(--bad); border-left-color: var(--bad); }
+.step-node.edit.uses .step-inner { border-left-color: color-mix(in srgb, var(--wait) 45%, transparent); }
+/* the command details dialog of a 'do:' step in the pipeline editor */
+.command-details-link { margin-left: 8px; }
+.command-details { margin-bottom: 14px; }
+.command-details h4 { margin: 4px 0 6px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.command-details .command-impls td { vertical-align: top; }
+.command-details .command-impls code { white-space: pre-wrap; word-break: break-word; }
 .step-node { position: relative; }
 .chip.breakpoint-tag { position: absolute; top: -9px; right: 6px; font-size: 10.5px; line-height: 16px; padding: 0 6px; background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); white-space: nowrap; pointer-events: none; }
 .chip.breakpoint-tag.on-error { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }

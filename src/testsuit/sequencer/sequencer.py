@@ -242,6 +242,8 @@ class Sequencer:
         return Availability(
             states={rid: r.get("state") or "unknown" for (kind, rid), r in resources.items() if kind == "component"},
             maintenance={key for key, r in resources.items() if r.get("maintenance") or r.get("hold")},
+            flags={key: {f for f in ("maintenance", "hold") if r.get(f)} for key, r in resources.items()
+                   if r.get("maintenance") or r.get("hold")},
             holders=self.store.holders(), usage=self.store.usage())
 
     # ── intake ─────────────────────────────────────────────────────────

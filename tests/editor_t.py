@@ -1392,3 +1392,34 @@ def test_requirements_view_follows_the_source_picked(repos):
     out, cov = editor.requirements_coverage(session, "hw", "")
     assert scope_text(out["scope"]) == "Covers source hw · every test definition"
     assert "Covers source hw" in as_html(cov, "t", scope=scope_text(out["scope"]))
+
+
+def test_run_testdef_found_in_a_workspace(repos):
+    """The Run page's Edit: where the test definition a run was generated from is now, in a tests repository: by the
+    file it was generated from, else by its git repository (same remote) and its path there, else by its id."""
+    from testsuit.sequencer.editor import _same_remote
+    editor = repos.editor
+    folder = Path(repos.config.server.workspaces[0])
+    testdef = folder / "testdef" / "count" / "testdef.yml"
+    testdef.parent.mkdir(parents=True)
+    testdef.write_text("id: count\nname: Count\nsetup_file: ../../setup/bench_setup.yml\n")
+    label = editor._repo("workspace0")["label"]
+    found = editor.run_testdef({"testdef": {"id": "count", "file": str(testdef)}})
+    assert found == {"repo": "workspace0", "file": "testdef/count/testdef.yml", "label": label, "match": "path"}
+    # generated in another clone of the same repository: its path in the repository
+    remote = git(folder, "remote", "get-url", "origin").strip()
+    other = repos.root / "other-clone"
+    manifest = {"testdef": {"id": "count", "file": str(other / "datapack" / "testdef" / "count" / "testdef.yml"),
+                            "git": {"repo": remote, "root": str(other)}}}
+    assert editor.run_testdef(manifest)["match"] == "git"
+    # another repository, and its id not found: none; its id only: found when one test definition has it
+    manifest["testdef"]["git"]["repo"] = "https://example.org/other/tests.git"
+    assert editor.run_testdef(manifest)["match"] == "id"
+    assert editor.run_testdef({"testdef": {"id": "gone", "file": "/nowhere/testdef.yml"}}) == {"repo": None}
+    copy = folder / "testdef" / "count2" / "testdef.yml"
+    copy.parent.mkdir(parents=True)
+    copy.write_text(testdef.read_text())
+    assert editor.run_testdef({"testdef": {"id": "count"}}) == {"repo": None}            # two have it: which one?
+    assert _same_remote("git@gitlab.example.org:qa/tests.git", "https://gitlab.example.org/qa/tests")
+    assert _same_remote("ssh://git@gitlab.example.org/qa/tests.git", "git@gitlab.example.org:qa/tests")
+    assert not _same_remote("git@gitlab.example.org:qa/tests.git", "git@gitlab.example.org:qa/other.git")

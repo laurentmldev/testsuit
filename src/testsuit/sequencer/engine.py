@@ -22,6 +22,7 @@ A phase runs its steps as asyncio tasks: a step starts when every step it ``need
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import re
@@ -158,8 +159,11 @@ class StepRecord:
     # the lab command a 'do:' step runs: {name, component (lab component id), source ("class M", "host H",
     # "stage S", "" when its component has none)}, so the Run page opens where it is defined
     lab_command: dict | None = None
-    # an upload running now (http body_file): {"sent": bytes, "total": bytes}, for the Run page's progress bar
+    # a transfer running now, for the Run page's progress bar: an upload (http body_file) {"sent": bytes,
+    # "total": bytes}, or a download (collect, pull) {"received": bytes, "total": bytes}
     progress: dict | None = None
+    # a delay running now: {"seconds": its duration, "since": when it started}, for the Run page's countdown
+    delay: dict | None = None
     # an exploit step's results: {folder, report, status, checks: [{criteria, scenario, check, status}]}
     exploit: dict | None = None
     # a manual operation: {title, text, checks: [{text, done, by, at}], base, since, outcome, note, by, at}
@@ -173,7 +177,7 @@ class StepRecord:
         return f"{self.phase}:{self.id}" + (f"[{self.slot}]" if self.slot else "")
 
     def as_dict(self) -> dict:
-        return {k: v for k, v in self.__dict__.items() if (v is not None or k not in ("progress", "exploit", "manual", "continue_on_error"))
+        return {k: v for k, v in self.__dict__.items() if (v is not None or k not in ("progress", "delay", "exploit", "manual", "continue_on_error"))
                 and not (k == "passes" and v == 1)}
 
 
@@ -308,9 +312,9 @@ class StepRunner:
     def close(self) -> None:
         self._log.close()
 
-    def upload_progress(self):
-        """What an upload tells of its progress: a line in the step log at each tenth, the step's ``progress``
-        (the Run page's bar) at most each half second."""
+    def upload_progress(self, done: str = "sent"):
+        """What a transfer tells of its progress: a line in the step log at each tenth, the step's ``progress``
+        (the Run page's bar) at most each half second. done: "sent" for an upload, "received" for a download."""
         started, state = time.monotonic(), {"tenth": -1, "told": 0.0}
 
         def told(sent: int, total: int) -> None:
@@ -319,10 +323,10 @@ class StepRunner:
             if tenth > state["tenth"]:
                 state["tenth"] = tenth
                 rate = sent / (now_ - started) if now_ > started and sent else 0
-                self.note(f"sent {_size(sent)} of {_size(total)} ({tenth * 10}%)" + (f", {_size(rate)}/s" if rate else ""))
+                self.note(f"{done} {_size(sent)} of {_size(total)} ({tenth * 10}%)" + (f", {_size(rate)}/s" if rate else ""))
             if now_ - state["told"] >= 0.5 or sent >= total:
                 state["told"] = now_
-                self.record.progress = {"sent": sent, "total": total}
+                self.record.progress = {done: sent, "total": total}
                 self.ctx.notify("step", {"run": self.ctx.run_id, **self.record.as_dict()})
         return told
 
@@ -356,7 +360,12 @@ class StepRunner:
             if action == "delay":
                 seconds = parse_duration(render(self.step.delay, keys, self.fs.id))
                 self.note(f"delay {seconds:g}s")
-                await asyncio.sleep(seconds)
+                self.record.delay = {"seconds": seconds, "since": now()}     # the Run page counts it down
+                self.ctx.notify("step", {"run": self.ctx.run_id, **self.record.as_dict()})
+                try:
+                    await asyncio.sleep(seconds)
+                finally:
+                    self.record.delay = None
                 return SUCCEEDED, ""
             if action == "wait_for":
                 return await self.wait_for(render(self.step.wait_for, keys, self.fs.id), timeout)
@@ -741,7 +750,7 @@ class StepRunner:
             target = local_data / "output"
             self.note(f"collect {comp.transport.host}:{comp.output_dir} -> {target}")
             try:
-                size = await asyncio.wait_for(comp.transport.get(comp.output_dir, target), timeout)
+                size = await asyncio.wait_for(self.download(comp.transport, comp.output_dir, target), timeout)
             except asyncio.TimeoutError:
                 return ERROR, "timeout"
             except Exception as e:
@@ -769,6 +778,21 @@ class StepRunner:
             self.ctx.expect_state(comp.concrete.id, "idle")
             return SUCCEEDED, ""
         raise SequencerError(f"unknown built-in command '{name}'")
+
+    async def download(self, transport, remote: str, local: Path) -> int:
+        """A transport's get, its progress on the step (the Run page's bar) when the transport tells it (the
+        built-in ones do; one of a plugin without ``progress`` copies without)."""
+        try:
+            tells = "progress" in inspect.signature(transport.get).parameters
+        except (TypeError, ValueError):
+            tells = False
+        if not tells:
+            return await transport.get(remote, local)
+        try:
+            return await transport.get(remote, local, progress=self.upload_progress("received"))
+        finally:
+            if self.record.progress is not None:
+                self.record.progress = None          # the step's end tells the Run page
 
     def apply_collect_filters(self, target: Path) -> None:
         import fnmatch
@@ -830,7 +854,7 @@ class StepRunner:
                 if not local.is_relative_to(self.ctx.bag.resolve()):
                     raise SequencerError(f"pull: '{spec['to']}' is outside the run folder")
                 self.note(f"pull {comp.transport.host}:{spec['from']} -> {local}")
-                self.ctx.collected_bytes += await comp.transport.get(spec["from"], local)
+                self.ctx.collected_bytes += await self.download(comp.transport, spec["from"], local)
         except SequencerError:
             raise
         except Exception as e:

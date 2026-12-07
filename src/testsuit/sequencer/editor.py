@@ -390,6 +390,21 @@ def _repo_root(folder: Path) -> Path:
         raise SequencerError(f"'{folder}' is not in a git work tree: the Editor edits git repositories") from e
 
 
+def _same_remote(a: str | None, b: str | None) -> bool:
+    """Whether two git remotes are the same repository: URLs (ssh, https, scp-like) or local paths."""
+    def key(url: str) -> str:
+        url = url.strip().rstrip("/").removesuffix(".git")
+        url = re.sub(r"^[a-z][a-z0-9+.-]*://([^@/]*@)?", "", url, flags=re.I)    # scheme and user
+        url = re.sub(r"^[^@/:]+@", "", url)                                     # scp-like user
+        url = re.sub(r"^([^/:]+):(?!//)(\d+/)?", r"\1/", url)                    # host:path, host:port/path
+        return url.lower()
+    if not a or not b:
+        return False
+    if Path(a).is_absolute() and Path(b).is_absolute():
+        return Path(a).resolve() == Path(b).resolve()
+    return key(a) == key(b)
+
+
 def _fetch_specs(root: Path) -> list[tuple[str, str]]:
     """origin's fetch refspecs as (remote ref, local ref) pairs, the default one when none is set."""
     specs = _git(root, "config", "--get-all", "remote.origin.fetch", check=False).split()
@@ -555,6 +570,59 @@ class Editor:
                           "git": git, "url": entry["url"], "added": {k: entry.get(k) for k in ("by", "at", "branch", "path")},
                           "personal": bool(entry.get("owner")), "owner": entry.get("owner") or None})
         return repos
+
+    def run_testdef(self, manifest: dict, testdef_id: str = "") -> dict:
+        """Where the test definition a run was generated from is now, in a tests repository the user sees, for the
+        Run page's Edit: {repo, file (relative to the repository's folder), label, match} or {repo: None}. Found by
+        the file the datapack was generated from (datapack.yml testdef.file) when it is in a repository's folder,
+        else by its git repository (same remote) and its path in it, else by its id when one test definition of
+        the repositories has it."""
+        info = manifest.get("testdef") or {}
+        git = info.get("git") or {}
+        file = Path(str(info["file"])) if info.get("file") else None
+        in_repo = None                                    # its path in its git work tree
+        if file is not None and file.is_absolute() and git.get("root"):
+            with contextlib.suppress(ValueError):
+                in_repo = file.resolve().relative_to(Path(git["root"]).resolve()).as_posix()
+        workspaces = [r for r in self.repositories() if r["kind"] == "workspace"]
+
+        def found(repo: dict, target: Path, match: str) -> dict | None:
+            folder = Path(repo["folder"]).resolve()
+            target = target.resolve()
+            if not target.is_file() or not target.is_relative_to(folder):
+                return None
+            return {"repo": repo["id"], "file": target.relative_to(folder).as_posix(), "label": repo["label"], "match": match}
+
+        if file is not None and file.is_absolute():
+            for repo in workspaces:
+                hit = found(repo, file, "path")
+                if hit:
+                    return hit
+        if in_repo is not None and git.get("repo"):
+            for repo in workspaces:
+                folder = Path(repo["folder"])
+                try:
+                    root = _repo_root(folder) if folder.is_dir() else None
+                except SequencerError:
+                    root = None
+                if root is None:
+                    continue
+                remote = (repo.get("git") or {}).get("repo") or repo.get("url")
+                if _same_remote(git["repo"], remote) or _same_remote(git["repo"], str(root)):
+                    hit = found(repo, root / in_repo, "git")
+                    if hit:
+                        return hit
+        wanted = str(info.get("id") or testdef_id or "")
+        if wanted:
+            hits = []
+            for repo in workspaces:
+                folder = Path(repo["folder"])
+                for t in self.scan_workspace(folder, folder)["testdefs"] if folder.is_dir() else []:
+                    if str(t.get("id") or "") == wanted:
+                        hits.append({"repo": repo["id"], "file": t["path"], "label": repo["label"], "match": "id"})
+            if len(hits) == 1:
+                return hits[0]
+        return {"repo": None}
 
     def workspace_folders(self) -> list[Path]:
         """The folders of the tests repositories: server.workspaces, then those added from the UI."""
