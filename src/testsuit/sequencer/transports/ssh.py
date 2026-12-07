@@ -94,6 +94,10 @@ def asyncssh_tunnel_error() -> tuple:
     return (asyncssh.ChannelOpenError,)
 
 
+SCP_HINT = (" (no SFTP server there, so scp was used: it needs the scp command on that host, as Dropbear images "
+            "have; else install an SFTP server, or set tsq_file_transfer)")
+
+
 class SshTransport(Transport):
 
     name = "ssh"
@@ -103,6 +107,7 @@ class SshTransport(Transport):
         self._conn = None
         self._lock = asyncio.Lock()
         self._home: str | None = None
+        self._scp: bool | None = None           # deploy and collect with scp (no SFTP server there), once known
 
     async def connection(self):
         try:
@@ -247,12 +252,40 @@ class SshTransport(Transport):
         process.task = asyncio.ensure_future(drain())
         return process
 
+    async def use_scp(self) -> bool:
+        """Whether its files go with scp rather than SFTP: ``tsq_file_transfer`` (``sftp``, ``scp``, or ``auto``, the
+        default: SFTP, else scp when the host has no SFTP server, as Dropbear without one), tried once."""
+        mode = str(self.vars.get("tsq_file_transfer") or "auto").lower()
+        if mode not in ("auto", "sftp", "scp"):
+            raise SequencerError(f"{self.component.id}: tsq_file_transfer '{mode}' is not auto, sftp or scp")
+        if mode != "auto":
+            return mode == "scp"
+        if self._scp is None:
+            conn = await self.connection()
+            try:
+                async with conn.start_sftp_client():
+                    pass
+                self._scp = False
+            except Exception:                           # no SFTP subsystem there
+                self._scp = True
+        return self._scp
+
     async def put(self, local: Path, remote: str) -> None:
+        scp = await self.use_scp()                  # first: a refused SFTP can end the connection on some servers
         conn = await self.connection()
         remote = await self._expand(remote)
         result = await self.shell(f"rm -rf {shlex.quote(remote)} && mkdir -p {shlex.quote(remote)}")
         if not result.completed or result.exit_status:
             raise SequencerError(f"cannot prepare {remote} on {self.host}: {result.error or result.output}")
+        if scp:                                     # the folder itself, as the remote one (just emptied)
+            import asyncssh
+            if local.is_dir():
+                await self.shell(f"rmdir {shlex.quote(remote)}")
+                try:
+                    await asyncssh.scp(str(local), (conn, remote), recurse=True, preserve=True)
+                except (OSError, asyncssh.Error) as e:
+                    raise SequencerError(f"scp to {self.host}: {e}{SCP_HINT}") from e
+            return
         async with conn.start_sftp_client() as sftp:
             for path in sorted(local.rglob("*")):
                 target = posixpath.join(remote, path.relative_to(local).as_posix())
@@ -262,8 +295,11 @@ class SshTransport(Transport):
                     await sftp.put(str(path), target, preserve=True)
 
     async def get(self, remote: str, local: Path, progress: Callable[[int, int], None] | None = None) -> int:
+        scp = await self.use_scp()
         conn = await self.connection()
         remote = await self._expand(remote)
+        if scp:
+            return await self._scp_get(conn, remote, local, progress)
         async with conn.start_sftp_client() as sftp:
             if not await sftp.isdir(remote):
                 return 0
@@ -294,6 +330,46 @@ class SshTransport(Transport):
                     progress(done, total)
         return done
 
+    async def _scp_get(self, conn, remote: str, local: Path, progress: Callable[[int, int], None] | None) -> int:
+        """get() with scp: the folder's size first (``wc -c``, in any busybox), for the progress; copied into a
+        temporary folder beside the local one (scp brings the folder itself), then its contents moved in."""
+        import asyncssh
+        import shutil
+        import tempfile
+        q = shlex.quote(remote)
+        result = await self.shell(f"[ -d {q} ] || exit 3; find {q} -type f -exec wc -c {{}} + 2>/dev/null; true")
+        if result.exit_status == 3:
+            return 0
+        if not result.completed or result.exit_status:
+            raise SequencerError(f"cannot list {remote} on {self.host}: {result.error or result.output}")
+        lines = [line.split(None, 1) for line in result.output.splitlines() if line.strip()]
+        total = sum(int(size) for size, *name in lines if size.isdigit() and name and name[0] != "total")
+        local.mkdir(parents=True, exist_ok=True)
+        if progress:
+            progress(0, total)
+        copied: dict[str, int] = {}
+
+        def told(src, _dst, done, _size):
+            copied[str(src)] = done
+            progress(min(total, sum(copied.values())), total)
+        with tempfile.TemporaryDirectory(dir=local.parent, prefix=".scp-") as tmp:
+            try:
+                await asyncssh.scp((conn, remote), tmp, recurse=True, preserve=True,
+                                   progress_handler=told if progress else None)
+            except (OSError, asyncssh.Error) as e:
+                raise SequencerError(f"scp from {self.host}: {e}{SCP_HINT}") from e
+            brought = Path(tmp) / posixpath.basename(remote.rstrip("/"))
+            size = sum(p.stat().st_size for p in brought.rglob("*") if p.is_file())
+            for entry in brought.iterdir():
+                target = local / entry.name
+                if target.is_dir() and entry.is_dir():
+                    shutil.copytree(entry, target, dirs_exist_ok=True)
+                else:
+                    shutil.move(str(entry), str(target))
+        if progress:
+            progress(size, max(total, size))
+        return size
+
     async def _expand(self, path: str) -> str:
         if path.startswith("~"):
             root = self._root
@@ -311,23 +387,183 @@ class SshTransport(Transport):
             return Result(None, error=f"transport: {e}")
 
 
-def openssh_command(hops: list[SshTransport], n: int, *, batch: bool = True) -> str:
-    """The OpenSSH command line that logs in to ``hops[n]`` from the sequencer host as the sequencer does: its user,
-    port and key, through ``hops[:n]`` each with its own key (nested ``ProxyCommand ... -W %h:%p``, as ``-J`` would
-    use the default key for the jump hosts)."""
+KNOWN_HOSTS = "/tmp/tsq_known_hosts"                # the pinned host keys, for the commands by hand
+
+
+def _known_hosts_lines(t: SshTransport) -> list[str]:
+    """The lines of a known_hosts file holding the host keys pinned for a host (tsq_ssh_host_key, fingerprints
+    left out: a known_hosts file cannot hold them)."""
+    port = str(t.vars.get("ansible_port") or 22)
+    name = t.host if port == "22" else f"[{t.host}]:{port}"
+    return [f"{name} {' '.join(entry.split()[:2])}" for entry in pinned_host_keys(t.vars.get("tsq_ssh_host_key"))
+            if not entry.startswith("SHA256:")]
+
+
+def _host_key_args(t: SshTransport) -> list[str]:
+    """The OpenSSH options checking a host's key as the sequencer does: its pinned keys (in KNOWN_HOSTS), none when
+    only fingerprints are pinned or ``known_hosts`` is null in tsq_ssh_options (the -v output then shows the key's
+    SHA256 fingerprint, to compare), else the user's known_hosts."""
+    if _known_hosts_lines(t):
+        return ["-o", f"UserKnownHostsFile={KNOWN_HOSTS}", "-o", "StrictHostKeyChecking=yes"]
+    options = t.vars.get("tsq_ssh_options") or {}
+    if t.vars.get("tsq_ssh_host_key") or ("known_hosts" in options and options["known_hosts"] is None):
+        return ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
+    return []
+
+
+def _ssh_args(hops: list[SshTransport], n: int, port_flag: str = "-p") -> list[str]:
+    """The options and destination reaching ``hops[n]``: its key, port, host key checks, and the hops before it
+    as a nested ``ProxyCommand ... -W %h:%p`` (each with its own key: ``-J`` would use the default one)."""
     t = hops[n]
     v = t.vars
-    parts = ["ssh"]
-    if batch:
-        parts += ["-o", "BatchMode=yes"]               # no password prompt, as the sequencer
+    args = []
     if v.get("ansible_ssh_private_key_file"):
-        parts += ["-i", str(v["ansible_ssh_private_key_file"])]
+        args += ["-i", str(v["ansible_ssh_private_key_file"])]
     if v.get("ansible_port") and str(v["ansible_port"]) != "22":
-        parts += ["-p", str(v["ansible_port"])]
+        args += [port_flag, str(v["ansible_port"])]
+    args += _host_key_args(t)
     if n:
-        parts += ["-o", shlex.quote("ProxyCommand=" + openssh_command(hops, n - 1, batch=False) + " -W %h:%p")]
-    parts.append((f"{v['ansible_user']}@" if v.get("ansible_user") else "") + t.host)
-    return " ".join(parts)
+        args += ["-o", shlex.quote("ProxyCommand=" + " ".join(["ssh", *_ssh_args(hops, n - 1)]) + " -W %h:%p")]
+    args.append((f"{v['ansible_user']}@" if v.get("ansible_user") else "") + t.host)
+    return args
+
+
+def _is_ip(host: str) -> bool:
+    import ipaddress
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return True
+    except ValueError:
+        return False
+
+
+def _origin(component, name: str) -> str:
+    """Where the inventory gives a host variable: the host itself, its stage group, or above (a group, all.vars)."""
+    if name in getattr(component, "_host_tree", {}):
+        return "the host"
+    if name in getattr(component, "_stage_vars", {}):
+        return "its stage group"
+    if name in component.vars:
+        return "a group or all.vars"
+    return "default"
+
+
+def _address_origin(t: SshTransport, port: int) -> str:
+    """The address and port a host is reached at, and where the inventory gives them (the address translated by
+    the lab's tsq_hosts table, when it is one of its names)."""
+    c = t.component
+    alias = getattr(c, "host_alias", "")
+    address = (f"{t.host} (ansible_host {alias}, translated by tsq_hosts" if alias else
+               f"{t.host} (ansible_host" if "ansible_host" in c.settings else f"{t.host} (its inventory name")
+    address += f", from {_origin(c, 'ansible_host')})" if "ansible_host" in c.settings else ")"
+    given = "ansible_port" in c.settings
+    return f"{address}, port {port} ({'ansible_port, from ' + _origin(c, 'ansible_port') if given else 'default'})"
+
+
+_KEY_FILES = {"ed25519": "ed25519", "rsa": "rsa", "ecdsa": "ecdsa", "dss": "dss"}
+
+
+def _key_kind(algorithm: str) -> str:
+    """ed25519, rsa, ecdsa or dss: the kind of a key algorithm (ssh-ed25519, rsa-sha2-256, ecdsa-sha2-nistp256...)."""
+    algorithm = algorithm.lower()
+    return next((k for k in ("ed25519", "ecdsa", "rsa", "dss") if k in algorithm), algorithm)
+
+
+def _dropbear(banner: str) -> tuple[bool, tuple[int, int] | None]:
+    """Whether the SSH server is Dropbear, and its version (2022, 83) when the banner gives it."""
+    m = re.search(r"dropbear[_-](\d{4})\.(\d+)", banner, re.IGNORECASE)
+    return ("dropbear" in banner.lower(), (int(m.group(1)), int(m.group(2))) if m else None)
+
+
+def _host_key_help(t: SshTransport, port: int, presented, banner: str, error: str) -> tuple[str, list[str], list[dict]]:
+    """A host key not trusted: what it presents, whether the host is unknown or its key changed, how to check the
+    key on the machine itself (OpenSSH or Dropbear), how to pin it and keep it across resets."""
+    comp = t.component.id
+    pinned = pinned_host_keys(t.vars.get("tsq_ssh_host_key"))
+    dropbear, _ = _dropbear(banner)
+    line = presented.export_public_key().decode().strip() if presented is not None else ""
+    kind = _key_kind(presented.get_algorithm()) if presented is not None else "ed25519"
+    fingerprint = presented.get_fingerprint("sha256") if presented is not None else ""
+    if pinned:
+        detail = (f"the key it presents ({kind} {fingerprint}) is not the one pinned in tsq_ssh_host_key: its key "
+                  f"changed (a reset, a reinstall), or another machine answers at {t.host}:{port}" if fingerprint
+                  else f"its key is not the one pinned in tsq_ssh_host_key: {error}")
+    else:
+        detail = (f"unknown host: the sequencer has never trusted {comp} (no tsq_ssh_host_key, and the known_hosts of "
+                  f"the user running tsqd, in a container usually empty, does not have it)"
+                  + (f"; it presents {kind} {fingerprint}" if fingerprint else ""))
+    check = (f"dropbearkey -y -f /etc/dropbear/dropbear_{_KEY_FILES.get(kind, kind)}_host_key" if dropbear else
+             f"ssh-keygen -lf /etc/ssh/ssh_host_{_KEY_FILES.get(kind, kind)}_key.pub")
+    fixes = [
+        f"Check the key is really {comp}'s, on {comp} itself (its console, or a session you trust): {check} prints "
+        f"its fingerprint" + (f", which must be {fingerprint}" if fingerprint else "") + ".",
+        f"Then pin it: in the inventory, on {comp}, tsq_ssh_host_key: the key it presents (copy it below). It must be "
+        f"its {kind} key" + (": Dropbear offers the keys of /etc/dropbear only, often RSA alone" if dropbear else "") + ".",
+    ]
+    if pinned and fingerprint and not any(_key_kind(p.split()[0]) == kind for p in pinned if not p.startswith("SHA256:")) \
+            and not any(p.startswith("SHA256:") for p in pinned):
+        fixes.insert(0, f"The pinned key is of another type ({', '.join(sorted({_key_kind(p.split()[0]) for p in pinned}))}) "
+                        f"than the one {comp} offers ({kind}): pin its {kind} key instead.")
+    fixes.append(
+        f"To keep it across resets from scratch, put fixed host keys in {comp}'s image: "
+        + ("/etc/dropbear/dropbear_*_host_key (Dropbear started with -R makes new ones at each first boot otherwise)."
+           if dropbear else "/etc/ssh/ssh_host_*_key* (or cloud-init ssh_keys)."))
+    fixes.append(f"If its key must change at every reset, and {comp} is only reachable through a jump host whose key "
+                 "is pinned: tsq_ssh_options: {known_hosts: null} on it alone skips this check (shown as not checked).")
+    copy = ([{"label": "the key it presents", "text": line},
+             {"label": "for the inventory, once checked", "text": f"tsq_ssh_host_key: {line}"}] if line else [])
+    return detail, fixes, copy
+
+
+def _login_help(hops: list[SshTransport], n: int, user: str, key: str, public: str, banner: str,
+                error: str) -> tuple[str, list[str], list[dict]]:
+    """A key refused: the public key to authorize, a command installing it (through the jump hosts, asking the
+    user's password when the server takes one), and the usual causes, Dropbear's included."""
+    t = hops[n]
+    comp = t.component.id
+    dropbear, version = _dropbear(banner)
+    server = f"Dropbear {version[0]}.{version[1]}" if dropbear and version else "Dropbear" if dropbear else "sshd"
+    detail = f"{user}@{t.host}: {error}: {server} does not accept the key {key}"
+    install = ""
+    if public:
+        script = "umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+        install = f"echo {shlex.quote(public)} | " + openssh_command(hops, n, options=(), after=shlex.quote(script))
+    fixes = [f"Authorize the sequencer's key for {user} on {comp}: run the command below from the sequencer host (it "
+             f"asks {user}'s password if {comp} accepts passwords), or add its public key (below) to "
+             f"~{user}/.ssh/authorized_keys on {comp} by hand."]
+    if dropbear:
+        fixes.append(f"Dropbear refuses authorized_keys when the home folder, ~/.ssh or the file is writable by others: "
+                     f"on {comp}, chmod go-w ~{user} && chmod 700 ~{user}/.ssh && chmod 600 ~{user}/.ssh/authorized_keys "
+                     f"(owned by {user}). For root on OpenWrt-like images, the file is /etc/dropbear/authorized_keys.")
+        if version and version < (2020, 79) and "ed25519" in public:
+            fixes.insert(0, f"Dropbear {version[0]}.{version[1]} predates ed25519 keys (2020.79): give the sequencer an "
+                            f"RSA key for {comp} (ssh-keygen -t rsa -b 4096), or update Dropbear.")
+        fixes.append(f"Dropbear's log tells why: logread | grep -i dropbear, or journalctl -u dropbear, on {comp}.")
+    else:
+        fixes.append(f"On {comp}, sshd requires: chmod 700 ~{user}/.ssh && chmod 600 ~{user}/.ssh/authorized_keys, owned "
+                     f"by {user}, and the home folder not writable by others.")
+        fixes.append(f"Check sshd accepts the key: PubkeyAuthentication yes, its type in PubkeyAcceptedAlgorithms "
+                     f"(sudo sshd -T | grep -i pubkey). Its log tells why: sudo journalctl -u ssh -n 50 on {comp}.")
+    fixes.append(f"Check ansible_user ({user}) and ansible_ssh_private_key_file ({key}) for {comp} in the inventory: "
+                 f"each host can have its own (a jump host's user and key are not used for {comp}).")
+    copy = [c for c in ([{"label": "the sequencer's public key", "text": public}] if public else []) +
+            ([{"label": f"install it on {comp}", "text": install}] if install else [])]
+    return detail, fixes, copy
+
+
+def openssh_command(hops: list[SshTransport], n: int, *, program: str = "ssh", options: tuple = ("-o", "BatchMode=yes"),
+                    after: str = "") -> str:
+    """The OpenSSH command line that logs in to ``hops[n]`` from the sequencer host as the sequencer does: its user,
+    port and key, its host key checked against the same keys, through ``hops[:n]`` each with its own settings. When
+    host keys are pinned (tsq_ssh_host_key), the command first writes them to KNOWN_HOSTS. ``after``: what follows
+    the destination (a remote command, ``-W host:port``)."""
+    lines = [line for t in hops[:n + 1] for line in _known_hosts_lines(t)]
+    prefix = f"printf '%s\\n' {' '.join(shlex.quote(line) for line in lines)} > {KNOWN_HOSTS} && " if lines else ""
+    args = _ssh_args(hops, n, "-P" if program == "sftp" else "-p")
+    if after.startswith("-W"):                     # an option: before the destination
+        args = [*args[:-1], after, args[-1]]
+        after = ""
+    return prefix + " ".join([program, *options, *args]) + (f" {after}" if after else "")
 
 
 async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
@@ -350,23 +586,35 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
     def command(t: SshTransport, step: str) -> str:
         n = hops.index(t)
         port = str(t.vars.get("ansible_port") or 22)
+        if step == "address":
+            return f"grep -n -A6 '^ *{t.component.id}:' <inventory file>"
+        if step == "resolve":
+            return (f"getent hosts {t.host}" if n == 0 else
+                    openssh_command(hops, n - 1, after=shlex.quote(f"getent hosts {t.host}")))
+        if step == "key file":
+            return f"ssh-keygen -lf {t.vars.get('ansible_ssh_private_key_file')}"
         if step == "reach":
             return (f"nc -zv {t.host} {port}" if n == 0 else
-                    openssh_command(hops, n - 1) + f" -W {t.host}:{port} </dev/null")
-        login = openssh_command(hops, n)
+                    openssh_command(hops, n - 1, after=f"-W {t.host}:{port}") + " </dev/null")
         if step in ("host key", "login"):
-            return login.replace("ssh ", "ssh -v ", 1) + " true"
+            return openssh_command(hops, n, options=("-v", "-o", "BatchMode=yes"), after="true")
         if step == "shell":
-            return login + " 'id -un; uname -sr'"
+            return openssh_command(hops, n, after="'id -un; uname -sr'")
         if step == "remote root":
-            return login + " " + shlex.quote(f'd={folder}; mkdir -p "$d" && test -w "$d" && echo "$d"')
+            return openssh_command(hops, n, after=shlex.quote(f'd={folder}; mkdir -p "$d" && test -w "$d" && echo "$d"'))
         if step == "sftp":
-            return "echo pwd | sftp" + login[3:].replace(" -p ", " -P ", 1).replace(" -o BatchMode=yes", " -b -", 1)
+            mode = str(t.vars.get("tsq_file_transfer") or "auto").lower()
+            scp = openssh_command(hops, n, after="'command -v scp'")
+            command = openssh_command(hops, n, program="sftp", options=("-b", "-"))
+            head, _, tail = command.rpartition("sftp -b -")
+            sftp = f"{head}echo pwd | sftp -b -{tail}"
+            return scp if mode == "scp" else sftp if mode == "sftp" else f"{sftp} || {scp.rpartition(' && ')[2]}"
         return ""
 
-    def add(t: SshTransport, step: str, ok: bool, detail: str, started: float, fixes: list[str] | None = None) -> bool:
+    def add(t: SshTransport, step: str, ok: bool, detail: str, started: float, fixes: list[str] | None = None,
+            copy: list[dict] | None = None) -> bool:
         steps.append({"host": t.component.id, "address": t.host, "step": step, "ok": ok, "detail": detail,
-                      "command": command(t, step), "fixes": fixes or [],
+                      "command": command(t, step), "fixes": fixes or [], "copy": copy or [],
                       "ms": round((time.monotonic() - started) * 1000)})
         return ok
 
@@ -385,6 +633,8 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
 
     root = hops[-1]._root
     folder = ('"$HOME"' + shlex.quote(root[1:]) if root.startswith("~") else shlex.quote(root))
+    publics: dict[int, str] = {}                      # hop -> the public key of its key file
+    banners: dict[int, str] = {}                      # hop -> the SSH server's banner (OpenSSH, Dropbear...)
     try:
         previous = None
         for n, t in enumerate(hops):
@@ -397,14 +647,75 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
             jump = f" -J {','.join(h.host for h in hops[:n])}" if n else ""
             via = hops[n - 1].component.id if n else ""
             started = time.monotonic()
+            add(t, "address", True, _address_origin(t, port), started)
+            if not _is_ip(t.host):                      # the name, resolved where the connection starts from
+                started = time.monotonic()
+                if previous is None:
+                    try:
+                        infos = await asyncio.wait_for(asyncio.get_running_loop().getaddrinfo(t.host, port), timeout)
+                        add(t, "resolve", True, f"{t.host} is {', '.join(sorted({i[4][0] for i in infos}))} "
+                                                f"(on the sequencer host)", started)
+                    except Exception as e:
+                        add(t, "resolve", False, f"{t.host}: {why(e)} (on the sequencer host)", started, [
+                            f"Check the name {t.host}: a typo, or a name only known on the lab network.",
+                            "Give the address itself in ansible_host, or name it in the lab's tsq_hosts table "
+                            "(all.vars), which the sequencer translates itself.",
+                            "In a container, check its DNS (/etc/resolv.conf) or add the name with extra_hosts "
+                            "(docker compose)."])
+                        return steps
+                else:
+                    try:
+                        result = await asyncio.wait_for(previous.run(f"getent hosts {shlex.quote(t.host)} || "
+                                                                     f"nslookup {shlex.quote(t.host)}", check=False), timeout)
+                        out = " ".join(str(result.stdout).split())
+                        if result.exit_status:
+                            add(t, "resolve", False, f"{via} does not know {t.host}: {out or 'not found'}", started, [
+                                f"The name {t.host} is resolved by {via}, which does not know it: give the address "
+                                f"itself in ansible_host, or add the name to /etc/hosts on {via}.",
+                                f"Check {via}'s DNS: cat /etc/resolv.conf there."])
+                            return steps
+                        add(t, "resolve", True, f"{via} resolves it: {out[:120]}", started)
+                    except Exception as e:
+                        add(t, "resolve", True, f"not checked on {via} ({why(e)})", started)
+            key_files = options.get("client_keys") or []
+            if key_files:
+                started = time.monotonic()
+                path = os.path.expanduser(str(key_files[0]))
+                try:
+                    private = asyncssh.read_private_key(path)
+                    public = private.export_public_key().decode().strip()
+                    publics[n] = public
+                    add(t, "key file", True, f"{path}: {private.get_algorithm()} "
+                                             f"{private.get_fingerprint('sha256')}", started,
+                        copy=[{"label": "its public key, as authorized_keys holds it", "text": public}])
+                except Exception as e:
+                    add(t, "key file", False, f"{path}: {why(e)}", started, [
+                        f"Check ansible_ssh_private_key_file ({key_files[0]}): the path is on the sequencer host "
+                        f"(in a container: mounted there, for example as a secret).",
+                        f"Make it readable by the user running tsqd: ls -l {path}.",
+                        "A key protected by a passphrase cannot be used: make a key without one for the "
+                        "sequencer (ssh-keygen -t ed25519 -N '' -f <file>).",
+                        f"Check it is a private key (begins with -----BEGIN OPENSSH PRIVATE KEY-----), not its .pub."])
+                    return steps
+            started = time.monotonic()
             try:                                        # reached: a TCP connection, or a tunnel through the previous
                 if previous is None:
-                    _, writer = await asyncio.wait_for(asyncio.open_connection(t.host, port), timeout)
+                    reader, writer = await asyncio.wait_for(asyncio.open_connection(t.host, port), timeout)
                 else:
-                    _, writer = await asyncio.wait_for(previous.open_connection(t.host, port), timeout)
+                    reader, writer = await asyncio.wait_for(previous.open_connection(t.host, port), timeout)
+                try:                                    # the server's banner: its software and version
+                    banner = (await asyncio.wait_for(reader.readline(), 5)).decode(errors="replace").strip()
+                except Exception:
+                    banner = ""
                 writer.close()
+                banners[n] = banner
                 add(t, "reach", True, (f"{t.host}:{port} answers" if previous is None else
-                                       f"{via} opened a tunnel to {t.host}:{port}"), started)
+                                       f"{via} opened a tunnel to {t.host}:{port}")
+                    + (f": {banner}" if banner else ": no SSH banner"), started)
+                if banner and not banner.startswith("SSH-"):
+                    add(t, "banner", False, f"{t.host}:{port} is not an SSH server: {banner[:80]}", started, [
+                        f"Check the port (ansible_port: {port}): another service answers there."])
+                    return steps
             except Exception as e:
                 if previous is None:
                     add(t, "reach", False, f"{t.host}:{port}: {why(e)}", started, [
@@ -414,37 +725,70 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
                         f"Test from the sequencer host: nc -zv {t.host} {port}. In a container, check its network can reach the lab.",
                         f"If {t.component.id} is only reachable through another host, set its tsq_ssh_jump to that host."])
                 else:
-                    add(t, "reach", False, f"through {via}: {why(e)}", started, [
+                    forwarding = [
                         f"Allow TCP forwarding on {via}: in /etc/ssh/sshd_config, AllowTcpForwarding yes (and no "
-                        f"'DisableForwarding yes'), then sudo systemctl reload ssh. Check: sudo sshd -T | grep -i forwarding.",
-                        f"Check {via} reaches {t.host}:{port}: on {via}, nc -zv {t.host} {port}.",
-                        f"Check the address of {t.component.id} (ansible_host: {t.host}) is the one {via} knows it by "
-                        f"(a name is resolved by {via}).",
-                        f"Start sshd on {t.component.id}: sudo systemctl enable --now ssh."])
+                        f"'DisableForwarding yes', nor a Match block turning it off for the user), then sudo systemctl "
+                        f"reload ssh. Check: sudo sshd -T | grep -i forwarding."]
+                    target = [
+                        f"Start sshd on {t.component.id}: sudo systemctl enable --now ssh (after a reset from scratch, "
+                        f"the image may have SSH off: on Raspberry Pi OS, an empty file named ssh on the boot partition "
+                        f"turns it on).",
+                        f"Check {via} reaches {t.host}:{port}: on {via}, nc -zv {t.host} {port}. 'Connection refused': "
+                        f"nothing listens there (sshd off, or another port: set ansible_port); a timeout: a firewall "
+                        f"or a wrong address.",
+                        f"Check the address of {t.component.id} (ansible_host: {t.host}) is the one {via} reaches it "
+                        f"by: a name is resolved by {via}, not by the sequencer.",
+                        f"Open port {port} in the firewall of {t.component.id} for {via}: sudo ufw allow from <address of "
+                        f"{via}> to any port {port} proto tcp."]
+                    code = getattr(e, "code", None)
+                    if code == asyncssh.OPEN_ADMINISTRATIVELY_PROHIBITED:
+                        detail, fixes = (f"{via} refuses to open tunnels (administratively prohibited: TCP forwarding "
+                                         f"off on {via}): {why(e)}"), forwarding + target[1:2]
+                    elif code == asyncssh.OPEN_CONNECT_FAILED:
+                        detail, fixes = (f"{via} accepts tunnels, but its own connection to {t.host}:{port} failed: "
+                                         f"{why(e)}"), target + forwarding
+                    else:
+                        detail, fixes = f"through {via}: {why(e)}", forwarding + target
+                    probe = (f"if command -v nc >/dev/null 2>&1; then nc -z -w 5 {shlex.quote(t.host)} {port}; "
+                             f"else timeout 5 bash -c 'exec 3<>/dev/tcp/{t.host}/{port}'; fi 2>&1 && echo open")
+                    try:
+                        checked = await asyncio.wait_for(previous.run(probe, check=False), timeout + 5)
+                        from_via = (not checked.exit_status and "open" in str(checked.stdout),
+                                    " ".join(str(checked.stdout).split())[:160])
+                    except Exception as e2:
+                        from_via = (None, why(e2))
+                    if from_via[0]:
+                        detail = (f"{via} did not open the tunnel ({why(e)}), though {via} itself reaches "
+                                  f"{t.host}:{port} (checked there): its sshd refuses this tunnel")
+                        fixes = forwarding + [f"Check sshd_config on {via} for PermitOpen, or a Match block for "
+                                              f"the user; and the key's options in its authorized_keys "
+                                              f"(no-port-forwarding, permitopen=...)."] + target
+                    elif from_via[0] is False:
+                        detail += f". {via} itself cannot reach {t.host}:{port} either (checked there: {from_via[1] or 'refused'})"
+                        fixes = target + forwarding
+                    add(t, "reach", False, detail, started, fixes + [
+                        "Running this step's command by hand says 'Host key verification failed'? Then it is the "
+                        f"by-hand ssh that does not trust {via}'s key, not this step's failure: run the command as "
+                        f"shown, whole (it writes the pinned keys to {KNOWN_HOSTS} first), or add {via}'s key to your "
+                        f"~/.ssh/known_hosts (ssh-keyscan -p <port> {hops[n - 1].host}, compared with its "
+                        f"/etc/ssh/ssh_host_ed25519_key.pub)."])
                 return steps
             started = time.monotonic()
             try:
                 conn = await asyncio.wait_for(asyncssh.connect(t.host, tunnel=previous, **options), timeout + 5)
             except asyncssh.HostKeyNotVerifiable as e:
-                add(t, "host key", False, why(e), started, [
-                    f"Pin its key in the inventory: tsq_ssh_host_key with the line of /etc/ssh/ssh_host_ed25519_key.pub "
-                    f"on {t.component.id} (cat it there).",
-                    f"Or copy it from a machine that already logs in to it: ssh-keygen -F {t.host} "
-                    f"(-F '[{t.host}]:{port}' for port {port}), the part from ssh-ed25519 on.",
-                    f"If {t.component.id} was reinstalled, its key changed: update tsq_ssh_host_key (or remove the "
-                    f"old line: ssh-keygen -R {t.host}) after checking it is really the expected machine."])
+                presented = None
+                try:                                    # the key it presents, to compare with the pinned ones
+                    presented = await asyncio.wait_for(asyncssh.get_server_host_key(t.host, port, tunnel=previous), timeout)
+                except Exception:
+                    pass
+                detail, fixes, copy = _host_key_help(t, port, presented, banners.get(n, ""), why(e))
+                add(t, "host key", False, detail, started, fixes, copy)
                 return steps
             except asyncssh.PermissionDenied as e:
                 add(t, "host key", True, (f"accepted ({key_source(t)})" if key_source(t) else "not checked: known_hosts is null in tsq_ssh_options"), started)
-                add(t, "login", False, f"{user}@{t.host}: {why(e)}", started, [
-                    f"Authorize the sequencer's key for {user} on {t.component.id}: ssh-copy-id -i {key}.pub{jump} "
-                    f"-p {port} {user}@{t.host}, or append {key}.pub to ~{user}/.ssh/authorized_keys there.",
-                    f"Check ansible_user ({user}) and ansible_ssh_private_key_file ({key}) in the inventory, and that "
-                    f"the key file is readable by the user running tsqd (in a container: mounted).",
-                    f"On {t.component.id}, fix the permissions sshd requires: chmod 700 ~{user}/.ssh && chmod 600 "
-                    f"~{user}/.ssh/authorized_keys, owned by {user}.",
-                    f"Check sshd accepts keys: PubkeyAuthentication yes, and the key type (ssh-rsa keys are refused "
-                    f"by recent OpenSSH: use ed25519). Its log tells why: sudo journalctl -u ssh -n 50."])
+                detail, fixes, copy = _login_help(hops, n, user, key, publics.get(n, ""), banners.get(n, ""), why(e))
+                add(t, "login", False, detail, started, fixes, copy)
                 return steps
             except Exception as e:
                 add(t, "login", False, why(e), started, [
@@ -487,16 +831,39 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
             return steps
         add(target, "remote root", True, f"{detail} is writable", started)
         started = time.monotonic()
-        try:
-            async with conn.start_sftp_client():
-                pass
-            add(target, "sftp", True, "SFTP answers: deploy and collect can transfer files", started)
-        except Exception as e:
-            add(target, "sftp", False, why(e), started, [
-                f"Enable the SFTP subsystem of sshd on {target.component.id}: in /etc/ssh/sshd_config, "
-                f"Subsystem sftp /usr/lib/openssh/sftp-server (or internal-sftp), then sudo systemctl reload ssh.",
-                "On a minimal image, install the SFTP server: sudo apt install openssh-sftp-server (Debian, Ubuntu).",
-                "Check sshd_config does not force a command for the user (ForceCommand), which blocks SFTP."])
+        mode = str(target.vars.get("tsq_file_transfer") or "auto").lower()
+        sftp_error = ""
+        if mode != "scp":
+            try:
+                async with conn.start_sftp_client():
+                    pass
+                add(target, "sftp", True, "SFTP answers: deploy and collect transfer files with it", started)
+                return steps
+            except Exception as e:
+                sftp_error = why(e) or "no SFTP server"
+        sftp_fixes = [
+            f"Enable the SFTP subsystem of sshd on {target.component.id}: in /etc/ssh/sshd_config, "
+            f"Subsystem sftp /usr/lib/openssh/sftp-server (or internal-sftp), then sudo systemctl reload ssh.",
+            "On a minimal image, install the SFTP server: sudo apt install openssh-sftp-server (Debian, Ubuntu), "
+            "opkg install openssh-sftp-server (OpenWrt, Yocto); Dropbear uses it once installed.",
+            "Check sshd_config does not force a command for the user (ForceCommand), which blocks SFTP."]
+        if mode == "sftp":
+            add(target, "sftp", False, sftp_error, started, sftp_fixes + [
+                "Or let deploy and collect use scp when SFTP is missing: tsq_file_transfer: auto (the default)."])
+            return steps
+        try:                                            # the scp fallback: the scp command there (scp -t, scp -f)
+            result = await asyncio.wait_for(conn.run("command -v scp", check=False), timeout)
+            found = not result.exit_status and str(result.stdout).strip()
+        except Exception:
+            found = ""
+        why_scp = "tsq_file_transfer: scp" if mode == "scp" else f"no SFTP ({sftp_error})"
+        if found:
+            add(target, "sftp", True, f"{why_scp}: deploy and collect use scp ({found})", started)
+        else:
+            add(target, "sftp", False, f"{why_scp}, and no scp command either", started, [
+                f"Deploy and collect need SFTP or scp on {target.component.id}. On Dropbear, scp is often a link to "
+                f"dropbearmulti: ln -s $(command -v dropbearmulti) /usr/bin/scp, if the image allows it.",
+                *sftp_fixes[:2]])
         return steps
     finally:
         for c in reversed(conns):

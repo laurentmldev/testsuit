@@ -174,7 +174,7 @@ phase "test" (locks what runs the test):
 phase "exploit" (needs test): exploit step(s) on "test:<slot>/output/<file>" (role outputs). Needs no slot.
 Outputs exist in the run folder only after `do: collect` on that slot succeeded; collect checks the role's
 non-optional outputs. deploy/collect/kill exist on every role extending linux_system. They reach the component even
-behind a proxy (the lab's tsq_ssh_jump): never replace collect by a `via` copy to a stash plus a `pull` step.
+behind a proxy (the lab's tsq_ssh_jump) and without SFTP (scp fallback): never replace collect by a `via` copy to a stash plus a `pull` step.
 
 == EXPLOIT
 - No slot/for_each. criteria: non-empty, static (no template), relative to testdef.yml, folders holding *.mexploit.yml.

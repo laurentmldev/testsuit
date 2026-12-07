@@ -730,7 +730,7 @@ function LinkList({ links, labelOf, onComponent, me }: { links: LabLink[]; label
 /** A component of the diagram: what it is, its state, what runs on it, its links, and its actions. */
 /** The OpenSSH commands that log in to a component and copy a slot's outputs by hand (the lab's ``ssh``), through
  * its jump hosts (tsq_ssh_jump) as ``-J``; a click copies one. */
-type ConnectionStep = { host: string; address: string; step: string; ok: boolean; detail: string; command: string; fixes: string[]; ms: number };
+type ConnectionStep = { host: string; address: string; step: string; ok: boolean; detail: string; command: string; fixes: string[]; copy?: { label: string; text: string }[]; ms: number };
 
 
 /** The SSH connection test of a component, step by step through its jump hosts: each step's result, the shell
@@ -739,7 +739,8 @@ function ConnectionTest({ comp, labelOf }: { comp: string; labelOf: (id: string)
   const [result, setResult] = useState<{ ok: boolean; steps: ConnectionStep[]; by_hand: string } | null>(null);
   const [running, setRunning] = useState(false);
   const titles: Record<string, string> = {
-    reach: tr("reached"), "host key": tr("host key"), login: tr("login"), shell: tr("shell"), "remote root": tr("remote root"), sftp: tr("SFTP"),
+    address: tr("address"), resolve: tr("name resolved"), "key file": tr("key file"), reach: tr("reached"), banner: tr("SSH server"),
+    "host key": tr("host key"), login: tr("login"), shell: tr("shell"), "remote root": tr("remote root"), sftp: tr("file transfer"),
   };
   const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => notify(tr("{0} copied", text)), () => notify(text));
   const run = async () => {
@@ -766,6 +767,9 @@ function ConnectionTest({ comp, labelOf }: { comp: string; labelOf: (id: string)
                 <td>
                   <div>{s.detail} <span className="muted small">{s.ms} ms</span></div>
                   <div className="muted small">{tr("by hand:")} <code className="clickable" title={tr("Copy")} onClick={() => copy(s.command)}>{s.command}</code></div>
+                  {(s.copy ?? []).map((c, j) => (
+                    <div key={j} className="muted small">{c.label}: <code className="clickable" title={tr("Copy")} onClick={() => copy(c.text)}>{c.text}</code></div>
+                  ))}
                   {!s.ok && s.fixes.length > 0 && (
                     <div className="connection-fixes"><strong>{tr("Usual fixes")}</strong>
                       <ol>{s.fixes.map((f, j) => <li key={j}>{f}</li>)}</ol>

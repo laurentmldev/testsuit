@@ -2319,6 +2319,26 @@ def ssh_server(tmp_path):
     authorized = asyncssh.import_authorized_keys(client_key.export_public_key().decode())
 
     async def handle(process):
+        if (process.command or "").startswith("scp "):  # scp -t / -f: a dialogue on stdin and stdout
+            proc = await asyncio.create_subprocess_shell(process.command, stdin=asyncio.subprocess.PIPE,
+                                                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+
+            async def feed():
+                try:
+                    while chunk := await process.stdin.read(65536):
+                        proc.stdin.write(chunk)
+                        await proc.stdin.drain()
+                except Exception:
+                    pass
+                finally:
+                    proc.stdin.close()
+            feeding = asyncio.ensure_future(feed())
+            while chunk := await proc.stdout.read(65536):
+                process.stdout.write(chunk)
+            code = await proc.wait()
+            feeding.cancel()
+            process.exit(code)
+            return
         # output forwarded until EOF before the exit status: no data lost when the command exits at once
         proc = await asyncio.create_subprocess_shell(process.command or "true", stdin=asyncio.subprocess.DEVNULL,
                                                      stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
@@ -2330,10 +2350,10 @@ def ssh_server(tmp_path):
         def connection_requested(self, dest_host, dest_port, orig_host, orig_port):
             return True
 
-    async def start(forwarding: bool = False):
+    async def start(forwarding: bool = False, sftp: bool = True):
         return await asyncssh.create_server(Forwarding if forwarding else asyncssh.SSHServer, "127.0.0.1", 0, server_host_keys=[host_key],
                                             authorized_client_keys=authorized, process_factory=handle,
-                                            sftp_factory=True, encoding=None)
+                                            sftp_factory=sftp, encoding=None)
     return start, key_file
 
 
@@ -2488,39 +2508,111 @@ def test_ssh_connection_diagnosis(tmp_path, ssh_server):
             return create_transport("ssh", Component(name, {**login, "ansible_port": port, **extra}), root)
         try:
             good = await diagnose([hop("bastion", ports[0]), hop("dut", ports[2])])
+            # the host keys pinned: the commands by hand check them as the sequencer does (a known_hosts of their own)
+            public = (await asyncssh.get_server_host_key("127.0.0.1", ports[0])).export_public_key().decode().strip()
+            pinned = await diagnose([hop("bastion", ports[0], tsq_ssh_host_key=public, tsq_ssh_options={}),
+                                     hop("dut", ports[2], tsq_ssh_host_key=public, tsq_ssh_options={})])
+            assert all(s["ok"] for s in pinned) and "UserKnownHostsFile=/tmp/tsq_known_hosts" in pinned[-1]["command"]
             if shutil.which("ssh") and shutil.which("sftp"):     # each step's command does the same by hand
                 key_file.chmod(0o600)                            # as OpenSSH requires
-                for step in good:
-                    command = step["command"].replace("ssh -", "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -")
-                    command = command.replace("sftp -", "sftp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -")
+                for step in good + pinned:
+                    if step["step"] == "address":                # names the inventory file: not run
+                        continue
+                    command = step["command"]
                     proc = await asyncio.create_subprocess_shell(command, stdout=asyncio.subprocess.PIPE,
                                                                  stderr=asyncio.subprocess.STDOUT)
                     out = (await asyncio.wait_for(proc.communicate(), 20))[0].decode()
                     assert proc.returncode == 0, (step["step"], command, out)
             refused = await diagnose([hop("closed", ports[1]), hop("dut", ports[2])])
+            with socket.socket() as free:
+                free.bind(("127.0.0.1", 0))
+                nothing = free.getsockname()[1]
+            unreachable = await diagnose([hop("bastion", ports[0]), hop("dut", nothing)])
+            other_host_key = asyncssh.generate_private_key("ssh-ed25519").export_public_key().decode().strip()
+            wrong_host_key = await diagnose([hop("dut", ports[2], tsq_ssh_host_key=other_host_key, tsq_ssh_options={})])
             wrong_key = await diagnose([hop("bastion", ports[0]), hop("dut", ports[2], ansible_ssh_private_key_file=str(other_key))])
             (tmp_path / "file").write_text("")
             no_root = await diagnose([hop("dut", ports[2], root=str(tmp_path / "file" / "sub"))])
         finally:
             for s in (jump_server, closed_server, target_server):
                 s.close()
-        return good, refused, wrong_key, no_root
-    good, refused, wrong_key, no_root = asyncio.run(main())
+        return good, refused, wrong_key, no_root, unreachable, wrong_host_key
+    good, refused, wrong_key, no_root, unreachable, wrong_host_key = asyncio.run(main())
+    last = unreachable[-1]
+    assert "bastion itself cannot reach 127.0.0.1" in last["detail"] and "Start sshd" in last["fixes"][0], last
+    last = wrong_host_key[-1]
+    assert last["step"] == "host key" and "is not the one pinned" in last["detail"] and "ed25519 SHA256:" in last["detail"], last
+    assert "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" in last["fixes"][0]
+    assert last["copy"][1]["text"].startswith("tsq_ssh_host_key: ssh-ed25519 AAAA"), last["copy"]
     assert [(s["host"], s["step"], s["ok"]) for s in good] == [
-        ("bastion", "reach", True), ("bastion", "host key", True), ("bastion", "login", True),
-        ("dut", "reach", True), ("dut", "host key", True), ("dut", "login", True),
-        ("dut", "shell", True), ("dut", "remote root", True), ("dut", "sftp", True)], good
-    assert "opened a tunnel" in good[3]["detail"] and all(not s["fixes"] for s in good)
-    assert good[0]["command"].startswith("nc -zv 127.0.0.1 ") and " -W 127.0.0.1:" in good[3]["command"]
+        ("bastion", "address", True), ("bastion", "key file", True), ("bastion", "reach", True),
+        ("bastion", "host key", True), ("bastion", "login", True),
+        ("dut", "address", True), ("dut", "key file", True), ("dut", "reach", True), ("dut", "host key", True),
+        ("dut", "login", True), ("dut", "shell", True), ("dut", "remote root", True), ("dut", "sftp", True)], good
+    reach = [s for s in good if s["step"] == "reach"]
+    assert "opened a tunnel" in reach[1]["detail"] and "SSH-2.0-" in reach[1]["detail"] and all(not s["fixes"] for s in good)
+    assert reach[0]["command"].startswith("nc -zv 127.0.0.1 ") and " -W 127.0.0.1:" in reach[1]["command"]
+    assert "ssh-ed25519 SHA256:" in good[1]["detail"] and "ansible_port, from" in good[0]["detail"]
     assert all(s["command"] for s in good + refused + wrong_key + no_root)
     last = refused[-1]
     assert (last["host"], last["step"], last["ok"]) == ("dut", "reach", False), refused
-    assert "AllowTcpForwarding yes" in last["fixes"][0]
+    # a server refusing tunnels yet reaching the target itself (checked from there): its sshd is the cause
+    assert "closed itself reaches 127.0.0.1" in last["detail"] and "AllowTcpForwarding yes" in last["fixes"][0], last
+    assert "Host key verification failed" in last["fixes"][-1]
     last = wrong_key[-1]
     assert (last["host"], last["step"], last["ok"]) == ("dut", "login", False), wrong_key
-    assert "ssh-copy-id" in last["fixes"][0] and " -J 127.0.0.1 " in last["fixes"][0]
+    assert "Authorize the sequencer's key for tsq" in last["fixes"][0], last
+    public = asyncssh.read_private_key(str(other_key)).export_public_key().decode().strip()
+    install = next(c["text"] for c in last["copy"] if c["label"].startswith("install"))
+    assert [c["text"] for c in last["copy"]][0] == public and "authorized_keys" in install and "ProxyCommand=" in install
     last = no_root[-1]
     assert (last["step"], last["ok"]) == ("remote root", False) and "tsq_remote_root" in last["fixes"][1], no_root
+
+
+def test_ssh_scp_fallback(tmp_path, ssh_server):
+    """A host without an SFTP server (Dropbear without one): deploy and collect go with scp (tsq_file_transfer: auto),
+    with the collect's progress; the connection test says so; tsq_file_transfer: sftp refuses the fallback."""
+    if not shutil.which("scp"):
+        pytest.skip("the scp command plays the server side (scp -t, scp -f)")
+    from testsuit.sequencer.inventory import Component
+    from testsuit.sequencer.transports import create_transport
+    from testsuit.sequencer.transports.ssh import diagnose
+    start, key_file = ssh_server
+
+    async def main():
+        server = await start(sftp=False)
+        port = server.sockets[0].getsockname()[1]
+        login = {"ansible_host": "127.0.0.1", "ansible_port": port, "ansible_user": "tsq",
+                 "ansible_ssh_private_key_file": str(key_file), "tsq_ssh_options": {"known_hosts": None}}
+        transport = create_transport("ssh", Component("dut", login), str(tmp_path / "remote"))
+        strict = create_transport("ssh", Component("dut", {**login, "tsq_file_transfer": "sftp"}), str(tmp_path / "remote"))
+        try:
+            (tmp_path / "local" / "sub").mkdir(parents=True)
+            (tmp_path / "local" / "sub" / "a.txt").write_text("AAAA")
+            (tmp_path / "local" / ".hidden").write_text("H")
+            await transport.put(tmp_path / "local", str(tmp_path / "remote" / "dut" / "input"))
+            assert (tmp_path / "remote" / "dut" / "input" / "sub" / "a.txt").read_text() == "AAAA"
+            assert await transport.use_scp()
+            seen = []
+            size = await transport.get(str(tmp_path / "remote" / "dut" / "input"), tmp_path / "back",
+                                       lambda done, total: seen.append((done, total)))
+            missing = await transport.get(str(tmp_path / "remote" / "nothing"), tmp_path / "none")
+            steps = await diagnose([transport])
+            with pytest.raises(Exception):
+                await strict.get(str(tmp_path / "remote" / "dut" / "input"), tmp_path / "strict")
+            strict_steps = await diagnose([strict])
+        finally:
+            for t in (transport, strict):
+                await t.close()
+            server.close()
+        return size, seen, missing, steps, strict_steps
+    size, seen, missing, steps, strict_steps = asyncio.run(main())
+    assert size == 5 and (tmp_path / "back" / "sub" / "a.txt").read_text() == "AAAA"
+    assert (tmp_path / "back" / ".hidden").read_text() == "H" and missing == 0
+    assert seen[0] == (0, 5) and seen[-1] == (5, 5), seen
+    assert steps[-1]["step"] == "sftp" and steps[-1]["ok"] and "use scp" in steps[-1]["detail"], steps[-1]
+    assert " || " in steps[-1]["command"] and "command -v scp" in steps[-1]["command"]
+    assert not strict_steps[-1]["ok"] and "tsq_file_transfer: auto" in strict_steps[-1]["fixes"][-1]
 
 
 def test_ssh_jump_in_the_inventory(tmp_path):
