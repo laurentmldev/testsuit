@@ -2441,6 +2441,22 @@ def test_ssh_transport(tmp_path, ssh_server):
             assert await transport.alive_in(pid_dir) == []
             result = await transport.run("sleep 30", timeout=0.5, pidfile=f"{pid_dir}/t.pid")
             assert result.error == "timeout"
+            assert await transport.has_setsid() is True
+
+            # a host without setsid -w (BusyBox, embedded images): the pid file holds t<pid>, the tree is signalled
+            transport._setsid = False
+            tree_dir = f"{root}/.tsq/r2/box"
+            process = await transport.start("sleep 37.13 & (sleep 37.14; true) & wait", pidfile=f"{tree_dir}/s.pid")
+            await asyncio.sleep(0.5)
+            assert (tmp_path / "remote" / ".tsq" / "r2" / "box" / "s.pid").read_text().startswith("t")
+            assert len(await transport.alive_in(tree_dir)) == 1
+            await transport.signal_dir(tree_dir, "KILL")
+            await asyncio.wait_for(process.wait(), 10)
+            assert await transport.alive_in(tree_dir) == []
+            import subprocess
+            assert subprocess.run(["pgrep", "-f", "sleep 37.1[34]"], capture_output=True).stdout == b""   # the whole tree
+            result = await transport.run("sleep 30", timeout=0.5, pidfile=f"{tree_dir}/t.pid")
+            assert result.error == "timeout"
         finally:
             await transport.close()
             server.close()

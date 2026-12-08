@@ -21,7 +21,8 @@ and ``tsq_ssh_options`` (extra ``asyncssh.connect`` keyword arguments, for examp
 short checks; with ``tsq_shell``, that shell for both), and ``tsq_ssh_jump`` (another host its login goes through,
 like ``ssh -J``: the connection is tunnelled in the SSH connection to that host, with that host's own settings,
 so commands, SFTP transfers and their progress work as for a host the sequencer reaches itself). Commands run through ``setsid -w`` so that the whole process tree can be killed; the group id is
-written to the step's pid file on the component.
+written to the step's pid file on the component. A host without ``setsid -w`` (BusyBox, embedded images) runs them
+as they are, its pid file then holding ``t<pid>``: the process and its descendants are signalled together.
 """
 from __future__ import annotations
 
@@ -147,6 +148,7 @@ class SshTransport(Transport):
         self._lock = asyncio.Lock()
         self._home: str | None = None
         self._scp: bool | None = None           # deploy and collect with scp (no SFTP server there), once known
+        self._setsid: bool | None = None        # the host has setsid -w (process groups), once known
 
     async def connection(self):
         try:
@@ -259,8 +261,12 @@ class SshTransport(Transport):
         shell = self.shell_command or "sh"                  # the command's shell (tsq_shell); sh by default
         if pidfile:
             folder = posixpath.dirname(pidfile)
-            wrapped = (f"mkdir -p {shlex.quote(folder)} && exec setsid -w sh -c 'echo $$ > \"$0\"; exec {shell} -c \"$1\"' "
-                       f"{shlex.quote(pidfile)} {shlex.quote(script)}")
+            if await self.has_setsid():                 # its own process group, killed as a whole
+                wrapped = (f"mkdir -p {shlex.quote(folder)} && exec setsid -w sh -c 'echo $$ > \"$0\"; exec {shell} -c \"$1\"' "
+                           f"{shlex.quote(pidfile)} {shlex.quote(script)}")
+            else:                                       # no setsid -w: its pid, its tree killed by parent (SIGNAL_SH)
+                wrapped = (f"mkdir -p {shlex.quote(folder)} && exec sh -c 'echo t$$ > \"$0\"; exec {shell} -c \"$1\"' "
+                           f"{shlex.quote(pidfile)} {shlex.quote(script)}")
         else:
             wrapped = self.in_shell(script)                 # else the login shell runs it
         try:
@@ -290,6 +296,17 @@ class SshTransport(Transport):
         process.killer = killer
         process.task = asyncio.ensure_future(drain())
         return process
+
+    async def has_setsid(self) -> bool:
+        """Whether the host has ``setsid -w`` (util-linux): commands then run in their own process group. BusyBox's
+        setsid has no -w, and embedded images may have none: their commands are then killed by process tree
+        (SIGNAL_SH). Asked once."""
+        if self._setsid is None:
+            result = await self.shell("setsid -w true", timeout=20)
+            if not result.completed and result.error and "timeout" not in result.error:
+                raise SequencerError(f"ssh to {self.host}: {result.error}")
+            self._setsid = bool(result.completed and result.exit_status == 0)
+        return self._setsid
 
     async def use_scp(self) -> bool:
         """Whether its files go with scp rather than SFTP: ``tsq_file_transfer`` (``sftp``, ``scp``, or ``auto``, the
@@ -607,6 +624,11 @@ def _login_help(hops: list[SshTransport], n: int, user: str, key: str, public: s
     return detail, fixes, copy
 
 
+# the shell step of the connection test: who logs in, the system, and whether commands get their own process group
+SHELL_PROBE = ("id -un; uname -sr; if setsid -w true 2>/dev/null; then echo 'setsid -w: yes'; "
+               "else echo 'no setsid -w: commands killed by process tree'; fi")
+
+
 def openssh_command(hops: list[SshTransport], n: int, *, program: str = "ssh", options: tuple = ("-o", "BatchMode=yes"),
                     after: str = "") -> str:
     """The OpenSSH command line that logs in to ``hops[n]`` from the sequencer host as the sequencer does: its user,
@@ -655,7 +677,7 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
         if step in ("host key", "login"):
             return openssh_command(hops, n, options=("-v", "-o", "BatchMode=yes"), after="true")
         if step == "shell":
-            return openssh_command(hops, n, after="'id -un; uname -sr'")
+            return openssh_command(hops, n, after=shlex.quote(SHELL_PROBE))
         if step == "remote root":
             return openssh_command(hops, n, after=shlex.quote(f'd={folder}; mkdir -p "$d" && test -w "$d" && echo "$d"'))
         if step == "sftp":
@@ -859,10 +881,10 @@ async def diagnose(hops: list[SshTransport], timeout: float = 10) -> list[dict]:
         target, conn = hops[-1], conns[-1]
         started = time.monotonic()
         try:
-            result = await asyncio.wait_for(conn.run("id -un; uname -sr", check=False), timeout)
+            result = await asyncio.wait_for(conn.run(SHELL_PROBE, check=False), timeout)
             failed = result.exit_status
             detail = f"exit status {failed}: {str(result.stderr or result.stdout).strip()}" if failed else \
-                " · ".join(line for line in str(result.stdout).splitlines()[:2])
+                " · ".join(line for line in str(result.stdout).splitlines()[:3])
         except Exception as e:
             failed, detail = True, why(e)
         if failed:

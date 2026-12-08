@@ -141,24 +141,38 @@ class Transport:
 
     async def kill_pidfile(self, pidfile: str | None, sig: str = "KILL") -> None:
         if pidfile:
-            await self.shell(f"kill -{sig} -$(cat {shlex.quote(pidfile)}) 2>/dev/null; true", timeout=15)
+            await self.shell(f"{SIGNAL_SH} tsq_signal {sig} {shlex.quote(pidfile)}; true", timeout=15)
 
     async def signal_dir(self, folder: str, sig: str = "TERM") -> None:
         """Signal every process group recorded under folder (recursively)."""
         q = shlex.quote(folder)
-        await self.shell(f"[ -d {q} ] && find {q} -name '*.pid' | while read f; do "
-                         f"kill -{sig} -$(cat \"$f\") 2>/dev/null; done; true", timeout=20)
+        await self.shell(f"{SIGNAL_SH} [ -d {q} ] && find {q} -name '*.pid' | while read f; do "
+                         f"tsq_signal {sig} \"$f\"; done; true", timeout=20)
 
     async def alive_in(self, folder: str, pattern: str = "*.pid") -> list[str]:
-        """Pid files under folder (matching a find -path pattern) whose process group is still alive."""
+        """Pid files under folder (matching a find -path pattern) whose process group (or process, see
+        SIGNAL_SH) is still alive."""
         q = shlex.quote(folder)
         result = await self.shell(f"[ -d {q} ] && find {q} -path {shlex.quote(pattern)} | while read f; do "
-                                  f"g=$(cat \"$f\"); if ps -A -o pgid=,stat= >/dev/null 2>&1; then "
+                                  f"g=$(cat \"$f\"); case \"$g\" in t*) kill -0 \"${{g#t}}\" 2>/dev/null && echo \"$f\";; "
+                                  f"*) if ps -A -o pgid=,stat= >/dev/null 2>&1; then "
                                   f"ps -A -o pgid=,stat= | awk -v g=\"$g\" '$1==g && $2 !~ /^Z/ {{f=1}} END {{exit !f}}' "
-                                  f"&& echo \"$f\"; else kill -0 -$g 2>/dev/null && echo \"$f\"; fi; done; true", timeout=20)
+                                  f"&& echo \"$f\"; else kill -0 -$g 2>/dev/null && echo \"$f\"; fi;; esac; done; true", timeout=20)
         if not result.completed:
             raise SequencerError(result.error or "probe failed")
         return [line for line in result.output.splitlines() if line.strip()]
+
+
+# Signals what a pid file records: a process group (its id, from setsid), or, where the host has no setsid -w (a
+# BusyBox or embedded image), "t<pid>": the process and its descendants, found by their parent in /proc/*/status,
+# all collected before any is signalled (a killed parent would leave its children to init).
+SIGNAL_SH = (
+    "tsq_signal() { g=$(cat \"$2\" 2>/dev/null) || return 0; case \"$g\" in "
+    "t*) all=${g#t}; new=$all; while [ -n \"$new\" ]; do next=; for p in $new; do "
+    "next=\"$next $(grep -l \"^PPid:[[:space:]]*$p\\$\" /proc/[0-9]*/status 2>/dev/null | sed 's#^/proc/##; s#/status$##')\"; "
+    "done; new=$(echo $next); all=\"$all $new\"; done; kill -$1 $all 2>/dev/null;; "
+    "*) kill -$1 -$g 2>/dev/null;; esac; return 0; };"
+)
 
 
 def create_transport(name: str, component, remote_root: str | None = None) -> Transport:
