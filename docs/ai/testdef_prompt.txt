@@ -90,7 +90,7 @@ configurations:
       <slot id>: {name: <str>, slot_class: <class>, configuration: <cfg>, role: <role>, stage_slot: <id>, needs: [<slot>]}
       # REQUIRED: slot_class, configuration, role. stage_slot absent = ad hoc slot. No `commands`, no `tags`.
       # needs: slots generated first; then readable via read_input('<slot>/<file>'), slots.<id>.input_dir.
-Every input a role declares non-optional must be provided by the class. Templates of inputs: the generation keys only.
+Every input a role declares non-optional must be provided by the class (an input with that target, or a folder target holding it): a missing one is an error before generating. Templates of inputs: the generation keys only.
 Forbidden former names: component_types slot_types components stages realms stage realm type(on a slot).
 
 == PIPELINE (unknown key = error)

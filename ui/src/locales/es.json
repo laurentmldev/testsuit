@@ -717,6 +717,7 @@
  "1dw0x82": "Añadir repositorio…",
  "1dwj8gy": "no es una configuración de {0}",
  "1dwma75": "generado con las claves del datapack (Jinja2)",
+ "1dx4ty4": "requerido por su rol {0}, no generado por esta configuración",
  "1dxruxj": "El setup dice qué slots de stage y slots necesita la prueba; la configuración elige uno de sus conjuntos.",
  "1e0w2ay": "Cada usuario de la pestaña Infra ve esta disposición",
  "1e19hy1": "eliminar base de datos",

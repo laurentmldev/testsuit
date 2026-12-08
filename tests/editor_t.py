@@ -1228,7 +1228,7 @@ def test_schemas_match_the_datapack_models():
 
 def test_setup_type_role_inputs(repos):
     """A slot class bound to a lab role: the inputs the role requires and a configuration lacks are
-    warned about, and so is a slot of another role using that class."""
+    errors, and a slot of another role using that class is warned about."""
     editor = repos.editor
     session = editor.open("workspace0", local=True)
     lab, _ = editor.lab_for(session)
@@ -1241,11 +1241,47 @@ def test_setup_type_role_inputs(repos):
     setup["configurations"]["bench"]["slots"]["analysis"]["slot_class"] = "dut_app"
     editor.write(session, "setup/bench_setup.yml", data=setup)
     messages = [p["message"] for p in editor.check_file(session, "setup/bench_setup.yml")]
-    assert "slot class 'dut_app', configuration 'standard': no input 'extra/', which its role dut expects" in messages, messages
+    found = {p["message"]: p["severity"] for p in editor.check_file(session, "setup/bench_setup.yml")}
+    lacking = "slot class 'dut_app', configuration 'standard': no input 'extra/', which its role dut requires (not optional)"
+    assert found.get(lacking) == "error", messages
     assert not any("'app.sh'" in m or "notes.txt" in m for m in messages), messages
     assert any(m.startswith("slot 'analysis': role 'sequencer', but its class 'dut_app' is for role 'dut'") for m in messages), messages
     described = editor.context(session)["lab"]["roles"]["dut"]["inputs"]
     assert [i["name"] for i in described] == ["app.sh", "extra/", "notes.txt"] and described[1]["from"] == "dut"
+
+
+def test_required_role_input_not_generated(repos):
+    """An input the role of a slot requires (not optional) that the configuration of its slot class does not generate:
+    an error of the Datapacks overview (and of the checks before generating), and of the test definition."""
+    editor = repos.editor
+    session = editor.open("workspace0", local=True)
+    lab, _ = editor.lab_for(session)
+    saved = lab.library.roles["dut"].inputs
+    lab.library.roles["dut"].inputs = [
+        {"name": "app.sh", "type": "file", "optional": False, "description": ""},
+        {"name": "conf/main.yml", "type": "file", "optional": False, "description": ""},
+        {"name": "extra/", "type": "folder", "optional": False, "description": "How to make it."},
+        {"name": "notes.txt", "type": "file", "optional": True, "description": ""}]
+    try:
+        setup = yaml.safe_load(editor.read(session, "setup/bench_setup.yml")["content"])
+        setup["slot_classes"]["dut_app"]["configurations"]["standard"]["inputs"].append(
+            {"source": "files/conf.txt", "target": "conf/", "method": "copy", "optional": True})   # a folder: its files
+        editor.write(session, "setup/bench_setup.yml", data=setup)
+        editor.write(session, "testdef/count/testdef.yml", data={
+            "id": "count", "name": "Count", "setup_file": "../../setup/bench_setup.yml", "setup_config": "bench",
+            "pipeline": {"phases": [{"id": "run", "stage_slots": ["bench"], "steps": [
+                {"id": "deploy", "slot": "dut", "do": "deploy"}]}]}})
+        expected = ("slot 'dut': no input 'extra/', which its role dut requires (not optional): configuration "
+                    "'standard' of slot class 'dut_app' does not generate it")
+        found = editor.synthesis(session, "testdef/count/testdef.yml", versions=False, run_checks=False)
+        assert expected in found["problems"], found["problems"]
+        assert not [p for p in found["problems"] if "'app.sh'" in p or "conf/main.yml" in p or "notes.txt" in p], found["problems"]
+        dut = next(c for c in found["slots"] if c["id"] == "dut")
+        assert [m["name"] for m in dut["missing_inputs"]] == ["extra/"] and dut["missing_inputs"][0]["description"] == "How to make it."
+        problems = editor.check_file(session, "testdef/count/testdef.yml")
+        assert any(p["message"] == expected and p["severity"] == "error" for p in problems), problems
+    finally:
+        lab.library.roles["dut"].inputs = saved
 
 
 def test_campaign_keys(repos):
