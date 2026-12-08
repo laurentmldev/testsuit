@@ -2616,6 +2616,17 @@ def test_ssh_scp_fallback(tmp_path, ssh_server):
             await transport.put(tmp_path / "local", str(tmp_path / "remote" / "dut" / "input"))
             assert (tmp_path / "remote" / "dut" / "input" / "sub" / "a.txt").read_text() == "AAAA"
             assert await transport.use_scp()
+            # the remote folder there before the copy (a host where it could not be removed first): scp must not
+            # put the local folder inside it (input/input/myfile.txt), only what it holds
+            (tmp_path / "data" / "input").mkdir(parents=True)
+            (tmp_path / "data" / "input" / "myfile.txt").write_text("M")
+            shell = transport.shell
+            transport.shell = lambda command, **kw: shell("true" if command.startswith("rmdir ") else command, **kw)
+            for _ in range(2):
+                await transport.put(tmp_path / "data" / "input", str(tmp_path / "remote" / "dut" / "input"))
+            transport.shell = shell
+            assert sorted(p.name for p in (tmp_path / "remote" / "dut" / "input").iterdir()) == ["myfile.txt"]
+            await transport.put(tmp_path / "local", str(tmp_path / "remote" / "dut" / "input"))
             seen = []
             size = await transport.get(str(tmp_path / "remote" / "dut" / "input"), tmp_path / "back",
                                        lambda done, total: seen.append((done, total)))
