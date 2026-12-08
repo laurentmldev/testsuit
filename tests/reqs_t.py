@@ -979,6 +979,41 @@ def test_input_file_tags(bench, tmp_path, monkeypatch):
     assert links == [{"file": "g.py", "line": 4, "uid": "TC-FEEDODIDO-10", "reqs": ["requirement-uid-1"]},
                      {"file": "g.py", "line": 5, "uid": "TC-FEEDODIDO-10", "reqs": ["requirement-uid-2"]},
                      {"file": "g.py", "line": 8, "reqs": ["REQ-9"]}]
+    # Spexygen code form, in a Python docstring: @code_alias (or @code_uid) opens the test case, @endcode_uid ends it,
+    # @code_litem, @test, @code_bw_trace and @code_fw_trace left alone, "- " list items and a trailing blank allowed
+    sample = ('def tc1(ctx):\n'
+              '    """!\n'
+              '    @code_alias{TC-FEEDER-10, test case 1}\n'
+              '    @code_litem{Description}\n'
+              '    @test\n'
+              '    In MODULE_A Mode NONE, shall not do anything\n'
+              '    @code_bw_trace{brief}\n'
+              '    - @tr{REQ_SYS_001}\n'
+              '    - @tr{requirement-uid-1}\n'
+              '    - @tr{requirement-uid-2}\n'
+              '    @code_fw_trace{1}\n'
+              '    @endcode_uid  \n'
+              '    """\n'
+              '\n'
+              'def tc2(ctx):\n'
+              '    """!\n'
+              '    @code_uid{TC-FEEDER-11}\n'
+              '    - @tr{REQ_SYS_002}\n'
+              '    @endcode_uid\n'
+              '    """\n'
+              '# @tr{REQ_SYS_009}\n')
+    cases, links, problems = scan_text(sample, "feeder.py")
+    assert problems == []
+    assert cases == [{"uid": "TC-FEEDER-10", "file": "feeder.py", "line": 3, "title": "test case 1"},
+                     {"uid": "TC-FEEDER-11", "file": "feeder.py", "line": 17}]
+    assert links == [{"file": "feeder.py", "line": 8, "uid": "TC-FEEDER-10", "reqs": ["REQ_SYS_001"]},
+                     {"file": "feeder.py", "line": 9, "uid": "TC-FEEDER-10", "reqs": ["requirement-uid-1"]},
+                     {"file": "feeder.py", "line": 10, "uid": "TC-FEEDER-10", "reqs": ["requirement-uid-2"]},
+                     {"file": "feeder.py", "line": 18, "uid": "TC-FEEDER-11", "reqs": ["REQ_SYS_002"]},
+                     {"file": "feeder.py", "line": 21, "reqs": ["REQ_SYS_009"]}]
+    assert "@code_alias{bad id}" in scan_text("@code_alias{bad id}\n", "h.py")[2][0]
+    from testsuit.reqs.links import has_tags
+    assert has_tags("@code_alias{TC-1}") and has_tags("@endcode_uid") and not has_tags("@code_litem{x} @test")
 
     monkeypatch.setattr(datapack_tools, "git_state", lambda folder: {"commit": "0" * 40, "tag": "v1", "clean": True})
     write(bench.dp / "setup" / "files" / "conf.txt", "{{ testdef.id }}\n# @tr{REQ-3}\n# @uid{TC-1}\n# @tr{REQ-2, REQ-5}\n")

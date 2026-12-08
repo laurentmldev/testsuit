@@ -23,7 +23,16 @@ The input files of a datapack can hold links too, in comments, the way Doxygen a
     # @tr{REQ-12, jama:SYS-4@3}     requirements it verifies (outside any @uid: the file's)
     # @enduid                       the end of the test case
 
-Other Spexygen tags (``@uid_bw_trace{...}``, ``@uid_fw_trace{...}``...) are left alone.
+Spexygen's code forms, as in a Python docstring, work the same way::
+
+    \"\"\"!
+    @code_alias{TC-12, its title}   a test case (also @code_uid{...}), until the next one or an @endcode_uid
+    @code_bw_trace{brief}
+    - @tr{REQ-12}
+    @endcode_uid
+    \"\"\"
+
+Other Spexygen tags (``@uid_bw_trace{...}``, ``@code_litem{...}``, ``@code_fw_trace{...}``...) are left alone.
 
 They are verified by the run verdict (the scripts report no result per test case).
 """
@@ -37,7 +46,8 @@ from typing import Any
 import yaml
 
 SCENARIO = re.compile(r".*\.mexploit\.ya?ml$")
-TAG = re.compile(r"@(uid|tr)\{([^}\n]*)\}|@(enduid)\b")
+TAG = re.compile(r"@(uid|code_uid|code_alias|tr)\{([^}\n]*)\}|@(enduid|endcode_uid)\b")
+CASE_TAGS = ("uid", "code_uid", "code_alias")      # each opens a test case
 UID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-/]*$")
 MAX_SCANNED = 10 * 1024 * 1024           # bytes: a bigger input file is data, not a script
 
@@ -149,15 +159,16 @@ def scan_text(text: str, file: str) -> tuple[list[dict], list[dict], list[str]]:
     uid = None
     for number, line in enumerate(text.splitlines(), 1):
         for m in TAG.finditer(line):
-            if m.group(3):                                     # @enduid: what follows is the file's again
+            if m.group(3):                         # @enduid, @endcode_uid: what follows is the file's again
                 uid = None
                 continue
             kind, body = m.group(1), m.group(2).strip()
-            if kind == "uid":
+            if kind in CASE_TAGS:
                 ident, _, title = body.partition(",")          # @uid{TC-12, its title}
                 ident, title = ident.strip(), title.strip()
                 if not UID.match(ident):
-                    problems.append(f"{file}:{number}: @uid{{{body}}} is not a test case id (letters, digits, _ . - /)")
+                    problems.append(f"{file}:{number}: @{kind}{{{body}}} is not a test case id "
+                                    "(letters, digits, _ . - /)")
                     continue
                 uid = ident
                 cases.append({"uid": uid, "file": file, "line": number, **({"title": title} if title else {})})
@@ -168,6 +179,11 @@ def scan_text(text: str, file: str) -> tuple[list[dict], list[dict], list[str]]:
                 continue
             links.append({"file": file, "line": number, **({"uid": uid} if uid else {}), "reqs": reqs})
     return cases, links, problems
+
+
+def has_tags(text: str) -> bool:
+    """Whether a text holds a test case or requirement tag, worth scanning."""
+    return TAG.search(text) is not None
 
 
 def readable(path: Path) -> str | None:
@@ -190,7 +206,7 @@ def scan_files(root: Path, folders: list[Path]) -> tuple[list[dict], list[dict],
     for folder in folders:
         for path in sorted(p for p in folder.rglob("*") if p.is_file()):
             text = readable(path)
-            if text is None or "@uid{" not in text and "@tr{" not in text:
+            if text is None or not has_tags(text):
                 continue
             c, lk, pb = scan_text(text, path.relative_to(root).as_posix())
             cases += c

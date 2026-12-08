@@ -1440,12 +1440,25 @@ To debug a rest source, each call to the server is listed under the result: the 
 
 Links use the same key at both levels, `reqs`: on the test definition (`reqs: [REQ-12, jama:SYS-4@3]`), verified by the run verdict, and on any check of the criteria (`reqs: [REQ-12]` beside its `description`), verified by that check. `@3` pins the version the test was written against.
 
-**In input files**, links are tags in comments, the way Doxygen and [Spexygen](https://github.com/QuantumLeaps/Spexygen) write them: `@uid{TC-12}` names a test case, and each `@tr{REQ-12, jama:SYS-4@3}` after it (up to the next `@uid` of the file, or an `@enduid`) lists requirements it verifies; a `@tr` outside any `@uid` is the file's. `@uid{TC-12, its title}` gives the test case a title, and other Spexygen tags (`@uid_bw_trace{...}`, `@uid_fw_trace{...}`) are left alone. Any text file works, whatever its language:
+**In input files**, links are tags in comments, the way Doxygen and [Spexygen](https://github.com/QuantumLeaps/Spexygen) write them: `@uid{TC-12}` names a test case, and each `@tr{REQ-12, jama:SYS-4@3}` after it (up to the next `@uid` of the file, or an `@enduid`) lists requirements it verifies; a `@tr` outside any `@uid` is the file's. `@uid{TC-12, its title}` gives the test case a title. Spexygen's code forms work the same way: `@code_uid{...}` or `@code_alias{...}` names a test case, up to the next one or an `@endcode_uid`. Other Spexygen tags (`@uid_bw_trace{...}`, `@uid_fw_trace{...}`, `@code_litem{...}`, `@code_bw_trace{...}`, `@code_fw_trace{...}`, `@test`) are left alone, and so is what precedes a tag on its line (`#`, `//`, a `- ` list item). Any text file works, whatever its language:
 
 ```python
 # @uid{TC-12}
 # @tr{REQ-12, REQ-14}
 def test_braking_distance(): ...
+
+def tc1(ctx):
+    """!
+    @code_alias{TC-FEEDER-10, test case 1}
+    @code_litem{Description}
+    @test
+    In MODULE_A Mode NONE, shall not do anything
+    @code_bw_trace{brief}
+    - @tr{REQ_SYS_001}
+    - @tr{requirement-uid-1}
+    @code_fw_trace{1}
+    @endcode_uid
+    """
 ```
 
 Generation scans the input files of the datapack, as generated, and records each link with its file and line (`TC-12 (data/bench/input/run.py:41)` in the matrices). They are verified by the run verdict, like the test definition's: a script reports no result per test case. A test case id used twice in a datapack is a problem, like an unknown requirement. The Editor flags an unknown, deleted or rejected requirement at its line as you edit the file.
