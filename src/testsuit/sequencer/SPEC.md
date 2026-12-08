@@ -690,7 +690,7 @@ A test with a person in the loop may need a step run again, or the run taken on 
 
 ### 10.2 Remote process control
 
-On `linux_system` components every started command MUST run in its own process group (`setsid -w sh -c ...` over SSH, a new session locally), with the group id in `<remote_root>/.tsq/<run>/<component>/<step>.pid`. `kill` sends `SIGKILL` to `-<pgid>` for each pid file; a group is alive while `ps` lists a non-zombie member. Target requirements: a POSIX shell, `setsid`, `ps`. Other classes override `kill`.
+On `linux_system` components every started command MUST run in its own process group (`setsid -w sh -c ...` over SSH, a new session locally), with the group id in `<remote_root>/.tsq/<run>/<component>/<step>.pid`. `kill` sends `SIGKILL` to `-<pgid>` for each pid file; a group is alive while `ps` lists a non-zombie member. Target requirements: a POSIX shell, `setsid`, `ps`. A host without `setsid -w` (BusyBox, embedded images) MUST still be supported: the command then runs as is and its pid file holds `t<pid>`; `kill` and the other signals collect that process and its descendants (by parent, `/proc/*/status`) before signalling them all, and it is alive while that pid is. Other classes override `kill`.
 
 ### 10.3 Daemon restart
 
