@@ -161,6 +161,7 @@ GET     /runs/{run_id}/requirements                 guest
 GET     /runs/{run_id}/requirements/report          guest
 GET     /runs/{run_id}/pipeline                     guest
 GET     /runs/{run_id}/resources                    guest
+GET     /runs/{run_id}/steps/{step}/command         guest
 POST    /runs/{run_id}/cancel                       editor
 POST    /runs/{run_id}/retry                        editor
 POST    /runs/{run_id}/manual/{step}                editor

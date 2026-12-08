@@ -404,6 +404,22 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
                 "slots": {c.id: {"slot_class": c.slot_class, "role": c.role, "stage_slot": c.stage_slot, "name": c.name}
                           for c in dp.needs.slots.values()}}
 
+    @app.get("/runs/{run_id}/steps/{step:path}/command")
+    async def run_step_command(run_id: str, step: str):
+        """What a step runs, as written (templates not rendered), before it has run: its script, or the lab
+        command of each slot on the component bound to it (or that would take it, the run not bound yet)."""
+        from testsuit.sequencer.intake import load_datapack
+        from testsuit.sequencer.scheduler import Binding
+        run = run_or_404(run_id)
+        if not Path(run["dir"]).is_dir():
+            raise HTTPException(404, f"run {run['id']}: the run folder is gone (retention), only its records remain")
+        phase, _, step_id = step.partition(":")
+        dp = await asyncio.to_thread(load_datapack, Path(run["dir"]), run.get("routing"))
+        try:
+            return seq.step_command(dp, Binding.from_dict(run.get("binding")), phase, step_id)
+        except SequencerError as e:
+            raise HTTPException(404, str(e)) from e
+
     @app.get("/runs/{run_id}/resources")
     async def run_resources(run_id: str):
         """What the run's datapack expects of the lab against what the lab defines, and why what it

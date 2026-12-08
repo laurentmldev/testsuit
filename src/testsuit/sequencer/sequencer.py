@@ -33,6 +33,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import yaml
+
 from testsuit.datatools.datapack.baseline import NOT_CONFORM_IN_ITSELF, check_baseline, nonconform_reasons, tool_versions
 from testsuit.datatools.datapack.templating import TemplateError, expand_dotted_keys, keys_set_by_hand, parse_value, undefined_keys
 from testsuit.sequencer.config import Config
@@ -1227,6 +1229,86 @@ class Sequencer:
         except Exception as e:
             return transport._root, (f"cannot reach {transport.host} ({e}): its commands are shown with its remote "
                                      f"root as configured ({transport._root})")
+
+    def step_command(self, datapack, binding: Binding, phase_id: str, step_id: str) -> dict:
+        """What a step of a run runs, as written (templates not rendered): its own script (``run``, ``python``),
+        or for a ``do:`` step the lab command of each slot it targets, on the component bound to the slot, else
+        (the run not bound yet) on the first one of the lab that could take it (``bound`` false). Nothing runs."""
+        from testsuit.sequencer.model import phase_slots
+        flat = next((f for f in datapack.phases if f.phase.id == phase_id), None)
+        fs = next((x for x in ([*flat.steps, *flat.finally_] if flat else []) if x.id == step_id), None)
+        if fs is None:
+            raise SequencerError(f"no step '{phase_id}:{step_id}' in the run's pipeline")
+        step = fs.step
+        out: dict = {"step": f"{phase_id}:{step_id}", "action": step.action}
+        if step.run is not None:
+            out["script"] = {"kind": "run", "text": str(step.run)}
+        if step.python:
+            py = step.python
+            out["script"] = ({"kind": "python", "text": str(py["code"])} if py.get("code")
+                             else {"kind": "python script", "text": str(py.get("script", ""))})
+        if not step.do:
+            return out
+        needs, inv = datapack.needs, self.lab.inventory
+        held = phase_slots(flat.phase, needs)
+        if step.slot:
+            targets = [step.slot]
+        elif step.for_each is None:
+            targets = []
+        elif step.for_each == "slots":
+            targets = list(held)
+        elif isinstance(step.for_each, str):
+            targets = [c for c in held if needs.slots[c].role == step.for_each] if "{{" not in step.for_each else []
+        else:
+            targets = [str(c) for c in step.for_each]
+        commands = []
+        for logical in targets:
+            entry: dict = {"slot": logical, "name": step.do, "component": None, "bound": False}
+            lc = needs.slots.get(logical)
+            comp = stage = None
+            if logical in binding.slots and binding.slots[logical] in inv.components:
+                comp = inv.components[binding.slots[logical]]
+                if lc is not None and lc.stage_slot and binding.stage_slots.get(lc.stage_slot) in inv.stages:
+                    stage = inv.stages[binding.stage_slots[lc.stage_slot]]
+                entry["bound"] = True
+            elif lc is not None and lc.stage_slot:             # the first stage of its type that has a component for it
+                for candidate in inv.stages_of_type(needs.stage_slots.get(lc.stage_slot, "")):
+                    assigned = self.lab.stage_assignment(candidate, needs.in_stage_slot(lc.stage_slot)) or {}
+                    if lc.id in assigned:
+                        comp, stage = assigned[lc.id], candidate
+                        break
+            elif lc is not None:
+                comp = next((c for c in inv.adhoc if self.lab.fits(c, lc.role, lc.tags)), None)
+            if comp is None:
+                entry["problem"] = "no component of the lab can take this slot"
+                commands.append(entry)
+                continue
+            resolved = self.lab.resolve(comp, stage)
+            spec = resolved.commands.get(step.do)
+            entry.update(component=comp.id, source=resolved.command_sources.get(step.do, "") if spec is not None else "")
+            if spec is None:
+                entry["problem"] = f"{comp.id} has no command '{step.do}'"
+            else:
+                spec = dict(without_comments(spec or {}))
+                kind = ("run" if "run" in spec else "http" if "http" in spec else "signal" if "signal" in spec
+                        else "builtin" if "builtin" in spec else "wait_for" if "wait_for" in spec
+                        else "python" if "python" in spec else next(iter(k for k in spec if k != "params"), "?"))
+                entry["kind"] = kind
+                if kind == "run":
+                    entry["text"] = str(spec["run"])
+                elif kind == "builtin":
+                    entry["text"] = f"built-in {spec['builtin']}"
+                else:
+                    entry["text"] = yaml.safe_dump({k: v for k, v in spec.items() if k not in ("params",)},
+                                                   sort_keys=False, allow_unicode=True).rstrip()
+                for key in ("via", "timeout", "detach"):
+                    if spec.get(key) is not None:
+                        entry[key] = spec[key]
+            commands.append(entry)
+        out["commands"] = commands
+        if step.with_:
+            out["with"] = step.with_
+        return out
 
     async def manual_commands(self, comp_id: str, keys: dict | None = None, only: str | None = None) -> dict:
         """The commands of a component (as the lab resolves them), whether each can be run by hand, and each

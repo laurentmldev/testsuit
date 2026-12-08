@@ -2224,6 +2224,13 @@ def test_daemon_api_and_cli(daemon, capsys):
 
     resources = requests.get(f"{url}/runs/{run['id']}/resources").json()
     assert resources["stage_slots"][0]["bound"] == "bench_1" and resources["problems"] == []
+    # what a step runs, as written: the lab command on the component bound to its slot
+    start = requests.get(f"{url}/runs/{run['id']}/steps/test_run:start/command").json()
+    assert [(c["slot"], c["bound"], c["kind"]) for c in start["commands"]] == [("dut", True, "run")], start
+    assert start["commands"][0]["component"] and start["commands"][0]["text"]
+    collect = requests.get(f"{url}/runs/{run['id']}/steps/test_run:collect/command").json()
+    assert collect["commands"][0]["text"] == "built-in collect", collect
+    assert requests.get(f"{url}/runs/{run['id']}/steps/test_run:nope/command").status_code == 404
 
     assert tsq(["--server", url, "stages"]) == 0
     assert "bench_1" in capsys.readouterr().out
@@ -3486,3 +3493,23 @@ def test_ssh_login_help_dropbear(tmp_path):
     assert "/etc/dropbear/authorized_keys" in install and install.startswith("echo 'ssh-rsa AAAAB3Nza seq' | ssh ")
     _, fixes, copy = _login_help([t], 0, "root", "k", "ssh-rsa AAAA seq", "SSH-2.0-OpenSSH_8.9p1", "Permission denied")
     assert "sshd -T" in "\n".join(fixes) and "/etc/dropbear" not in copy[-1]["text"]
+
+
+def test_step_command_before_binding(bench):
+    """A run not bound yet: each slot's lab command as the first component that could take it runs it."""
+    from testsuit.sequencer.intake import load_datapack
+    from testsuit.sequencer.scheduler import Binding
+
+    async def main():
+        seq = bench.sequencer()
+        run = seq.submit(bench.build())
+        dp = load_datapack(Path(run["dir"]))
+        steps = [(f.phase.id, s.id, s.step.do) for f in dp.phases for s in [*f.steps, *f.finally_] if s.step.do]
+        phase, step, name = next(x for x in steps if x[2] == "start")
+        out = seq.step_command(dp, Binding(), phase, step)
+        await seq.close()
+        return out, name
+    out, name = asyncio.run(main())
+    [command] = out["commands"]
+    assert command["name"] == name and command["bound"] is False and command["component"], out
+    assert command["kind"] == "run" and command["text"], out

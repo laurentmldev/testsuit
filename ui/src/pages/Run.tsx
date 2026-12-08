@@ -30,6 +30,7 @@ import { ExportButton, ReviewButtons, ReviewedVerdict, ReviewNotes, ReviewStateB
 import { RunIssuesTab, TargetIssues, useRunIssues } from "./Issues";
 import { tr, trx } from "../i18n";
 import { NavIcon } from "../navicons";
+import { ShellCode } from "../shell";
 
 const ENDED = ["succeeded", "failed", "error", "skipped"];
 /** The id of a phase's finally lane in the graph (after "phase:<id>/"), a name no step or sub-pipeline can take. */
@@ -663,6 +664,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
                 <StepActions run={r} pipeline={pipeline.data} phase={selectedStep!.phase} stepId={selectedStep!.id} record={logRecord}
                   part={finals.has(`${selectedStep!.phase}:${selectedStep!.id}`) ? "finally" : undefined} onChanged={run.refresh} />
                 <StepFacts record={logRecord} records={records.filter((s) => isOfStep(selected, s.phase, s.id))} />
+                {!logRecord?.started && <StepCommand runId={r.id} phase={selectedStep!.phase} step={selectedStep!.id} slot={selected!.match(/\[(.*)\]$/)?.[1]} />}
                 {editor && logRecord && <EditLabCommand record={logRecord} />}
                 <ExploitChecks runId={r.id} record={logRecord} run={r} onReviewed={run.refresh} known={known.data} onIssues={known.refresh} />
                 {ended && logRecord && <StepReview run={r} record={logRecord} onDone={run.refresh} known={known.data} onIssues={known.refresh} />}
@@ -842,6 +844,38 @@ function StepReview({ run, record, onDone, known, onIssues }: { run: any; record
         target={{ kind: "step", step: key }} label={tr("step {0}", key)} onDone={onDone} />
       {["failed", "error"].includes(reviewed?.state ?? record.state) &&
         <TargetIssues runId={run.id} known={known} target={{ kind: "step", step: key }} label={tr("step {0}", key)} onChanged={() => onIssues?.()} />}
+    </div>
+  );
+}
+
+/** What a step will run, as written (its templates not rendered yet), shown before it runs: its own script, or the
+ *  lab command of each slot on the component bound to it (or that would take it, the run not bound yet). */
+function StepCommand({ runId, phase, step, slot }: { runId: string; phase: string; step: string; slot?: string }) {
+  const [info, setInfo] = useState<any>(null);
+  useEffect(() => {
+    let live = true;
+    setInfo(null);
+    get<any>(`runs/${runId}/steps/${encodeURIComponent(`${phase}:${step}`)}/command`).then((x) => live && setInfo(x)).catch(() => live && setInfo(null));
+    return () => { live = false; };
+  }, [runId, phase, step]);
+  if (!info) return null;
+  const commands: any[] = (info.commands || []).filter((c: any) => !slot || c.slot === slot);
+  if (!info.script && !commands.length) return null;
+  const code = (kind: string | undefined, text: string) => (
+    <pre className="step-command-code mono small">{kind === "run" ? <ShellCode text={text} /> : text}</pre>
+  );
+  return (
+    <div className="step-command small">
+      <div className="muted">{tr("What it will run, as written (its {{ keys }} are filled in when it runs):")}</div>
+      {info.script && code(info.script.kind, info.script.text)}
+      {commands.map((c) => (
+        <div key={c.slot}>
+          <div>{trx("lab command {0} of {1}{2}", <code>{c.name}</code>, c.component ? <code>{c.component}</code> : <span className="muted">{tr("(none)")}</span>,
+            <span className="muted">{" · "}{[tr("slot {0}", c.slot), c.detach && tr("detached"), !c.bound && c.component && tr("not bound yet: as {0} would run it", c.component), c.source && tr("defined in {0}", c.source), c.via && tr("via {0}", c.via)].filter(Boolean).join(" · ")}</span>)}</div>
+          {c.problem ? <div className="error-text">{c.problem}</div> : code(c.kind, c.text)}
+        </div>
+      ))}
+      {info.with && Object.keys(info.with).length > 0 && <div className="muted">{trx("with: {0}", <code>{Object.entries(info.with).map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ")}</code>)}</div>}
     </div>
   );
 }
