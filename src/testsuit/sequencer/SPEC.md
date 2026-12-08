@@ -630,7 +630,7 @@ Binding and locking (§8), free-space check (`min_free_space`), self-test (§4.7
 4. Run `finally` with its own timeout.
 5. Release resources the next phase does not use.
 
-Logs: each step to `logs/<phase>/<step>[<component>].log` and the event bus; sequencer actions on the run to `logs/sequencer.log`, written incrementally. A `do` step's log MUST first name the lab command, its component, slot, role and source, then the rendered command. Each step records `lab_command {name, component, source}` in `run.yml`, and `continue_on_error: true` when it has it (so a review can recompute the verdict, §11.1). While it runs only (live run and `step` events, never in `run.yml`), a step tells `progress` during a transfer, `{sent, total}` for an upload (`http` `body_file`) or `{received, total}` for a download (`collect`, `pull`: the transport's `get(remote, local, progress)` told the total first, then the bytes copied; a transport without `progress` copies without), its log a line at each tenth; and a `delay` step `delay {seconds, since}`, the UI's countdown.
+Logs: each step to `logs/<phase>/<step>[<component>].log` and the event bus; sequencer actions on the run to `logs/sequencer.log`, written incrementally. A `do` step's log MUST first name the lab command, its component, slot, role and source, then the rendered command. Each step records `lab_command {name, component, source}` in `run.yml`, and `continue_on_error: true` when it has it (so a review can recompute the verdict, §11.1). A built-in `deploy` or `collect` records `files {action, dir, remote, count, bytes, list, more}` for its slot: the files it deployed from `data/<slot>/input/`, or kept in `data/<slot>/output/` after the component's `collect` filters, `dir` their folder in the run folder and `remote` `<host>:<folder>` on the component, `count` and `bytes` over all of them, `list` the first 500 by path as `{path, size}` (size in bytes) and `more` the number left out; its log ends with their count and size. While it runs only (live run and `step` events, never in `run.yml`), a step tells `progress` during a transfer, `{sent, total}` for an upload (`http` `body_file`) or `{received, total}` for a download (`collect`, `pull`: the transport's `get(remote, local, progress)` told the total first, then the bytes copied; a transport without `progress` copies without), its log a line at each tenth; and a `delay` step `delay {seconds, since}`, the UI's countdown.
 
 ### 9.4 Results and verdict
 
@@ -708,7 +708,7 @@ data/<slot>/output/     everything collected
 data/<slot>/http/       saved HTTP answers
 data/_sequencer/exploit/<step>/   an exploit step's configuration, keys and exploit_runner results (§6.8)
 logs/                   step logs, sequencer.log
-run.yml                 states, binding, verdict, step results, lab_command, non-conformities, campaign_run, routing,
+run.yml                 states, binding, verdict, step results, lab_command, files, non-conformities, campaign_run, routing,
                         replaced_steps and interventions (§9.7)
 selftest.yml            self-test results, bypasses
 baseline.yml            completed with the run part (§5.3)

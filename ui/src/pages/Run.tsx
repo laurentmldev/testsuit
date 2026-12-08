@@ -666,6 +666,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
                 <StepFacts record={logRecord} records={records.filter((s) => isOfStep(selected, s.phase, s.id))} />
                 {!logRecord?.started && <StepCommand runId={r.id} phase={selectedStep!.phase} step={selectedStep!.id} slot={selected!.match(/\[(.*)\]$/)?.[1]} />}
                 {editor && logRecord && <EditLabCommand record={logRecord} />}
+                <StepFiles runId={r.id} record={logRecord} records={records.filter((s) => isOfStep(selected, s.phase, s.id))} />
                 <ExploitChecks runId={r.id} record={logRecord} run={r} onReviewed={run.refresh} known={known.data} onIssues={known.refresh} />
                 {ended && logRecord && <StepReview run={r} record={logRecord} onDone={run.refresh} known={known.data} onIssues={known.refresh} />}
                 {logKey && <LogTail key={logKey} runId={r.id} step={logKey} live={!!live && !ENDED.includes(logRecord?.state)} />}
@@ -698,6 +699,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
           <div className="split-side">
             {ended && logRecord && <StepReview run={r} record={logRecord} onDone={run.refresh} known={known.data} onIssues={known.refresh} />}
             {editor && logRecord && <EditLabCommand record={logRecord} />}
+            {selected && <StepFiles runId={r.id} record={logRecord} records={records.filter((s) => isOfStep(selected, s.phase, s.id))} />}
             {logKey && <LogTail key={logKey} runId={r.id} step={logKey} live={!!live && !ENDED.includes(logRecord?.state)} />}
           </div>
         </div>
@@ -876,6 +878,50 @@ function StepCommand({ runId, phase, step, slot }: { runId: string; phase: strin
         </div>
       ))}
       {info.with && Object.keys(info.with).length > 0 && <div className="muted">{trx("with: {0}", <code>{Object.entries(info.with).map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ")}</code>)}</div>}
+    </div>
+  );
+}
+
+/** The files a built-in deploy sent or a built-in collect kept (after its include and exclude), slot by slot: their
+ *  path in the slot's input or output folder, and their size. Each opens in the Files tab; the slot picked is open. */
+function StepFiles({ runId, record, records }: { runId: string; record: any; records: any[] }) {
+  const done = records.filter((r) => r.files);
+  if (!done.length) return null;
+  const collect = done[0].files.action === "collect";
+  const one = done.length === 1;
+  return (
+    <div className="step-files small">
+      <div>
+        <strong>{collect ? tr("Collected files") : tr("Deployed files")}</strong>
+        {!one && <span className="muted">{" "}{tr("· {0} slots: {1} file(s), {2}", done.length, done.reduce((n, r) => n + r.files.count, 0), sizeText(done.reduce((n, r) => n + r.files.bytes, 0)))}</span>}
+      </div>
+      {done.map((r) => {
+        const f = r.files;
+        const slot = slotOf(r);
+        return (
+          <details key={slot} open={one || slotOf(record) === slot}>
+            <summary>
+              {!one && <><code>{slot}</code>{" · "}</>}{tr("{0} file(s), {1}", f.count, sizeText(f.bytes))}
+              <span className="muted">{" · "}{collect ? trx("from {0} to {1}", <code>{f.remote}</code>, <code>{f.dir}</code>) : trx("from {0} to {1}", <code>{f.dir}</code>, <code>{f.remote}</code>)}</span>
+            </summary>
+            {f.count === 0 ? <div className="muted">{collect ? tr("Nothing was collected.") : tr("Nothing was deployed: the slot has no input.")}</div> : (
+              <div className="step-files-list"><table className="grid compact">
+                <thead><tr><th>{tr("File")}</th><th className="step-file-size">{tr("Size")}</th></tr></thead>
+                <tbody>
+                  {f.list.map((x: any) => (
+                    <tr key={x.path}>
+                      <td><a href={`#/runs/${encodeURIComponent(runId)}?tab=files&file=${encodeURIComponent(`${f.dir}/${x.path}`)}`}
+                        title={tr("Open it in the Files tab")}><code>{x.path}</code></a></td>
+                      <td className="step-file-size" title={tr("{0} bytes", x.size)}>{sizeText(x.size)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table></div>
+            )}
+            {f.more > 0 && <div className="muted">{tr("and {0} more file(s): see the Files tab", f.more)}</div>}
+          </details>
+        );
+      })}
     </div>
   );
 }
