@@ -3414,5 +3414,7 @@
  "zutmt0": "la sonda de l'altre component o algunes de les seves ordres passen per aquest (via)",
  "zwysz7": "Etiquetes dinàmiques",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació"
+ "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació",
+ "1mbaqat": "⏸ t'espera",
+ "lb70ct": "L'execució espera al seu punt d'aturada: Següent, Torna a executar o Accepta i continua a la barra de dalt"
 }
