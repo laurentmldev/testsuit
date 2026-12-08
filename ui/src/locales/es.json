@@ -3414,5 +3414,7 @@
  "zutmt0": "la sonda del otro componente o algunos de sus comandos pasan por este (via)",
  "zwysz7": "Etiquetas dinámicas",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación"
+ "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación",
+ "1mbaqat": "⏸ te espera",
+ "lb70ct": "La ejecución espera en su punto de interrupción: Siguiente, Volver a ejecutar o Aceptar y continuar en el banner de arriba"
 }

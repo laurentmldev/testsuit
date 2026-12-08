@@ -80,11 +80,13 @@ function StepNode({ data }: NodeProps) {
   const waiting = (d.items || []).find((i: any) => i.state === "running" && i.delay);
   return (
     <div className={classes("step-node", STATE_COLORS[d.state] || "muted", d.selected && "selected", d.part === "finally" && "finally",
-      (d.items || []).some((i: any) => i.state === "running") && "pulsing")}
+      (d.items || []).some((i: any) => i.state === "running") && "pulsing", d.paused && "paused-here")}
       title={d.title}>
       <Handle type="target" position={Position.Left} />
       <div className="step-id">{d.label}</div>
-      {d.part !== "finally" && <BreakpointTag mode={d.breakpoint} cleared={d.cleared} />}
+      {/* the run waits at its breakpoint now: it blinks, until Next, Run again or Accept and go on in the banner above */}
+      {d.paused ? <span className="chip breakpoint-tag waiting" title={tr("The run waits at its breakpoint: Next, Run again or Accept and go on in the banner above")}>{tr("⏸ waits for you")}</span>
+        : d.part !== "finally" && <BreakpointTag mode={d.breakpoint} cleared={d.cleared} />}
       {(d.items || []).some((i: any) => i.state === "running" && i.manual && !i.manual.outcome)
         ? <div className="step-action step-manual" title={tr("Waits for a manual operation: open it from the banner above")}>{tr("✋ waits for you")}</div>
         : <div className="step-action">{d.action}</div>}
@@ -178,7 +180,7 @@ export function RunGraph({ pipeline, records, selected, onSelect, onBackground, 
   pipeline: any; records: any[]; selected: string | null; onSelect: (key: string, step: any, phase: string) => void;
   /** a click on the graph but on a step: its background, a phase or sub-pipeline frame, a comment card */
   onBackground?: () => void;
-  /** the run's step mode: the written breakpoints an operator cleared show struck */
+  /** the run's step mode: the written breakpoints an operator cleared show struck, the steps it waits after blink */
   control?: any;
   focus?: string | null;                         // a step ('phase:step') to bring into view, at the same zoom
   focusAt?: number;                              // where across the graph it is brought: 0.5 the middle, 1/3 its left third
@@ -357,6 +359,7 @@ export function RunGraph({ pipeline, records, selected, onSelect, onBackground, 
         ...n.data, label: step.id.split(".").pop(), action: `${step.action === "do" ? step.do : step.action}${target ? ` · ${target}` : ""}${paramText ? ` · ${paramText.length > 40 ? paramText.slice(0, 39) + "…" : paramText}` : ""}${met ? ` · ${met}` : ""}`,
         state, items, part: step.part, selected: isOfStep(selected, phase, step.id), breakpoint: step.breakpoint,
         cleared: (control?.cleared || []).includes(`${phase}:${step.id}`) || control?.mode === "off",
+        paused: (control?.paused || []).some((p: any) => p.step === `${phase}:${step.id}`),
         selectedSlot: isOfStep(selected, phase, step.id) ? (selected!.match(/\[(.*)\]$/)?.[1] ?? slotOf(items[0])) : null,
         onPickSlot: (slot: string) => onSelect(stepKey(phase, step.id, slot), step, phase),
         title: tr("{0}:{1}\n{2}{3}{4}{5}\nneeds: {6}\n{7}", phase, step.id, step.action, step.do ? " " + step.do : "", paramText ? `\nparameters: ${paramText}` : "", step.if ? `\nif ${step.if}` : "", step.needs.join(", ") || "-", items.map((i: any) => `${slotOf(i) || "-"}: ${i.state}${i.reason ? " (" + i.reason + ")" : ""}`).join("\n")),
