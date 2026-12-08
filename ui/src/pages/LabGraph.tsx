@@ -23,6 +23,7 @@ import {
 } from "@xyflow/react";
 import { post, put, url, useResource } from "../api";
 import { Dialog } from "../fields";
+import { ShellPieces } from "../shell";
 import { layoutWithRoutes, type Point } from "../graph";
 import { Named } from "../kinds";
 import { ComponentIcon } from "../labicons";
@@ -94,11 +95,13 @@ const KIND_HELP: Record<string, string> = {
 const textOf = (segments: CmdSegment[]) => segments.map((s) => s.text).join("");
 
 /** A command as it will run: each value from a key shows that key (and its template) when pointed at. */
-export function Rendered({ segments }: { segments: CmdSegment[] }) {
+export function Rendered({ segments, shell }: { segments: CmdSegment[]; shell?: boolean }) {
+  // shell: a shell command, drawn with its colors (each value keeps its frame)
+  const wrap = (seg: CmdSegment, i: number, children: ReactNode) => seg.key === null && !seg.error ? <span key={i}>{children}</span>
+    : <span key={i} className={seg.error ? "key-value error-text" : "key-value"} title={seg.error ? `{{ ${seg.key ?? ""} }}: ${seg.error}` : `{{ ${seg.key} }}`}>{children}</span>;
   return (
     <span className="rendered">
-      {segments.map((seg, i) => seg.key === null && !seg.error ? <span key={i}>{seg.text}</span>
-        : <span key={i} className={seg.error ? "key-value error-text" : "key-value"} title={seg.error ? `{{ ${seg.key ?? ""} }}: ${seg.error}` : `{{ ${seg.key} }}`}>{seg.text}</span>)}
+      {shell ? <ShellPieces pieces={segments} wrap={wrap} /> : segments.map((seg, i) => wrap(seg, i, seg.text))}
     </span>
   );
 }
@@ -715,7 +718,7 @@ function LinkList({ links, labelOf, onComponent, me }: { links: LabLink[]; label
               {(l.details || []).map((d) => (
                 <div key={d.title} className="lab-link-detail">
                   <strong>{d.title}</strong>
-                  {d.commands.map((c, i) => <div key={i} className="lab-link-command"><Rendered segments={c} /></div>)}
+                  {d.commands.map((c, i) => <div key={i} className="lab-link-command"><Rendered shell segments={c} /></div>)}
                 </div>
               ))}
               {l.stages.length > 0 && <div className="muted">{trx("in {0}", l.stages.join(", "))}</div>}

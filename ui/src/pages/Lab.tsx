@@ -17,6 +17,7 @@
 import { needs } from "../auth";
 import { useEffect, useState } from "react";
 import { get, post, useEvents, useLabels, useResource } from "../api";
+import { ShellCode } from "../shell";
 import { Dialog } from "../fields";
 import { handKeys, KeysByHand, rememberedKeys, rememberKeys, type HandKey } from "../keysbyhand";
 import { barToggle, Address, ago, attempt, Badge, classes, CommentsNote, ConsoleText, LiveConsole, MenuButton, openInNewTab, setQuery, time, useRoute, ViaRoute, ViaTag } from "../util";
@@ -179,7 +180,7 @@ function CommandsDialog({ id, onClose, editor }: { id: string; onClose: () => vo
                     <NavIcon name="edit" size={14} /></button>}
                 </header>
                 {open && <div className="manual-command-body">
-                  {code && <div className="manual-command-code mono small">{c.segments ? <Rendered segments={c.segments} /> : c.spec.run ?? (c.spec.signal ? tr("signal {0}", c.spec.signal) : typeof c.spec.http === "string" ? tr("GET {0}", c.spec.http) : `${String(c.spec.http.method || "GET").toUpperCase()} ${c.spec.http.url}`)}</div>}
+                  {code && <div className="manual-command-code mono small">{c.segments ? <Rendered shell={c.kind === "run"} segments={c.segments} /> : c.spec.run != null ? <ShellCode text={String(c.spec.run)} /> : (c.spec.signal ? tr("signal {0}", c.spec.signal) : typeof c.spec.http === "string" ? tr("GET {0}", c.spec.http) : `${String(c.spec.http.method || "GET").toUpperCase()} ${c.spec.http.url}`)}</div>}
                   {c.params?.length > 0 && <div className="muted small" title={tr("Its parameters: their defaults are used; set params.<name> by hand for another value")}>{trx("params: {0}", c.params.map((p: any) => <code key={p.name} title={p.description || ""}>{p.name}{p.default !== undefined && p.default !== null ? `=${typeof p.default === "string" ? p.default : JSON.stringify(p.default)}` : " (no default)"} </code>))}</div>}
                   <CommentsNote text={c.spec.comments} compact />
                 </div>}

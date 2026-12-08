@@ -118,3 +118,26 @@ export function shellTokens(src: string): ShellToken[] {
 export function ShellCode({ text }: { text: string }): ReactNode {
   return shellTokens(text).map((t, i) => (t.kind === "text" ? t.text : <span key={i} className={`sh-${t.kind}`}>{t.text}</span>));
 }
+
+/** A command as it runs, in pieces (each a literal text, or the value of a key: `wrap` draws those), drawn with
+ * the shell colors of the whole text: the pieces split where the colors change, each value keeping its frame. */
+export function ShellPieces<T extends { text: string }>({ pieces, wrap }: { pieces: T[]; wrap: (piece: T, i: number, children: ReactNode) => ReactNode }): ReactNode {
+  const tokens = shellTokens(pieces.map((p) => p.text).join(""));
+  const out: ReactNode[] = [];
+  let t = 0, inToken = 0;                    // the token, and how far into it the text is
+  pieces.forEach((piece, i) => {
+    const parts: ReactNode[] = [];
+    let left = piece.text.length;
+    while (left > 0 && t < tokens.length) {
+      const token = tokens[t];
+      const take = Math.min(left, token.text.length - inToken);
+      const text = token.text.slice(inToken, inToken + take);
+      parts.push(token.kind === "text" ? text : <span key={parts.length} className={`sh-${token.kind}`}>{text}</span>);
+      left -= take;
+      inToken += take;
+      if (inToken === token.text.length) { t++; inToken = 0; }
+    }
+    out.push(wrap(piece, i, parts));
+  });
+  return out;
+}
