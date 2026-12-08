@@ -201,13 +201,15 @@ function KeyPicker({ keys, onPick, onClose }: { keys: KeyItem[]; onPick: (key: s
 // ── fields ──────────────────────────────────────────────────────────────
 
 export function Field({
-  label, help: text, children, error, hint, wide, name,
-}: { label: string; help?: string; children: ReactNode; error?: string | null; hint?: ReactNode; wide?: boolean; name?: string }) {
+  label, help: text, children, error, hint, wide, name, field,
+}: { label: string; help?: string; children: ReactNode; error?: string | null; hint?: ReactNode; wide?: boolean; name?: string;
+  field?: string;   // the variable it edits: a KeyValues next to it sends that name here (focusField)
+}) {
   const setHelp = useHelp();
   const help = withKey(name, text);           // name: its key in the YAML file, for a help not read from a schema
   const show = () => help && setHelp({ title: label, text: help });
   return (
-    <div className={classes("field", wide && "wide", error && "has-error")} onFocusCapture={show} onMouseEnter={show}>
+    <div className={classes("field", wide && "wide", error && "has-error")} data-field={field} onFocusCapture={show} onMouseEnter={show}>
       <label>
         {label}
         {help && (
@@ -549,6 +551,20 @@ export function Tags({ value, onChange, choices, placeholder, keys, onOpen, open
  *  `nested`: a variable holding keys of its own shows one row per key, named by its dotted path (`custom_grp.keyA`),
  *  and a dotted name typed in the table writes nested keys. `tsq_` variables are kept whole.
  *  `keys`: the values are rendered with keys, typing {{ in one proposes them. */
+/** Brings the user to the dedicated input of a variable (an element with data-field="<key>", the nearest one around
+ * `from`): scrolled to, its first control focused, briefly highlighted. False when none is shown. */
+export function focusField(key: string, from: HTMLElement | null): boolean {
+  let el: HTMLElement | null = null;
+  for (let at = from?.parentElement; at && !el; at = at.parentElement) el = at.querySelector<HTMLElement>(`[data-field="${CSS.escape(key)}"]`);
+  if (!el) return false;
+  const target = el;
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.querySelector<HTMLElement>("input, textarea, select, button, [tabindex]")?.focus({ preventScroll: true });
+  target.classList.add("field-flash");
+  setTimeout(() => target.classList.remove("field-flash"), 1600);
+  return true;
+}
+
 export function KeyValues({ value, onChange, known, exclude, valueChoices, nested, keys, grow, placeholder, keyPlaceholder }: {
   value?: Record<string, any> | null; onChange: (v: Record<string, any>) => void; known?: Choice[]; exclude?: string[];
   valueChoices?: (key: string) => Choice[] | undefined; nested?: boolean; keys?: boolean;
@@ -560,6 +576,11 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
   const entries = keyRows(data, nested).filter(([path]) => !(exclude || []).includes(path[0]));
   const [newKey, setNewKey] = useState("");
   const setHelp = useHelp();
+  const box = useRef<HTMLDivElement>(null);
+  // a name with its own input (exclude): go there instead, else say where
+  const ownField = (key: string) => {
+    if (!focusField(key, box.current)) notifyKey(tr("'{0}' has its own field, not shown here: it does not apply as this item is set now", key));
+  };
   const pathOf = (name: string): string[] | null => {
     const parts = nested && !name.startsWith("tsq_") ? name.split(".") : [name];
     return parts.every(Boolean) ? parts : null;
@@ -568,7 +589,10 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
   const add = (name: string) => {
     const path = pathOf(name.trim());
     if (!path) return notifyKey(tr("'{0}' is not a variable name", name));
-    if ((exclude || []).includes(path[0])) return notifyKey(tr("'{0}' has its own field above: set it there", path[0]));
+    if ((exclude || []).includes(path[0])) {
+      setNewKey("");
+      return ownField(path[0]);
+    }
     if (!canHold(data, path)) return notifyKey(tr("'{0}': {1} already holds a value", name, path.slice(0, -1).join(".") || name));
     set(path, "");
     setNewKey("");
@@ -581,7 +605,7 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
     }
     if ((exclude || []).includes(to[0])) {
       input.value = from.join(".");
-      return notifyKey(tr("'{0}' has its own field above: set it there", to[0]));
+      return ownField(to[0]);
     }
     const without = removeKey(data, from);
     if (!canHold(without, to)) {
@@ -591,7 +615,7 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
     onChange(sameParent(from, to) ? renameKey(data, from, to[to.length - 1]) : setKey(without, to, getKey(data, from)));
   };
   return (
-    <div className="kv">
+    <div className="kv" ref={box}>
       {entries.map(([path, v]) => {
         const k = path.join(".");
         const info = known?.find((c) => c.value === k);

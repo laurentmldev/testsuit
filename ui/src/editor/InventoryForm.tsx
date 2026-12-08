@@ -297,21 +297,21 @@ function DefaultsForm({ inv, update }: { inv: Inv; update: (fn: (d: Inv) => void
     <div>
       <h3>{tr("Defaults of every component")}</h3>
       <p className="muted">{trx("Variables under {0}: a stage or a host can redefine each of them.", <code>all.vars</code>)}</p>
-      <Field label={tr("Lab description")} help={help(["all", "vars", "tsq_description"])}>
+      <Field label={tr("Lab description")} help={help(["all", "vars", "tsq_description"])} field="tsq_description">
         <Text multiline value={vars.tsq_description} onChange={(v) => set("tsq_description", v)} placeholder={tr("What this lab is (its own: stages and components have theirs)")} />
       </Field>
-      <Field label={tr("Transport")} help={help(["all", "vars", "tsq_transport"])}>
+      <Field label={tr("Transport")} help={help(["all", "vars", "tsq_transport"])} field="tsq_transport">
         <Choices value={vars.tsq_transport} onChange={(v) => set("tsq_transport", v ?? undefined)} choices={transportChoices(ctx)} inherit={{ value: "ssh", from: "default" }} />
       </Field>
-      <Field label={tr("Remote root")} help={help(["all", "vars", "tsq_remote_root"])}><Text mono value={vars.tsq_remote_root} onChange={(v) => set("tsq_remote_root", v)} placeholder="/opt/testrun" /></Field>
-      <Field label={tr("Shell")} help={help(["all", "vars", "tsq_shell"])}><Text mono value={vars.tsq_shell} onChange={(v) => set("tsq_shell", v)} placeholder={tr("default: sh, bash, bash -l…")} /></Field>
-      <Field label={tr("SSH user")} help={help(["all", "vars", "ansible_user"])}><Text value={vars.ansible_user} onChange={(v) => set("ansible_user", v)} /></Field>
-      <Field label={tr("SSH key")} help={help(["all", "vars", "ansible_ssh_private_key_file"])}><Text mono value={vars.ansible_ssh_private_key_file} onChange={(v) => set("ansible_ssh_private_key_file", v)} /></Field>
-      <Field label={tr("Library folders")} help={help(["all", "vars", "tsq_library"])}>
+      <Field label={tr("Remote root")} help={help(["all", "vars", "tsq_remote_root"])} field="tsq_remote_root"><Text mono value={vars.tsq_remote_root} onChange={(v) => set("tsq_remote_root", v)} placeholder="/opt/testrun" /></Field>
+      <Field label={tr("Shell")} help={help(["all", "vars", "tsq_shell"])} field="tsq_shell"><Text mono value={vars.tsq_shell} onChange={(v) => set("tsq_shell", v)} placeholder={tr("default: sh, bash, bash -l…")} /></Field>
+      <Field label={tr("SSH user")} help={help(["all", "vars", "ansible_user"])} field="ansible_user"><Text value={vars.ansible_user} onChange={(v) => set("ansible_user", v)} /></Field>
+      <Field label={tr("SSH key")} help={help(["all", "vars", "ansible_ssh_private_key_file"])} field="ansible_ssh_private_key_file"><Text mono value={vars.ansible_ssh_private_key_file} onChange={(v) => set("ansible_ssh_private_key_file", v)} /></Field>
+      <Field label={tr("Library folders")} help={help(["all", "vars", "tsq_library"])} field="tsq_library">
         <Text mono value={(Array.isArray(vars.tsq_library) ? vars.tsq_library : vars.tsq_library ? [vars.tsq_library] : []).join(", ")}
           onChange={(v) => set("tsq_library", v ? v.split(/\s*,\s*/).filter(Boolean) : undefined)} placeholder={tr("roles/, classes/")} />
       </Field>
-      <Field label={tr("Host names")} help={help(["all", "vars", "tsq_hosts"])} wide
+      <Field label={tr("Host names")} help={help(["all", "vars", "tsq_hosts"])} field="tsq_hosts" wide
         hint={tr("names a component's Address field can use: the sequencer translates them itself")}>
         <HostNames value={vars.tsq_hosts} onChange={(v) => set("tsq_hosts", v)} usedBy={(n) => allHosts(inv).filter((h) => addressOf(inv, h) === n)} />
       </Field>
@@ -435,15 +435,15 @@ function GroupForm({ inv, group, update, onSelect, onAdd, focusCommand }: {
         <button className="small danger" onClick={remove}>{tr("Delete")}</button>
       </div>
       {group.stage && (
-        <Field label={tr("Stage type")} help={help(["all", "children", "_", "vars", "tsq_stage_type"])}>
+        <Field label={tr("Stage type")} help={help(["all", "children", "_", "vars", "tsq_stage_type"])} field="tsq_stage_type">
           <Combo value={group.vars.tsq_stage_type} onChange={(v) => set("tsq_stage_type", v ? labIdInput(v) : v)} choices={stageTypeChoices(ctx)} />
         </Field>
       )}
-      <Field label={tr("Description")} help={help(["all", "children", "_", "vars", "tsq_description"])}>
+      <Field label={tr("Description")} help={help(["all", "children", "_", "vars", "tsq_description"])} field="tsq_description">
         <Text multiline value={getAt(inv, varsPath)?.tsq_description} onChange={(v) => set("tsq_description", v)} placeholder={tr("What this {0} is (its own: its components have theirs)", group.stage ? "stage" : "group")} />
       </Field>
       {group.stage && (
-        <Field label={tr("Tags")} help={help(["all", "children", "_", "vars", "tsq_tags"])} hint={<>{trx("its id {0} is always a tag", <code>{group.name}</code>)}</>}>
+        <Field label={tr("Tags")} help={help(["all", "children", "_", "vars", "tsq_tags"])} field="tsq_tags" hint={<>{trx("its id {0} is always a tag", <code>{group.name}</code>)}</>}>
           <Tags value={getAt(inv, varsPath)?.tsq_tags} onChange={(v) => set("tsq_tags", v.length ? v : undefined)} choices={labTagChoices(ctx, "stages")} placeholder={tr("+ tag")} />
         </Field>
       )}
@@ -571,20 +571,20 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
         <span className="muted">{stagesOf.length ? tr("in stage {0}", stagesOf.map((s) => s.name).join(", ")) : tr("ad hoc")}</span>
         <button className="small danger" onClick={remove}>{tr("Delete")}</button>
       </div>
-      <Field label={tr("Label")} help={help(["all", "hosts", "_", "tsq_label"])}><Text value={vars.tsq_label} onChange={(v) => set("tsq_label", v)} placeholder={name} /></Field>
-      <Field label={tr("Description")} help={help(["all", "hosts", "_", "tsq_description"])}><Text multiline value={vars.tsq_description} onChange={(v) => set("tsq_description", v)} placeholder={tr("What this component is (its own: the stage's and the lab's are not inherited)")} /></Field>
-      <Field label={tr("Picture")} help={help(["all", "hosts", "_", "tsq_icon"])} hint={tr("how the Lab diagram draws it")}>
+      <Field label={tr("Label")} help={help(["all", "hosts", "_", "tsq_label"])} field="tsq_label"><Text value={vars.tsq_label} onChange={(v) => set("tsq_label", v)} placeholder={name} /></Field>
+      <Field label={tr("Description")} help={help(["all", "hosts", "_", "tsq_description"])} field="tsq_description"><Text multiline value={vars.tsq_description} onChange={(v) => set("tsq_description", v)} placeholder={tr("What this component is (its own: the stage's and the lab's are not inherited)")} /></Field>
+      <Field label={tr("Picture")} help={help(["all", "hosts", "_", "tsq_icon"])} field="tsq_icon" hint={tr("how the Lab diagram draws it")}>
         <IconPicker host={name} value={vars.tsq_icon} inherited={vars.tsq_icon == null ? effective("tsq_icon") : undefined} onChange={(v) => set("tsq_icon", v)} />
       </Field>
-      <Field label={tr("Wired to")} help={help(["all", "hosts", "_", "tsq_links"])}
+      <Field label={tr("Wired to")} help={help(["all", "hosts", "_", "tsq_links"])} field="tsq_links"
         hint={tr("links drawn on the Lab diagram; those its commands and probe give (via, keys naming another component) are drawn without it")}>
         <LinksEditor value={vars.tsq_links} onChange={(v) => set("tsq_links", v)}
           hosts={allHosts(inv).filter((h) => h !== name).map((h) => ({ value: h, description: [hostVars(inv, h).tsq_label, hostRole(ctx, inv, h)].filter(Boolean).join(" · ") }))} />
       </Field>
-      <Field label={tr("Tags")} help={help(["all", "hosts", "_", "tsq_tags"])} hint={<>{trx("its id {0} is always a tag", <code>{name}</code>)}</>}>
+      <Field label={tr("Tags")} help={help(["all", "hosts", "_", "tsq_tags"])} field="tsq_tags" hint={<>{trx("its id {0} is always a tag", <code>{name}</code>)}</>}>
         <Tags value={vars.tsq_tags} onChange={(v) => set("tsq_tags", v.length ? v : undefined)} choices={labTagChoices(ctx, "components")} placeholder={tr("+ tag")} />
       </Field>
-      <Field label={tr("Address")} help={help(["all", "hosts", "_", "ansible_host"])}
+      <Field label={tr("Address")} help={help(["all", "hosts", "_", "ansible_host"])} field="ansible_host"
         hint={<>{given in names && <span className="muted">{trx("{0} is {1} (the lab's host names){2}", <code>{given}</code>, <code>{address}</code>, reach && " · ")}</span>}
           {reach && <span className={reach.ok ? "ok-text" : reach.ok === false ? "error-text" : "muted"}>{reach.detail}</span>}</>}>
         <div className="with-button">
@@ -593,43 +593,43 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
           <button className="small" onClick={check} title={tr("Whether the host answers on its SSH port (or is local)")}>{tr("Check reachability")}</button>
         </div>
       </Field>
-      <Field label={tr("Extends")} help={help(["all", "hosts", "_", "tsq_extends"])} hint={<>{tr("edit")}{" "}<ExtendsLink name={baseName} />{extendedBy.length > 0 && <>{" "}{trx("· extended by {0}", <ItemLinks kind="host" names={extendedBy} />)}</>}</>}>
+      <Field label={tr("Extends")} help={help(["all", "hosts", "_", "tsq_extends"])} field="tsq_extends" hint={<>{tr("edit")}{" "}<ExtendsLink name={baseName} />{extendedBy.length > 0 && <>{" "}{trx("· extended by {0}", <ItemLinks kind="host" names={extendedBy} />)}</>}</>}>
         <Combo value={vars.tsq_extends} onChange={(v) => set("tsq_extends", v)} choices={componentChoices(ctx, { hosts: true, filter: (n) => n !== name })} strict
           placeholder={ext ? tr("{0} (inherited)", ext) : tr("linux_system (default)")}
           onPick={(v) => setHelp({ title: v, text: ctx.lab.library?.[v]?.description, extra: <ComponentCard name={v} /> })} />
       </Field>
-      <Field label={tr("Role")} help={help(["all", "hosts", "_", "tsq_role"])}
+      <Field label={tr("Role")} help={help(["all", "hosts", "_", "tsq_role"])} field="tsq_role"
         hint={<>{role && <>{trx("edit {0} ·", <ItemLink kind="role" name={role} />)}{" "}</>}{supported.length === 1 ? tr("the role of its class: no tsq_role needed") : supported.length > 1 ? tr("its class supports {0}: pick one", supported.join(", ")) : tr("its class lists no role: give one")}</>}>
         <Combo value={vars.tsq_role} onChange={(v) => set("tsq_role", v)} choices={supported.length ? roleChoices(ctx).filter((r) => supported.includes(r.value)) : roleChoices(ctx)} strict
           placeholder={role ? `${role} (${supported.length === 1 ? "from its class" : "inherited"})` : undefined}
           onPick={(v) => setHelp({ title: v, text: ctx.lab.roles?.[v]?.description, extra: <RoleCard name={v} /> })} />
       </Field>
-      <Field label={tr("Lock")} help={help(["all", "hosts", "_", "tsq_lock"])}>
+      <Field label={tr("Lock")} help={help(["all", "hosts", "_", "tsq_lock"])} field="tsq_lock">
         <Choices value={vars.tsq_lock} onChange={(v) => set("tsq_lock", v ?? undefined)} inherit={inheritOf("tsq_lock", { value: "exclusive", from: "default" })} choices={[
           { value: "exclusive", description: tr("one datapack at a time (the default)") },
           { value: "shared", description: tr("several datapacks at once: a passive switch") },
           { value: "none", description: tr("never locked: the sequencer host") },
         ]} />
       </Field>
-      <Field label={tr("Transport")} help={help(["all", "hosts", "_", "tsq_transport"])}>
+      <Field label={tr("Transport")} help={help(["all", "hosts", "_", "tsq_transport"])} field="tsq_transport">
         <Choices value={vars.tsq_transport} onChange={(v) => set("tsq_transport", v ?? undefined)} choices={transportChoices(ctx)}
           inherit={inheritOf("tsq_transport", base?.transport ? { value: base.transport, from: tr("inherited from {0}", ext || "linux_system") } : { value: "ssh", from: "default" })} />
       </Field>
-      <Field label={tr("Remote root")} help={help(["all", "hosts", "_", "tsq_remote_root"])}>
+      <Field label={tr("Remote root")} help={help(["all", "hosts", "_", "tsq_remote_root"])} field="tsq_remote_root">
         <Text mono value={vars.tsq_remote_root} onChange={(v) => set("tsq_remote_root", v)} placeholder={effective("tsq_remote_root") || tr("home folder")} />
       </Field>
-      <Field label={tr("Shell")} help={help(["all", "hosts", "_", "tsq_shell"])}>
+      <Field label={tr("Shell")} help={help(["all", "hosts", "_", "tsq_shell"])} field="tsq_shell">
         <Text mono value={vars.tsq_shell} onChange={(v) => set("tsq_shell", v)} placeholder={effective("tsq_shell") ? tr("{0} (inherited)", effective("tsq_shell")) : tr("default: sh, bash, bash -l…")} />
       </Field>
       {(effective("tsq_transport") || base?.transport || "ssh") === "ssh" && (
-        <Field label={tr("SSH host key")} help={help(["all", "hosts", "_", "tsq_ssh_host_key"])}
+        <Field label={tr("SSH host key")} help={help(["all", "hosts", "_", "tsq_ssh_host_key"])} field="tsq_ssh_host_key"
           hint={<>{trx("one per line, or file:<path> of a public key file; on the server: {0} ({1} on Dropbear), or {2} where it is known", <code>cat /etc/ssh/ssh_host_ed25519_key.pub</code>, <code>dropbearkey -y -f /etc/dropbear/dropbear_rsa_host_key</code>, <code>{trx("ssh-keygen -F {0}", effective("ansible_host") || name)}</code>)}</>}>
           <HostKeys value={vars.tsq_ssh_host_key} onChange={(v) => set("tsq_ssh_host_key", v)}
             inherited={vars.tsq_ssh_host_key == null ? effective("tsq_ssh_host_key") : undefined} />
         </Field>
       )}
       {(effective("tsq_transport") || base?.transport || "ssh") === "ssh" && (
-        <Field label={tr("SSH jump host")} help={help(["all", "hosts", "_", "tsq_ssh_jump"])}
+        <Field label={tr("SSH jump host")} help={help(["all", "hosts", "_", "tsq_ssh_jump"])} field="tsq_ssh_jump"
           hint={jump ? trx("through {0}, like {1}: built-in commands (deploy, collect…) and custom SSH commands; not HTTP commands", <ItemLinks kind="host" names={[jump]} />, <code>ssh -J</code>)
             : tr("for built-in commands (deploy, collect…) and custom SSH commands to a component behind a stage server or a bastion")}>
           <Combo value={vars.tsq_ssh_jump} onChange={(v) => set("tsq_ssh_jump", v)} strict
@@ -647,8 +647,8 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
         value={vars.tsq_commands} onChange={(v) => set("tsq_commands", Object.keys(v).length ? v : undefined)}
         inherited={inherited} required={role ? required : undefined} ownOnly focus={focusCommand}
         empty={tr("None: it uses the commands above. Override one there to give it its own implementation.")} />
-      <StatusEditor value={vars.tsq_status} onChange={(v) => set("tsq_status", v)} inherited={base?.status ? { spec: base.status.spec ?? base.status, from: base.status.from ?? baseName } : undefined} />
-      <SelftestEditor value={vars.tsq_selftest} onChange={(v) => set("tsq_selftest", v.length ? v : undefined)} inherited={(base?.selftest || []).map((c: any) => (typeof c === "string" ? { spec: { id: c }, from: baseName } : c))} />
+      <div data-field="tsq_status"><StatusEditor value={vars.tsq_status} onChange={(v) => set("tsq_status", v)} inherited={base?.status ? { spec: base.status.spec ?? base.status, from: base.status.from ?? baseName } : undefined} /></div>
+      <div data-field="tsq_selftest"><SelftestEditor value={vars.tsq_selftest} onChange={(v) => set("tsq_selftest", v.length ? v : undefined)} inherited={(base?.selftest || []).map((c: any) => (typeof c === "string" ? { spec: { id: c }, from: baseName } : c))} /></div>
       <Section title={tr("Other variables")} help={tr("Any variable: `ansible_user`, `ansible_port`, or your own, reachable as `{{ component.vars.<name> }}` in commands. A name like `custom_grp.keyA` is a key of a group of variables, written nested in the YAML and read as `{{ component.vars.custom_grp.keyA }}`.")}>
         <KeyValues nested value={vars} onChange={(v) => update((d) => setAt(d, path, v))} known={knownVars(schemas, ["all", "hosts", "_"])}
           exclude={["tsq_label", "tsq_description", "tsq_icon", "tsq_links", "tsq_tags", "ansible_host", "tsq_role", "tsq_extends", "tsq_lock", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_ssh_jump", "tsq_commands", "tsq_status", "tsq_selftest"]} />
