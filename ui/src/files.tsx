@@ -19,6 +19,7 @@ import { CodeEditor, languageOf, type ValueHover } from "./monaco";
 import { classes, openInNewTab, size } from "./util";
 import { CONFIG, PALETTE, plotly, themed, TIME } from "./plot/PlotPage";
 import { tr, trx } from "./i18n";
+import { forgetJq, jqHistory, rememberJq, runJq, type JqResult } from "./jq";
 
 export interface Entry {
   name: string;
@@ -333,6 +334,8 @@ export function FileView({ href, path, rendered, plot, line }: { href: string; p
   const keys = Object.entries(rendered?.keys || {});
   const openPlot = () => readable && openInNewTab({ path: "exploit/plot", query: { source: readable.path } });
   const noQuickPlot = readable && (skipped || quickPlotRefused(readable));
+  const isJson = JSON_FILE.test(path);
+  const jq = useJq(isJson ? path : null, text, shown.more, wholeFits, loading, loadWhole);
   return (
     <div className="file-view">
       <div className="file-view-head">
@@ -348,6 +351,7 @@ export function FileView({ href, path, rendered, plot, line }: { href: string; p
         <a className="button small" href={href} download={path.split("/").pop()}>{tr("Download")}</a>
       </div>
       {error && <div className="error-box">{error}</div>}
+      {isJson && <JqBar jq={jq} />}
       {keys.length > 0 && (
         <details className="file-keys">
           <summary>
@@ -375,11 +379,109 @@ export function FileView({ href, path, rendered, plot, line }: { href: string; p
       {!IMAGE.test(path) && !isText && <p className="muted">{tr("Binary file: download it to open it.")}</p>}
       {text !== null && /\.(csv|tsv)$/i.test(path) && mode === "auto" && <CsvTable key={href} text={text} tab={/\.tsv$/i.test(path)} partial={shown.more}
         onMore={shown.more && room > 0 && !loading ? loadMore : undefined} />}
-      {text !== null && !(/\.(csv|tsv)$/i.test(path) && mode === "auto") && (
+      {jq.applied !== null && (jq.result?.error ? <div className="error-box">{jq.result.error}</div>
+        : jq.result && !jq.result.output.trim() ? <p className="muted">{tr("No result: the expression outputs nothing.")}</p>
+        : jq.result && <CodeEditor uri={`file:///jq/${encodeURIComponent(href)}`} value={jq.result.output} readOnly language="json" height="calc(100vh - 300px)" />)}
+      {jq.applied === null && text !== null && !(/\.(csv|tsv)$/i.test(path) && mode === "auto") && (
         /\.(log|txt)$/i.test(path) && !rendered?.values?.length && !line ? <pre className="log">{text}</pre>
           : <CodeEditor uri={`file:///view/${encodeURIComponent(href)}`} value={text} readOnly language={languageOf(path)} height="calc(100vh - 260px)"
             values={rendered?.values} revealLine={line} />
       )}
+    </div>
+  );
+}
+
+const JSON_FILE = /\.json$/i;
+
+interface Jq {
+  name: string;
+  input: string;
+  setInput: (v: string) => void;
+  /** the expression filtering the file, null: the file as it is */
+  applied: string | null;
+  apply: () => void;
+  clear: () => void;
+  result: JqResult | null;
+  running: boolean;
+  history: string[];
+  forget: (expression: string) => void;
+}
+
+/** The jq filter of a JSON file (path; null: not one): the expression typed, the one applied and its result, and
+ *  the expressions used before on files of the same name (kept in the browser). jq reads the whole file: applied
+ *  while only a part is loaded, the rest is loaded first when it fits in the viewer (loadWhole). */
+function useJq(path: string | null, text: string | null, partial: boolean, wholeFits: boolean, loading: boolean, loadWhole: () => void): Jq {
+  const name = path?.split("/").pop() || "";
+  const [input, setInput] = useState("");
+  const [applied, setApplied] = useState<string | null>(null);
+  const [result, setResult] = useState<JqResult | null>(null);
+  const [running, setRunning] = useState(false);
+  const [history, setHistory] = useState<string[]>([]);
+  useEffect(() => {
+    setHistory(name ? jqHistory(name) : []);
+    setInput("");
+    setApplied(null);
+    setResult(null);
+  }, [path, name]);
+  useEffect(() => {
+    if (applied === null || text === null) return setRunning(false);
+    if (partial) {
+      if (wholeFits) {
+        setRunning(true);
+        if (!loading) loadWhole();
+      } else {
+        setRunning(false);
+        setResult({ output: "", error: tr("jq needs the whole file, and it is too big for the viewer: Download it and run jq on it.") });
+      }
+      return;
+    }
+    let current = true;
+    setRunning(true);
+    runJq(text, applied).then((r) => {
+      if (!current) return;
+      setResult(r);
+      setRunning(false);
+      if (!r.error) setHistory(rememberJq(name, applied));
+    });
+    return () => { current = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied, text, partial]);
+  return {
+    name, input, setInput, applied, result, running, history,
+    apply: () => {
+      const expression = input.trim();
+      if (!expression) return setApplied(null);
+      setResult(null);
+      // the same expression again: run again (its result may have been an error of a part)
+      setApplied(applied === expression ? null : expression);
+      if (applied === expression) setTimeout(() => setApplied(expression));
+    },
+    clear: () => { setApplied(null); setResult(null); },
+    forget: (expression: string) => setHistory(forgetJq(name, expression)),
+  };
+}
+
+/** The jq expression of a JSON file: typed (Enter applies it), or picked among the ones used before on files of
+ *  the same name. */
+function JqBar({ jq }: { jq: Jq }) {
+  const list = `jq-history-${jq.name}`;
+  const known = jq.history.includes(jq.input.trim());
+  return (
+    <div className="file-jq">
+      <label className="small" htmlFor={`${list}-input`}>{tr("jq expression")}</label>
+      <input id={`${list}-input`} className="mono" list={list} value={jq.input} placeholder={jq.history[0] || ".items[] | select(.status == \"failed\")"}
+        spellCheck={false} autoComplete="off" onChange={(e) => jq.setInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") jq.apply();
+          if (e.key === "Escape") jq.clear();
+        }}
+        title={tr("Filters the file with jq (Enter). The expressions used on files named {0} are kept in this browser and offered here.", jq.name)} />
+      <datalist id={list}>{jq.history.map((h) => <option key={h} value={h} />)}</datalist>
+      <button className="small" disabled={!jq.input.trim() || jq.running} onClick={jq.apply}>{tr("Filter")}</button>
+      {jq.applied !== null && <button className="small" onClick={jq.clear} title={tr("Show the file as it is")}>{tr("Clear")}</button>}
+      {known && <button className="small link" onClick={() => jq.forget(jq.input.trim())}
+        title={tr("Remove this expression from the ones kept for files named {0}", jq.name)}>{tr("Forget")}</button>}
+      {jq.running && <span className="muted small">{tr("Filtering…")}</span>}
     </div>
   );
 }
