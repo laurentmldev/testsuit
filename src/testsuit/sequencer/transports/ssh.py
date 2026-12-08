@@ -566,20 +566,37 @@ def _login_help(hops: list[SshTransport], n: int, user: str, key: str, public: s
     install = ""
     if public:
         script = "umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+        if dropbear:              # root on OpenWrt-like Dropbear builds reads /etc/dropbear/authorized_keys instead
+            script = ("umask 077; k=$(cat); mkdir -p ~/.ssh && printf '%s\\n' \"$k\" >> ~/.ssh/authorized_keys; "
+                      "if [ \"$(id -u)\" = 0 ] && [ -d /etc/dropbear ]; then "
+                      "printf '%s\\n' \"$k\" >> /etc/dropbear/authorized_keys; fi")
         install = f"echo {shlex.quote(public)} | " + openssh_command(hops, n, options=(), after=shlex.quote(script))
-    fixes = [f"Authorize the sequencer's key for {user} on {comp}: run the command below from the sequencer host (it "
-             f"asks {user}'s password if {comp} accepts passwords), or add its public key (below) to "
-             f"~{user}/.ssh/authorized_keys on {comp} by hand."]
+    home = "/root" if user == "root" else f"~{user}"
     if dropbear:
-        fixes.append(f"Dropbear refuses authorized_keys when the home folder, ~/.ssh or the file is writable by others: "
-                     f"on {comp}, chmod go-w ~{user} && chmod 700 ~{user}/.ssh && chmod 600 ~{user}/.ssh/authorized_keys "
-                     f"(owned by {user}). For root on OpenWrt-like images, the file is /etc/dropbear/authorized_keys.")
+        where = (f"{home}/.ssh/authorized_keys" + (" (or /etc/dropbear/authorized_keys on OpenWrt-like images)"
+                                                    if user == "root" else ""))
+        fixes = [f"Authorize the sequencer's public key (below) for {user} on {comp}: Dropbear reads {where}, one key "
+                 f"per line. The host key in /etc/dropbear/ has nothing to do with it: that one proves {comp} to the "
+                 f"sequencer, this one proves the sequencer to {comp}.",
+                 f"{comp} is reset from scratch? Put the public key in its image, as for its host key, so every reset "
+                 f"keeps it: {where} with {home}/.ssh 700 and the file 600, owned by {user} (for example a "
+                 f"secret or a file copied at build time).",
+                 f"Once, by hand: the command below installs it through the jump hosts; it logs in with {user}'s "
+                 f"password, which Dropbear refuses when started with -s (no password logins), -g (none for root) "
+                 f"or -w (no root login at all): ps | grep dropbear on {comp} shows its options. Without a password, "
+                 f"use {comp}'s console.",
+                 f"Dropbear refuses authorized_keys when the home folder, .ssh or the file is writable by others: "
+                 f"chmod go-w {home} && chmod 700 {home}/.ssh && chmod 600 {home}/.ssh/authorized_keys on {comp}."]
         if version and version < (2020, 79) and "ed25519" in public:
             fixes.insert(0, f"Dropbear {version[0]}.{version[1]} predates ed25519 keys (2020.79): give the sequencer an "
                             f"RSA key for {comp} (ssh-keygen -t rsa -b 4096), or update Dropbear.")
-        fixes.append(f"Dropbear's log tells why: logread | grep -i dropbear, or journalctl -u dropbear, on {comp}.")
+        fixes.append(f"Dropbear's log tells why: logread | grep -i dropbear, or journalctl -u dropbear, on {comp} "
+                     f"(run in the foreground, dropbear -F -E prints it).")
     else:
-        fixes.append(f"On {comp}, sshd requires: chmod 700 ~{user}/.ssh && chmod 600 ~{user}/.ssh/authorized_keys, owned "
+        fixes = [f"Authorize the sequencer's key for {user} on {comp}: run the command below from the sequencer host "
+                 f"(it asks {user}'s password if {comp} accepts passwords), or add its public key (below) to "
+                 f"{home}/.ssh/authorized_keys on {comp} by hand."]
+        fixes.append(f"On {comp}, sshd requires: chmod 700 {home}/.ssh && chmod 600 {home}/.ssh/authorized_keys, owned "
                      f"by {user}, and the home folder not writable by others.")
         fixes.append(f"Check sshd accepts the key: PubkeyAuthentication yes, its type in PubkeyAcceptedAlgorithms "
                      f"(sudo sshd -T | grep -i pubkey). Its log tells why: sudo journalctl -u ssh -n 50 on {comp}.")
