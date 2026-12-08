@@ -1831,5 +1831,10 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .sh-option { color: var(--ansi-3); }
 .sh-number { color: var(--ansi-3); }
 .sh-operator { color: var(--ansi-1); }
+.step-files { margin: 6px 0; display: grid; gap: 4px; }
+.step-files details > summary { cursor: pointer; }
+.step-files-list { max-height: 260px; overflow: auto; margin-top: 2px; }
+.step-files-list table { width: 100%; }
+.step-files .step-file-size { text-align: right; white-space: nowrap; }
 .step-command { margin: 6px 0; display: grid; gap: 4px; }
 .step-command-code { margin: 2px 0 4px; padding: 6px 8px; background: var(--panel-2); border-radius: 6px; white-space: pre-wrap; overflow-wrap: break-word; }

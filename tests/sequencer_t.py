@@ -468,6 +468,18 @@ def test_run_succeeded(bench):
     start = next(s for s in record["steps"] if s["phase"] == "test_run" and s["id"] == "start")
     assert start["lab_command"] == {"name": "start", "component": concrete, "source": start["lab_command"]["source"]}
     assert start["lab_command"]["source"].startswith("class ")
+    # a built-in deploy and collect list, per slot, the files they sent or kept and their size
+    deploy = next(s for s in record["steps"] if s["phase"] == "exploit" and s["id"] == "deploy")
+    assert deploy["files"]["action"] == "deploy" and deploy["files"]["dir"] == "data/analysis/input"
+    assert {"path": "data/count.txt", "size": len(read_member(run, "data/analysis/input/data/count.txt"))} in deploy["files"]["list"]
+    collect = next(s for s in record["steps"] if s["phase"] == "test_run" and s["id"] == "collect" and s["slot"] == "dut")
+    files = collect["files"]
+    assert (files["action"], files["dir"], files["more"]) == ("collect", "data/dut/output", 0)
+    assert files["remote"].endswith("/dut/output")
+    assert [f["path"] for f in files["list"]] == sorted(f["path"] for f in files["list"])
+    assert {"path": "app.log", "size": len(read_member(run, "data/dut/output/app.log"))} in files["list"]
+    assert files["count"] == len(files["list"]) and files["bytes"] == sum(f["size"] for f in files["list"])
+    assert "files" not in start
     selftest = yaml.safe_load(read_member(run, "selftest.yml"))
     assert all(r["ok"] for r in selftest["attempts"])
     seq_store = Store(bench.config.storage_path("database"))

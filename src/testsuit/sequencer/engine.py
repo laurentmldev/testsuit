@@ -171,14 +171,34 @@ class StepRecord:
     passes: int = 1                               # its run in the phase: 2 and more once run again by an operator
     # its result does not count in the verdict (continue_on_error: true): reviews recompute the verdict without it
     continue_on_error: bool | None = None
+    # the files a built-in deploy sent or a built-in collect kept, for the Run page: {action, dir (in the run
+    # folder), remote (host:folder), count, bytes, list: [{path, size}] (sorted, at most FILES_LISTED), more}
+    files: dict | None = None
 
     @property
     def key(self) -> str:
         return f"{self.phase}:{self.id}" + (f"[{self.slot}]" if self.slot else "")
 
     def as_dict(self) -> dict:
-        return {k: v for k, v in self.__dict__.items() if (v is not None or k not in ("progress", "delay", "exploit", "manual", "continue_on_error"))
+        return {k: v for k, v in self.__dict__.items() if (v is not None or k not in ("progress", "delay", "exploit", "manual", "continue_on_error", "files"))
                 and not (k == "passes" and v == 1)}
+
+
+FILES_LISTED = 500                                # the files a deploy or collect step lists, at most
+
+
+def files_of(action: str, folder: Path, bag: Path, remote: str) -> dict:
+    """The files under a local folder of the run (a slot's input deployed, its output collected), with their size,
+    for the step record: the first FILES_LISTED by path, the count and the total size of all of them."""
+    found = sorted((p.relative_to(folder).as_posix(), p.stat().st_size)
+                   for p in (folder.rglob("*") if folder.is_dir() else []) if p.is_file())
+    try:
+        where = folder.relative_to(bag).as_posix()
+    except ValueError:
+        where = str(folder)
+    return {"action": action, "dir": where, "remote": remote, "count": len(found), "bytes": sum(s for _, s in found),
+            "list": [{"path": path, "size": size} for path, size in found[:FILES_LISTED]],
+            "more": max(0, len(found) - FILES_LISTED)}
 
 
 class Aborted(Exception):
@@ -744,6 +764,8 @@ class StepRunner:
                 return ERROR, f"transport: {e}"
             if not result.completed or result.exit_status:
                 return ERROR, f"cannot create {comp.output_dir}: {result.error or result.output.strip()}"
+            self.record.files = files_of("deploy", local_data / "input", self.ctx.bag, f"{comp.transport.host}:{comp.input_dir}")
+            self.note(f"deployed {self.record.files['count']} file(s), {self.record.files['bytes']} bytes")
             self.ctx.expect_state(comp.concrete.id, "configured")
             return SUCCEEDED, ""
         if name == "collect":
@@ -758,7 +780,9 @@ class StepRunner:
                 return ERROR, f"transport: {e}"
             self.apply_collect_filters(target)
             self.ctx.collected_bytes += size
-            self.note(f"collected {size} bytes")
+            self.record.files = files_of("collect", target, self.ctx.bag, f"{comp.transport.host}:{comp.output_dir}")
+            self.note(f"collected {size} bytes" + (f", kept {self.record.files['count']} file(s), {self.record.files['bytes']} bytes"
+                                                    if self.slot.resolved.collect else f", {self.record.files['count']} file(s)"))
             if self.ctx.max_output is not None and self.ctx.collected_bytes > self.ctx.max_output:
                 return ERROR, f"collected outputs over storage.max_run_output ({self.ctx.max_output} bytes)"
             return SUCCEEDED, ""
