@@ -1550,7 +1550,8 @@ class Editor:
         if not path.is_file():
             return []
         text = path.read_text(encoding="utf-8", errors="replace")
-        tags = self.check_req_tags(session, rel, text) if "@tr{" in text or "@uid{" in text else []
+        from testsuit.reqs.links import has_tags
+        tags = self.check_req_tags(session, rel, text) if has_tags(text) else []
         return self._check_file(session, rel, text) + tags
 
     def check_req_tags(self, session: EditSession, rel: str, text: str) -> list[dict]:
