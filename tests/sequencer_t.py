@@ -3466,3 +3466,23 @@ def test_probe_check_kinds():
     assert _check_of({"http": "http://h/x"}) == ("http", "http://h/x")
     assert _check_of({"bogus": 1})[0] == "" and "unsupported check" in _check_of({"bogus": 1})[1]
     assert _check_of(["a"])[0] == ""
+
+
+def test_ssh_login_help_dropbear(tmp_path):
+    """A key refused by Dropbear: its own files and options, the image fix for a component reset from scratch, an
+    install command writing where Dropbear reads (OpenWrt's /etc/dropbear/authorized_keys for root too)."""
+    from testsuit.sequencer.inventory import Component
+    from testsuit.sequencer.transports import create_transport
+    from testsuit.sequencer.transports.ssh import _login_help
+    t = create_transport("ssh", Component("AU", {"ansible_host": "192.168.1.10", "ansible_user": "root"}), str(tmp_path))
+    detail, fixes, copy = _login_help([t], 0, "root", "/run/secrets/ssh_key_file", "ssh-rsa AAAAB3Nza seq",
+                                      "SSH-2.0-dropbear_2022.83", "Permission denied")
+    assert "Dropbear 2022.83 does not accept" in detail
+    text = "\n".join(fixes)
+    assert "/root/.ssh/authorized_keys" in text and "/etc/dropbear/authorized_keys" in text
+    assert "image" in text and "-w (no root login" in text and "host key in /etc/dropbear/" in text
+    assert "sshd -T" not in text
+    install = [c["text"] for c in copy if c["label"].startswith("install")][0]
+    assert "/etc/dropbear/authorized_keys" in install and install.startswith("echo 'ssh-rsa AAAAB3Nza seq' | ssh ")
+    _, fixes, copy = _login_help([t], 0, "root", "k", "ssh-rsa AAAA seq", "SSH-2.0-OpenSSH_8.9p1", "Permission denied")
+    assert "sshd -T" in "\n".join(fixes) and "/etc/dropbear" not in copy[-1]["text"]
