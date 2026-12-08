@@ -20,6 +20,7 @@ import { classes, openInNewTab, size } from "./util";
 import { CONFIG, PALETTE, plotly, themed, TIME } from "./plot/PlotPage";
 import { tr, trx } from "./i18n";
 import { forgetJq, jqHistory, rememberJq, runJq, type JqResult } from "./jq";
+import { JqHelp } from "./jqhelp";
 
 export interface Entry {
   name: string;
@@ -399,7 +400,8 @@ interface Jq {
   setInput: (v: string) => void;
   /** the expression filtering the file, null: the file as it is */
   applied: string | null;
-  apply: () => void;
+  /** applies the expression typed, or the one given (put in the field) */
+  apply: (expression?: string) => void;
   clear: () => void;
   result: JqResult | null;
   running: boolean;
@@ -448,8 +450,9 @@ function useJq(path: string | null, text: string | null, partial: boolean, whole
   }, [applied, text, partial]);
   return {
     name, input, setInput, applied, result, running, history,
-    apply: () => {
-      const expression = input.trim();
+    apply: (given?: string) => {
+      if (given !== undefined) setInput(given);
+      const expression = (given ?? input).trim();
       if (!expression) return setApplied(null);
       setResult(null);
       // the same expression again: run again (its result may have been an error of a part)
@@ -464,6 +467,7 @@ function useJq(path: string | null, text: string | null, partial: boolean, whole
 /** The jq expression of a JSON file: typed (Enter applies it), or picked among the ones used before on files of
  *  the same name. */
 function JqBar({ jq }: { jq: Jq }) {
+  const [help, setHelp] = useState(false);
   const list = `jq-history-${jq.name}`;
   const known = jq.history.includes(jq.input.trim());
   return (
@@ -477,11 +481,13 @@ function JqBar({ jq }: { jq: Jq }) {
         }}
         title={tr("Filters the file with jq (Enter). The expressions used on files named {0} are kept in this browser and offered here.", jq.name)} />
       <datalist id={list}>{jq.history.map((h) => <option key={h} value={h} />)}</datalist>
-      <button className="small" disabled={!jq.input.trim() || jq.running} onClick={jq.apply}>{tr("Filter")}</button>
+      <button className="small" disabled={!jq.input.trim() || jq.running} onClick={() => jq.apply()}>{tr("Filter")}</button>
       {jq.applied !== null && <button className="small" onClick={jq.clear} title={tr("Show the file as it is")}>{tr("Clear")}</button>}
       {known && <button className="small link" onClick={() => jq.forget(jq.input.trim())}
         title={tr("Remove this expression from the ones kept for files named {0}", jq.name)}>{tr("Forget")}</button>}
       {jq.running && <span className="muted small">{tr("Filtering…")}</span>}
+      <button className="small" onClick={() => setHelp(true)} title={tr("jq cheatsheet: the expressions most needed, to run with a click")}>?</button>
+      {help && <JqHelp use={(expression) => jq.apply(expression)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

@@ -1225,6 +1225,9 @@ main.plot-host .subtabs-row { margin: 0; max-width: none; }
 /* the jq expression of a JSON file */
 .file-jq { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .file-jq input { flex: 1; min-width: 0; }
+.jq-help-section h4 { margin: 14px 0 4px; }
+.jq-help td:first-child { width: 48%; }
+.jq-help button.link { text-align: left; overflow-wrap: anywhere; }
 
 /* what a name is (kinds.tsx): a small glyph before it, the kind on hover */
 .named { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
