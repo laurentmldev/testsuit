@@ -623,7 +623,7 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
       </Field>
       {(effective("tsq_transport") || base?.transport || "ssh") === "ssh" && (
         <Field label={tr("SSH host key")} help={help(["all", "hosts", "_", "tsq_ssh_host_key"])}
-          hint={<>{trx("one per line; on the server: {0}, or {1} where it is known", <code>cat /etc/ssh/ssh_host_ed25519_key.pub</code>, <code>{trx("ssh-keygen -F {0}", effective("ansible_host") || name)}</code>)}</>}>
+          hint={<>{trx("one per line, or file:<path> of a public key file; on the server: {0} ({1} on Dropbear), or {2} where it is known", <code>cat /etc/ssh/ssh_host_ed25519_key.pub</code>, <code>dropbearkey -y -f /etc/dropbear/dropbear_rsa_host_key</code>, <code>{trx("ssh-keygen -F {0}", effective("ansible_host") || name)}</code>)}</>}>
           <HostKeys value={vars.tsq_ssh_host_key} onChange={(v) => set("tsq_ssh_host_key", v)}
             inherited={vars.tsq_ssh_host_key == null ? effective("tsq_ssh_host_key") : undefined} />
         </Field>
@@ -662,7 +662,9 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
 export function hostKeyProblem(entry: string): string {
   const e = entry.trim();
   if (e.startsWith("SHA256:")) return /^SHA256:[A-Za-z0-9+/]{43}=?$/.test(e) ? "" : tr("not a SHA256 fingerprint, as ssh-keygen -lf prints it");
+  if (e.startsWith("file:")) return /^(\/|~\/)/.test(e.slice(5).trim()) ? "" : tr("file: needs an absolute path, such as file:/run/secrets/host_key.pub");
   const parts = e.split(/\s+/);
+  if (parts.length === 1 && /^(\/|~|\.\/)/.test(e)) return tr("a file path: write file:{0} for a public key file, or paste the key text (on Dropbear, dropbearkey -y -f <host key file> prints it)", e);
   const keyType = /^(ssh-|ecdsa-|sk-)[a-z0-9@.-]+$/;
   if (parts.length >= 3 && keyType.test(parts[1])) return tr("starts with a host name, as in known_hosts: keep from {0} on", parts[1]);
   if (parts.length < 2 || !keyType.test(parts[0])) return tr("neither a public key (ssh-ed25519 AAAA…) nor a SHA256: fingerprint");

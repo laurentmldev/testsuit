@@ -41,11 +41,14 @@ from testsuit.sequencer.util import SequencerError
 
 def pinned_host_keys(value) -> list[str]:
     """The entries of a ``tsq_ssh_host_key`` (a string, or a list of strings), checked: each is an OpenSSH public
-    key line (``ssh-ed25519 AAAA... [comment]``) or a ``SHA256:`` fingerprint. Empty when none is given.
+    key line (``ssh-ed25519 AAAA... [comment]``), a ``SHA256:`` fingerprint, or ``file:<absolute path>`` of a public
+    key file (one key per line, ``#`` comments; the output of ``dropbearkey -y`` as is), read each time. Empty when none is given.
     Syntax only, without asyncssh: the inventory checks it at load time."""
     if value is None or value == "" or value == []:
         return []
-    entries = value if isinstance(value, list) else [value]
+    entries = []
+    for entry in value if isinstance(value, list) else [value]:
+        entries.extend(_host_key_file(entry) if isinstance(entry, str) and entry.strip().startswith("file:") else [entry])
     out = []
     for entry in entries:
         if not isinstance(entry, str) or not entry.strip():
@@ -57,19 +60,55 @@ def pinned_host_keys(value) -> list[str]:
                                      f"(as 'ssh-keygen -lf' prints it)")
         else:
             parts = entry.split()
+            if len(parts) == 1 and entry.startswith(("/", "~", "./")):
+                raise SequencerError(f"tsq_ssh_host_key: '{entry}' is a file path: give the key text itself, the "
+                                     f"'ssh-rsa AAAA...' line the server's public key file holds (on Dropbear: "
+                                     f"'dropbearkey -y -f <host key file>' prints it), or 'file:{entry}' for a "
+                                     f"public key file the sequencer host reads")
             if len(parts) >= 3 and re.fullmatch(r"(ssh-|ecdsa-|sk-)[a-z0-9@.\-]+", parts[1]):
                 raise SequencerError(f"tsq_ssh_host_key: '{entry[:40]}...' starts with a host name or marker, as in "
                                      f"known_hosts: give the key alone, from '{parts[1]}'")
             if len(parts) < 2 or not re.fullmatch(r"(ssh-|ecdsa-|sk-)[a-z0-9@.\-]+", parts[0]):
                 raise SequencerError(f"tsq_ssh_host_key: '{entry[:40]}' is neither a public key ('ssh-ed25519 "
-                                     f"AAAA...', as in the server's /etc/ssh/ssh_host_*_key.pub) nor a "
-                                     f"'SHA256:' fingerprint (as 'ssh-keygen -lf' prints it)")
+                                     f"AAAA...', as in the server's /etc/ssh/ssh_host_*_key.pub, or 'dropbearkey -y "
+                                     f"-f <host key file>' on Dropbear) nor a 'SHA256:' fingerprint (as 'ssh-keygen -lf' prints it)")
             try:
                 base64.b64decode(parts[1], validate=True)
             except ValueError:
                 raise SequencerError(f"tsq_ssh_host_key: the key data of '{entry[:40]}' is not base64") from None
         out.append(entry)
     return out
+
+
+def _host_key_file(entry: str) -> list[str]:
+    """The keys a ``file:<path>`` entry of tsq_ssh_host_key names: the lines of a public key file."""
+    path = entry.strip()[len("file:"):].strip()
+    full = os.path.expanduser(path)
+    if not os.path.isabs(full):
+        raise SequencerError(f"tsq_ssh_host_key: '{entry}': give an absolute path (file:/run/secrets/host_key.pub)")
+    try:
+        with open(full, "rb") as f:
+            data = f.read(65536)
+    except OSError as e:
+        raise SequencerError(f"tsq_ssh_host_key: '{entry}': cannot read it on the sequencer host: "
+                             f"{e.strerror or e}") from None
+    private = (f"tsq_ssh_host_key: '{entry}' holds a private key: give its public key file instead, made on the "
+               f"server or from it ('dropbearkey -y -f <file> > <file>.pub' on Dropbear, "
+               f"'ssh-keygen -y -f <file> > <file>.pub' on OpenSSH)")
+    try:
+        text = data.decode()
+    except UnicodeDecodeError:
+        raise SequencerError(private) from None             # a binary key: Dropbear's own format
+    if "PRIVATE KEY" in text:
+        raise SequencerError(private)
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")
+             and not line.strip().startswith(("Public key portion is:", "Fingerprint:"))]   # dropbearkey -y as is
+    if not lines:
+        raise SequencerError(f"tsq_ssh_host_key: '{entry}' holds no key")
+    for line in lines:
+        if line.startswith("file:"):
+            raise SequencerError(f"tsq_ssh_host_key: '{entry}': a key file cannot name another one")
+    return lines
 
 
 def _fingerprint(text: str) -> str:

@@ -2688,8 +2688,12 @@ def test_ssh_host_key_pinned(tmp_path, ssh_server):
         base = {"ansible_host": "127.0.0.1", "ansible_port": port, "ansible_user": "tsq",
                 "ansible_ssh_private_key_file": str(key_file)}
         outcome = {}
+        (tmp_path / "host_key.pub").write_text(f"Public key portion is:\n{public} root@box\nFingerprint: {fingerprint}\n")
+        (tmp_path / "private").write_text(asyncssh.generate_private_key("ssh-ed25519").export_private_key().decode())
         try:
             for name, extra in (("key", {"tsq_ssh_host_key": public}),
+                                ("file", {"tsq_ssh_host_key": f"file:{tmp_path / 'host_key.pub'}"}),
+                                ("private file", {"tsq_ssh_host_key": f"file:{tmp_path / 'private'}"}),
                                 ("fingerprint", {"tsq_ssh_host_key": fingerprint}),
                                 ("list", {"tsq_ssh_host_key": [other, public + " root@box"]}),
                                 ("wrong", {"tsq_ssh_host_key": other}),
@@ -2704,7 +2708,8 @@ def test_ssh_host_key_pinned(tmp_path, ssh_server):
             server.close()
         return outcome
     outcome = asyncio.run(main())
-    assert outcome["key"] == outcome["fingerprint"] == outcome["list"] == "pinned", outcome
+    assert outcome["key"] == outcome["fingerprint"] == outcome["list"] == outcome["file"] == "pinned", outcome
+    assert "holds a private key" in outcome["private file"], outcome
     for name in ("wrong", "wrong over options"):
         assert "not the one declared in tsq_ssh_host_key" in outcome[name], outcome
     assert "declare it in tsq_ssh_host_key" in outcome["unpinned"], outcome
@@ -2716,6 +2721,9 @@ def test_ssh_host_key_pinned(tmp_path, ssh_server):
     ("box.lab ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ1w", "starts with a host name"),
     ("SHA256:short", "not a SHA256 fingerprint"),
     ("hello", "neither a public key"),
+    ("/run/secrets/rsa_host_key", "is a file path"),
+    ("file:relative.pub", "absolute path"),
+    ("file:/nonexistent/key.pub", "cannot read it"),
     ("ssh-ed25519 not*base64", "not base64"),
 ])
 def test_ssh_host_key_checked_at_load(tmp_path, value, problem):

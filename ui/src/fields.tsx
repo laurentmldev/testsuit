@@ -568,6 +568,7 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
   const add = (name: string) => {
     const path = pathOf(name.trim());
     if (!path) return notifyKey(tr("'{0}' is not a variable name", name));
+    if ((exclude || []).includes(path[0])) return notifyKey(tr("'{0}' has its own field above: set it there", path[0]));
     if (!canHold(data, path)) return notifyKey(tr("'{0}': {1} already holds a value", name, path.slice(0, -1).join(".") || name));
     set(path, "");
     setNewKey("");
@@ -577,6 +578,10 @@ export function KeyValues({ value, onChange, known, exclude, valueChoices, neste
     if (!to || to.join(".") === from.join(".")) {
       input.value = from.join(".");
       return;
+    }
+    if ((exclude || []).includes(to[0])) {
+      input.value = from.join(".");
+      return notifyKey(tr("'{0}' has its own field above: set it there", to[0]));
     }
     const without = removeKey(data, from);
     if (!canHold(without, to)) {
