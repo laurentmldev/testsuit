@@ -325,6 +325,8 @@ tr.finally-row td { color: var(--muted); }
 .form-section > header .actions { margin-left: auto; display: flex; gap: 6px; }
 .form-body { padding: 10px 14px; }
 .field { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 12px; margin: 7px 0; align-items: start; }
+.field-flash { animation: field-flash 1.6s ease-out; border-radius: 4px; }
+@keyframes field-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent, #4a8cff); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .field > label { padding-top: 5px; color: var(--muted); font-size: 13px; }
 .field.wide { grid-template-columns: 1fr; }
 .field.wide > label { padding-top: 0; }

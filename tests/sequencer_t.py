@@ -2688,8 +2688,12 @@ def test_ssh_host_key_pinned(tmp_path, ssh_server):
         base = {"ansible_host": "127.0.0.1", "ansible_port": port, "ansible_user": "tsq",
                 "ansible_ssh_private_key_file": str(key_file)}
         outcome = {}
+        (tmp_path / "host_key.pub").write_text(f"Public key portion is:\n{public} root@box\nFingerprint: {fingerprint}\n")
+        (tmp_path / "private").write_text(asyncssh.generate_private_key("ssh-ed25519").export_private_key().decode())
         try:
             for name, extra in (("key", {"tsq_ssh_host_key": public}),
+                                ("file", {"tsq_ssh_host_key": f"file:{tmp_path / 'host_key.pub'}"}),
+                                ("private file", {"tsq_ssh_host_key": f"file:{tmp_path / 'private'}"}),
                                 ("fingerprint", {"tsq_ssh_host_key": fingerprint}),
                                 ("list", {"tsq_ssh_host_key": [other, public + " root@box"]}),
                                 ("wrong", {"tsq_ssh_host_key": other}),
@@ -2704,7 +2708,8 @@ def test_ssh_host_key_pinned(tmp_path, ssh_server):
             server.close()
         return outcome
     outcome = asyncio.run(main())
-    assert outcome["key"] == outcome["fingerprint"] == outcome["list"] == "pinned", outcome
+    assert outcome["key"] == outcome["fingerprint"] == outcome["list"] == outcome["file"] == "pinned", outcome
+    assert "holds a private key" in outcome["private file"], outcome
     for name in ("wrong", "wrong over options"):
         assert "not the one declared in tsq_ssh_host_key" in outcome[name], outcome
     assert "declare it in tsq_ssh_host_key" in outcome["unpinned"], outcome
@@ -2716,6 +2721,9 @@ def test_ssh_host_key_pinned(tmp_path, ssh_server):
     ("box.lab ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ1w", "starts with a host name"),
     ("SHA256:short", "not a SHA256 fingerprint"),
     ("hello", "neither a public key"),
+    ("/run/secrets/rsa_host_key", "is a file path"),
+    ("file:relative.pub", "absolute path"),
+    ("file:/nonexistent/key.pub", "cannot read it"),
     ("ssh-ed25519 not*base64", "not base64"),
 ])
 def test_ssh_host_key_checked_at_load(tmp_path, value, problem):
@@ -3458,3 +3466,23 @@ def test_probe_check_kinds():
     assert _check_of({"http": "http://h/x"}) == ("http", "http://h/x")
     assert _check_of({"bogus": 1})[0] == "" and "unsupported check" in _check_of({"bogus": 1})[1]
     assert _check_of(["a"])[0] == ""
+
+
+def test_ssh_login_help_dropbear(tmp_path):
+    """A key refused by Dropbear: its own files and options, the image fix for a component reset from scratch, an
+    install command writing where Dropbear reads (OpenWrt's /etc/dropbear/authorized_keys for root too)."""
+    from testsuit.sequencer.inventory import Component
+    from testsuit.sequencer.transports import create_transport
+    from testsuit.sequencer.transports.ssh import _login_help
+    t = create_transport("ssh", Component("AU", {"ansible_host": "192.168.1.10", "ansible_user": "root"}), str(tmp_path))
+    detail, fixes, copy = _login_help([t], 0, "root", "/run/secrets/ssh_key_file", "ssh-rsa AAAAB3Nza seq",
+                                      "SSH-2.0-dropbear_2022.83", "Permission denied")
+    assert "Dropbear 2022.83 does not accept" in detail
+    text = "\n".join(fixes)
+    assert "/root/.ssh/authorized_keys" in text and "/etc/dropbear/authorized_keys" in text
+    assert "image" in text and "-w (no root login" in text and "host key in /etc/dropbear/" in text
+    assert "sshd -T" not in text
+    install = [c["text"] for c in copy if c["label"].startswith("install")][0]
+    assert "/etc/dropbear/authorized_keys" in install and install.startswith("echo 'ssh-rsa AAAAB3Nza seq' | ssh ")
+    _, fixes, copy = _login_help([t], 0, "root", "k", "ssh-rsa AAAA seq", "SSH-2.0-OpenSSH_8.9p1", "Permission denied")
+    assert "sshd -T" in "\n".join(fixes) and "/etc/dropbear" not in copy[-1]["text"]

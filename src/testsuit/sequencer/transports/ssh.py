@@ -41,11 +41,14 @@ from testsuit.sequencer.util import SequencerError
 
 def pinned_host_keys(value) -> list[str]:
     """The entries of a ``tsq_ssh_host_key`` (a string, or a list of strings), checked: each is an OpenSSH public
-    key line (``ssh-ed25519 AAAA... [comment]``) or a ``SHA256:`` fingerprint. Empty when none is given.
+    key line (``ssh-ed25519 AAAA... [comment]``), a ``SHA256:`` fingerprint, or ``file:<absolute path>`` of a public
+    key file (one key per line, ``#`` comments; the output of ``dropbearkey -y`` as is), read each time. Empty when none is given.
     Syntax only, without asyncssh: the inventory checks it at load time."""
     if value is None or value == "" or value == []:
         return []
-    entries = value if isinstance(value, list) else [value]
+    entries = []
+    for entry in value if isinstance(value, list) else [value]:
+        entries.extend(_host_key_file(entry) if isinstance(entry, str) and entry.strip().startswith("file:") else [entry])
     out = []
     for entry in entries:
         if not isinstance(entry, str) or not entry.strip():
@@ -57,19 +60,55 @@ def pinned_host_keys(value) -> list[str]:
                                      f"(as 'ssh-keygen -lf' prints it)")
         else:
             parts = entry.split()
+            if len(parts) == 1 and entry.startswith(("/", "~", "./")):
+                raise SequencerError(f"tsq_ssh_host_key: '{entry}' is a file path: give the key text itself, the "
+                                     f"'ssh-rsa AAAA...' line the server's public key file holds (on Dropbear: "
+                                     f"'dropbearkey -y -f <host key file>' prints it), or 'file:{entry}' for a "
+                                     f"public key file the sequencer host reads")
             if len(parts) >= 3 and re.fullmatch(r"(ssh-|ecdsa-|sk-)[a-z0-9@.\-]+", parts[1]):
                 raise SequencerError(f"tsq_ssh_host_key: '{entry[:40]}...' starts with a host name or marker, as in "
                                      f"known_hosts: give the key alone, from '{parts[1]}'")
             if len(parts) < 2 or not re.fullmatch(r"(ssh-|ecdsa-|sk-)[a-z0-9@.\-]+", parts[0]):
                 raise SequencerError(f"tsq_ssh_host_key: '{entry[:40]}' is neither a public key ('ssh-ed25519 "
-                                     f"AAAA...', as in the server's /etc/ssh/ssh_host_*_key.pub) nor a "
-                                     f"'SHA256:' fingerprint (as 'ssh-keygen -lf' prints it)")
+                                     f"AAAA...', as in the server's /etc/ssh/ssh_host_*_key.pub, or 'dropbearkey -y "
+                                     f"-f <host key file>' on Dropbear) nor a 'SHA256:' fingerprint (as 'ssh-keygen -lf' prints it)")
             try:
                 base64.b64decode(parts[1], validate=True)
             except ValueError:
                 raise SequencerError(f"tsq_ssh_host_key: the key data of '{entry[:40]}' is not base64") from None
         out.append(entry)
     return out
+
+
+def _host_key_file(entry: str) -> list[str]:
+    """The keys a ``file:<path>`` entry of tsq_ssh_host_key names: the lines of a public key file."""
+    path = entry.strip()[len("file:"):].strip()
+    full = os.path.expanduser(path)
+    if not os.path.isabs(full):
+        raise SequencerError(f"tsq_ssh_host_key: '{entry}': give an absolute path (file:/run/secrets/host_key.pub)")
+    try:
+        with open(full, "rb") as f:
+            data = f.read(65536)
+    except OSError as e:
+        raise SequencerError(f"tsq_ssh_host_key: '{entry}': cannot read it on the sequencer host: "
+                             f"{e.strerror or e}") from None
+    private = (f"tsq_ssh_host_key: '{entry}' holds a private key: give its public key file instead, made on the "
+               f"server or from it ('dropbearkey -y -f <file> > <file>.pub' on Dropbear, "
+               f"'ssh-keygen -y -f <file> > <file>.pub' on OpenSSH)")
+    try:
+        text = data.decode()
+    except UnicodeDecodeError:
+        raise SequencerError(private) from None             # a binary key: Dropbear's own format
+    if "PRIVATE KEY" in text:
+        raise SequencerError(private)
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")
+             and not line.strip().startswith(("Public key portion is:", "Fingerprint:"))]   # dropbearkey -y as is
+    if not lines:
+        raise SequencerError(f"tsq_ssh_host_key: '{entry}' holds no key")
+    for line in lines:
+        if line.startswith("file:"):
+            raise SequencerError(f"tsq_ssh_host_key: '{entry}': a key file cannot name another one")
+    return lines
 
 
 def _fingerprint(text: str) -> str:
@@ -527,20 +566,37 @@ def _login_help(hops: list[SshTransport], n: int, user: str, key: str, public: s
     install = ""
     if public:
         script = "umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+        if dropbear:              # root on OpenWrt-like Dropbear builds reads /etc/dropbear/authorized_keys instead
+            script = ("umask 077; k=$(cat); mkdir -p ~/.ssh && printf '%s\\n' \"$k\" >> ~/.ssh/authorized_keys; "
+                      "if [ \"$(id -u)\" = 0 ] && [ -d /etc/dropbear ]; then "
+                      "printf '%s\\n' \"$k\" >> /etc/dropbear/authorized_keys; fi")
         install = f"echo {shlex.quote(public)} | " + openssh_command(hops, n, options=(), after=shlex.quote(script))
-    fixes = [f"Authorize the sequencer's key for {user} on {comp}: run the command below from the sequencer host (it "
-             f"asks {user}'s password if {comp} accepts passwords), or add its public key (below) to "
-             f"~{user}/.ssh/authorized_keys on {comp} by hand."]
+    home = "/root" if user == "root" else f"~{user}"
     if dropbear:
-        fixes.append(f"Dropbear refuses authorized_keys when the home folder, ~/.ssh or the file is writable by others: "
-                     f"on {comp}, chmod go-w ~{user} && chmod 700 ~{user}/.ssh && chmod 600 ~{user}/.ssh/authorized_keys "
-                     f"(owned by {user}). For root on OpenWrt-like images, the file is /etc/dropbear/authorized_keys.")
+        where = (f"{home}/.ssh/authorized_keys" + (" (or /etc/dropbear/authorized_keys on OpenWrt-like images)"
+                                                    if user == "root" else ""))
+        fixes = [f"Authorize the sequencer's public key (below) for {user} on {comp}: Dropbear reads {where}, one key "
+                 f"per line. The host key in /etc/dropbear/ has nothing to do with it: that one proves {comp} to the "
+                 f"sequencer, this one proves the sequencer to {comp}.",
+                 f"{comp} is reset from scratch? Put the public key in its image, as for its host key, so every reset "
+                 f"keeps it: {where} with {home}/.ssh 700 and the file 600, owned by {user} (for example a "
+                 f"secret or a file copied at build time).",
+                 f"Once, by hand: the command below installs it through the jump hosts; it logs in with {user}'s "
+                 f"password, which Dropbear refuses when started with -s (no password logins), -g (none for root) "
+                 f"or -w (no root login at all): ps | grep dropbear on {comp} shows its options. Without a password, "
+                 f"use {comp}'s console.",
+                 f"Dropbear refuses authorized_keys when the home folder, .ssh or the file is writable by others: "
+                 f"chmod go-w {home} && chmod 700 {home}/.ssh && chmod 600 {home}/.ssh/authorized_keys on {comp}."]
         if version and version < (2020, 79) and "ed25519" in public:
             fixes.insert(0, f"Dropbear {version[0]}.{version[1]} predates ed25519 keys (2020.79): give the sequencer an "
                             f"RSA key for {comp} (ssh-keygen -t rsa -b 4096), or update Dropbear.")
-        fixes.append(f"Dropbear's log tells why: logread | grep -i dropbear, or journalctl -u dropbear, on {comp}.")
+        fixes.append(f"Dropbear's log tells why: logread | grep -i dropbear, or journalctl -u dropbear, on {comp} "
+                     f"(run in the foreground, dropbear -F -E prints it).")
     else:
-        fixes.append(f"On {comp}, sshd requires: chmod 700 ~{user}/.ssh && chmod 600 ~{user}/.ssh/authorized_keys, owned "
+        fixes = [f"Authorize the sequencer's key for {user} on {comp}: run the command below from the sequencer host "
+                 f"(it asks {user}'s password if {comp} accepts passwords), or add its public key (below) to "
+                 f"{home}/.ssh/authorized_keys on {comp} by hand."]
+        fixes.append(f"On {comp}, sshd requires: chmod 700 {home}/.ssh && chmod 600 {home}/.ssh/authorized_keys, owned "
                      f"by {user}, and the home folder not writable by others.")
         fixes.append(f"Check sshd accepts the key: PubkeyAuthentication yes, its type in PubkeyAcceptedAlgorithms "
                      f"(sudo sshd -T | grep -i pubkey). Its log tells why: sudo journalctl -u ssh -n 50 on {comp}.")

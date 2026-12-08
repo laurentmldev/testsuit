@@ -902,7 +902,7 @@ function BackendOptions({ backend, options, onChange, credentials, onCredentials
     <div className="req-options">
       {backend?.name === "rest" ? <RestOptions options={options} help={known} set={set} setOptions={onChange} credentials={credentials} onCredentials={onCredentials} credHelp={backend.credentials} runTest={runTest} />
         : names.map((k) => (
-          <Field key={k} label={k} help={known[k]}><OptionValue value={options[k]} onChange={(v) => set(k, v)} /></Field>
+          <Field key={k} label={k} field={k} help={known[k]}><OptionValue value={options[k]} onChange={(v) => set(k, v)} /></Field>
         ))}
       {(others.length > 0 || names.length === 0) && (
         <Field label={names.length ? tr("Other options") : tr("Options")} help={names.length ? tr("Options this backend does not describe: a plugin may read them.") : undefined}>
