@@ -333,12 +333,12 @@ class SshTransport(Transport):
         result = await self.shell(f"rm -rf {shlex.quote(remote)} && mkdir -p {shlex.quote(remote)}")
         if not result.completed or result.exit_status:
             raise SequencerError(f"cannot prepare {remote} on {self.host}: {result.error or result.output}")
-        if scp:                                     # the folder itself, as the remote one (just emptied)
-            import asyncssh
-            if local.is_dir():
-                await self.shell(f"rmdir {shlex.quote(remote)}")
+        if scp:                                     # what the folder holds, into the remote one (just emptied)
+            import asyncssh                         # never the folder itself: scp puts it inside the remote folder
+            entries = sorted(local.iterdir()) if local.is_dir() else []      # whenever that one exists (input/input)
+            if entries:
                 try:
-                    await asyncssh.scp(str(local), (conn, remote), recurse=True, preserve=True)
+                    await asyncssh.scp([str(e) for e in entries], (conn, remote), recurse=True, preserve=True)
                 except (OSError, asyncssh.Error) as e:
                     raise SequencerError(f"scp to {self.host}: {e}{SCP_HINT}") from e
             return
