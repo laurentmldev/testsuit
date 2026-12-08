@@ -18,6 +18,7 @@ import { createContext, CSSProperties, KeyboardEvent as ReactKeyboardEvent, Reac
 import { barToggle, classes, idInput, idProblem, Markdown, notify } from "./util";
 import { KindIcon, kindName, KINDS, nameClass, type Kind } from "./kinds";
 import { tr, trx } from "./i18n";
+import { ShellCode } from "./shell";
 
 // ── help panel ──────────────────────────────────────────────────────────
 
@@ -290,13 +291,14 @@ export function GrowText({ value, onChange, lines, className, placeholder, disab
 }
 
 export function Text({
-  value, onChange, placeholder, mono, multiline, grow, disabled, onBlur, keys, invalid,
+  value, onChange, placeholder, mono, multiline, grow, disabled, onBlur, keys, invalid, shell,
 }: {
   value?: string | number | null; onChange: (v: string) => void; placeholder?: string; mono?: boolean;
   multiline?: boolean; disabled?: boolean; onBlur?: () => void; invalid?: boolean;
   // one line that grows with its text: "lines" takes new lines (a jq expression), "wrap" only wraps a long value
   grow?: "lines" | "wrap";
   keys?: boolean;      // the value is rendered with keys: typing {{ proposes them
+  shell?: boolean;     // a shell command (multiline): drawn with shell syntax colors, growing with its lines
 }) {
   const v = value === null || value === undefined ? "" : String(value);
   const picker = useKeyPicker(keys, onChange);
@@ -306,7 +308,14 @@ export function Text({
   };
   return (
     <div className={classes("text-field", picker.picker && "picking")} title={picker.hint}>
-      {multiline ? (
+      {multiline && shell ? (
+        // the colored text under a transparent textarea: both in one grid cell, the text sets the height
+        <div className={classes("shell-field", disabled && "disabled")}>
+          <pre className="shell-back mono" aria-hidden><ShellCode text={v} />{"\n"}</pre>
+          <textarea className="shell-front mono" value={v} placeholder={placeholder} disabled={disabled} rows={1}
+            spellCheck={false} autoCapitalize="off" autoCorrect="off" onChange={change} onBlur={onBlur} />
+        </div>
+      ) : multiline ? (
         <textarea className={classes(mono && "mono")} value={v} placeholder={placeholder} disabled={disabled}
           rows={Math.min(8, Math.max(2, v.split("\n").length))} onChange={change} onBlur={onBlur} />
       ) : grow ? (

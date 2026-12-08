@@ -380,7 +380,7 @@ export function CommandEditor({ name, spec, onChange, noVia, params, inheritedDe
       {kind === "run" && (
         <>
           <Field label={tr("Command")} help={help("run")} wide>
-            <Text keys mono multiline value={s.run} onChange={(x) => set("run", x)} placeholder="sudo systemctl start my-app" />
+            <Text keys mono multiline shell value={s.run} onChange={(x) => set("run", x)} placeholder="sudo systemctl start my-app" />
           </Field>
           <div className="inline-fields">
             <Field label={tr("Detach")} help={help("detach")}><Toggle value={s.detach} onChange={(x) => set("detach", x)} label={tr("start and go on")} /></Field>

@@ -1808,3 +1808,26 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .connection-test code.clickable { cursor: pointer; word-break: break-all; }
 .connection-fixes { margin-top: 4px; }
 .connection-fixes ol { margin: 2px 0 0 18px; padding: 0; }
+
+/* a shell command field: colored text (pre) under a transparent textarea, stacked in one grid cell */
+.shell-field { display: grid; position: relative; }
+.shell-field > .shell-back, .shell-field > .shell-front {
+  grid-area: 1 / 1; margin: 0; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px;
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.4; letter-spacing: normal; tab-size: 8;
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; min-height: calc(2 * 1.4em + 12px);
+}
+.shell-field > .shell-back { background: var(--panel); color: var(--text); pointer-events: none; overflow: hidden; }
+.shell-field > .shell-front { background: transparent; color: transparent; caret-color: var(--text); resize: none; overflow: hidden; height: 100%; }
+.shell-field > .shell-front::placeholder { color: var(--weak); }
+.shell-field > .shell-front::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: transparent; }
+.shell-field.disabled > .shell-back { opacity: 0.6; }
+.sh-comment { color: var(--muted); }
+.sh-string { color: var(--ansi-2); }
+.sh-variable { color: var(--ansi-5); }
+.sh-template { color: var(--ansi-6); background: color-mix(in srgb, var(--ansi-6) 12%, transparent); border-radius: 3px; }
+.sh-keyword { color: var(--ansi-1); }
+.sh-command { color: var(--ansi-4); }
+.sh-builtin { color: var(--ansi-4); }
+.sh-option { color: var(--ansi-3); }
+.sh-number { color: var(--ansi-3); }
+.sh-operator { color: var(--ansi-1); }
