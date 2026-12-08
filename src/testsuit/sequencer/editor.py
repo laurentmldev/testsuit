@@ -44,7 +44,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 from pydantic import ValidationError
@@ -164,6 +164,56 @@ def _input_counts(setup_raw: dict, config: str) -> dict[str, int]:
         cfg = (((types.get(slot.get("slot_class")) or {}).get("configurations") or {}).get(slot.get("configuration")) or {})
         counts[str(slot_id)] = len([i for i in cfg.get("inputs") or [] if isinstance(i, dict)])
     return counts
+
+
+def _gives_input(name: str, targets: set[str]) -> bool:
+    """Whether the input targets of a slot class configuration give the role input ``name``: the same path, or
+    one inside a folder it copies whole."""
+    name = name.rstrip("/")
+    return any(name == t or name.startswith(t + "/") for t in targets if t)
+
+
+def missing_role_inputs(setup_raw: dict, config: str, library: Any,
+                        render: Callable[[str], str | None] | None = None) -> list[dict]:
+    """The inputs the role of each slot of a setup configuration requires (not optional) and that the
+    configuration of its slot class does not give (no input with that target): what its component would
+    lack at run time. Each ``{slot, slot_class, configuration, role, name, type, description}``. A slot whose
+    role the lab does not know, or whose targets cannot all be rendered (``render`` gives None), is skipped:
+    other checks say so."""
+    types = setup_raw.get("slot_classes") or {}
+    slots = ((setup_raw.get("configurations") or {}).get(config) or {}).get("slots") or {}
+    missing = []
+    for slot_id, slot in slots.items():
+        slot = slot if isinstance(slot, dict) else {}
+        slot_class = types.get(slot.get("slot_class")) or {}
+        role = str(slot.get("role") or slot_class.get("role") or "")
+        if not role or library is None:
+            continue
+        try:
+            expected = [i for i in library.role_inputs(role) if not i["optional"]]
+        except SequencerError:
+            continue
+        cfg = (slot_class.get("configurations") or {}).get(slot.get("configuration")) or {}
+        targets = set()
+        for item in cfg.get("inputs") or []:
+            target = str(item.get("target", "")) if isinstance(item, dict) else ""
+            if "{{" in target:
+                target = render(target) if render else None
+                if target is None:
+                    break
+            targets.add(target.strip().rstrip("/"))
+        else:
+            missing += [{"slot": str(slot_id), "slot_class": str(slot.get("slot_class") or ""),
+                         "configuration": str(slot.get("configuration") or ""), "role": role, "name": i["name"],
+                         "type": i["type"], "description": i.get("description", "")}
+                        for i in expected if not _gives_input(i["name"], targets)]
+    return missing
+
+
+def missing_input_problem(m: dict) -> str:
+    """What a missing role input is, as the problems of a test definition say it."""
+    return (f"slot '{m['slot']}': no input '{m['name']}', which its role {m['role']} requires (not optional): "
+            f"configuration '{m['configuration']}' of slot class '{m['slot_class']}' does not generate it")
 
 
 USER_KEY = "<user key>"                            # the origin of the placeholder of a key given at each generation
@@ -1924,11 +1974,15 @@ class Editor:
         if problems:
             return problems
         try:
-            raw, text, _, _, needs, pipeline, flats = self._testdef_parts(session, rel)
+            raw, text, setup_raw, _, needs, pipeline, flats = self._testdef_parts(session, rel)
         except SequencerError as e:
             line, column = _find_line(text, str(e))
             return [{"file": rel, "line": line, "column": column, "severity": "error", "message": str(e)}]
         lab, _ = self.lab_for(session)
+        where = yamledit.locate(text, ["setup_config"]) or (1, 1)
+        for m in missing_role_inputs(setup_raw, str(raw.get("setup_config") or ""), lab.library if lab is not None else None):
+            problems.append({"file": rel, "line": where[0], "column": where[1], "severity": "error",
+                             "message": missing_input_problem(m)})
         for problem in check_against_lab(SimpleNamespace(needs=needs), lab):
             problems.append({"file": rel, "line": 1, "column": 1, "severity": "warning", "message": f"lab: {problem}"})
         flat = self._flatten(lab, needs, pipeline, flats, self._datapack_keys(session, rel, None), self.path(session, rel).parent)
@@ -2491,11 +2545,11 @@ class Editor:
             for cfg_name, cfg in (t.get("configurations") or {}).items():
                 targets = {str(i.get("target", "")).rstrip("/") for i in (cfg or {}).get("inputs") or [] if isinstance(i, dict)}
                 for item in expected:                # what its role expects and this configuration does not give
-                    if not item["optional"] and item["name"].rstrip("/") not in targets:
+                    if not item["optional"] and not ("{{" in "".join(targets) or _gives_input(item["name"], targets)):
                         where = yamledit.locate(text, ["slot_classes", name, "configurations", cfg_name]) or (1, 1)
-                        problems.append({"file": rel, "line": where[0], "column": where[1], "severity": "warning",
+                        problems.append({"file": rel, "line": where[0], "column": where[1], "severity": "error",
                                          "message": f"slot class '{name}', configuration '{cfg_name}': no input '{item['name']}', "
-                                                    f"which its role {role} expects"})
+                                                    f"which its role {role} requires (not optional)"})
                 for i, inp in enumerate((cfg or {}).get("inputs") or []):
                     source = str(inp.get("source", ""))
                     if source and "{{" not in source and not _find_sources(source, [path.parent]):
@@ -3000,6 +3054,13 @@ class Editor:
                     problems.append(f"{where}: '{item['resolved']}' holds the datapack being generated (a key with an empty value?)")
                 elif not item["files"] and not item["optional"] and "<" not in item["resolved"]:   # <a dataset folder>: not checked
                     problems.append(f"{where}: '{item['resolved']}' not found")
+        lab, _ = self.lab_for(session)            # what the role of each slot requires and its configuration lacks
+        by_slot = {str(c["id"]): c for c in components}
+        for c in components:
+            c["missing_inputs"] = []
+        for m in missing_role_inputs(raw, config, lab.library if lab is not None else None, render):
+            by_slot[m["slot"]]["missing_inputs"].append({k: m[k] for k in ("name", "type", "description")})
+            problems.append(missing_input_problem(m))
         if run_checks:
             problems += self._run_problems(session, testdef_rel, config)
         return {"testdef": {"path": testdef_rel, "id": testdef.id, "name": testdef.name,

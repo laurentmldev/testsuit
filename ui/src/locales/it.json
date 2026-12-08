@@ -717,6 +717,7 @@
  "1dw0x82": "Aggiungi repository…",
  "1dwj8gy": "non è una configurazione di {0}",
  "1dwma75": "generato con le chiavi del datapack (Jinja2)",
+ "1dx4ty4": "richiesto dal suo ruolo {0}, non generato da questa configurazione",
  "1dxruxj": "Il setup dice di quali slot di stage e slot il test ha bisogno; la configurazione sceglie uno dei suoi insiemi.",
  "1e0w2ay": "Ogni utente della scheda Infra vede questa disposizione",
  "1e19hy1": "elimina database",
