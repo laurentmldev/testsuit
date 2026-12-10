@@ -13,7 +13,8 @@
 
 """Results datapack (README section 10.1): the run folder packed with the layout of the datapack.
 
-- ``data/<component>/input/``: the inputs, unchanged; ``data/<component>/output/``: what was collected;
+- ``data/<component>/input/``: the inputs, unchanged; ``data/<component>/output/``: what was collected, and
+  ``step_<step>.log``, a copy of the log of each step run on that slot (``copy_step_logs``);
 - ``logs/``: the log of every step; ``selftest.yml``, ``run.yml`` and the completed ``baseline.yml``.
 
 The BagIt manifests are recomputed over everything. Files over ``large_files.threshold`` and
@@ -81,6 +82,38 @@ def pack_results(bag: Path, output_dir: Path, name: str, threshold: int, mode: s
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
     return zip_path
+
+
+def step_log_name(step: str, phase: str | None = None) -> str:
+    """The name of a step's log copied into its slot's output folder: ``step_<step>.log``, or
+    ``step_<phase>.<step>.log`` when the step id comes back on the slot in several phases."""
+    name = f"{phase}.{step}" if phase else step
+    return "step_" + "".join("_" if c in '/\\:*?"<>|' else c for c in name) + ".log"
+
+
+def copy_step_logs(bag: Path, records) -> list[str]:
+    """Copy the log of each step run on a slot (``logs/<phase>/<step>[<slot>].log``) to
+    ``data/<slot>/output/step_<step>.log``, at the end of the run: next to what was collected from that
+    component, after every collect, phase input and exploit step has read the output folders. records: the
+    step records (``StepRecord`` or their dicts). Return the paths written, relative to the run folder."""
+    entries = []
+    for rec in records:
+        rec = rec if isinstance(rec, dict) else rec.as_dict()
+        if rec.get("slot") and rec.get("log") and (bag / rec["log"]).is_file():
+            entries.append((rec["phase"], rec["id"], rec["slot"], rec["log"]))
+    phases: dict[tuple[str, str], set[str]] = {}
+    for phase, step, slot, _ in entries:
+        phases.setdefault((slot, step), set()).add(phase)
+    written = []
+    for phase, step, slot, log in entries:
+        folder = bag / "data" / slot / "output"
+        target = folder / step_log_name(step, phase if len(phases[(slot, step)]) > 1 else None)
+        if not target.resolve().is_relative_to((bag / "data").resolve()):
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(bag / log, target)
+        written.append(target.relative_to(bag).as_posix())
+    return written
 
 
 RESTORED = ".restored"          # in storage.runs/<run>/: when the run folder was unpacked again from its results zip

@@ -461,6 +461,9 @@ def test_run_succeeded(bench):
     assert read_member(run, "data/analysis/output/verdict.txt").startswith("count ")
     assert "data/analysis/input/data/count.txt" in results_of(run)[0]
     assert "logs/test_run/start[dut].log" in results_of(run)[0]
+    # each step's log is also next to the outputs of its slot
+    assert read_member(run, "data/dut/output/step_start.log") == read_member(run, "logs/test_run/start[dut].log")
+    assert "data/dut/output/step_collect.log" in results_of(run)[0]
     baseline = yaml.safe_load(read_member(run, "baseline.yml"))
     concrete = record["binding"]["slots"]["dut"]
     assert baseline["run"]["components"][concrete]["version"] == "counter-1.2.0"
@@ -2209,7 +2212,8 @@ def test_daemon_api_and_cli(daemon, capsys):
     assert run["verdict"] == "succeeded" and run["priority"] == 70
 
     files = requests.get(f"{url}/runs/{run['id']}/files/data/dut/output").json()
-    assert {f["name"] for f in files} == {"app.log", "count.txt"}
+    assert {f["name"] for f in files if not f["name"].startswith("step_")} == {"app.log", "count.txt"}
+    assert "step_start.log" in {f["name"] for f in files}          # the step logs of the slot
     log = requests.get(f"{url}/runs/{run['id']}/files/data/dut/output/app.log", headers={"Range": "bytes=0-4"})
     assert log.status_code == 206 and log.text == "READY"
     in_zip = requests.get(f"{url}/runs/{run['id']}/files/run.yml", params={"results": "true"})
@@ -2230,7 +2234,7 @@ def test_daemon_api_and_cli(daemon, capsys):
     run_dir = Path(shown["dir"])
     shutil.rmtree(run_dir.parent)
     listed = requests.get(f"{url}/runs/{run['id']}/files/data/dut/output").json()
-    assert {f["name"] for f in listed} == {"app.log", "count.txt"} and run_dir.is_dir()
+    assert {f["name"] for f in listed if not f["name"].startswith("step_")} == {"app.log", "count.txt"} and run_dir.is_dir()
     assert (run_dir.parent / RESTORED).is_file()
     assert requests.get(f"{url}/runs/{run['id']}/pipeline").status_code == 200
 
@@ -3552,3 +3556,20 @@ def test_step_command_before_binding(bench):
     [command] = out["commands"]
     assert command["name"] == name and command["bound"] is False and command["component"], out
     assert command["kind"] == "run" and command["text"], out
+
+
+def test_copy_step_logs_names(tmp_path):
+    from testsuit.sequencer.results import copy_step_logs
+    for rel in ("logs/a/up[dut].log", "logs/b/up[dut].log", "logs/a/go[dut].log", "logs/a/x.log", "logs/a/up[aux].log"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(rel)
+    records = [{"phase": "a", "id": "up", "slot": "dut", "log": "logs/a/up[dut].log"},
+               {"phase": "b", "id": "up", "slot": "dut", "log": "logs/b/up[dut].log"},
+               {"phase": "a", "id": "go", "slot": "dut", "log": "logs/a/go[dut].log"},
+               {"phase": "a", "id": "x", "slot": "", "log": "logs/a/x.log"},           # no slot: logs/ only
+               {"phase": "a", "id": "up", "slot": "aux", "log": "logs/a/up[aux].log"},
+               {"phase": "a", "id": "gone", "slot": "dut", "log": "logs/a/gone[dut].log"}]
+    written = copy_step_logs(tmp_path, records)
+    assert sorted(written) == ["data/aux/output/step_up.log", "data/dut/output/step_a.up.log",
+                               "data/dut/output/step_b.up.log", "data/dut/output/step_go.log"]
+    assert (tmp_path / "data/dut/output/step_b.up.log").read_text() == "logs/b/up[dut].log"

@@ -49,7 +49,7 @@ from testsuit.sequencer.monitor import Monitor, component_keys, selftest_compone
 from testsuit.sequencer.scheduler import (Availability, Binding, candidate_resources, find_binding, order_queue)
 from testsuit.sequencer.store import ACTIVE_STATES, QUEUED_STATES, Store
 from testsuit.sequencer.transports import Transport, create_transport, strict, traced
-from testsuit.sequencer.results import RESTORED, pack_results, unpack_results
+from testsuit.sequencer.results import RESTORED, copy_step_logs, pack_results, unpack_results
 from testsuit.sequencer import review as review_mod
 from testsuit.sequencer.runlog import RunLog
 if TYPE_CHECKING:
@@ -2167,6 +2167,10 @@ class RunExecution:
                         except Exception as e:
                             log.warning(f"run {self.run_id}: killing a detached process: {e or type(e).__name__}")
                 await self.clean_remote()
+                try:                             # each step's log next to its slot's outputs too
+                    copy_step_logs(self.datapack.dir, list(self.ctx.records.values()))
+                except OSError as e:
+                    log.warning(f"run {self.run_id}: step logs not copied to the output folders: {e}")
             self.write_records(verdict, run)
             cfg = self.seq.config
             conform = self.store.get_run(self.run_id)["conform"]       # as write_records left it
