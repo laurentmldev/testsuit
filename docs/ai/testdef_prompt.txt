@@ -144,7 +144,7 @@ STEP:
   retries: <int>
   detach: <bool>
   continue_on_error: <bool>           true: dependants run, step excluded from verdict
-  breakpoint: manual | always | on_error   pause the run after the step for the operator's Next. manual (default,
+  breakpoint: manual | always | on_error   pause the run after the step for the operator's Continue. manual (default,
                                       omit it): only if an operator marks it. always: every time. on_error: when the
                                       step failed or errored. Never on finally steps. Use only when asked.
   env: {<VAR>: <template>}

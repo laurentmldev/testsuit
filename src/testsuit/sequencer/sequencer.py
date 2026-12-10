@@ -576,10 +576,12 @@ class Sequencer:
 
     def run_report_html(self, run_id: str, links=None) -> str:
         """The report of a run (SPEC §11.2), as reviewed."""
+        from testsuit.sequencer.export import log_summaries
         from testsuit.sequencer.runreport import run_report_html
         run = self.reviewed(self.live_run(run_id))
         return run_report_html(run, self.run_review(run["id"]).get("entries") or [], links,
-                               self.run_requirements(run["id"]), issues=self.issues.known_brief(run))
+                               self.run_requirements(run["id"]), issues=self.issues.known_brief(run),
+                               logs=log_summaries(self, run))
 
     # ── exported reports (SPEC §11.2) ──────────────────────────────────
     def _export_stamp(self, kind: str, target: str) -> str:

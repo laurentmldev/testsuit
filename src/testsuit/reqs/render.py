@@ -27,7 +27,7 @@ from urllib.parse import quote
 
 import yaml
 
-from testsuit.reqs.coverage import STATUSES, Coverage, Test
+from testsuit.reqs.coverage import STATUSES, Coverage, Test, covering
 
 _MARK = {"passed": "✓", "failed": "✗", "error": "!", "partial": "◐", "skipped": "–", "not run": "·", "uncovered": "∅"}
 
@@ -69,6 +69,9 @@ def text(cov: Coverage) -> str:
             cell = "-" if s is None else f"{_MARK[s]} {s}" + (" (changed)" if cov.stale(key, t) else "")
             cells.append(f"{cell:<{len(t.key)}}")
         out.append(f"{key:<{width}}  {cov.status(key):<9}  " + "  ".join(cells))
+        tests = covering(cov, key)
+        if tests and len(cov.tests) > 1:
+            out.append(f"{'':<{width}}  covered by: " + ", ".join(t.label for t in tests))
     out.append("")
     out.append("Coverage by path")
     for node, counts in cov.by_path().items():
@@ -116,12 +119,12 @@ def as_csv(cov: Coverage, view: str = "reqs") -> str:
             for lk in t.links:
                 w.writerow([t.testdef, t.run, t.verdict, lk.where, lk.req, lk.status])
     else:
-        w.writerow(["requirement", "path", "title", "coverage", *[t.key for t in cov.tests], "dynamic tags"])
+        w.writerow(["requirement", "path", "title", "coverage", *[t.key for t in cov.tests], "dynamic tags", "covered by"])
         for key in cov.rows():
             req = cov.requirements.get(key, {})
             w.writerow([key, req.get("path", ""), req.get("title", ""), cov.status(key),
                         *[(t.status(key) or "") + (" (changed)" if cov.stale(key, t) else "") for t in cov.tests],
-                        ", ".join(req.get("dynamic_tags") or [])])
+                        ", ".join(req.get("dynamic_tags") or []), ", ".join(t.label for t in covering(cov, key))])
     return buf.getvalue()
 
 
@@ -152,6 +155,7 @@ table { border-collapse:collapse; width:100%; } th, td { text-align:left; paddin
 th { font-size:12px; color:var(--muted); font-weight:600; } td.c { text-align:center; }
 tr.node td { background:var(--card); font-weight:600; }
 .warn { color:var(--err); }
+.covered a, .covered span.t { white-space:nowrap; } .covered .badge { font-size:11px; padding:0 6px; }
 """
 
 
@@ -224,8 +228,9 @@ def tiles_html(cov: Coverage) -> str:
             + "".join(f'<div class="tile"><b>{totals[s]}</b>{e(s)}</div>' for s in STATUSES if totals.get(s)) + "</div>")
 
 
-def matrix_html(cov: Coverage, base="") -> str:
-    """The requirements × tests table, a header row per path node with its counts."""
+def matrix_html(cov: Coverage, base="", coverage_head: str = "Coverage") -> str:
+    """The requirements × tests table, a header row per path node with its counts, and the tests covering each
+    requirement. coverage_head: the header of the coverage column (what its statuses come from)."""
     e = html.escape
     by_path = cov.by_path()
     body, last = [], None
@@ -234,16 +239,28 @@ def matrix_html(cov: Coverage, base="") -> str:
         path = str(req.get("path", "")).strip("/")
         if path != last:
             last = path
-            body.append(f'<tr class="node"><td colspan="{3 + len(cov.tests)}"><code>{e(path or "(no path)")}</code> '
+            body.append(f'<tr class="node"><td colspan="{4 + len(cov.tests)}"><code>{e(path or "(no path)")}</code> '
                         f'<span class="muted">{e(_counts(by_path.get(path, {})))}</span></td></tr>')
         title_text = req.get("title") or plain_text(str(req.get("description", ""))).split("\n")[0][:120]
         cells = "".join(f'<td class="c">{_badge(t.status(key), cov.stale(key, t), _reviewed(t, key))}</td>' for t in cov.tests)
         dyn = "".join(f' <span class="dyn" title="dynamic tag"{_tag_style(cov.tag_colors.get(str(t)))}>{e(str(t))}</span>'
                       for t in req.get("dynamic_tags") or [])
-        body.append(f"<tr><td>{_req_link(cov, key)}</td><td>{e(str(title_text))}{dyn}</td><td>{_badge(cov.status(key))}</td>{cells}</tr>")
+        body.append(f"<tr><td>{_req_link(cov, key)}</td><td>{e(str(title_text))}{dyn}</td><td>{_badge(cov.status(key))}</td>"
+                    f"<td>{_covered_by(cov, key, base)}</td>{cells}</tr>")
     heads = "".join(f"<th>{_test_head(t, base)}</th>" for t in cov.tests)
-    return (f'<div class="scroll"><table><thead><tr><th>Requirement</th><th>Title</th><th>Coverage</th>{heads}</tr>'
-            f'</thead><tbody>{"".join(body)}</tbody></table></div>')
+    return (f'<div class="scroll"><table><thead><tr><th>Requirement</th><th>Title</th><th>{e(coverage_head)}</th>'
+            f'<th>Covered by</th>{heads}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
+
+
+def _covered_by(cov: Coverage, key: str, base) -> str:
+    """The tests that cover a requirement, each with its status for it (and its run, when it has one)."""
+    e = html.escape
+    out = []
+    for t in covering(cov, key):
+        href = _links(base).run(t.run) if t.run else None
+        name = f'<a href="{e(href)}">{e(t.testdef)}</a>' if href else f'<span class="t">{e(t.testdef)}</span>'
+        out.append(f"{name} {_badge(t.status(key))}" + (f' <span class="muted">{e(t.run)}</span>' if t.run else ""))
+    return "<br>".join(out) or '<span class="muted">none</span>'
 
 
 def scope_text(scope: dict | None) -> str:
@@ -260,19 +277,21 @@ def scope_text(scope: dict | None) -> str:
     return "Covers " + " · ".join(parts)
 
 
-def as_html(cov: Coverage, title: str = "Requirements coverage", sequencer="", scope: str = "") -> str:
-    """The page. sequencer: the sequencer's root URL, for links to the runs and their exploit reports (or an object
-    giving the links, testsuit.sequencer.reportlinks). scope: what it covers, in words, under the title."""
+def by_path_html(cov: Coverage) -> str:
+    """The counts of each status per node of the requirement paths."""
     e = html.escape
-    base = (sequencer.rstrip("/") + "/" if sequencer else "") if isinstance(sequencer, str) else sequencer
-    to = _links(base)
-    by_path = cov.by_path()
     path_rows = "".join(f'<tr><td><code>{e(node or "(all)")}</code></td>'
                         + "".join(f'<td class="c">{counts.get(s, "")}</td>' for s in STATUSES) + "</tr>"
-                        for node, counts in by_path.items())
-    path_table = (f'<table><thead><tr><th>Path</th>{"".join(f"<th>{e(s)}</th>" for s in STATUSES)}</tr></thead>'
-                  f"<tbody>{path_rows}</tbody></table>")
+                        for node, counts in cov.by_path().items())
+    return (f'<div class="scroll"><table><thead><tr><th>Path</th>{"".join(f"<th>{e(s)}</th>" for s in STATUSES)}</tr></thead>'
+            f"<tbody>{path_rows}</tbody></table></div>")
 
+
+def tests_matrix_html(cov: Coverage, base="") -> str:
+    """The tests × requirements table (the inverse matrix): each test, the test definition, each check and each test
+    case of an input file with the requirements it verifies."""
+    e = html.escape
+    to = _links(base)
     test_rows = []
     for t in cov.tests:
         verdict = _badge({"succeeded": "passed"}.get(t.verdict, t.verdict) if t.verdict in ("succeeded", "failed", "error")
@@ -295,9 +314,23 @@ def as_html(cov: Coverage, title: str = "Requirements coverage", sequencer="", s
             test_rows.append(f'<tr><td></td><td colspan="2" class="warn">problem: {e(p)}</td></tr>')
         for w in t.warnings:
             test_rows.append(f'<tr><td></td><td colspan="2" class="warn">{e(w)}</td></tr>')
-    test_table = (f'<div class="scroll"><table><thead><tr><th>Test</th><th>Verified by</th><th>Requirements</th></tr>'
-                  f'</thead><tbody>{"".join(test_rows)}</tbody></table></div>')
+    return (f'<div class="scroll"><table><thead><tr><th>Test</th><th>Verified by</th><th>Requirements</th></tr>'
+            f'</thead><tbody>{"".join(test_rows)}</tbody></table></div>')
 
+
+LATEST_NOTE = ("The status of each requirement comes from the latest ended run of each test definition on this sequencer "
+               "(a test definition never run: linked only, not run); the column of each test names its run.")
+
+
+def as_html(cov: Coverage, title: str = "Requirements coverage", sequencer="", scope: str = "", latest: bool = False) -> str:
+    """The page. sequencer: the sequencer's root URL, for links to the runs and their exploit reports (or an object
+    giving the links, testsuit.sequencer.reportlinks). scope: what it covers, in words, under the title. latest: the
+    statuses come from the latest run of each test definition (the Requirements subtab of Datapacks), said so."""
+    e = html.escape
+    base = (sequencer.rstrip("/") + "/" if sequencer else "") if isinstance(sequencer, str) else sequencer
+    runs = sorted({t.run for t in cov.tests if t.run})
+    note = (f'<p class="muted">{e(LATEST_NOTE)} {len(runs)} run(s), '
+            f'{sum(1 for t in cov.tests if not t.run)} test definition(s) not run.</p>' if latest else "")
     problems = "".join(f'<li class="warn">{e(p)}</li>' for p in cov.problems)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -306,13 +339,14 @@ def as_html(cov: Coverage, title: str = "Requirements coverage", sequencer="", s
 <h1>{e(title)}</h1>
 {f'<p class="scope"><strong>{e(scope)}</strong></p>' if scope else ""}
 <div class="muted">{len(cov.tests)} test(s) · generated {datetime.now().strftime("%Y-%m-%d %H:%M")}</div>
+{note}
 {tiles_html(cov)}
 {f"<ul>{problems}</ul>" if problems else ""}
 <h2>Requirements × tests</h2>
-{matrix_html(cov, base)}
+{matrix_html(cov, base, "Coverage (latest runs)" if latest else "Coverage")}
 <h2>Coverage by path</h2>
-{path_table}
+{by_path_html(cov)}
 <h2>Tests × requirements</h2>
-{test_table}
+{tests_matrix_html(cov, base)}
 </main></body></html>
 """

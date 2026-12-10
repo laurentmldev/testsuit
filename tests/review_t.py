@@ -187,6 +187,8 @@ def test_review_on_the_sequencer(campaign):
     assert seq.exploit_report_html(run_id, "criteria") == page               # the step by its id alone
     report = seq.run_report_html(run_id)
     assert "the bench counts slowly" in report and "raw: " in report and "DRAFT" in report
+    # its logs: its own and each step's, in figures, linked
+    assert "<h2>Logs</h2>" in report and "run log (what the sequencer did)" in report and "error line(s)" in report
     from testsuit.sequencer.campaigns import report_html, report_text
     campaign_page = report_html(view)
     assert "DRAFT" in campaign_page and "accepted by review" in campaign_page and "BUG-7" in campaign_page
@@ -260,6 +262,8 @@ def test_exports(campaign, tmp_path):
     export = ex.run_export(seq, short["run"], ex.COMPLETE)
     assert "index.html" in export.pages and any(p.startswith("logs/") for p in export.pages)
     assert 'href="logs/' in export.pages["index.html"]
+    # the run log, a page of its own, linked from the report
+    assert "logs/sequencer.html" in export.pages and 'href="logs/sequencer.html"' in export.pages["index.html"]
 
 
 def test_export_jobs(campaign):

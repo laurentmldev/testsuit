@@ -12,7 +12,7 @@
 // see <https://www.gnu.org/licenses/>.
 
 // Operator controls of a running run (sequencer SPEC section 9.7): step-by-step mode and breakpoints, the steps
-// paused after they ran (Next, Run again, Accept and go on), the same actions on any step of the running phase, and
+// paused after they ran (Continue, Run again, Accept), the same actions on any step of the running phase, and
 // the list of what operators did.
 import { useState } from "react";
 import { post } from "../api";
@@ -26,7 +26,7 @@ function operatorName(): string {
 }
 
 export const ACTION_LABELS: Record<string, string> = {
-  next: tr("Next after"), run_again: tr("Run again"), continue: tr("Accepted and went on past"), redo_from: tr("Redone from an earlier step"),
+  next: tr("Continued after"), run_again: tr("Run again"), continue: tr("Accepted and went on past"), redo_from: tr("Redone from an earlier step"),
   bypass: tr("Manual check bypassed, run non-conform:"),
 };
 
@@ -52,7 +52,7 @@ export function StepModeControl({ run, pipeline, onChanged }: { run: any; pipeli
   const count = (run.control?.breakpoints?.length || 0) + (pipeline?.phases || []).reduce((n: number, ph: any) => n + ph.steps.filter((s: any) => s.part !== "finally"
     && (s.breakpoint === "always" || s.breakpoint === "on_error") && !(run.control?.cleared || []).includes(`${ph.id}:${s.id}`)).length, 0);
   return (
-    <label className="small step-mode" title={tr("Pause the run after each step, or after the steps marked as breakpoints (by an operator, or in the pipeline), for the operator's Next")}>
+    <label className="small step-mode" title={tr("Pause the run after each step, or after the steps marked as breakpoints (by an operator, or in the pipeline), for the operator's Continue")}>
       {tr("Step mode")}{" "}
       <select value={mode} onChange={(e) => set(e.target.value)}>
         <option value="off">{tr("off")}</option>
@@ -78,14 +78,71 @@ export function BreakpointBox({ run, pipeline, phase, stepId, onChanged }: { run
     : { mode: stepMode(run, pipeline) === "each" ? "each" : "breakpoints", breakpoints: writes || marked ? breakpoints : [...breakpoints, step], cleared: cleared.filter((b) => b !== step) }),
   on ? tr("{0}: no breakpoint", step) : tr("{0}: breakpoint", step)).then(onChanged);
   return (
-    <label className="small breakpoint-box" title={tr("Pause the run after this step, for the operator's Next (step mode: breakpoints)")}>
+    <label className="small breakpoint-box" title={tr("Pause the run after this step, for the operator's Continue (step mode: breakpoints)")}>
       <input type="checkbox" checked={on} onChange={toggle} /> {tr("Breakpoint")}
       {writes && <span className="muted">{" "}{written === "always" ? tr("(always, from the pipeline)") : tr("(on error, from the pipeline)")}</span>}
     </label>
   );
 }
 
-/** Asks the reason of an Accept and go on (the API's and tsq's continue), then sends it. */
+const ENDED_STATES = ["succeeded", "failed", "error", "skipped", "cancelled"];
+
+/** The breakpoint shown on a step's card in the run graph (control: the run's step mode, none once it ended; state:
+ *  the step's state there): in mode 'each', on every step still to come; else a breakpoint an operator ticked, or the
+ *  one its pipeline writes, struck when cleared or when the step mode is off. */
+export function breakpointOf(control: any, phase: string, step: any, state: string): { breakpoint?: string; breakpointBy?: "pipeline" | "operator" | "each"; cleared?: boolean } {
+  if (step.part === "finally") return {};
+  const key = `${phase}:${step.id}`;
+  const written = step.breakpoint === "always" || step.breakpoint === "on_error" ? step.breakpoint : undefined;
+  if (!control) return written ? { breakpoint: written, breakpointBy: "pipeline" } : {};
+  if (control.mode === "each" && !ENDED_STATES.includes(state)) return { breakpoint: "always", breakpointBy: "each" };
+  if ((control.breakpoints || []).some((b: string) => b === key || b === step.id)) return { breakpoint: "always", breakpointBy: "operator", cleared: control.mode === "off" };
+  if (written) return { breakpoint: written, breakpointBy: "pipeline", cleared: control.mode === "off" || (control.cleared || []).includes(key) };
+  return {};
+}
+
+/** The pauses still to come in a run not ended, in the order of its pipeline: the steps not ended yet that it will
+ *  pause after (or may, for a breakpoint on error). */
+export function upcomingBreakpoints(run: any, pipeline: any, records: any[]): { step: string; mode: string; by: string }[] {
+  const control = { mode: stepMode(run, pipeline), breakpoints: [], cleared: [], ...(run.control || {}) };
+  if (control.mode === "off") return [];
+  const out: { step: string; mode: string; by: string }[] = [];
+  for (const ph of pipeline?.phases || []) {
+    for (const s of ph.steps) {
+      const mine = records.filter((r) => r.phase === ph.id && r.id === s.id);
+      if (mine.length && mine.every((r) => ENDED_STATES.includes(r.state))) continue;
+      const b = breakpointOf(control, ph.id, s, mine.length ? "running" : "pending");
+      if (b.breakpoint && !b.cleared) out.push({ step: `${ph.id}:${s.id}`, mode: b.breakpoint, by: b.breakpointBy! });
+    }
+  }
+  return out;
+}
+
+/** Above the run graph of a run not ended: the breakpoints still to come, each a link to its step. */
+export function UpcomingBreakpoints({ run, pipeline, records, onPick }: { run: any; pipeline?: any; records: any[]; onPick: (step: string) => void }) {
+  if (!pipeline || ["done", "cancelled"].includes(run.state)) return null;
+  const mode = stepMode(run, pipeline);
+  if (mode === "off") return null;
+  const next = upcomingBreakpoints(run, pipeline, records);
+  return (
+    <div className="upcoming-breakpoints small">
+      <span aria-hidden="true">⏸</span>
+      {mode === "each" ? <span>{tr("Step mode: the run pauses after each step still to come ({0})", next.length)}</span> : (
+        <>
+          <span>{next.length ? tr("Breakpoints to come:") : tr("No breakpoint to come")}</span>
+          {next.map((b) => (
+            <button key={b.step} className={classes("chip", "breakpoint-tag-inline", b.mode === "on_error" && "on-error")} onClick={() => onPick(b.step)}
+              title={b.by === "operator" ? tr("Ticked for this run: click to select the step") : b.mode === "on_error" ? tr("From the pipeline, on error: click to select the step") : tr("From the pipeline: click to select the step")}>
+              <code>{b.step}</code>{b.mode === "on_error" && <span className="muted">{" "}{tr("on error")}</span>}
+            </button>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Asks the reason of an Accept (the API's and tsq's continue: counted as succeeded), then sends it. */
 function ContinueDialog({ runId, step, onClose, onDone }: { runId: string; step: string; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,10 +153,10 @@ function ContinueDialog({ runId, step, onClose, onDone }: { runId: string; step:
     if (ok) { onDone(); onClose(); }
   };
   return (
-    <Dialog title={tr("Accept {0} and go on", step)} onClose={onClose} footer={
+    <Dialog title={tr("Accept {0}", step)} onClose={onClose} footer={
       <>
         <button onClick={onClose}>{tr("Cancel")}</button>
-        <button className="danger" disabled={busy || !reason.trim()} onClick={send}>{tr("Accept and go on")}</button>
+        <button className="danger" disabled={busy || !reason.trim()} onClick={send}>{tr("Accept")}</button>
       </>
     }>
       <p className="small">{trx("The step ends {0} now (if it runs, it is stopped; if it failed, the steps it held back run). The run is then {1}, and its results say who continued and why.", <strong>{tr("succeeded")}</strong>, <strong>{tr("not conform")}</strong>)}</p>
@@ -109,8 +166,8 @@ function ContinueDialog({ runId, step, onClose, onDone }: { runId: string; step:
   );
 }
 
-/** The steps paused after they ran (step-by-step mode): a banner each with Next, Run again and, for a step that did
- *  not succeed, Accept and go on (counted as succeeded, the run non-conform) beside Next (its failure kept). */
+/** The steps paused after they ran (step-by-step mode): a banner each with Continue, Run again and, for a step that did
+ *  not succeed, Accept (counted as succeeded, the run non-conform) beside Continue (its failure kept). */
 export function PauseBanners({ run, onChanged }: { run: any; onChanged: () => void }) {
   const [continuing, setContinuing] = useState<string | null>(null);
   const paused: any[] = run.paused || [];
@@ -123,9 +180,9 @@ export function PauseBanners({ run, onChanged }: { run: any; onChanged: () => vo
           <span>{tr("Paused after")}{" "}<code>{p.step}</code> <Badge value={p.verdict} /> <span className="muted">{trx("since {0}", ago(p.since))}</span></span>
           <span className="spacer" />
           <button className="small" onClick={() => stepAction(run.id, p.step, "run_again").then(onChanged)} title={tr("Run this step again, and the steps that need it")}>{tr("Run again")}</button>
-          {p.verdict !== "succeeded" && <button className="small danger" onClick={() => setContinuing(p.step)} title={tr("Count it as succeeded and go on: the steps that need it run, the run is then not conform")}>{tr("Accept and go on…")}</button>}
+          {p.verdict !== "succeeded" && <button className="small danger" onClick={() => setContinuing(p.step)} title={tr("Count it as succeeded and go on: the steps that need it run, the run is then not conform")}>{tr("Accept…")}</button>}
           <button className="small primary" onClick={() => stepAction(run.id, p.step, "next").then(onChanged)}
-            title={p.verdict === "succeeded" ? tr("Go on to the steps that need it") : tr("Go on with its failure kept: the steps that need it are skipped")}>{tr("Next")}</button>
+            title={p.verdict === "succeeded" ? tr("Go on to the steps that need it") : tr("Go on with its failure kept: the steps that need it are skipped")}>{tr("Continue")}</button>
         </div>
       ))}
       {continuing && <ContinueDialog runId={run.id} step={continuing} onClose={() => setContinuing(null)} onDone={onChanged} />}
@@ -134,7 +191,7 @@ export function PauseBanners({ run, onChanged }: { run: any; onChanged: () => vo
 }
 
 /** The operator actions on the selected step: its breakpoint in a run not ended (started or not), and Run again and
- *  Accept and go on when it belongs to the phase running now. */
+ *  Accept when it belongs to the phase running now. */
 export function StepActions({ run, pipeline, phase, stepId, record, part, onChanged }: {
   run: any; pipeline?: any; phase: string; stepId: string; record?: any; part?: string; onChanged: () => void;
 }) {
@@ -148,7 +205,7 @@ export function StepActions({ run, pipeline, phase, stepId, record, part, onChan
     <div className="step-actions">
       {inRunning && ended && record.state !== "skipped" && <button className="small" onClick={() => stepAction(run.id, step, "run_again").then(onChanged)} title={tr("Run this step again, and every step that needs it (their earlier runs are kept)")}>{tr("Run again")}</button>}
       {inRunning && (record.state === "running" || record.state === "failed" || record.state === "error") &&
-        <button className="small danger" onClick={() => setContinuing(true)} title={tr("Count it as succeeded and go on (the run is then not conform)")}>{tr("Accept and go on…")}</button>}
+        <button className="small danger" onClick={() => setContinuing(true)} title={tr("Count it as succeeded and go on (the run is then not conform)")}>{tr("Accept…")}</button>}
       <BreakpointBox run={run} pipeline={pipeline} phase={phase} stepId={stepId} onChanged={onChanged} />
       {record?.passes > 1 && <span className="muted small">{trx("pass {0}", record.passes)}</span>}
       {continuing && <ContinueDialog runId={run.id} step={step} onClose={() => setContinuing(false)} onDone={onChanged} />}

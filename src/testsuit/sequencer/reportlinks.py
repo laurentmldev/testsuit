@@ -48,6 +48,10 @@ class OnlineLinks:
     def log(self, run_id: str, step: str) -> str | None:
         return self._at(f"runs/{quote(run_id)}/logs/{quote(step)}")
 
+    def run_log(self, run_id: str) -> str | None:
+        """The run's own log (what the sequencer did, logs/sequencer.log)."""
+        return self._at(f"runs/{quote(run_id)}/files/logs/sequencer.log")
+
     def exploit(self, run_id: str, step: str, path: str = "") -> str | None:
         """An exploit step's report, as reviewed."""
         return self._at(f"runs/{quote(run_id)}/exploit/{quote(step, safe='')}/report")
@@ -113,6 +117,14 @@ class PageLinks:
     def log(self, run_id: str, step: str) -> str | None:
         folder = self.pages.get(run_id)
         return (folder and self._held(self.log_path(folder, step))) or self.online.log(run_id, step)
+
+    @staticmethod
+    def run_log_path(folder: str) -> str:
+        return f"{folder}/logs/sequencer.html"
+
+    def run_log(self, run_id: str) -> str | None:
+        folder = self.pages.get(run_id)
+        return (folder and self._held(self.run_log_path(folder))) or self.online.run_log(run_id)
 
     def exploit(self, run_id: str, step: str, path: str = "") -> str | None:
         folder = self.pages.get(run_id)

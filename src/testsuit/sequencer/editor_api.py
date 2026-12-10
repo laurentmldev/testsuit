@@ -297,7 +297,8 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
         cov = cov or Coverage()
         title = f"{Path(campaign).name if campaign else session(sid).repo}: requirements coverage"
         headers = {"Content-Disposition": 'attachment; filename="requirements_coverage.html"'} if download else {}
-        return HTMLResponse(as_html(cov, title, "../../../../", scope=scope_text(out.get("scope"))), headers=headers)
+        return HTMLResponse(as_html(cov, title, "../../../../", scope=scope_text(out.get("scope")), latest=True),
+                            headers=headers)
 
     @app.get("/edit/sessions/{sid}/schemas")
     async def session_schemas(sid: str):

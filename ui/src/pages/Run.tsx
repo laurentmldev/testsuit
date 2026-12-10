@@ -24,7 +24,7 @@ import { layout, mergeGroupEdges } from "../graph";
 import { ago, attempt, Badge, BreakpointTag, classes, ConsoleText, Elapsed, openInNewTab, setQuery, Spinner, STATE_COLORS, time, useTick, ViaTag } from "../util";
 import { Named } from "../kinds";
 import { ManualOperations, rerun } from "./Manual";
-import { Interventions, PauseBanners, StepActions, StepModeControl } from "./Operator";
+import { breakpointOf, Interventions, PauseBanners, StepActions, StepModeControl, UpcomingBreakpoints } from "./Operator";
 import { abort, ACTIVE, PriorityInput, repost, RunStateBadge } from "./Queue";
 import { ExportButton, ReviewButtons, ReviewedVerdict, ReviewNotes, ReviewStateBadge, RunReviewTab } from "./Review";
 import { RunIssuesTab, TargetIssues, useRunIssues } from "./Issues";
@@ -84,9 +84,9 @@ function StepNode({ data }: NodeProps) {
       title={d.title}>
       <Handle type="target" position={Position.Left} />
       <div className="step-id">{d.label}</div>
-      {/* the run waits at its breakpoint now: it blinks, until Next, Run again or Accept and go on in the banner above */}
-      {d.paused ? <span className="chip breakpoint-tag waiting" title={tr("The run waits at its breakpoint: Next, Run again or Accept and go on in the banner above")}>{tr("⏸ waits for you")}</span>
-        : d.part !== "finally" && <BreakpointTag mode={d.breakpoint} cleared={d.cleared} />}
+      {/* the run waits at its breakpoint now: it blinks, until Continue, Run again or Accept in the banner above */}
+      {d.paused ? <span className="chip breakpoint-tag waiting" title={tr("The run waits at its breakpoint: Continue, Run again or Accept in the banner above")}>{tr("⏸ waits for you")}</span>
+        : d.part !== "finally" && <BreakpointTag mode={d.breakpoint} cleared={d.cleared} by={d.breakpointBy} />}
       {(d.items || []).some((i: any) => i.state === "running" && i.manual && !i.manual.outcome)
         ? <div className="step-action step-manual" title={tr("Waits for a manual operation: open it from the banner above")}>{tr("✋ waits for you")}</div>
         : <div className="step-action">{d.action}</div>}
@@ -357,8 +357,7 @@ export function RunGraph({ pipeline, records, selected, onSelect, onBackground, 
     return {
       ...n, data: {
         ...n.data, label: step.id.split(".").pop(), action: `${step.action === "do" ? step.do : step.action}${target ? ` · ${target}` : ""}${paramText ? ` · ${paramText.length > 40 ? paramText.slice(0, 39) + "…" : paramText}` : ""}${met ? ` · ${met}` : ""}`,
-        state, items, part: step.part, selected: isOfStep(selected, phase, step.id), breakpoint: step.breakpoint,
-        cleared: (control?.cleared || []).includes(`${phase}:${step.id}`) || control?.mode === "off",
+        state, items, part: step.part, selected: isOfStep(selected, phase, step.id), ...breakpointOf(control, phase, step, state),
         paused: (control?.paused || []).some((p: any) => p.step === `${phase}:${step.id}`),
         selectedSlot: isOfStep(selected, phase, step.id) ? (selected!.match(/\[(.*)\]$/)?.[1] ?? slotOf(items[0])) : null,
         onPickSlot: (slot: string) => onSelect(stepKey(phase, step.id, slot), step, phase),
@@ -655,6 +654,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
       </div>
       {tab === "pipeline" && (
         <>
+          {live && <UpcomingBreakpoints run={r} pipeline={pipeline.data} records={records} onPick={(k) => { pick(k); setPanel(true); }} />}
           <div className="run-pipeline">
             {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => { pick(k); setPanel(true); }} onBackground={() => setPanel(false)} control={live ? r.control : undefined}
               focus={!pinned && running ? `${running.phase}:${running.id}` : null} focusAt={1 / 3} className="run-graph" />
