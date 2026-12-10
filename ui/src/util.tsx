@@ -628,11 +628,14 @@ export function barToggle(toggle: () => void) {
 }
 
 /** On a step card: the breakpoint its pipeline writes ('always', 'on_error'; none for 'manual'), struck when an
- *  operator cleared it for the run. */
-export function BreakpointTag({ mode, cleared }: { mode?: string | null; cleared?: boolean }) {
+ *  operator cleared it for the run; in a run not ended (by), also a breakpoint an operator ticked, and the steps still
+ *  to come in step mode 'each', so the pauses show before they happen. */
+export function BreakpointTag({ mode, cleared, by = "pipeline" }: { mode?: string | null; cleared?: boolean; by?: "pipeline" | "operator" | "each" }) {
   if (mode !== "always" && mode !== "on_error") return null;
   const title = cleared ? tr("Its breakpoint is cleared for this run")
+    : by === "operator" ? tr("Breakpoint ticked for this run: the run will pause after this step")
+    : by === "each" ? tr("Step mode pause after each step: the run will pause after this step")
     : mode === "always" ? tr("Breakpoint: the run pauses after this step") : tr("Breakpoint on error: the run pauses after this step when it fails");
-  return <span className={classes("chip", "breakpoint-tag", mode === "on_error" && "on-error", cleared && "cleared")} title={title}>
-    {mode === "always" ? tr("⏸ breakpoint") : tr("⏸ on error")}</span>;
+  return <span className={classes("chip", "breakpoint-tag", mode === "on_error" && "on-error", by !== "pipeline" && by, cleared && "cleared")} title={title}>
+    {by === "each" ? tr("⏸ each step") : mode === "always" ? tr("⏸ breakpoint") : tr("⏸ on error")}</span>;
 }

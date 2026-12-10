@@ -211,6 +211,11 @@ def test_snapshot_and_coverage_of_runs(bench, tmp_path):
     assert "Requirements × tests" in page and "Tests × requirements" in page
     assert f'href="http://tsq:8640/#/runs/{run_ok["id"]}"' in page and "exploit report" in page
     assert as_csv(cov).splitlines()[0].startswith("requirement,path,title,coverage,")
+    assert as_csv(cov).splitlines()[0].endswith(",covered by")
+    # each requirement lists the tests that cover it (Covered by), with their status for it and their runs
+    assert [r["covered_by"] for r in cov.as_dict()["requirements"] if r["key"] == "REQ-2"] == [[t.key for t in cov.tests]]
+    assert "<th>Covered by</th>" in page and "covered by: " in out
+    assert "Coverage (latest runs)" in as_html(cov, latest=True) and "Coverage (latest runs)" not in page
     assert "criteria: criteria/count/count.mexploit.yml::counted_enough,REQ-2,failed" in as_csv(cov, "tests")
 
     # the requirement changed since the run: flagged
@@ -300,13 +305,17 @@ def test_sequencer_and_campaign_report(bench, tmp_path):
         try:
             data = await routes["/runs/{run_id}/requirements"](run["id"])
             page = (await routes["/runs/{run_id}/requirements/report"](run["id"])).body.decode()
+            report = seq.run_report_html(run["id"])
         finally:
             await seq.close()
-        return data, page
-    data, page = asyncio.run(main())
+        return data, page, report
+    data, page, report = asyncio.run(main())
+    # the run's report: both matrices, the tests covering each requirement
+    assert all(h in report for h in ("Requirements × tests", "Tests × requirements", "Coverage by path", "Covered by"))
     assert data["linked"] and {r["key"]: r["coverage"] for r in data["requirements"]} == {"REQ-1": "passed", "REQ-2": "passed"}
     [test] = data["tests"]
     assert test["run"] == run["id"] and test["reports"]["criteria"].endswith("exploit_synthesis.html")
+    assert test["ended"] and data["requirements"][0]["covered_by"] == [test["key"]]
     assert "Tests × requirements" in page and f'href="../../../#/runs/{run["id"]}"' in page
     view = {"id": "c1", "campaign": "camp", "runs": [], "counts": {}}
     html_page = report_html(view, base="../", requirements=coverage_of_runs([{**run, "dir": None}]))

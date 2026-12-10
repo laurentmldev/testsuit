@@ -98,6 +98,7 @@ class Test:
     origin: str = ""                 # the file it was read from
     run: str = ""                    # run id, for results
     verdict: str = ""
+    ended: str = ""                  # when its run ended (sequencer runs)
     reports: dict[str, str] = field(default_factory=dict)   # exploit step -> report path in the run folder
     report_keys: dict[str, str] = field(default_factory=dict)  # exploit step -> its record key (<phase>:<step>)
     links: list[Link] = field(default_factory=list)
@@ -119,6 +120,11 @@ class Test:
     def status(self, req: str) -> str | None:
         found = [lk.status for lk in self.links if lk.req == req]
         return rollup(found) if found else None
+
+
+def covering(cov: "Coverage", req: str) -> list[Test]:
+    """The tests that link a requirement (its test definition or one of its checks), in the order of the matrix."""
+    return [t for t in cov.tests if any(lk.req == req for lk in t.links)]
 
 
 @dataclass
@@ -165,10 +171,12 @@ class Coverage:
     def as_dict(self) -> dict:
         return {
             "requirements": [{"key": k, **self.requirements.get(k, {}), "coverage": self.status(k),
+                "covered_by": [t.key for t in covering(self, k)],
                 "tests": {t.key: {"status": t.status(k), **({"changed": True} if self.stale(k, t) else {})}
                           for t in self.tests if t.status(k) is not None}} for k in self.rows()],
             "tests": [{"key": t.key, "testdef": t.testdef, "name": t.name, "origin": t.origin,
                        **({"run": t.run, "verdict": t.verdict, "reports": t.reports} if t.run else {}),
+                       **({"ended": t.ended} if t.ended else {}),
                        "links": [{"req": lk.req, "where": lk.where, "level": lk.level, "step": lk.step,
                                   **({"file": lk.file, "line": lk.line} if lk.level == "input" else {}),
                                   "status": lk.status, **({"changed": True} if self.stale(lk.req, t) else {}),
@@ -388,6 +396,7 @@ def test_of_run(run: dict, snap: dict) -> Test:
                 links=_links_from_snapshot(snap), problems=list(snap.get("problems") or []),
                 warnings=list(snap.get("warnings") or []))
     ended = run.get("state") in ("done", "cancelled")
+    test.ended = str(run.get("ended_at") or "") if ended else ""
     apply_run(test, {"run": run["id"], "verdict": (run.get("verdict") or "error") if ended else "",
                      "raw_verdict": run.get("raw_verdict") if ended else None, "steps": run.get("steps") or []})
     return test

@@ -152,6 +152,49 @@ pre.log .gap { color:var(--muted); font-style:italic; }
 _ERRORISH = re.compile(r"(?i)\b(error|fail|failed|failure|fatal|critical|exception|traceback|panic)\b")
 
 
+RUN_LOG = "logs/sequencer.log"       # the run's own log, in its run folder (testsuit.sequencer.runlog)
+NOTABLE_SHOWN = 40                   # error and warning lines a report shows of each log
+
+
+def log_summary(text: str) -> dict:
+    """A log in figures, for the run report: its size, lines, error and warning lines, and the first NOTABLE_SHOWN of
+    those ``[(line number, text, 'e' or 'w')]``."""
+    lines = text.splitlines()
+    errors = warnings = 0
+    notable: list[tuple[int, str, str]] = []
+    for n, line in enumerate(lines, 1):
+        plain = ANSI.sub("", line)
+        if not NOTABLE.search(plain):
+            continue
+        cls = "e" if _ERRORISH.search(plain) else "w"
+        if cls == "e":
+            errors += 1
+        else:
+            warnings += 1
+        if len(notable) < NOTABLE_SHOWN:
+            notable.append((n, plain[:400], cls))
+    return {"size": len(text.encode("utf-8", "replace")), "lines": len(lines), "errors": errors, "warnings": warnings,
+            "notable": notable}
+
+
+def run_logs(seq, run: dict) -> list[dict]:
+    """Every log of a run, its own first (what the sequencer did), then each step's (what its command printed), in
+    the order the steps ran: ``[{key, label, state?, data (bytes or None: gone)}]``."""
+    out = [{"key": "", "label": "run log (what the sequencer did)", "data": seq.read_run_file(run, RUN_LOG)}]
+    for s in run.get("steps") or []:
+        if s.get("log"):
+            out.append({"key": rv.step_key(s), "label": rv.step_key(s), "state": s.get("state"),
+                        "data": seq.read_run_file(run, s["log"])})
+    return out
+
+
+def log_summaries(seq, run: dict) -> list[dict]:
+    """The logs of a run in figures (log_summary), for the run report; a log gone has no figures."""
+    return [{**{k: v for k, v in x.items() if k != "data"},
+             **(log_summary(x["data"].decode("utf-8", "replace")) if x["data"] is not None else {"gone": True})}
+            for x in run_logs(seq, run) if x["key"] or x["data"] is not None]
+
+
 def log_page(text: str, title: str, back: str | None, limit: int = LOG_MAX) -> str:
     """A step's log as a page: error lines in red, warnings in yellow, its ANSI colors kept."""
     e = html.escape
@@ -316,6 +359,12 @@ def _add_run(seq, export: Export, run: dict, folder: str, links: PageLinks, prog
     from testsuit.sequencer.runreport import run_report_html
     rid = run["id"]
     me = f"{folder}/index.html"
+    own = seq.read_run_file(run, RUN_LOG)
+    if own is not None:
+        path = PageLinks.run_log_path(folder)
+        export.pages[path] = log_page(own.decode("utf-8", "replace"), f"{run.get('testdef') or rid} · run log",
+                                      links.at(path).rel(me))
+        links.held.add(path)
     for s in run.get("steps") or []:
         key = rv.step_key(s)
         if s.get("log"):
@@ -347,9 +396,15 @@ def _add_run(seq, export: Export, run: dict, folder: str, links: PageLinks, prog
         inputs.append({"slot": slot, "path": rel, "size": size, "note": note})
         prog.step("input previews")
     review = seq.run_review(rid)
+    cov = seq.run_requirements(rid)
+    if cov.tests:                                           # its coverage report, offline too
+        from testsuit.reqs.render import as_html
+        path = f"{folder}/coverage.html"
+        export.pages[path] = as_html(cov, f"{run.get('testdef') or rid}: requirements coverage", links.at(path))
+        links.held.add(path)
     export.pages[me] = run_report_html(seq.reviewed(run), review.get("entries") or [], links.at(me),
-                                       seq.run_requirements(rid), inputs, title_suffix,
-                                       issues=seq.issues.known_brief(seq.reviewed(run)))
+                                       cov, inputs, title_suffix,
+                                       issues=seq.issues.known_brief(seq.reviewed(run)), logs=log_summaries(seq, run))
     export.files[f"{folder}/review.yml"] = yaml.safe_dump(review, sort_keys=False, allow_unicode=True).encode()
     prog.step("run reports")
 
@@ -405,7 +460,8 @@ def run_export(seq, run_id: str, mode: str = COMPLETE, sequencer_url: str = "", 
         prog = _Progress(progress, cancelled, 1)
         export = Export(title, {"index.html": run_report_html(seq.reviewed(run), seq.run_review(run["id"]).get("entries") or [],
                                                               online, seq.run_requirements(run["id"]),
-                                                              issues=seq.issues.known_brief(seq.reviewed(run)))})
+                                                              issues=seq.issues.known_brief(seq.reviewed(run)),
+                                                              logs=log_summaries(seq, run))})
         prog.step("run report")
         return export
     prog = _Progress(progress, cancelled, _units(seq, [run]) - 1)

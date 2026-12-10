@@ -20,7 +20,8 @@ import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "reac
 import { get, url, useResource } from "../api";
 import { createFile } from "../editor/Session";
 import { IssueBadge, IssueIcon, RequirementIssues } from "./Issues";
-import { attempt, classes, Markdown, notify, openInNewTab, Spinner } from "../util";
+import { ago, attempt, Badge, classes, Markdown, notify, openInNewTab, Spinner, time } from "../util";
+import { Dialog } from "../fields";
 import { NavIcon } from "../navicons";
 import { tr, trx } from "../i18n";
 
@@ -112,11 +113,62 @@ export function tagStyle(color?: string): CSSProperties | undefined {
 
 const FOLD_OVER = 5;     // a path with more requirements than this starts folded in the matrix
 
-/** A coverage: its counts, both matrices. node / children: only the requirements under a node of the tree. */
+/** The tests that cover a requirement (its test definition or one of its checks links it), each with its status for
+ *  it: a link to its run when it has one. */
+function CoveredBy({ req, tests }: { req: any; tests: any[] }) {
+  const keys: string[] = req.covered_by || Object.keys(req.tests || {});
+  if (!keys.length) return <span className="muted">–</span>;
+  return (
+    <span className="covered-by">
+      {keys.map((k) => {
+        const t = tests.find((x) => x.key === k);
+        const status = req.tests?.[k]?.status;
+        const label = <>{status && <span className={classes("cov-mark", status.replace(" ", "-"))}>{MARK[status]}</span>} {t?.testdef || k}</>;
+        const href = t && testHref(t);
+        const title = `${t?.testdef || k}: ${status || ""}${t?.run ? ` (${tr("run {0}", t.run)})` : ` (${tr("not run")})`}`;
+        return href ? <a key={k} className="chip covered-test" href={href} title={title} onClick={(e) => e.stopPropagation()}>{label}</a>
+          : <span key={k} className="chip covered-test" title={title}>{label}</span>;
+      })}
+    </span>
+  );
+}
 
-export function CoverageView({ data, node = "", children = true, showTests = true, sid, issues }: { data: any; node?: string; children?: boolean; showTests?: boolean; sid?: string;
-  issues?: Record<string, any[]> }) {
+/** The runs the statuses of the Requirements subtab come from: the latest ended run of each test definition (else the
+ *  test definition, linked only). req: only the tests that cover it, with their status for it. */
+function LatestRunsDialog({ tests, req, onClose }: { tests: any[]; req?: any; onClose: () => void }) {
+  const shown = req ? tests.filter((t) => (req.covered_by || Object.keys(req.tests || {})).includes(t.key)) : tests;
+  return (
+    <Dialog wide title={req ? tr("Runs behind the status of {0}", req.key) : tr("Latest runs behind the statuses")} onClose={onClose}>
+      <p className="small muted">{tr("The status of a requirement comes from the latest ended run, on this sequencer, of each test definition that covers it. A test definition never run is counted as linked, not run. Click a run to open it.")}</p>
+      {req && <p className="small"><code>{req.key}</code>: <CoverageBadge status={req.coverage} /></p>}
+      {shown.length === 0 ? <p className="muted">{tr("No test definition covers it.")}</p> : (
+        <table className="grid compact latest-runs">
+          <thead><tr><th>{tr("Test definition")}</th><th>{tr("Latest run")}</th><th>{tr("Ended")}</th><th>{tr("Verdict")}</th>{req && <th>{tr("Status for it")}</th>}</tr></thead>
+          <tbody>
+            {shown.map((t) => (
+              <tr key={t.key}>
+                <td>{t.testdef || t.key}{t.name && t.name !== t.testdef && <div className="muted small">{t.name}</div>}</td>
+                <td>{t.run ? <a className="mono" href={`#/runs/${encodeURIComponent(t.run)}`} onClick={onClose}>{t.run}</a> : <span className="muted">{tr("never run: linked only")}</span>}</td>
+                <td>{t.ended ? <span title={time(t.ended)}>{ago(t.ended)}</span> : ""}</td>
+                <td>{t.run ? <Badge value={t.verdict || "error"} /> : ""}</td>
+                {req && <td><CoverageBadge status={req.tests?.[t.key]?.status} changed={req.tests?.[t.key]?.changed} /></td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Dialog>
+  );
+}
+
+/** A coverage: its counts, both matrices. node / children: only the requirements under a node of the tree. latest:
+ *  its statuses come from the latest run of each test definition (the Requirements subtab of Datapacks), said so, a
+ *  status opening the runs it comes from. */
+
+export function CoverageView({ data, node = "", children = true, showTests = true, sid, issues, latest = false }: { data: any; node?: string; children?: boolean; showTests?: boolean; sid?: string;
+  issues?: Record<string, any[]>; latest?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [runsOf, setRunsOf] = useState<any | null>(null);    // the latest runs dialog: of a requirement, or {} of all
   const [onlyIssues, setOnlyIssues] = useState(false);       // only the requirements an open issue is about
   const openIssues = (key: string) => (issues?.[key] || []).filter((e: any) => e.issue?.state === "open").length;
   const [tag, setTag] = useState("");                       // only the requirements with this tag (or dynamic tag)
@@ -172,13 +224,22 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
           ))}
       </>)}
       </div>
+      {latest && (
+        <div className="cov-latest small">
+          <span>{trx("Statuses come from the {0} of each test definition on this sequencer ({1} runs; {2} never run: linked only). Click a status to see its runs.",
+            <strong>{tr("latest ended run")}</strong>, tests.filter((t) => t.run).length, tests.filter((t) => !t.run).length)}</span>
+          {tests.length > 0 && <button className="small" onClick={() => setRunsOf({})} title={tr("The runs the statuses come from, each a link to its run")}>{tr("Latest runs…")}</button>}
+        </div>
+      )}
       {(data.problems || []).length > 0 && <ul className="warn-list">{data.problems.map((p: string) => <li key={p}>{p}</li>)}</ul>}
       {rows.length === 0 ? <p className="muted">{tr("No requirement here.")}</p> : (
         <div className="scroll">
           <table className="grid compact cov-matrix">
             <thead>
               <tr>
-                <th>{tr("Requirement")}</th><th>{tr("Title")}</th><th>{tr("Tags")}</th><th>{tr("Coverage")}</th>
+                <th>{tr("Requirement")}</th><th>{tr("Title")}</th><th>{tr("Tags")}</th>
+                <th title={latest ? tr("The status over the latest ended run of each test definition that covers it") : undefined}>{latest ? tr("Coverage (latest runs)") : tr("Coverage")}</th>
+                <th title={tr("The tests whose test definition or checks list the requirement")}>{tr("Covered by")}</th>
                 {tests.map((t) => {
                   const href = testHref(t);
                   return (
@@ -198,7 +259,7 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
                   <Fragment key={path}>
                     <tr className="cov-node" onClick={() => setToggled({ ...toggled, [path]: !isFolded(path, reqs) })}
                       title={isFolded(path, reqs) ? tr("Show its {0} requirements", reqs.length) : tr("Fold it")}>
-                      <td colSpan={4 + tests.length}><span className="fold">{isFolded(path, reqs) ? "▸" : "▾"}</span> <code>{path || "(no path)"}</code> <span className="muted small">{reqs.length} · {STATUSES.filter((s) => c[s]).map((s) => `${s} ${c[s]}`).join(" · ")}</span></td></tr>
+                      <td colSpan={5 + tests.length}><span className="fold">{isFolded(path, reqs) ? "▸" : "▾"}</span> <code>{path || "(no path)"}</code> <span className="muted small">{reqs.length} · {STATUSES.filter((s) => c[s]).map((s) => `${s} ${c[s]}`).join(" · ")}</span></td></tr>
                     {!isFolded(path, reqs) && reqs.map((r) => (
                       <Fragment key={r.key}>
                         <tr className={classes("cov-row", open === r.key && "open")} onClick={() => setOpen(open === r.key ? null : r.key)} title={tr("Show the requirement")}>
@@ -207,10 +268,12 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
                             return <td className="cov-title" title={title}><IssueBadge entries={issues?.[r.key]} /> {title}</td>; })()}
                           <td className="cov-tags-cell">{(r.dynamic_tags || []).map((t: string) => <span key={t} className="dyn-tag" style={tagStyle(colors[t])} title={tr("dynamic tag: its texts hold one of its words")}>⚑ {t}</span>)}
                             {(r.tags || []).map((t: string) => <span key={t} className="tag">{t}</span>)}</td>
-                          <td><CoverageBadge status={r.coverage} /></td>
+                          <td>{latest ? <button className="link cov-open-runs" onClick={(e) => { e.stopPropagation(); setRunsOf(r); }}
+                            title={tr("Open the runs this status comes from")}><CoverageBadge status={r.coverage} /></button> : <CoverageBadge status={r.coverage} />}</td>
+                          <td className="cov-covered"><CoveredBy req={r} tests={tests} /></td>
                           {tests.map((t) => <td key={t.key} className="c"><CoverageBadge status={r.tests?.[t.key]?.status} changed={r.tests?.[t.key]?.changed} /></td>)}
                         </tr>
-                        {open === r.key && <tr className="cov-detail"><td colSpan={4 + tests.length}><RequirementDetail req={r} sid={sid} colors={colors} />
+                        {open === r.key && <tr className="cov-detail"><td colSpan={5 + tests.length}><RequirementDetail req={r} sid={sid} colors={colors} />
                           <RequirementIssues entries={issues?.[r.key]} /></td></tr>}
                       </Fragment>
                     ))}
@@ -266,6 +329,7 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
           </div>
         </>
       )}
+      {runsOf && <LatestRunsDialog tests={tests} req={runsOf.key ? runsOf : undefined} onClose={() => setRunsOf(null)} />}
     </div>
   );
 }
@@ -337,7 +401,7 @@ function ReadingProgress({ sid }: { sid: string }) {
   );
 }
 
-const INTRO = tr("The requirements of this repository (`requirements.yml`), and how its test definitions cover them: each test definition by its latest run on this sequencer, else as linked. Test definitions and the checks of their criteria list the requirements they verify with `reqs`.");
+const INTRO = tr("The requirements of this repository (`requirements.yml`), and how its test definitions cover them: each test definition by its latest ended run on this sequencer, else as linked. Test definitions and the checks of their criteria list the requirements they verify with `reqs`.");
 
 /** Datapacks, Requirements: the tree of the requirements of the repository, and their coverage. */
 const STARTER = `# Requirements of the tests (built-in YAML source 'reqs', sequencer README section 10.3).
@@ -473,7 +537,7 @@ export function RequirementsTab({ sid, ctx }: { sid: string; ctx: any }) {
               {node && <label title={tr("The requirements of the descendants of the node too")}><input type="checkbox" checked={children} onChange={(e) => setChildren(e.target.checked)} />{" "}{tr("with sub-nodes")}</label>}
             </div>
             {Object.entries(d.issues_errors || {}).map(([n, e]: any) => <div key={n} className="warn small">{trx("issues of {0} not read: {1}", n, e)}</div>)}
-            <CoverageView data={d.coverage} node={node} children={node ? children : true} sid={sid} issues={d.issues} />
+            <CoverageView data={d.coverage} node={node} children={node ? children : true} sid={sid} issues={d.issues} latest />
           </div>
         </div>
       )}

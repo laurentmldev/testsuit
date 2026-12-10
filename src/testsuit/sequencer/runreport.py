@@ -12,8 +12,9 @@
 # see <https://www.gnu.org/licenses/>.
 
 """The report of one run (SPEC section 11.2), as one self-contained HTML page: its verdict as reviewed, its steps,
-the checks of its exploit steps, its review, what operators did, its non-conformities, its requirements, and links to
-its logs, exploit reports and input files (to the sequencer, or to the pages of an exported report)."""
+the checks of its exploit steps, its review, what operators did, its non-conformities, its requirements (both
+matrices), its logs in figures with their error and warning lines, and links to its logs, exploit reports and input
+files (to the sequencer, or to the pages of an exported report)."""
 from __future__ import annotations
 
 import html
@@ -62,10 +63,12 @@ def journal_html(entries: list[dict]) -> str:
 
 
 def run_report_html(run: dict, journal: list[dict] | None = None, links=None, requirements=None,
-                    inputs: list[dict] | None = None, title_suffix: str = "", issues: list[dict] | None = None) -> str:
+                    inputs: list[dict] | None = None, title_suffix: str = "", issues: list[dict] | None = None,
+                    logs: list[dict] | None = None) -> str:
     """The report of a run as reviewed (``review.apply_review``). journal: its review's entries; links: where links
     lead (default: none); requirements: its coverage; inputs: its input files ``[{slot, path, size}]`` (an export);
-    issues: the known issues of its failures (SPEC §11.3), as last seen."""
+    issues: the known issues of its failures (SPEC §11.3), as last seen; logs: its logs in figures
+    (``export.log_summaries``)."""
     e = html.escape
     to = links or OnlineLinks(None)
     review = run.get("review") or {}
@@ -125,10 +128,13 @@ def run_report_html(run: dict, journal: list[dict] | None = None, links=None, re
     warnings = "".join(f'<li class="warn">{e(w)}</li>' for w in review.get("warnings") or [])
     req = ""
     if requirements is not None and requirements.tests:
-        from testsuit.reqs.render import matrix_html, tiles_html
+        from testsuit.reqs.render import by_path_html, matrix_html, tests_matrix_html, tiles_html
         full = to.coverage(run_id=rid)
         req = ('<h2>Requirements</h2><div class="muted">The requirements this test and its checks verify, by this run, as reviewed (✎).'
-               + (f' {a(full, "Full coverage report")}.' if full else "") + "</div>" + tiles_html(requirements) + matrix_html(requirements, to))
+               + (f' {a(full, "Full coverage report")}.' if full else "") + "</div>" + tiles_html(requirements)
+               + "<h3>Requirements × tests</h3>" + matrix_html(requirements, to)
+               + "<h3>Coverage by path</h3>" + by_path_html(requirements)
+               + "<h3>Tests × requirements</h3>" + tests_matrix_html(requirements, to))
     files = ""
     if inputs:
         rows = "".join(f"<tr><td><code>{e(f['slot'])}</code></td><td>{a(to.input_preview(rid, f['path']), e(f['path']))}</td>"
@@ -164,12 +170,53 @@ def run_report_html(run: dict, journal: list[dict] | None = None, links=None, re
 <tbody>{"".join(step_rows) or '<tr><td colspan="6" class="muted">No step ran.</td></tr>'}</tbody></table></div>
 {"<h2>Exploit checks</h2>" + "".join(exploit_parts) if exploit_parts else ""}
 {_issues_html(issues)}
+{_logs_html(logs, rid, to)}
 <h2>Review</h2>
 {journal_html(journal or [])}
 {req}
 {files}
 </main></body></html>
 """
+
+
+def _logs_html(logs: list[dict] | None, rid: str, to) -> str:
+    """Every log of the run in figures (size, lines, error and warning lines), each with a link to it in full and its
+    error and warning lines, the first ones."""
+    if not logs:
+        return ""
+    e = html.escape
+    rows, details = [], []
+    for x in logs:
+        href = to.log(rid, x["key"]) if x["key"] else to.run_log(rid)
+        name = a(href, f"<code>{e(x['label'])}</code>")
+        if x.get("gone"):
+            rows.append(f'<tr><td>{name}</td><td>{badge(x.get("state")) if x.get("state") else ""}</td>'
+                        f'<td colspan="4" class="muted">gone (its run folder was removed, and its results zip does not hold it)</td></tr>')
+            continue
+        errors = f'<span class="warn">{x["errors"]}</span>' if x["errors"] else "0"
+        rows.append(f'<tr><td>{name}</td><td>{badge(x.get("state")) if x.get("state") else ""}</td><td>{e(_size(x["size"]))}</td>'
+                    f'<td>{x["lines"]}</td><td>{errors}</td>'
+                    f'<td>{x["warnings"]}</td></tr>')
+        if x["notable"]:
+            more = x["errors"] + x["warnings"] - len(x["notable"])
+            lines = "".join(f'<span class="l {cls}"><span class="n">{n}</span>{e(text)}</span>' for n, text, cls in x["notable"])
+            details.append(f'<details><summary><code>{e(x["label"])}</code>: {x["errors"]} error line(s), {x["warnings"]} '
+                           f'warning line(s)</summary><pre class="log-lines">{lines}</pre>'
+                           + (f'<div class="muted">… and {more} more: {a(href, "the whole log")}</div>' if more > 0 else "")
+                           + "</details>")
+    return ('<h2>Logs</h2><div class="muted">Every log of the run: its own (what the sequencer did), then each step\'s (what '
+            'its command printed). The lines that look like errors or warnings are listed below each.</div>'
+            '<div class="scroll"><table><thead><tr><th>Log</th><th>State</th><th>Size</th><th>Lines</th><th>Errors</th>'
+            f'<th>Warnings</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>{"".join(details)}'
+            f"<style>{_LOG_CSS}</style>")
+
+
+_LOG_CSS = """pre.log-lines { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:6px 8px;
+  overflow-x:auto; font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; margin:6px 0; }
+pre.log-lines .l { display:block; white-space:pre-wrap; word-break:break-all; }
+pre.log-lines .l.e { color:var(--bad); } pre.log-lines .l.w { color:var(--err); }
+pre.log-lines .n { display:inline-block; min-width:5ch; margin-right:8px; color:var(--muted); text-align:right; }
+details { margin:4px 0; } summary { cursor:pointer; }"""
 
 
 def _issues_html(issues: list[dict] | None) -> str:
