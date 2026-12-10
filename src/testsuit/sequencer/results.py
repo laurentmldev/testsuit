@@ -14,7 +14,8 @@
 """Results datapack (README section 10.1): the run folder packed with the layout of the datapack.
 
 - ``data/<component>/input/``: the inputs, unchanged; ``data/<component>/output/``: what was collected, and
-  ``step_<step>.log``, a copy of the log of each step run on that slot (``copy_step_logs``);
+  ``step_<step>.log``, the log of each step run on that slot, ``logs/`` linking to it (``copy_step_logs``);
+  the zip holds the content under both paths, its symbolic links followed;
 - ``logs/``: the log of every step; ``selftest.yml``, ``run.yml`` and the completed ``baseline.yml``.
 
 The BagIt manifests are recomputed over everything. Files over ``large_files.threshold`` and
@@ -92,8 +93,9 @@ def step_log_name(step: str, phase: str | None = None) -> str:
 
 
 def copy_step_logs(bag: Path, records) -> list[str]:
-    """Copy the log of each step run on a slot (``logs/<phase>/<step>[<slot>].log``) to
-    ``data/<slot>/output/step_<step>.log``, at the end of the run: next to what was collected from that
+    """Move the log of each step run on a slot (``logs/<phase>/<step>[<slot>].log``) to
+    ``data/<slot>/output/step_<step>.log``, a relative symbolic link left in its place (a copy where links
+    cannot be made), at the end of the run: next to what was collected from that
     component, after every collect, phase input and exploit step has read the output folders. records: the
     step records (``StepRecord`` or their dicts). Return the paths written, relative to the run folder."""
     entries = []
@@ -111,7 +113,12 @@ def copy_step_logs(bag: Path, records) -> list[str]:
         if not target.resolve().is_relative_to((bag / "data").resolve()):
             continue
         folder.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(bag / log, target)
+        source = bag / log
+        os.replace(source, target)
+        try:                                      # the pipeline's view of the logs stays: a link to it
+            source.symlink_to(os.path.relpath(target, source.parent))
+        except OSError:                           # no symbolic links here (Windows without the right): a copy
+            shutil.copyfile(target, source)
         written.append(target.relative_to(bag).as_posix())
     return written
 

@@ -3559,6 +3559,7 @@ def test_step_command_before_binding(bench):
 
 
 def test_copy_step_logs_names(tmp_path):
+    import os
     from testsuit.sequencer.results import copy_step_logs
     for rel in ("logs/a/up[dut].log", "logs/b/up[dut].log", "logs/a/go[dut].log", "logs/a/x.log", "logs/a/up[aux].log"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -3573,3 +3574,7 @@ def test_copy_step_logs_names(tmp_path):
     assert sorted(written) == ["data/aux/output/step_up.log", "data/dut/output/step_a.up.log",
                                "data/dut/output/step_b.up.log", "data/dut/output/step_go.log"]
     assert (tmp_path / "data/dut/output/step_b.up.log").read_text() == "logs/b/up[dut].log"
+    link = tmp_path / "logs/b/up[dut].log"
+    assert link.is_symlink() and link.read_text() == "logs/b/up[dut].log"
+    assert os.readlink(link) == "../../data/dut/output/step_b.up.log"
+    assert not (tmp_path / "logs/a/x.log").is_symlink()
