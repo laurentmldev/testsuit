@@ -3480,5 +3480,7 @@
  "o5bfm": "Ningún punto de interrupción por venir",
  "oaae5e": "Puntos de interrupción por venir:",
  "ohjmx8": "El estado sobre la última ejecución terminada de cada definición de test que lo cubre",
- "w3t9o6": "Pausar la ejecución tras este paso, hasta el Continuar del operador (modo paso a paso: puntos de interrupción)"
+ "w3t9o6": "Pausar la ejecución tras este paso, hasta el Continuar del operador (modo paso a paso: puntos de interrupción)",
+ "8mbsbk": "En pausa en un punto de interrupción, o una operación manual por hacer: actúe en su página de ejecución",
+ "1thzl11": "Le espera: abrir la ejecución"
 }

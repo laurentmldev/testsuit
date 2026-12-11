@@ -3480,5 +3480,7 @@
  "o5bfm": "Nessun breakpoint in arrivo",
  "oaae5e": "Breakpoint in arrivo:",
  "ohjmx8": "Lo stato sull'ultima esecuzione terminata di ogni definizione di test che lo copre",
- "w3t9o6": "Metti in pausa l'esecuzione dopo questo passo, in attesa del Continua dell'operatore (modalità passo-passo: breakpoint)"
+ "w3t9o6": "Metti in pausa l'esecuzione dopo questo passo, in attesa del Continua dell'operatore (modalità passo-passo: breakpoint)",
+ "8mbsbk": "In pausa a un punto di interruzione, o un'operazione manuale da fare: agire sulla sua pagina di esecuzione",
+ "1thzl11": "Ti aspetta: apri l'esecuzione"
 }

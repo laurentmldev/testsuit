@@ -18,7 +18,7 @@ import { barToggle, ago, Badge, classes, Elapsed, time } from "../util";
 import { CampaignBadge, CampaignProgress } from "./Campaigns";
 import { PausedFlag } from "./Operator";
 import { ManualFlag } from "./Manual";
-import { RunStateBadge } from "./Queue";
+import { awaitsUser, RunStateBadge } from "./Queue";
 import { ReviewedVerdict, ReviewStateBadge } from "./Review";
 import { tr, trc, trx } from "../i18n";
 
@@ -53,7 +53,7 @@ function grouped(runs: any[], campaigns: any[]): Item[] {
 
 function RunRow({ r, nested, replaced }: { r: any; nested?: boolean; replaced?: string }) {
   return (
-    <tr className={classes(nested && "campaign-child", replaced && "replaced")}>
+    <tr className={classes(nested && "campaign-child", replaced && "replaced", awaitsUser(r) && "awaits-user")}>
       <td><a href={`#/runs/${r.id}`}>{r.id}</a></td>
       <td title={r.name}>{r.testdef}
         {r.rerun_of && <span className="chip rerun-tag" title={tr("Runs the datapack of run {0} again, unchanged", r.rerun_of)}>{tr("re-run")}</span>}
@@ -111,7 +111,7 @@ export function RunsPage() {
             const closed = isFolded(c);
             return (
               <Fragment key={c.id}>
-                <tr className="campaign-row bar-toggle" onClick={barToggle(() => setFolded({ ...folded, [c.id]: !closed }))}>
+                <tr className={classes("campaign-row bar-toggle", item.runs.some(awaitsUser) && "awaits-user")} onClick={barToggle(() => setFolded({ ...folded, [c.id]: !closed }))}>
                   <td>
                     <button className="fold" onClick={() => setFolded({ ...folded, [c.id]: !closed })}
                       title={closed ? tr("Show its runs") : tr("Hide its runs")}>{closed ? "▸" : "▾"}</button>{" "}
@@ -120,7 +120,8 @@ export function RunsPage() {
                   <td><span className="badge campaign">{tr("campaign")}</span> <strong title={c.file}>{c.title || c.campaign}</strong>
                     {item.runs.length < c.counts.total && <span className="muted small">{" "}{trx("· {0} of {1} shown", item.runs.length, c.counts.total)}</span>}</td>
                   <td><CampaignProgress counts={c.counts} />{" "}
-                    {item.runs.some((r) => r.awaiting_manual?.length) && <ManualFlag run={{ id: item.runs.find((r) => r.awaiting_manual?.length).id, awaiting_manual: item.runs.flatMap((r) => r.awaiting_manual || []) }} />}</td>
+                    {item.runs.some((r) => r.awaiting_manual?.length) && <ManualFlag run={{ id: item.runs.find((r) => r.awaiting_manual?.length).id, awaiting_manual: item.runs.flatMap((r) => r.awaiting_manual || []) }} />}{" "}
+                    {item.runs.some((r) => r.paused?.length) && <PausedFlag run={{ id: item.runs.find((r) => r.paused?.length).id, paused: item.runs.flatMap((r) => r.paused || []) }} />}</td>
                   <td><CampaignBadge view={c} /></td>
                   <td title={time(c.submitted_at)}>{ago(c.submitted_at)}</td>
                   <td>{c.started_at ? <Elapsed from={c.started_at} to={c.last_ended_at} /> : ""}</td>

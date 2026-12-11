@@ -612,7 +612,8 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
   // the steps and checks as reviewed (SPEC §11.1): the run's own records stay as they ran
   const reviewedState = (s: any) => r.review?.steps?.find((x: any) => x.step === stepKey(s.phase, s.id, slotOf(s)));
   return (
-    <div className="page run-page">
+    // the pipeline and the steps take the whole width of the screen, an ultra-wide one too; the other tabs keep the page's
+    <div className={classes("page run-page", (tab === "pipeline" || tab === "steps") && "full-width")}>
       <div className="page-head">
         <h2>{r.testdef}</h2>
         <RunStateBadge run={r} />
