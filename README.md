@@ -261,7 +261,8 @@ restart = true                     # start tsqd again when it ends by itself
 
 **The Home page.** With `[ui.home]` on (by default in the exploit mode alone, not with the sequencer), the UI
 opens on a Home page, also reached by a click on the title of the top bar: the whole window, its background image
-(`background`, and `background_dark` for the dark theme), the user menu at the top right (with `[auth]`: a click on
+(`background`, and `background_dark` for the dark theme; shown whole and centered whatever the shape of the window,
+an ultra-wide one getting bands of the theme's background on its sides), the user menu at the top right (with `[auth]`: a click on
 the name lists the app role, the OIDC roles, the sources and destinations, as in the top bar), an optional `label`
 written vertically along the left edge ("Production", "Dev", in `label_color`, `label_font` and `label_font_size`), big round buttons, and in small text at the bottom the version of testsuit and, when `TESTSUIT_APP_VERSION` is set, the version of the app deployed with it. Each
 `[[ui.home.bullets]]` has a `title`, a `url`, a `color` (any CSS color; the text on it is black or white, whichever

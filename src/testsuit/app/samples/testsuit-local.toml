@@ -111,7 +111,8 @@ browser = true
 # Default: on in the exploit mode alone, off with the sequencer (its Runs tab opens then).
 #enabled = true
 # The background image: a file (png, svg, jpg...) or an http(s) URL, and the one of the dark theme (default:
-# none, the plain background; background_dark: background).
+# none, the plain background; background_dark: background). It is shown whole and centered, whatever the shape
+# of the window (an ultra-wide one gets bands of the plain background on its sides).
 #background = "home.svg"
 #background_dark = "home-dark.svg"
 # A text written vertically along the left edge, to tell the instances apart ("Production", "Dev"), and its

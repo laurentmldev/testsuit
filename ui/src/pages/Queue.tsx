@@ -17,8 +17,10 @@ import { can, needs } from "../auth";
 import { useState } from "react";
 import { post, send, useResource } from "../api";
 import { Dialog, Field } from "../fields";
-import { ago, attempt, Badge, Elapsed, navigate } from "../util";
+import { ago, attempt, Badge, classes, Elapsed, navigate } from "../util";
 import { tr, trx } from "../i18n";
+import { ManualFlag } from "./Manual";
+import { PausedFlag } from "./Operator";
 
 export const ACTIVE = ["reserved", "selftest", "running", "cleaning"];
 
@@ -36,6 +38,12 @@ export function RunStateBadge({ run }: { run: any }) {
   const state = runState(run);
   const why = run?.wait?.reasons?.length ? run.wait.reasons.join("\n") : run?.waiting_for || "";
   return <Badge value={state} title={state === WAITING_RESOURCES ? tr("{0} waits for:\n{1}", run.state === "waiting_resources" ? "The run" : `Phase ${run.wait?.phase || run.phase || ""}`.trim(), why) : undefined} />;
+}
+
+/** A run waits for a person: paused at a breakpoint (step mode), or a manual operation to do. Its card in the
+ *  Queue and its row in All runs then blink, until the operator acts on its Run page. */
+export function awaitsUser(run: any): boolean {
+  return !!(run?.paused?.length || run?.awaiting_manual?.length);
 }
 
 export function PriorityInput({ run, onDone }: { run: any; onDone?: () => void }) {
@@ -123,7 +131,7 @@ function PostDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function QueuePage() {
-  const runs = useResource<any[]>("runs?limit=200&state=" + ["queued", "waiting_resources", ...ACTIVE].join(","), ["run", "phase", "release"]);
+  const runs = useResource<any[]>("runs?limit=200&state=" + ["queued", "waiting_resources", ...ACTIVE].join(","), ["run", "phase", "release", "manual_operation", "pause"]);
   const [posting, setPosting] = useState(false);
   const all = runs.data || [];
   const active = all.filter((r) => ACTIVE.includes(r.state));
@@ -170,16 +178,21 @@ export function QueuePage() {
 }
 
 function ActiveCard({ run }: { run: any }) {
-  const detail = useResource<any>(`runs/${run.id}`, ["step", "phase", "run"], (d) => d.run === run.id);
+  const detail = useResource<any>(`runs/${run.id}`, ["step", "phase", "run", "manual_operation", "pause"], (d) => d.run === run.id);
+  const shown = detail.data || run;
+  const waits = awaitsUser(shown);
   const steps: any[] = detail.data?.steps || [];
   const done = steps.filter((s) => ["succeeded", "failed", "error", "skipped"].includes(s.state)).length;
   const runningSteps = steps.filter((s) => s.state === "running");
   return (
-    <div className="card run-card">
+    <div className={classes("card run-card", waits && "awaits-user")}>
       <div className="card-head">
         <a href={`#/runs/${run.id}`}><strong>{run.testdef}</strong></a>
-        <RunStateBadge run={detail.data || run} />
+        <RunStateBadge run={shown} /> <ManualFlag run={shown} /> <PausedFlag run={shown} />
       </div>
+      {/* paused at a breakpoint or a manual operation to do: the card blinks until the operator acts on the Run page */}
+      {waits && <a className="awaits-user-note small" href={`#/runs/${run.id}`}
+        title={tr("Paused at a breakpoint, or a manual operation to do: act on its Run page")}>{tr("Waits for you: open the run")}</a>}
       <div className="muted small">{run.id}{" "}{tr("· priority")}{" "}{run.priority}{" "}{tr("· started")}{" "}{ago(run.activated_at)} · <Elapsed from={run.activated_at} /></div>
       {run.binding && <div className="small">{trx("on {0} {1} slots", Object.values(run.binding.stage_slots || run.binding.realms || run.binding.stages || {}).join(", "), Object.values(run.binding.slots || run.binding.components || {}).length)}</div>}
       {steps.length > 0 && (
