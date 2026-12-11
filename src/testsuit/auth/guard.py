@@ -70,6 +70,7 @@ EXPLOIT = """
 GET     /exploit                                    guest
 GET     /exploit/browse                             guest
 GET     /exploit/scenarios                          guest
+GET     /exploit/config                             guest
 POST    /exploit/find                               guest
 POST    /exploit/keys                               guest
 GET     /exploit/runs                               guest
