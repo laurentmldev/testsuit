@@ -3480,5 +3480,7 @@
  "o5bfm": "Aucun point d'arrêt à venir",
  "oaae5e": "Points d'arrêt à venir :",
  "ohjmx8": "Le statut sur la dernière exécution terminée de chaque définition de test qui la couvre",
- "w3t9o6": "Mettre l'exécution en pause après cette étape, en attendant le Continuer de l'opérateur (mode pas à pas : points d'arrêt)"
+ "w3t9o6": "Mettre l'exécution en pause après cette étape, en attendant le Continuer de l'opérateur (mode pas à pas : points d'arrêt)",
+ "8mbsbk": "En pause à un point d'arrêt, ou une opération manuelle à faire : agir sur sa page d'exécution",
+ "1thzl11": "Vous attend : ouvrir l'exécution"
 }

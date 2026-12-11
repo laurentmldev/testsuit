@@ -1342,6 +1342,18 @@ input.manual-note { flex: 1; min-width: 200px; }
 .banner.pause-banner { background: var(--run-soft); border: 1px solid var(--run); }
 .badge.pause-flag { background: var(--run-soft); color: var(--run); white-space: nowrap; text-decoration: none; animation: manual-pulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .badge.pause-flag { animation: none; } }
+/* a run that waits for a person (paused at a breakpoint, a manual operation to do): its card in the Queue and its row
+   (and its campaign's) in All runs blink, in the breakpoint's color. With reduced motion asked by the system: still, but strong. */
+.card.run-card.awaits-user { border-color: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 50%, transparent);
+  animation: awaits-user-card 1.2s ease-in-out infinite; }
+@keyframes awaits-user-card { 50% { background: var(--warn-soft); box-shadow: 0 0 0 3px transparent; } }
+.awaits-user-note { display: inline-block; margin-top: 2px; color: var(--warn); font-weight: 600; }
+.runs-tree tr.awaits-user td { animation: awaits-user-row 1.2s ease-in-out infinite; }
+.runs-tree tr.awaits-user td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+@keyframes awaits-user-row { 50% { background: var(--warn-soft); } }
+@media (prefers-reduced-motion: reduce) {
+  .card.run-card.awaits-user, .runs-tree tr.awaits-user td { animation: none; background: var(--warn-soft); }
+}
 .step-mode select { margin-left: 4px; }
 .step-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
 .interventions ul { margin: 4px 0; padding-left: 20px; }

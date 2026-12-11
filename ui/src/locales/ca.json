@@ -3480,5 +3480,7 @@
  "o5bfm": "Cap punt d'aturada per venir",
  "oaae5e": "Punts d'aturada per venir:",
  "ohjmx8": "L'estat sobre la darrera execució acabada de cada definició de test que el cobreix",
- "w3t9o6": "Posa en pausa l'execució després d'aquest pas, fins al Continua de l'operador (mode pas a pas: punts d'aturada)"
+ "w3t9o6": "Posa en pausa l'execució després d'aquest pas, fins al Continua de l'operador (mode pas a pas: punts d'aturada)",
+ "8mbsbk": "En pausa en un punt d'interrupció, o una operació manual per fer: actueu a la seva pàgina d'execució",
+ "1thzl11": "Us espera: obriu l'execució"
 }
