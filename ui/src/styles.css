@@ -1719,12 +1719,14 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 :root[data-theme="dark"] .splash-title { color: var(--splash-color-dark, var(--splash-color, var(--text))); }
 .splash-image { max-width: min(80vw, 900px); max-height: 80vh; object-fit: contain; }
 
-/* the Home page (ui.home of testsuit.toml): the whole window, its background image (a dark one in the dark theme),
+/* the Home page (ui.home of testsuit.toml): the whole window, its background image (a dark one in the dark theme)
+   shown whole whatever the window's shape (contain: an ultra-wide window gets bands of the theme's background on
+   the sides instead of the top and bottom of the image cut off),
    the user menu at the top right, a vertical label on the left, big round buttons in the middle */
 .home {
   position: fixed; inset: 0; overflow: auto; display: flex; align-items: center; justify-content: center;
   padding: 72px 48px 48px 88px; background-color: var(--bg);
-  background-image: var(--home-bg, none); background-size: cover; background-position: center; background-repeat: no-repeat;
+  background-image: var(--home-bg, none); background-size: contain; background-position: center; background-repeat: no-repeat;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .home { background-image: var(--home-bg-dark, var(--home-bg, none)); } }
 :root[data-theme="dark"] .home { background-image: var(--home-bg-dark, var(--home-bg, none)); }
