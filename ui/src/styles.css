@@ -1887,3 +1887,20 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .step-files .step-file-size { text-align: right; white-space: nowrap; }
 .step-command { margin: 6px 0; display: grid; gap: 4px; }
 .step-command-code { margin: 2px 0 4px; padding: 6px 8px; background: var(--panel-2); border-radius: 6px; white-space: pre-wrap; overflow-wrap: break-word; }
+
+/* the exploit_runner page: an exploit_runner configuration picked as a scenario, its keys explorer */
+.xr-config { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: var(--panel-2); }
+.xr-config-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.xr-config-desc { margin: 2px 0; }
+.xr-config .badge { margin-right: 4px; }
+.xr-config table.xr-kv { margin-top: 4px; width: 100%; }
+.xr-config table.xr-kv th { text-align: left; vertical-align: top; padding: 2px 10px 2px 0; color: var(--muted); font-weight: normal; white-space: nowrap; }
+.xr-config table.xr-kv td { vertical-align: top; padding: 2px 10px 2px 0; overflow-wrap: anywhere; }
+.xk-required { border: 1px solid var(--bad); background: var(--bad-soft); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
+.xk-required-row { display: grid; grid-template-columns: minmax(120px, auto) minmax(160px, 1fr) auto; gap: 8px; align-items: center; margin-top: 4px; }
+.xk-required-row.empty input { border-color: var(--bad); }
+.xk-override { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; }
+.xk-override input { min-width: 160px; }
+.key-tree .badge { margin-left: 6px; }
+.xr-config-session { white-space: nowrap; }
+.key-tree li > .key-value + .link { margin-left: 8px; }
