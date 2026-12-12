@@ -151,7 +151,7 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 
 | Mode | Tabs | What runs |
 |---|---|---|
-| `exploit` (default) | **Criteria**, with its subtabs *Edit* (the criteria editor) and *Run* (exploit_runner) (with the sequencer mode on, the criteria are edited in the datapack editor of its **Datapacks** tab, and **Criteria** only runs them), **Plot**, **Tools** (Extract, Inspect, Delete DB data, Grafana datasource); with the sequencer mode on too, **Criteria** and **Plot** are the first subtabs of **Tools** | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
+| `exploit` (default) | **Criteria**, with its subtabs *Edit* (the criteria editor) and *Run* (exploit_runner), **Plot**, then each tool as a top-level tab of its own (**Extract**, **Inspect**, **Delete DB data**, **Grafana datasource**: no Tools tab); with the sequencer mode on too, every page of the exploit mode is a subtab of one **Tools** tab: **Criteria** (exploit_runner only: the criteria are edited in the datapack editor of the **Datapacks** tab), **Plot**, then the tools | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
 **Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the
@@ -269,8 +269,9 @@ written vertically along the left edge ("Production", "Dev", in `label_color`, `
 reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria plot tools extract inspect
 delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.
 `url` is an http(s) URL, opened in a new browser tab, or a tab of the app by its path, by its label or key, in any
-case: `Criteria`, `Plot`, `Infra`, `Configuration`, `Tools/Extract`, `Tools/Delete DB data`, `Exploit/Plot` (Plot and
-Tools are subtabs of Exploit with the sequencer alone, top-level tabs with the exploit mode: either path works). A
+case: `Criteria`, `Plot`, `Infra`, `Configuration`, `Tools/Extract`, `Tools/Delete DB data`, `Extract`, `Exploit/Plot` (Plot and
+Tools are subtabs of Exploit with the sequencer alone, top-level tabs with the exploit mode; with the exploit mode
+alone, each tool is a top-level tab of its own: `Tools/Extract` and `Extract` both open it; either path works). A
 button to a tab this app does not show is greyed out. `roles`: with login on, the OIDC roles, or the app roles
 (`guest`, `editor`, `admin`: that role or a higher one), that see the button; the server sends only those of the
 user's roles. Without buttons, one for each top-level tab and each tool of the app. With the Home page and the
@@ -347,9 +348,11 @@ exploit mode its folder is not touched; a tests repository added by URL is remov
 
 ### The Tools tab
 
-The **Tools** tab (`#/tools/<tool>`; in the sequencer mode, the *Tools* subtab of **Exploit**) holds the tools turned
-on in `testsuit.toml` (all by default). With both modes on, its first subtabs are **Criteria** (exploit_runner) and
-**Plot** of the exploit mode, then the tools:
+The tools turned on in `testsuit.toml` (all by default) are at `#/tools/<tool>`. With the exploit mode alone, each
+one is a top-level tab of its own, after **Criteria** and **Plot** (there is no Tools tab; `#/tools` opens the first
+tool). With both modes on, they are subtabs of the **Tools** tab, after the exploit mode's **Criteria**
+(exploit_runner) and **Plot**: every page of the exploit mode is under it. With the sequencer alone, they are the
+*Tools* subtab of **Exploit** (`#/exploit/tools/<tool>`):
 
 ```toml
 [tools]
@@ -702,7 +705,7 @@ The checks run on test results are mexploit scenarios: YAML files of entries, ea
 | `mxp describe` | every criterion a scenario can use, with its help and the JSON Schema of its fields; the helpers of expressions |
 | `mxp lint` | checks a scenario without running it: fields, expressions, computed parameters, parameter names against data (`--auto`: with the keys of its test definition) |
 | `mxp utest` | unit tests of a scenario: small data cases (`criteria_utests/<scenario>/utests.yml`), each with the status every check must give, and the coverage of each check |
-| `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode (on a folder: `--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one): the criteria editor in the browser: completion of the criteria, fields, helpers, parameters and keys, problems as you type, the unit tests with their matrix and coverage, the data of the cases as tables and plots (the *Edit* subtab of **Criteria**); its *Run* subtab, which runs exploit_runner on scenarios (folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page), dictionaries, keys explored and set by hand (those the scenarios read and no dictionary defines required) and data picked in the page; and **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV); and **Tools**: Extract, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), through a chain of offsets, downsampling and filters, with derived parameters; Inspect, their statistics; Delete DB data; Grafana datasource, a datasource of a database in Grafana. Also in its sequencer mode (criteria on the Datapacks tab, and, with the exploit mode off, an Exploit tab with its subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs). |
+| `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode (on a folder: `--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one): the criteria editor in the browser: completion of the criteria, fields, helpers, parameters and keys, problems as you type, the unit tests with their matrix and coverage, the data of the cases as tables and plots (the *Edit* subtab of **Criteria**); its *Run* subtab, which runs exploit_runner on scenarios (folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page), dictionaries, keys explored and set by hand (those the scenarios read and no dictionary defines required) and data picked in the page; and **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV); and the tools, each a top-level tab of its own: Extract, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), through a chain of offsets, downsampling and filters, with derived parameters; Inspect, their statistics; Delete DB data; Grafana datasource, a datasource of a database in Grafana. Also in its sequencer mode (criteria on the Datapacks tab, and, with the exploit mode off, an Exploit tab with its subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs). |
 | `mxp vscode` | sets up VSCode with no extension of its own: schemas for completion and validation, unit tests in the Testing view, tasks for lint (Problems view), utest and edit |
 
 Scenarios are Jinja templates rendered before they run: a value can be a key of the test's dictionaries (`max: "{{ train.speed_limit_mps }}"`), a shared part can be included (`{% include "limits.inc.yml" %}`), and a loop can apply the same checks to several parameters (`{% for p in train.monitored %}`). The tools above render them too, and report each problem on the line where it is written ([examples](src/testsuit/exploit/README.md#templating-with-jinja-keys-includes-and-loops)).
