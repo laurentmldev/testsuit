@@ -3650,5 +3650,16 @@
  "zutmt0": "die Sonde der anderen Komponente oder einige ihrer Befehle laufen über diese (via)",
  "zwysz7": "Dynamische Tags",
  "zz4lgd": "Eintrag {0}",
- "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt"
+ "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt",
+ "1f84mbe": "testsuit antwortet nicht: {0}",
+ "gp864s": "neuer Versuch in {0}",
+ "6eb6tk": "Zugriff verweigert: Benutzer, Passwort oder Token der Verbindung prüfen",
+ "1x39wwo": "Datenbank nicht erreichbar (Adresse, Port, Netzwerk, oder der Server ist aus)",
+ "11pmr46": "Datei nicht gefunden",
+ "ps45ci": "Die Abfrage ist fehlgeschlagen (Tabelle, Measurement oder Feld?)",
+ "1090rd1": "verbunden, keine Daten im Zeitraum",
+ "pz8w1y": "verbunden, nichts Neues seit {0}",
+ "16r3kl3": "verbunden, langsam: die letzte Abfrage dauerte {0}",
+ "85harr": "Daten kommen an",
+ "15e4g5y": "Grün: neue Werte kommen an. Grün blinkend: verbunden, aber kein neuer Wert (oder keiner im Zeitraum). Gelb: verbunden, die Abfragen sind langsam. Rot: keine Verbindung (der Grund wird angezeigt), gleich neuer Versuch. Grau: pausiert oder wartend."
 }

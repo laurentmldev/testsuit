@@ -3650,5 +3650,16 @@
  "zutmt0": "la sonde de l'autre composant ou certaines de ses commandes passent par celui-ci (via)",
  "zwysz7": "Tags dynamiques",
  "zz4lgd": "entrée {0}",
- "zzgpm1": "cette étape et les suivantes s'exécutent à nouveau, puis cette opération est redemandée"
+ "zzgpm1": "cette étape et les suivantes s'exécutent à nouveau, puis cette opération est redemandée",
+ "1f84mbe": "testsuit ne répond pas : {0}",
+ "gp864s": "nouvel essai dans {0}",
+ "6eb6tk": "Accès refusé : vérifiez l'utilisateur, le mot de passe ou le jeton de la connexion",
+ "1x39wwo": "Base de données injoignable (adresse, port, réseau, ou serveur arrêté)",
+ "11pmr46": "Fichier introuvable",
+ "ps45ci": "La requête a échoué (table, mesure ou champ ?)",
+ "1090rd1": "connecté, aucune donnée dans la période",
+ "pz8w1y": "connecté, rien de nouveau depuis {0}",
+ "16r3kl3": "connecté, lent : la dernière requête a pris {0}",
+ "85harr": "réception des données",
+ "15e4g5y": "Vert fixe : de nouvelles valeurs arrivent. Vert clignotant : connecté, mais aucune nouvelle valeur (ou aucune dans la période). Jaune : connecté, les requêtes sont lentes. Rouge : pas de connexion (la raison est affichée), nouvel essai sous peu. Gris : en pause ou en attente."
 }

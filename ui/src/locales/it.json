@@ -3650,5 +3650,16 @@
  "zutmt0": "la sonda dell'altro componente o alcuni suoi comandi passano da questo (via)",
  "zwysz7": "Tag dinamici",
  "zz4lgd": "voce {0}",
- "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo"
+ "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo",
+ "1f84mbe": "testsuit non risponde: {0}",
+ "gp864s": "nuovo tentativo tra {0}",
+ "6eb6tk": "Accesso negato: controllare utente, password o token della connessione",
+ "1x39wwo": "Database irraggiungibile (indirizzo, porta, rete, o il server è spento)",
+ "11pmr46": "File non trovato",
+ "ps45ci": "La query è fallita (tabella, misura o campo?)",
+ "1090rd1": "connesso, nessun dato nel periodo",
+ "pz8w1y": "connesso, niente di nuovo da {0}",
+ "16r3kl3": "connesso, lento: l'ultima query ha richiesto {0}",
+ "85harr": "ricezione dei dati",
+ "15e4g5y": "Verde fisso: arrivano nuovi valori. Verde lampeggiante: connesso, ma nessun nuovo valore (o nessuno nel periodo). Giallo: connesso, le query sono lente. Rosso: nessuna connessione (il motivo è mostrato), nuovo tentativo a breve. Grigio: in pausa o in attesa."
 }

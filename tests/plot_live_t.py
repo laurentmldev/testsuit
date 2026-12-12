@@ -267,6 +267,52 @@ def test_live_database_failure_backs_off(fakedb, monkeypatch):
     assert out["traces"][0]["error"] == "connection refused"
     src = next(iter(plots.live._sources.values()))
     assert src.next_at - time.monotonic() > 0.5                 # tried again after a second, not at once
+    status = out["status"]
+    assert status["state"] == "error" and status["kind"] == "unreachable" and status["retry"] > 0.5
+
+
+def test_live_status_light(fakedb, monkeypatch):
+    plots = PlotData(live={"max_rate": 100})
+    spec = _spec(fakedb, ["lab.fakedb.yml::speed"])
+    out = json.loads(plots.live_poll(spec))
+    assert out["status"]["state"] == "ok" and out["status"]["quiet"] < 1 and out["status"]["last"] < 1
+
+    # connected, nothing new for a while (what was there at first counts as new for 5 s at most): quiet, the light blinks
+    src = next(iter(plots.live._sources.values()))
+    src.watched -= 60
+    time.sleep(0.02)
+    out = json.loads(plots.live_poll(spec))
+    assert out["status"]["state"] == "quiet" and out["status"]["quiet"] >= 60
+
+    # new values again: ok
+    FakeDb.rows = pd.concat([FakeDb.rows, pd.DataFrame({"speed": [5.0]}, index=[T0 + 3600.0])])
+    time.sleep(0.02)
+    out = json.loads(plots.live_poll(spec))
+    assert out["status"]["state"] == "ok"
+
+    # refused: credentials
+    def refused(self, *args, **kwargs):
+        raise RuntimeError("HTTP 401: unauthorized, invalid token")
+    monkeypatch.setattr(FakeDb, "loadParams", refused)
+    time.sleep(0.02)
+    out = json.loads(plots.live_poll(spec))
+    assert out["status"]["state"] == "error" and out["status"]["kind"] == "credentials"
+
+
+def test_live_status_empty_source(fakedb):
+    FakeDb.rows = pd.DataFrame({"speed": []}, dtype="float64")
+    plots = PlotData(live={"max_rate": 100})
+    out = json.loads(plots.live_poll(_spec(fakedb, ["lab.fakedb.yml::speed"])))
+    assert out["status"]["state"] == "quiet" and out["status"]["empty"]
+
+
+def test_classify():
+    from testsuit.exploit.editor.live import classify
+    assert classify(ConnectionRefusedError("[Errno 111] Connection refused")) == "unreachable"
+    assert classify(RuntimeError("Max retries exceeded with url")) == "unreachable"
+    assert classify(RuntimeError("Code: 516. Authentication failed: password is incorrect")) == "credentials"
+    assert classify(FileNotFoundError("bench.csv")) == "missing"
+    assert classify(RuntimeError("table 'bench' not found")) == "query"
 
 
 # ── the aggregated queries of the database loaders ───────────────────────────────────────────────────────
