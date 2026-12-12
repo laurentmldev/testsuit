@@ -356,8 +356,9 @@ one pixel of the plot shows, computed by the database in its query, so that a fa
 the server or the page; each refresh reads only what is new (a database: from the newest value back by 2 s, for rows
 written late; a CSV file: the lines appended since, a line being written waiting for the next refresh). Zooming or
 panning stops the following and reads the range shown again at its own resolution, while the whole time frame keeps
-being read, so that going back with **Follow** (or a double-click) shows no hole. **Pause** stops the refreshes, as
-does hiding the browser tab. Fields of other inputs (a folder, other formats) stay as they are in the same figure.
+being read, so that going back with **Follow** (or a double-click) shows no hole. **Smooth flow** (on by default) shows
+the points of each refresh as their time comes, the time axis sliding with the clock about one refresh behind the
+newest data, rather than a jump at each refresh. **Pause** stops the refreshes, as does hiding the browser tab. Fields of other inputs (a folder, other formats) stay as they are in the same figure.
 
 ```toml
 [plot]

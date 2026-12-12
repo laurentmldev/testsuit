@@ -100,3 +100,41 @@ export function duration(seconds: number): string {
   if (seconds < 1) return `${+(seconds * 1e3).toPrecision(3)} ms`;
   return `${+seconds.toPrecision(3)} s`;
 }
+
+/** How many points of a line have x <= xMax (x in order). */
+export function countUpTo(line: Line, xMax: number): number {
+  let lo = 0, hi = line.x.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (line.x[mid] <= xMax) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+
+/** The time shown as "now" in Smooth mode: it moves on with the clock, a little behind the newest data received
+ * (delay: about one refresh), so that the points of each refresh appear as their time comes instead of all at once.
+ * Each refresh nudges its speed (0.5 to 2 times the clock) to keep that delay; far off, it jumps. It never passes the
+ * newest data: a source that stops writing stops it. Times in seconds; wall times from performance.now() / 1000. */
+export class Playhead {
+  private data: number | null = null;
+  private wall = 0;
+  private speed = 1;
+  private newest = -Infinity;
+  constructor(public delay: number) {}
+
+  reset(): void { this.data = null; this.speed = 1; this.newest = -Infinity; }
+
+  update(newest: number | null, wall: number): void {
+    if (newest == null) return;
+    this.newest = newest;
+    const target = newest - this.delay;
+    if (this.data == null) { this.data = target; this.wall = wall; this.speed = 1; return; }
+    const at = this.at(wall);
+    const error = target - at;
+    if (Math.abs(error) > 5 * this.delay + 2) { this.data = target; this.wall = wall; this.speed = 1; return; }
+    this.data = at; this.wall = wall;
+    this.speed = Math.min(2, Math.max(0.5, 1 + error / (2 * this.delay)));
+  }
+
+  at(wall: number): number {
+    if (this.data == null) return this.newest;
+    return Math.min(this.newest, this.data + (wall - this.wall) * this.speed);
+  }
+}

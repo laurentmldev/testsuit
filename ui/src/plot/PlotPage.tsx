@@ -24,7 +24,7 @@ import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPa
 import { DatabaseDialog, dbEntries, dbLabels, useDbSources } from "../extract/ExtractPage";
 import { classes, MenuButton, notify, setQuery, useRoute } from "../util";
 import { tr, trx } from "../i18n";
-import { ago, applySeries, duration, linesOf, RATES, windowSeconds, windowText, withDetail, type Detail, type Line, type LiveAnswer, type LiveSettings } from "./live";
+import { ago, applySeries, countUpTo, duration, linesOf, Playhead, RATES, windowSeconds, windowText, withDetail, type Detail, type Line, type LiveAnswer, type LiveSettings } from "./live";
 
 const BASE = "plot";
 const STORE = "mxp.plot";
@@ -52,8 +52,9 @@ interface Trace {
 interface Options {
   projection: "2d" | "3d"; title: string; subtitle: string; xLabel: string; yLabel: string; zLabel: string;
   legend: boolean; xTimestamp: boolean; index: string; maxPoints: number;
-  // the Live mode (live.ts): on, the time frame typed ("10m"; empty: the server's default), refreshes per second (0: 2)
-  live: boolean; liveWindow: string; liveRate: number;
+  // the Live mode (live.ts): on, the time frame typed ("10m"; empty: the server's default), refreshes per second (0: 2),
+  // smooth (the points of each refresh shown as their time comes, the x axis sliding, rather than all at once)
+  live: boolean; liveWindow: string; liveRate: number; liveSmooth: boolean;
 }
 interface State { sources: string[]; traces: Trace[]; options: Options }
 interface FileInfo { name: string; path: string; type: string; entries: number | null; info: string[]; error: string | null; copy?: string; copySize?: number }
@@ -62,7 +63,7 @@ interface Sources { sources: SourceInfo[]; fields: string[]; total: number; trun
 interface TraceReport { id: string; points: number; shown: number; error: string | null; series: number[] }
 
 const OPTIONS: Options = { projection: "2d", title: "", subtitle: "", xLabel: "", yLabel: "", zLabel: "", legend: true,
-  xTimestamp: true, index: "", maxPoints: 100000, live: false, liveWindow: "", liveRate: 0 };
+  xTimestamp: true, index: "", maxPoints: 100000, live: false, liveWindow: "", liveRate: 0, liveSmooth: true };
 
 function load(): State {
   try {
@@ -299,18 +300,24 @@ export function PlotPage() {
 
   // ── the Live mode ─────────────────────────────────────────────────────
   // the lines followed, with the detail of a zoom, drawn; the x axis on the window while following
-  const drawLive = async () => {
+  // Smooth: the time shown as now, a refresh behind the newest data, moving on with the clock (live.ts)
+  const playhead = useRef(new Playhead(0.75));
+  const smoothRef = useRef(true);
+  const drawLive = async (at?: number) => {
     const L = live.current, gd = plotBox.current as any;
     if (!gd || !L.layout) return;
     const P = await plotly();
     const d = L.detail;
+    const cut = at !== undefined && followRef.current ? at * L.unit : undefined;
     const data = L.data.map((t, i) => {
       const line = L.lines[i] || { x: [], y: [] };
-      const shown = d ? withDetail(line, d.lines[i], d.x0 * L.unit, d.x1 * L.unit) : line;
+      let shown = d ? withDetail(line, d.lines[i], d.x0 * L.unit, d.x1 * L.unit) : line;
+      if (cut !== undefined) { const n = countUpTo(shown, cut); shown = { x: shown.x.slice(0, n), y: shown.y.slice(0, n) }; }
       return { ...t, x: shown.x, y: shown.y };
     });
-    const layout = followRef.current && L.start != null && L.newest != null
-      ? { ...L.layout, xaxis: { ...L.layout.xaxis, range: [L.start, L.newest * L.unit], autorange: false } } : L.layout;
+    const end = cut ?? (L.newest != null ? L.newest * L.unit : null);
+    const layout = followRef.current && end != null
+      ? { ...L.layout, xaxis: { ...L.layout.xaxis, range: [end - L.window * L.unit, end], autorange: false } } : L.layout;
     await P.react(gd, data, layout, CONFIG);
   };
   // the refreshes: at the rate picked, none while paused or while the tab is hidden; what the page holds is sent, so
@@ -333,19 +340,31 @@ export function PlotPage() {
       if (!pausedRef.current && !document.hidden) {
         try {
           const have = L.signature ? L.lines.map((l) => (l.x.length ? l.x[l.x.length - 1] : null)) : null;
-          const answer = await post<LiveAnswer>(`${BASE}/live`, { ...body, live: { window: options.liveWindow.trim(),
+          // Smooth flow shows a refresh behind the newest data: the window asked is longer by that much, so that its
+          // left edge is not empty
+          playhead.current.delay = 1 / liveRate + 0.25;
+          const typed = options.liveWindow.trim(), base = (typed ? windowSeconds(typed) : null) ?? liveSettings!.window;
+          const margin = smoothRef.current && base <= liveSettings!.max_window ? Math.ceil(playhead.current.delay) : 0;
+          const asked = margin ? Math.min(base + margin, liveSettings!.max_window) : typed;
+          const answer = await post<LiveAnswer>(`${BASE}/live`, { ...body, live: { window: asked, shown: margin ? base : undefined,
             width: plotBox.current?.clientWidth || 1200, signature: L.signature, have } });
           if (stopped) return;
           setReports(Object.fromEntries(answer.traces.map((r) => [r.id, r])));
           setLiveStatus(answer); setNow(Date.now());
-          L.start = answer.start; L.newest = answer.newest; L.window = answer.window;
+          L.start = answer.start; L.newest = answer.newest; L.window = margin ? base : answer.window;
           if (answer.figure) {
             const { data, layout } = themed(answer.figure, uirevision);
             L.data = data; L.layout = layout; L.lines = linesOf(answer.figure); L.signature = answer.signature;
           } else if (answer.series) applySeries(L.lines, answer.series, answer.start);
           else { L.layout = null; L.signature = null; }
+          if (answer.figure) playhead.current.reset();
+          playhead.current.update(answer.newest, performance.now() / 1000);
           if (!L.layout) { setEmpty(true); setFigError(tr("No trace could be drawn: see the traces.")); if (plotBox.current) (await plotly()).purge(plotBox.current); }
-          else { await drawLive(); setEmpty(false); setFigError(null); }
+          else {
+            // Smooth: the animation below draws (the first figure at once)
+            if (!smoothRef.current || !followRef.current || answer.figure) await drawLive(smoothRef.current ? playhead.current.at(performance.now() / 1000) : undefined);
+            setEmpty(false); setFigError(null);
+          }
         } catch (e: any) {
           if (!stopped) setFigError(e.message || String(e));
         }
@@ -356,6 +375,22 @@ export function PlotPage() {
     return () => { stopped = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveOn, specText, liveRate]);
+  // Smooth: about 30 frames a second, each showing the points up to the playhead, the x axis sliding with it
+  useEffect(() => { smoothRef.current = options.liveSmooth; }, [options.liveSmooth]);
+  useEffect(() => {
+    if (!liveOn || !options.liveSmooth || !follow || paused || empty) return;
+    let frame = 0, last = 0, busy = false, stopped = false;
+    const step = (t: number) => {
+      if (stopped) return;
+      frame = requestAnimationFrame(step);
+      if (busy || t - last < 33 || document.hidden) return;
+      last = t; busy = true;
+      drawLive(playhead.current.at(t / 1000)).catch(() => undefined).finally(() => { busy = false; });
+    };
+    frame = requestAnimationFrame(step);
+    return () => { stopped = true; cancelAnimationFrame(frame); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveOn, options.liveSmooth, follow, paused, empty]);
   // "updated 0.4 s ago" moves on between refreshes
   useEffect(() => {
     if (!liveOn) return;
@@ -631,6 +666,8 @@ export function PlotPage() {
               <select value={liveRate} onChange={(e) => setOptions({ liveRate: Number(e.target.value) })}>
                 {[...new Set([...RATES.filter((r) => r <= liveSettings!.max_rate), liveRate])].sort((a, b) => a - b).map((r) => <option key={r} value={r}>{tr("{0}/s", r)}</option>)}
               </select></label>
+            <label className="check" title={tr("The points of each refresh appear as their time comes, the time axis sliding smoothly, a refresh behind the newest data; off: each refresh is drawn at once")}>
+              <input type="checkbox" checked={options.liveSmooth} onChange={(e) => setOptions({ liveSmooth: e.target.checked })} />{tr("Smooth flow")}</label>
             <button className="small" onClick={() => setPaused(!paused)} title={paused ? tr("Refresh again") : tr("Stop refreshing (the figure stays as it is)")}>{paused ? tr("Resume") : tr("Pause")}</button>
             {!follow && <button className="small primary" onClick={followNow} title={tr("Back to the whole time frame, the x axis following the newest data")}>{tr("Follow")}</button>}
             <span className="muted small">
