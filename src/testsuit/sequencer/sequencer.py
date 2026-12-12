@@ -1670,6 +1670,9 @@ class RunExecution:
                 self.record_intervention(data)
             elif kind == "pause":
                 self.save_control()
+            elif kind == "nonconform":                 # an input modified on its target (SPEC section 9.3)
+                self.add_nonconform(data["reason"])
+                self.save_inputs()
 
         control = run.get("control") or {}
         ctx = RunContext(run_id=self.run_id, bag=self.datapack.dir, datapack=self.datapack, bound={},
@@ -1689,6 +1692,25 @@ class RunExecution:
             return
         paused = [{"step": k, "verdict": p["verdict"], "since": p["since"]} for k, p in self.ctx.pauses.items()]
         self.store.update_run(self.run_id, control={**self.ctx.step_mode, "paused": paused})
+
+    def add_nonconform(self, why: str) -> None:
+        known = list(self.store.get_run(self.run_id)["nonconform"] or [])
+        if why not in known:
+            self.store.update_run(self.run_id, conform=False, nonconform=[*known, why])
+
+    def inputs_summary(self) -> dict:
+        """The run's ``inputs`` (SPEC section 9.3): whether the inputs of every slot checked at a collect were found
+        unchanged on their target (None: none checked), and each file modified, added or removed there."""
+        checks = self.ctx.input_checks if self.ctx is not None else {}
+        checked = sorted(slot for slot, c in checks.items() if c.get("checked"))
+        modified = [{"slot": slot, "path": e["path"], "state": e["state"], "size": e["size"], "sha256": e["sha256"],
+                     "collected_size": e["collected_size"], "collected_sha256": e["collected_sha256"],
+                     "collected_path": f"{c['modified_dir']}/{e['path']}" if e["state"] != "removed" else None}
+                    for slot in checked for c in [checks[slot]] for e in c["list"] if e["state"] != "unchanged"]
+        return {"conform": (not modified) if checked else None, "checked": checked, "modified": modified}
+
+    def save_inputs(self) -> None:
+        self.store.update_run(self.run_id, inputs=self.inputs_summary())
 
     def record_intervention(self, entry: dict) -> None:
         run = self.store.get_run(self.run_id)
@@ -2227,7 +2249,7 @@ class RunExecution:
             "run": self.run_id, "datapack": self.datapack.name, "verdict": verdict, "reason": self.reason,
             "priority": current["priority"], "submitted_at": current["submitted_at"],
             "activated_at": current["activated_at"], "ended_at": now(), "conform": not problems,
-            "nonconform": problems, "binding": self.binding.as_dict(), "phases": self.phase_verdicts,
+            "nonconform": problems, "inputs": self.inputs_summary(), "binding": self.binding.as_dict(), "phases": self.phase_verdicts,
             "steps": [r.as_dict() for r in (self.ctx.records.values() if self.ctx else [])],
             **({"replaced_steps": self.ctx.history} if self.ctx and self.ctx.history else {}),
             **({"interventions": self.ctx.interventions} if self.ctx and self.ctx.interventions else {}),

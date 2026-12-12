@@ -324,11 +324,13 @@ export function CodeEditor({
   return <div className="code-editor" ref={box} style={{ height: height || "100%" }} />;
 }
 
-export function DiffView({ original, modified, language, height }: { original: string; modified: string; language?: string; height?: number | string }) {
+export function DiffView({ original, modified, language, height, sideBySide }: { original: string; modified: string; language?: string; height?: number | string;
+  sideBySide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const diff = monaco.editor.createDiffEditor(box.current!, {
-      readOnly: true, automaticLayout: true, renderSideBySide: false, minimap: { enabled: false }, fontSize: 12,
+      readOnly: true, automaticLayout: true, renderSideBySide: !!sideBySide, minimap: { enabled: false }, fontSize: 12,
+      hideUnchangedRegions: { enabled: false },          // the whole contents, not only the lines changed
     });
     const a = monaco.editor.createModel(original, language || "yaml");
     const b = monaco.editor.createModel(modified, language || "yaml");
@@ -338,7 +340,7 @@ export function DiffView({ original, modified, language, height }: { original: s
       a.dispose();
       b.dispose();
     };
-  }, [original, modified, language]);
+  }, [original, modified, language, sideBySide]);
   return <div className="code-editor" ref={box} style={{ height: height || 300 }} />;
 }
 

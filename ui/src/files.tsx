@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parse } from "yaml";
 import { get, post, url } from "./api";
-import { CodeEditor, languageOf, type ValueHover } from "./monaco";
+import { CodeEditor, DiffView, languageOf, type ValueHover } from "./monaco";
 import { classes, openInNewTab, size } from "./util";
 import { CONFIG, PALETTE, plotly, themed, TIME } from "./plot/PlotPage";
 import { tr, trx } from "./i18n";
@@ -33,6 +33,39 @@ export interface Entry {
 
 const TEXT = /\.(ya?ml|json|txt|log|csv|tsv|md|ini|cfg|conf|sh|py|xml|html?|j2|toml|propj)$/i;
 const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i;
+
+/** An input file of a run found changed on its target when collected (the run's inputs.modified, SPEC section 9.3):
+ *  the original deployed (data/<slot>/input/<path>) and what the collect found there (collected_path, in
+ *  data/<slot>/input_modified/), each with its size and SHA-256 (null for the side it is missing from). */
+export interface InputChange {
+  slot: string;
+  path: string;
+  state: "modified" | "added" | "removed";
+  size: number | null;
+  sha256: string | null;
+  collected_size: number | null;
+  collected_sha256: string | null;
+  collected_path: string | null;
+}
+
+/** The run folder's paths of an input change: its original, and its collected version. */
+const originalPath = (c: InputChange) => `data/${c.slot}/input/${c.path}`;
+
+/** The changed inputs by path in the run folder: under their original path and under their collected one. */
+function changesByPath(changes: InputChange[] | undefined): Record<string, { change: InputChange; collected: boolean }> {
+  const found: Record<string, { change: InputChange; collected: boolean }> = {};
+  for (const c of changes || []) {
+    if (c.state !== "added") found[originalPath(c)] = { change: c, collected: false };
+    if (c.collected_path) found[c.collected_path] = { change: c, collected: true };
+  }
+  return found;
+}
+
+const CHANGE_TEXT: Record<InputChange["state"], () => string> = {
+  modified: () => tr("modified on the target"),
+  added: () => tr("added on the target"),
+  removed: () => tr("removed on the target"),
+};
 
 /** What a file of a datapack was rendered from: the keys it used (key -> dictionary), and where each value is. */
 export interface RenderedFile {
@@ -86,14 +119,18 @@ async function renderedFiles(base: string, q: string): Promise<Record<string, Re
 }
 
 /** Browses a folder API: base + "/" + path lists a folder (JSON array) or downloads a file. With plot, plot +
- * "/" + path says whether the Plot page can open the file (a data loader reads it): it then gets a link there. */
-export function FileBrowser({ base, query, initial, line, plot }: { base: string; query?: string; initial?: string; line?: number | null; plot?: string }) {
+ * "/" + path says whether the Plot page can open the file (a data loader reads it): it then gets a link there.
+ * With inputs (a run's inputs.modified), the inputs found changed on their target are marked in the tree, listed
+ * above it, and shown against their other version (a diff of their whole contents, or their sizes and checksums). */
+export function FileBrowser({ base, query, initial, line, plot, inputs }: { base: string; query?: string; initial?: string; line?: number | null; plot?: string;
+  inputs?: InputChange[] }) {
   const [open, setOpen] = useState<Record<string, Entry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set([""]));
   const [selected, setSelected] = useState<Entry | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rendered, setRendered] = useState<Record<string, RenderedFile>>({});
   const q = query ? `?${query}` : "";
+  const changes = useMemo(() => changesByPath(inputs), [inputs]);
   const load = async (path: string) => {
     try {
       const list = await get<Entry[]>(`${base}/${path}${q}`);
@@ -128,6 +165,14 @@ export function FileBrowser({ base, query, initial, line, plot }: { base: string
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, base]);
+  /** Opens a file, its folders opened in the tree. */
+  const reveal = (path: string) => {
+    setSelected({ name: path.split("/").pop()!, path, dir: false, size: null });
+    const parts = path.split("/").slice(0, -1);
+    const folders = parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+    setExpanded((e) => new Set([...e, ...folders]));
+    folders.forEach((f) => !open[f] && load(f));
+  };
   const toggle = (e: Entry) => {
     if (!e.dir) return setSelected(e);
     const next = new Set(expanded);
@@ -138,28 +183,52 @@ export function FileBrowser({ base, query, initial, line, plot }: { base: string
     }
     setExpanded(next);
   };
+  const changedUnder = (folder: string) => Object.keys(changes).filter((p) => p.startsWith(folder + "/")).length;
   const render = (path: string, depth: number): any =>
-    (open[path] || []).map((e) => (
+    (open[path] || []).map((e) => {
+      const marked = !e.dir && changes[e.path];
+      const inside = e.dir ? changedUnder(e.path) : 0;
+      return (
       <div key={e.path}>
-        <div className={classes("tree-row", selected?.path === e.path && "selected")} style={{ paddingLeft: 8 + depth * 14 }}
+        <div className={classes("tree-row", selected?.path === e.path && "selected", marked && "input-changed")} style={{ paddingLeft: 8 + depth * 14 }}
           onClick={() => toggle(e)}>
           <span className="tree-icon">{e.dir ? (expanded.has(e.path) ? "▾" : "▸") : "·"}</span>
           {e.name}
           {!e.dir && <span className="muted small"> {size(e.size)}</span>}
+          {marked && <> <span className={classes("chip small", marked.collected ? "warn" : "bad")}
+            title={marked.collected ? tr("The version of this input found on the target when collected: its original is {0}", originalPath(marked.change))
+              : tr("This input was changed on the target during the run: the run is non-conform")}>
+            {marked.change.state === "added" ? tr("⚠ added") : marked.collected ? tr("⚠ collected") : marked.change.state === "removed" ? tr("⚠ removed") : tr("⚠ modified")}</span></>}
+          {inside > 0 && !expanded.has(e.path) && <> <span className="chip small bad" title={tr("Inputs changed on the target in this folder")}>⚠ {inside}</span></>}
           {e.external && <> <span className="chip small" title={tr("Not in the results zip (large_files.mode: external): it is kept next to it, in <datapack>_results.data/, and linked here")}>{tr("🔗 external")}</span></>}
         </div>
         {e.dir && expanded.has(e.path) && render(e.path, depth + 1)}
       </div>
-    ));
+      );
+    });
+  const picked = selected && changes[selected.path];
   return (
     <div className="file-browser">
       <div className="tree">
         {error && <div className="error-box">{error}</div>}
+        {inputs && inputs.length > 0 && (
+          <div className="banner warn small inputs-changed">
+            <strong>{tr("{0} input file(s) changed on their target during the run: the run is non-conform.", inputs.length)}</strong>
+            <ul>{inputs.map((c) => (
+              <li key={`${c.slot}/${c.path}`}>
+                <button className="link" onClick={() => reveal(c.state === "added" ? c.collected_path! : originalPath(c))}><code>{c.slot}/{c.path}</code></button>
+                {" "}<span className="muted">{CHANGE_TEXT[c.state]()}</span>
+              </li>))}</ul>
+          </div>
+        )}
         {render("", 0)}
       </div>
       <div className="viewer">
         {selected ? <FileView href={url(`${base}/${selected.path}${q}`)} path={selected.path} rendered={rendered[selected.path]}
-          plot={plot && `${plot}/${selected.path}`} line={selected.path === initial ? line : null} /> : <p className="muted">{tr("Pick a file to see it.")}</p>}
+          plot={plot && `${plot}/${selected.path}`} line={selected.path === initial ? line : null}
+          change={picked ? { ...picked, originalHref: url(`${base}/${originalPath(picked.change)}${q}`),
+            collectedHref: picked.change.collected_path ? url(`${base}/${picked.change.collected_path}${q}`) : null,
+            open: reveal } : undefined} /> : <p className="muted">{tr("Pick a file to see it.")}</p>}
       </div>
     </div>
   );
@@ -280,8 +349,17 @@ function utf8Cut(bytes: Uint8Array): number {
   return back + 1 >= len ? bytes.length : i - 1;
 }
 
-export function FileView({ href, path, rendered, plot, line }: { href: string; path: string; rendered?: RenderedFile; plot?: string | false;
-  line?: number | null }) {
+/** An input changed on its target, as shown with one of its versions: which one, and where both are. */
+interface ShownChange {
+  change: InputChange;
+  collected: boolean;
+  originalHref: string;
+  collectedHref: string | null;
+  open: (path: string) => void;
+}
+
+export function FileView({ href, path, rendered, plot, line, change }: { href: string; path: string; rendered?: RenderedFile; plot?: string | false;
+  line?: number | null; change?: ShownChange }) {
   const [text, setText] = useState<string | null>(null);
   // how far the text shown goes in the file (bytes), whether the file has more, its size (when known)
   const [shown, setShown] = useState<{ next: number; more: boolean; total: number | null }>({ next: 0, more: false, total: null });
@@ -352,6 +430,7 @@ export function FileView({ href, path, rendered, plot, line }: { href: string; p
         <a className="button small" href={href} download={path.split("/").pop()}>{tr("Download")}</a>
       </div>
       {error && <div className="error-box">{error}</div>}
+      {change && <InputChangeView key={path} shown={change} />}
       {isJson && <JqBar jq={jq} />}
       {keys.length > 0 && (
         <details className="file-keys">
@@ -393,6 +472,91 @@ export function FileView({ href, path, rendered, plot, line }: { href: string; p
 }
 
 const JSON_FILE = /\.json$/i;
+
+// the inputs compared as text at most (each side): bigger ones, their sizes and checksums only
+const DIFF_MAX = 10 << 20;
+
+const shortSum = (sum: string | null) => (sum ? sum.slice(0, 16) + "…" : "—");
+
+/** The text of a file's bytes, null when they look binary (a NUL byte, or not UTF-8). */
+function asText(bytes: Uint8Array): string | null {
+  if (bytes.subarray(0, 8192).includes(0)) return null;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchBytes(href: string): Promise<Uint8Array | null> {
+  try {
+    const r = await fetch(href);
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An input changed on its target during the run (SPEC section 9.3): its size and SHA-256 as deployed and as found
+ *  at the collect, and, for a modified text file (whatever its extension), the diff of its whole contents (both
+ *  versions loaded). The file itself (its table, its quick plot) is shown below it as any other. */
+function InputChangeView({ shown }: { shown: ShownChange }) {
+  const c = shown.change;
+  // both versions as text; "binary" when one is not text
+  const [sides, setSides] = useState<{ original: string; collected: string } | "binary" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [sideBySide, setSideBySide] = useState(true);
+  const comparable = c.state === "modified" && (c.size ?? 0) <= DIFF_MAX && (c.collected_size ?? 0) <= DIFF_MAX;
+  useEffect(() => {
+    setSides(null);
+    setProblem(null);
+    if (!comparable || !shown.collectedHref) return;
+    let current = true;
+    Promise.all([fetchBytes(shown.originalHref), fetchBytes(shown.collectedHref)]).then(([a, b]) => {
+      if (!current) return;
+      if (a === null || b === null) return setProblem(tr("One of its versions cannot be read."));
+      const original = asText(a);
+      const collected = asText(b);
+      setSides(original === null || collected === null ? "binary" : { original, collected });
+    });
+    return () => { current = false; };
+  }, [shown.originalHref, shown.collectedHref, comparable]);
+  const other = shown.collected ? (c.state !== "added" ? originalPath(c) : null) : c.collected_path;
+  return (
+    <div className="input-change">
+      <div className="input-change-head">
+        <span className="chip bad">⚠ {CHANGE_TEXT[c.state]()}</span>
+        <span className="small">{shown.collected ? tr("The version found on the target when collected.") : tr("The input as deployed.")}
+          {" "}{tr("The run is non-conform.")}</span>
+        <span className="spacer" />
+        {other && <button className="small" onClick={() => shown.open(other)}>{shown.collected ? tr("Open the original") : tr("Open the collected version")}</button>}
+      </div>
+      <table className="grid compact input-change-sums">
+        <thead><tr><th /><th>{tr("Size")}</th><th>SHA-256</th></tr></thead>
+        <tbody>
+          <tr><td>{tr("Deployed")}</td><td>{c.size === null ? "—" : trx("{0} ({1} bytes)", size(c.size), c.size)}</td><td title={c.sha256 || ""}><code>{shortSum(c.sha256)}</code></td></tr>
+          <tr className={c.state !== "removed" ? "differs" : ""}><td>{tr("Found at collect")}</td>
+            <td>{c.collected_size === null ? tr("missing") : trx("{0} ({1} bytes)", size(c.collected_size), c.collected_size)}</td>
+            <td title={c.collected_sha256 || ""}><code>{shortSum(c.collected_sha256)}</code></td></tr>
+        </tbody>
+      </table>
+      {sides === "binary" && <p className="muted small">{tr("Binary file: only its size and checksum are compared.")}</p>}
+      {c.state === "modified" && !comparable && <p className="muted small">{tr("Too big to be compared here: download both versions to compare them.")}</p>}
+      {problem && <div className="error-box">{problem}</div>}
+      {sides && sides !== "binary" && (
+        <>
+          <div className="input-change-diff-head small">
+            <span>{tr("Whole contents, deployed (left) against found at collect (right)")}</span>
+            <span className="spacer" />
+            <button className="small" onClick={() => setSideBySide(!sideBySide)}>{sideBySide ? tr("inline") : tr("side by side")}</button>
+          </div>
+          <DiffView original={sides.original} modified={sides.collected} language={languageOf(c.path)} height={360} sideBySide={sideBySide} />
+        </>
+      )}
+      {comparable && !sides && !problem && <p className="muted small">{tr("Loading…")}</p>}
+    </div>
+  );
+}
 
 interface Jq {
   name: string;
