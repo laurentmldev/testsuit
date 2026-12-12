@@ -72,6 +72,7 @@ class Export:
     pages: dict[str, str] = field(default_factory=dict)
     files: dict[str, bytes | Path] = field(default_factory=dict)
     plotly: bool = False
+    single: bool = False                 # the report alone: written as its own page
 
 
 def _noop(stage: str, done: int, total: int) -> None:
@@ -288,21 +289,23 @@ def preview_page(path: Path, rel: str, title: str, back: str | None, plotly_tag:
 
 # ── what a run gives ───────────────────────────────────────────────────────
 
-def run_inputs(run: dict) -> list[tuple[str, str, int]]:
-    """The input files of a run: (slot, path in the run folder, size), from its run folder, else its results zip."""
+def run_inputs(run: dict, kinds: tuple[str, ...] = ("input",)) -> list[tuple[str, str, int]]:
+    """The input files of a run (or those of other kinds: output...): (slot, path in the run folder, size), from its
+    run folder, else its results zip."""
     out = []
     folder = Path(run["dir"]) if run.get("dir") else None
     if folder is not None and (folder / "data").is_dir():
         for slot in sorted(p for p in (folder / "data").iterdir() if p.is_dir() and not p.name.startswith("_")):
-            for f in sorted((slot / "input").rglob("*")) if (slot / "input").is_dir() else []:
-                if f.is_file():
-                    out.append((slot.name, f.relative_to(folder).as_posix(), f.stat().st_size))
+            for kind in kinds:
+                for f in sorted((slot / kind).rglob("*")) if (slot / kind).is_dir() else []:
+                    if f.is_file():
+                        out.append((slot.name, f.relative_to(folder).as_posix(), f.stat().st_size))
         return out
     if run.get("results") and Path(run["results"]).is_file():
         with zipfile.ZipFile(run["results"]) as z:
             for info in z.infolist():
                 parts = info.filename.split("/")[1:]
-                if len(parts) >= 4 and parts[0] == "data" and parts[2] == "input" and not parts[1].startswith("_") \
+                if len(parts) >= 4 and parts[0] == "data" and parts[2] in kinds and not parts[1].startswith("_") \
                         and not info.is_dir():
                     out.append((parts[1], "/".join(parts), info.file_size))
     return out
@@ -334,12 +337,33 @@ def _run_folder_name(entry: dict, taken: set[str]) -> str:
     return f"runs/{name}/attempt-{entry.get('attempt') or 1}"
 
 
-def _units(seq, runs: list[dict]) -> int:
-    n = 2
+def _units(seq, runs: list[dict], selection=None) -> int:
+    """How many units an export of these runs counts (for its progress)."""
+    from testsuit.sequencer.reportsections import Selection
+    sel = selection or Selection.default(everything=True)
+    n = 0
     for run in runs:
-        n += 1 + sum(1 for s in run.get("steps") or [] if s.get("log")) \
-            + sum(1 for s in run.get("steps") or [] if (s.get("exploit") or {}).get("report")) + len(run_inputs(run))
+        steps = run.get("steps") or []
+        n += 1
+        if sel.has("steps", "logs"):
+            n += sum(1 for s in steps if s.get("log"))
+        elif sel.has("criteria", "logs"):
+            n += sum(1 for s in steps if s.get("log") and s.get("exploit"))
+        if sel.has("criteria", "logs"):
+            n += sum(1 for s in steps if (s.get("exploit") or {}).get("report"))
+        if sel.has("files", "contents"):
+            n += len(run_files_of(run))
     return n
+
+
+def run_files_of(run: dict) -> list[tuple[str, str, int]]:
+    """The input and output files of a run: (slot, path in the run folder, size)."""
+    return run_inputs(run, kinds=("input", "output", "input_modified"))
+
+
+def holds_pages(selection) -> bool:
+    """Whether an export with these sections holds pages beside the report (else it is the report alone)."""
+    return any(selection.has(sid, opt) for sid, opt in (("steps", "logs"), ("criteria", "logs"), ("files", "contents")))
 
 
 class _Progress:
@@ -354,20 +378,26 @@ class _Progress:
 
 
 def _add_run(seq, export: Export, run: dict, folder: str, links: PageLinks, prog: _Progress, tmp: Path,
-             title_suffix: str = "") -> None:
-    """A run's pages: its report, its logs, its exploit reports as reviewed, previews of its input files."""
+             title_suffix: str = "", selection=None) -> None:
+    """A run's pages: its report with the sections selected, and the pages they ask for: its logs (steps.logs; the
+    exploit steps' with criteria.logs), its exploit reports as reviewed (criteria.logs), previews of its input and
+    output files (files.contents), its requirements coverage."""
+    from testsuit.sequencer.reportsections import Selection
     from testsuit.sequencer.runreport import run_report_html
+    sel = selection or Selection.default(everything=True)
     rid = run["id"]
     me = f"{folder}/index.html"
-    own = seq.read_run_file(run, RUN_LOG)
-    if own is not None:
-        path = PageLinks.run_log_path(folder)
-        export.pages[path] = log_page(own.decode("utf-8", "replace"), f"{run.get('testdef') or rid} · run log",
-                                      links.at(path).rel(me))
-        links.held.add(path)
+    all_logs, exploit_logs = sel.has("steps", "logs"), sel.has("criteria", "logs")
+    if all_logs:
+        own = seq.read_run_file(run, RUN_LOG)
+        if own is not None:
+            path = PageLinks.run_log_path(folder)
+            export.pages[path] = log_page(own.decode("utf-8", "replace"), f"{run.get('testdef') or rid} · run log",
+                                          links.at(path).rel(me))
+            links.held.add(path)
     for s in run.get("steps") or []:
         key = rv.step_key(s)
-        if s.get("log"):
+        if s.get("log") and (all_logs or (exploit_logs and s.get("exploit"))):
             data = seq.read_run_file(run, s["log"])
             path = PageLinks.log_path(folder, key)
             if data is not None:
@@ -375,7 +405,7 @@ def _add_run(seq, export: Export, run: dict, folder: str, links: PageLinks, prog
                                               links.at(path).rel(me))
                 links.held.add(path)
             prog.step("logs")
-        if (s.get("exploit") or {}).get("report"):
+        if exploit_logs and (s.get("exploit") or {}).get("report"):
             path = PageLinks.exploit_path(folder, key)
             try:
                 export.pages[path] = seq.exploit_report_html(rid, key)
@@ -383,28 +413,32 @@ def _add_run(seq, export: Export, run: dict, folder: str, links: PageLinks, prog
             except Exception:                               # gone (the run folder and its zip): linked to the sequencer
                 pass
             prog.step("exploit reports")
-    inputs = []
-    for slot, rel, size in run_inputs(run):
-        path = PageLinks.preview_path(folder, rel)
-        note = ""
-        local = _materialize(seq, run, rel, tmp)
-        if local is not None:
-            page, note = preview_page(local, rel, f"{run.get('testdef') or rid} · {rel}", links.at(path).rel(me), PLOTLY_MARK)
-            export.pages[path] = page
-            export.plotly = export.plotly or PLOTLY_MARK in page and "Plotly.newPlot" in page
-            links.held.add(path)
-        inputs.append({"slot": slot, "path": rel, "size": size, "note": note})
-        prog.step("input previews")
+    previews = []
+    if sel.has("files", "contents"):
+        for slot, rel, size in run_files_of(run):
+            path = PageLinks.preview_path(folder, rel)
+            note = ""
+            local = _materialize(seq, run, rel, tmp)
+            if local is not None:
+                page, note = preview_page(local, rel, f"{run.get('testdef') or rid} · {rel}", links.at(path).rel(me), PLOTLY_MARK)
+                export.pages[path] = page
+                export.plotly = export.plotly or PLOTLY_MARK in page and "Plotly.newPlot" in page
+                links.held.add(path)
+            previews.append({"slot": slot, "path": rel, "size": size, "note": note})
+            prog.step("file previews")
     review = seq.run_review(rid)
     cov = seq.run_requirements(rid)
-    if cov.tests:                                           # its coverage report, offline too
+    if cov.tests and "requirements" in sel and holds_pages(sel):       # its coverage report, offline too
         from testsuit.reqs.render import as_html
         path = f"{folder}/coverage.html"
         export.pages[path] = as_html(cov, f"{run.get('testdef') or rid}: requirements coverage", links.at(path))
         links.held.add(path)
-    export.pages[me] = run_report_html(seq.reviewed(run), review.get("entries") or [], links.at(me),
-                                       cov, inputs, title_suffix,
-                                       issues=seq.issues.known_brief(seq.reviewed(run)), logs=log_summaries(seq, run))
+    reviewed = seq.reviewed(run)
+    data = seq.report_data(reviewed, sel)
+    data.integrity = seq.reports.integrity_note() if folder == "." else ""
+    export.pages[me] = run_report_html(reviewed, review.get("entries") or [], links.at(me), cov, previews, title_suffix,
+                                       issues=seq.issues.known_brief(reviewed), logs=log_summaries(seq, run),
+                                       sections=sel, data=data)
     export.files[f"{folder}/review.yml"] = yaml.safe_dump(review, sort_keys=False, allow_unicode=True).encode()
     prog.step("run reports")
 
@@ -450,33 +484,39 @@ def campaign_export(seq, campaign_id: str, mode: str = COMPLETE, sequencer_url: 
 
 
 def run_export(seq, run_id: str, mode: str = COMPLETE, sequencer_url: str = "", include_results: bool = False,
-               progress: Callable | None = None, cancelled: Callable | None = None) -> Export:
-    """The pages of a run's export (synthetic: its report alone)."""
-    from testsuit.sequencer.runreport import run_report_html
+               progress: Callable | None = None, cancelled: Callable | None = None, sections=None) -> Export:
+    """The pages of a run's export: its report with the sections selected (``reportsections``; None: those of
+    mode, synthetic the default ones, complete with all their options), and the pages these ask for. Without such
+    pages (logs, exploit reports, file previews) it is the report alone (``Export.single``)."""
+    from testsuit.sequencer.reportsections import Selection
     run = seq.live_run(run_id)
     title = f"{run.get('testdef') or run['id']} ({run['id']})"
     online = OnlineLinks(sequencer_url or None)
-    if mode == SYNTHETIC:
+    sel = Selection.parse(sections) if sections is not None else Selection.default(everything=mode == COMPLETE)
+    if not holds_pages(sel) and not include_results:
         prog = _Progress(progress, cancelled, 1)
-        export = Export(title, {"index.html": run_report_html(seq.reviewed(run), seq.run_review(run["id"]).get("entries") or [],
+        reviewed = seq.reviewed(run)
+        data = seq.report_data(reviewed, sel)
+        data.integrity = seq.reports.integrity_note()
+        from testsuit.sequencer.runreport import run_report_html
+        export = Export(title, {"index.html": run_report_html(reviewed, seq.run_review(run["id"]).get("entries") or [],
                                                               online, seq.run_requirements(run["id"]),
-                                                              issues=seq.issues.known_brief(seq.reviewed(run)),
-                                                              logs=log_summaries(seq, run))})
+                                                              issues=seq.issues.known_brief(reviewed),
+                                                              logs=log_summaries(seq, run), sections=sel, data=data)},
+                        single=True)
         prog.step("run report")
         return export
-    prog = _Progress(progress, cancelled, _units(seq, [run]) - 1)
+    prog = _Progress(progress, cancelled, _units(seq, [run], sel))
     links = PageLinks({run["id"]: "."}, {"./index.html", "index.html"}, online, "index.html")
     export = Export(title)
     with tempfile.TemporaryDirectory() as tmp:
-        _add_run(seq, export, run, ".", links, prog, Path(tmp))
+        _add_run(seq, export, run, ".", links, prog, Path(tmp), selection=sel)
     export.pages = {k.removeprefix("./"): v for k, v in export.pages.items()}
     export.files = {k.removeprefix("./"): v for k, v in export.files.items()}
     if include_results and run.get("results") and Path(run["results"]).is_file():
         export.files["results.zip"] = Path(run["results"])
     return export
 
-
-# ── writing it ─────────────────────────────────────────────────────────────
 
 def _gz64(text: str | bytes) -> str:
     data = text.encode("utf-8") if isinstance(text, str) else text
@@ -616,7 +656,7 @@ def write(export: Export, out_base: Path, include_results: bool = False, single_
     if export.plotly:
         from testsuit.exploit.editor.plots import plotly_js as get_plotly_js
         plotly_js = get_plotly_js()
-    if synthetic:
+    if synthetic or export.single:
         out = out_base.with_suffix(".html")
         out.write_text(export.pages["index.html"], encoding="utf-8")
         return out

@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { get, post, url, useEvents, useResource } from "../api";
 import { Dialog, Field, Text } from "../fields";
 import { attempt, Badge, classes, time } from "../util";
-import { tr, trx } from "../i18n";
+import { i18nTexts, tr, trx } from "../i18n";
 
 const REVIEWER = "tsq.reviewer";
 
@@ -171,8 +171,6 @@ export function RunReviewTab({ run, onChanged }: { run: any; onChanged: () => vo
           <button className="primary" title={tr("Close the review: its reports become final")} onClick={() => setAction({ action: "sign_off" })}>{tr("Sign off…")}</button>
         </>}
         {signed && <button onClick={() => setAction({ action: "reopen" })}>{tr("Reopen…")}</button>}
-        <a className="button" href={url(`runs/${run.id}/report`)} target="_blank" rel="noreferrer" title={tr("The report of this run as reviewed")}>{tr("Report")}</a>
-        <ExportButton kind="run" id={run.id} />
       </div>
       {(v.warnings || []).map((w: string) => <div key={w} className="banner warn">{w}</div>)}
       <p className="muted small">{tr("Accept or reject a check on the Pipeline tab (pick its exploit step), a step there or on the Steps tab. The run's own results never change: the review is kept beside them, and every report, the campaign and the requirements coverage count the results as reviewed.")}</p>
@@ -242,14 +240,68 @@ export function CampaignReview({ view, onChanged }: { view: any; onChanged: () =
 }
 
 /** Export a report (synthetic: one HTML page linking to the sequencer; complete: every page down to the logs,
- *  exploit reports and input previews, in one HTML file, or a zip when too large), with its progress. */
+ *  exploit reports and input previews, in one HTML file, or a zip when too large), with its progress. The report of
+ *  a run is made of the sections picked instead (SectionPicker), opened in a page of its own or exported. */
 export function ExportButton({ kind, id }: { kind: "campaign" | "run"; id: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)} title={tr("Download the report as reviewed: the synthetic page, or the complete report (every page down to the logs, exploit reports and previews of the input files), navigable offline")}>{tr("Export…")}</button>
+      {kind === "run"
+        ? <button onClick={() => setOpen(true)} title={tr("The report of this run as reviewed: pick its sections, then open it or export it as a sealed file")}>{tr("Report…")}</button>
+        : <button onClick={() => setOpen(true)} title={tr("Download the report as reviewed: the synthetic page, or the complete report (every page down to the logs, exploit reports and previews of the input files), navigable offline")}>{tr("Export…")}</button>}
       {open && <ExportDialog kind={kind} id={id} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+type SectionDef = { id: string; title: string; help: string; default: boolean; collapsed: boolean; options: { id: string; help: string; default: boolean }[] };
+type SectionPick = { include: boolean; collapsed: boolean; options: string[] };
+const SECTIONS_KEY = "tsq.reportSections";
+// the sections' texts, as the sequencer gives them (GET reports/sections), for the translators
+i18nTexts(["Review synthesis", "the verdict as reviewed, the state of the review and its comments, the non-conformities and the operators' interventions", "every entry of the review journal", "Test description", "the description of the test definition (empty when it has none)", "remote contents written in the report (self-sufficient), not fetched when it opens", "Configuration", "the stages and components the run used, with their role and serial number: a diagram and a table", "Issues", "the issues of the run's failures and those pinned to its components", "Criteria", "the checks of the exploit steps, as reviewed", "the exploit steps' logs and exploit reports", "Pipeline steps", "every step: state, duration, exit status, review", "the logs: the run's own and each step's, in figures with their error and warning lines (and in full in an export)", "Baseline", "testsuit and plugin versions, lab and datapack workspace versions, the test definition's baseline, local changes and their differences", "Input and output files", "every input and output file with its size and checksum, and whether the inputs were left unchanged", "a preview of each file (exports)", "Requirements", "the requirements cover matrix and its inverse"]);
+
+/** The sections picked: remembered in the browser, else the defaults the sequencer gives. */
+function initialPicks(defs: SectionDef[]): Record<string, SectionPick> {
+  let saved: Record<string, SectionPick> = {};
+  try { saved = JSON.parse(localStorage.getItem(SECTIONS_KEY) || "{}") || {}; } catch { /* none */ }
+  const out: Record<string, SectionPick> = {};
+  for (const d of defs) {
+    const s = saved[d.id];
+    out[d.id] = s ? { include: !!s.include, collapsed: !!s.collapsed, options: (s.options || []).filter((o) => d.options.some((x) => x.id === o)) }
+      : { include: d.default, collapsed: d.collapsed, options: d.options.filter((o) => o.default).map((o) => o.id) };
+  }
+  return out;
+}
+
+/** The sections as the API takes them: id[.option][.collapsed], comma-separated, in the report's order. */
+export function sectionsText(defs: SectionDef[], picks: Record<string, SectionPick>): string {
+  return defs.filter((d) => picks[d.id]?.include).map((d) => [d.id, ...picks[d.id].options, ...(picks[d.id].collapsed ? ["collapsed"] : [])].join(".")).join(",");
+}
+
+/** Which sections the report holds, in its order, whether each is folded when it opens, and their options. */
+function SectionPicker({ defs, picks, onChange }: { defs: SectionDef[]; picks: Record<string, SectionPick>; onChange: (p: Record<string, SectionPick>) => void }) {
+  const set = (id: string, change: Partial<SectionPick>) => onChange({ ...picks, [id]: { ...picks[id], ...change } });
+  return (
+    <table className="grid compact report-sections">
+      <thead><tr><th>{tr("Section")}</th><th title={tr("Folded when the report opens (a click unfolds it)")}>{tr("Collapsed")}</th><th>{tr("Options")}</th></tr></thead>
+      <tbody>
+        {defs.map((d) => {
+          const p = picks[d.id];
+          return (
+            <tr key={d.id} className={classes(!p.include && "muted")}>
+              <td><label className="check" title={d.help}><input type="checkbox" checked={p.include} onChange={(e) => set(d.id, { include: e.target.checked })} />{" "}{tr(d.title)}</label>
+                <div className="muted small">{tr(d.help)}</div></td>
+              <td><input type="checkbox" disabled={!p.include} checked={p.collapsed} onChange={(e) => set(d.id, { collapsed: e.target.checked })} aria-label={tr("Collapsed")} /></td>
+              <td>{d.options.map((o) => (
+                <label key={o.id} className="check small" title={tr(o.help)} style={{ display: "block" }}>
+                  <input type="checkbox" disabled={!p.include} checked={p.options.includes(o.id)}
+                    onChange={(e) => set(d.id, { options: e.target.checked ? [...p.options, o.id] : p.options.filter((x) => x !== o.id) })} />{" "}{tr(o.help)}
+                </label>))}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -257,8 +309,19 @@ function ExportDialog({ kind, id, onClose }: { kind: "campaign" | "run"; id: str
   const [mode, setMode] = useState<"synthetic" | "complete">("complete");
   const [results, setResults] = useState(false);
   const [job, setJob] = useState<any>(null);
+  const [defs, setDefs] = useState<SectionDef[] | null>(null);
+  const [picks, setPicks] = useState<Record<string, SectionPick>>({});
   const downloaded = useRef<string | null>(null);
   const path = kind === "campaign" ? `campaigns/${id}/export` : `runs/${id}/export`;
+  useEffect(() => {
+    if (kind !== "run") return;
+    get<SectionDef[]>("reports/sections").then((d) => { setDefs(d); setPicks(initialPicks(d)); }).catch(() => setDefs([]));
+  }, [kind]);
+  const choose = (p: Record<string, SectionPick>) => {
+    setPicks(p);
+    try { localStorage.setItem(SECTIONS_KEY, JSON.stringify(p)); } catch { /* private window */ }
+  };
+  const sections = defs ? sectionsText(defs, picks) : "";
   useEvents((k, d) => {
     if (!job || d.export !== job.id) return;
     if (k === "export_progress") setJob((j: any) => ({ ...j, stage: d.stage, done: d.done, total: d.total }));
@@ -277,23 +340,33 @@ function ExportDialog({ kind, id, onClose }: { kind: "campaign" | "run"; id: str
     }
   }, [job?.state]);
   const start = async () => {
-    const j = await attempt(() => post(path, { mode, include_results: results }));
+    const j = await attempt(() => post(path, kind === "run" ? { sections, include_results: results } : { mode, include_results: results }));
     if (j) setJob(j);
   };
   const cancel = () => job && attempt(() => post(`exports/${job.id}/cancel`)).then(() => get(`exports/${job.id}`).then(setJob));
   const pct = job?.total ? Math.round((100 * (job.done || 0)) / job.total) : 0;
+  const choosing = !job || ["failed", "cancelled"].includes(job.state);
+  const page = url(`runs/${id}/report?sections=${encodeURIComponent(sections)}`);
   return (
-    <Dialog title={tr("Export the {0} report", kind === "campaign" ? "campaign run's" : "run's")} onClose={onClose}
-      footer={!job || ["failed", "cancelled"].includes(job.state)
-        ? <><button onClick={onClose}>{tr("Close")}</button><button className="primary" onClick={start}>{tr("Export")}</button></>
+    <Dialog title={kind === "campaign" ? tr("Export the campaign run's report") : tr("The run's report")} onClose={onClose} wide={kind === "run"}
+      footer={choosing
+        ? <><button onClick={onClose}>{tr("Close")}</button>
+          {kind === "run" && <a className={classes("button", !sections && "disabled")} href={sections ? page : undefined} target="_blank" rel="noreferrer" title={tr("The report as a page of its own, its links to this sequencer")}>{tr("Open")}</a>}
+          <button className="primary" onClick={start} disabled={kind === "run" && !sections}>{tr("Export")}</button></>
         : job.state === "running" ? <button onClick={cancel}>{tr("Cancel the export")}</button>
           : <><a className="button" href={url(`exports/${job.id}/download`)}>{tr("Download again")}</a><button className="primary" onClick={onClose}>{tr("Close")}</button></>}>
-      {!job || ["failed", "cancelled"].includes(job.state) ? (
+      {choosing ? (
         <div className="export-options">
-          <label className="radio"><input type="radio" checked={mode === "synthetic"} onChange={() => setMode("synthetic")} /> {trx("{0}: the report alone, one HTML page, its links to this sequencer. Small enough to email.", <b>{tr("Synthetic")}</b>)}</label>
-          <label className="radio"><input type="radio" checked={mode === "complete"} onChange={() => setMode("complete")} /> {trx("{0}: every page{1}: the run reports, the steps' logs (a long log cut, its errors and warnings kept), the exploit reports and a preview of each input file, navigable offline. One HTML file that opens as it is; a zip when it would be too large.", <b>{tr("Complete")}</b>, kind === "campaign" ? tr(" from the campaign run down to each run") : "")}</label>
-          {mode === "complete" && <label className="check"><input type="checkbox" checked={results} onChange={(e) => setResults(e.target.checked)} />{" "}{tr("with the results zips (always a zip, then)")}</label>}
+          {kind === "run" ? (defs ? <>
+            <SectionPicker defs={defs} picks={picks} onChange={choose} />
+            <p className="muted small">{tr("Export: one sealed HTML file that opens as it is, with a page for each log, exploit report or file preview the options ask for; a zip when it would be too large. Open: the report alone, in a new tab.")}</p>
+          </> : <p className="muted">{tr("Reading the sections…")}</p>) : <>
+            <label className="radio"><input type="radio" checked={mode === "synthetic"} onChange={() => setMode("synthetic")} /> {trx("{0}: the report alone, one HTML page, its links to this sequencer. Small enough to email.", <b>{tr("Synthetic")}</b>)}</label>
+            <label className="radio"><input type="radio" checked={mode === "complete"} onChange={() => setMode("complete")} /> {trx("{0}: every page{1}: the run reports, the steps' logs (a long log cut, its errors and warnings kept), the exploit reports and a preview of each input file, navigable offline. One HTML file that opens as it is; a zip when it would be too large.", <b>{tr("Complete")}</b>, tr(" from the campaign run down to each run"))}</label>
+          </>}
+          {(kind === "run" || mode === "complete") && <label className="check"><input type="checkbox" checked={results} onChange={(e) => setResults(e.target.checked)} />{" "}{tr("with the results zips (always a zip, then)")}</label>}
           <p className="muted small">{tr("The report is as reviewed: while a review is open, it is marked DRAFT.")}</p>
+          {kind === "run" && <VerifyReport />}
           {job?.state === "failed" && <div className="banner error">{trx("The export failed: {0}", job.error)}</div>}
           {job?.state === "cancelled" && <div className="banner warn">{tr("The export was cancelled.")}</div>}
         </div>
@@ -307,6 +380,39 @@ function ExportDialog({ kind, id, onClose }: { kind: "campaign" | "run"; id: str
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** Check a report file someone sent: intact since it was sealed, signed by this sequencer, issued by it. */
+export function VerifyReport() {
+  const [result, setResult] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const check = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const response = await fetch(url("reports/verify"), { method: "POST", body: file, headers: { "content-type": "application/octet-stream" } });
+      const body = await response.json();
+      setResult(response.ok ? { ...body, name: file.name } : { error: body?.detail || response.statusText, name: file.name });
+    } catch (e: any) {
+      setResult({ error: String(e?.message || e), name: file.name });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const ok = result && !result.error && result.intact && result.ours !== false && result.issued;
+  return (
+    <details className="verify-report">
+      <summary>{tr("Verify a report…")}</summary>
+      <p className="muted small">{tr("Pick a report file (.html or exported .zip) to check that it was not changed since this sequencer issued it.")}</p>
+      <input type="file" accept=".html,.htm,.zip" disabled={busy} onChange={(e) => check(e.target.files?.[0])} />
+      {result && (result.error ? <div className="banner error">{result.error}</div> : (
+        <div className={classes("banner", ok ? "ok" : "error")}>
+          <div><b>{ok ? tr("Intact: issued by this sequencer") : result.intact ? tr("Intact, but not issued by this sequencer") : tr("Not intact")}</b>{" "}<code>{result.name}</code></div>
+          {result.seal && <div className="small">{trx("run {0}, sealed {1}", <code>{result.seal.run}</code>, time(result.seal.at))}{result.signed ? <> · {trx("signed by {0}", <code>{result.seal.fp}</code>)}</> : <> · {tr("not signed")}</>}</div>}
+          {(result.problems || []).map((p: string) => <div key={p} className="small">{p}</div>)}
+        </div>))}
+    </details>
   );
 }
 
