@@ -121,9 +121,10 @@ def test_live_csv(root):
     path = root / "bench.csv"
     path.write_text("time,a,b\n" + _lines(0, 20000))           # 200 s at 100 Hz
     plots = PlotData(live={"max_rate": 1000})
-    spec = _spec(path, ["bench.csv::a", "bench.csv::b"])
+    spec = _spec(path, ["bench.csv::a", "bench.csv::b"], shown=58)     # Smooth flow: a little more asked than shown
     first = json.loads(plots.live_poll(spec))
     assert "figure" in first and not first["errors"]
+    assert first["figure"]["layout"]["xaxis"]["title"]["text"] == "Live: the last 58s"
     assert first["bucket"] == 0.1 and first["window"] == 60
     x, y = _xy(first["figure"]["data"][1])
     assert x[-1] == pytest.approx(T0 + 199.99) and x[0] >= T0 + 199.99 - 60
