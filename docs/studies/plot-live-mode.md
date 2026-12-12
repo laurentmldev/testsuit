@@ -14,7 +14,7 @@ The Plot page of the exploit mode (`Exploit/Plot`, `src/testsuit/exploit/editor/
 Some delay and buffering is acceptable to keep the view fluid without querying the database too often. The
 refresh rate is 2 Hz by default, and its maximum is set in `testsuit.toml`.
 
-**Verdict: feasible, with a moderate effort (about 7 to 9 days for databases and CSV, or about 2 days for a
+**Verdict: feasible, with a moderate effort (about 9 to 11 days for databases and CSV, or about 2 days for a
 rough first version).** The current code has most of the pieces (database loaders that filter on a time range,
 a page that redraws with `Plotly.react` while keeping the zoom). What is missing is an incremental path:
 today every redraw reloads each field from the start of time, and the cache of loaded fields never sees new
@@ -104,7 +104,7 @@ The existing `loadParams` stays as it is for the first load and for Extract.
 
 ### 3.4 Load on the database
 
-With the throttle (§3.5) and the fast path, the load of one live page at 2 Hz is:
+With the throttle (§3.6) and the fast path, the load of one live page at 2 Hz is:
 
 | | Today's `loadParams`, 8 fields | Fast path, 8 fields of one table |
 |---|---|---|
@@ -122,7 +122,58 @@ the description file: type, host, database, table), not the path of the temporar
 user. Access is already checked when the description file is made, but the key should include the user's
 access to the declared source anyway, so that sharing never shows a user data their roles do not allow.
 
-### 3.5 Refresh rate and throttling
+### 3.5 Never more points than the plot can show: min/max aggregation in the query
+
+A fast source (a 10 kHz channel) followed over a 15 min window is 9 million rows per field. Fetching them,
+even incrementally, would load the database, the network and the server for nothing: the plot is about
+1 500 px wide. The database should send only the points needed to draw the window at a reasonable zoom, and
+compute the min and max of each time bucket itself.
+
+- **Bucket width** = window / (plot width in pixels × `oversampling`). The page sends its plot width with each
+  poll. `oversampling` (default 3, in `testsuit.toml`) leaves room to zoom in a little without a new query.
+  For a 15 min window on 1 500 px at ×3, a bucket is 200 ms, so each field is at most 2 × 4 500 = 9 000 points,
+  whatever the data rate.
+- **Buckets on a fixed grid**: their starts are multiples of the width since 1970, not of the window's start,
+  so a bucket has the same bounds from one poll to the next and deltas stay stable. The last bucket is still
+  filling: each poll asks again from the start of the last bucket it received (this replaces the `lateness`
+  overlap for aggregated fields, or adds to it), and replaces that bucket.
+- **Min and max at their own times**: each bucket gives its min at the time of the min and its max at the time
+  of the max (`argMin` / `argMax`), in time order, so peaks are drawn where they happened, not at the bucket's
+  start. This is the same min/max decimation as `plots.decimate` does today in Python, done by the database
+  instead. A bucket with one row gives that row once.
+- **Below the data rate, raw rows**: if the bucket would be narrower than the time between two samples, it
+  holds one row anyway, so the answer is the raw data. No count query is needed to decide.
+- **Zooming in** past what the buckets hold (more than `oversampling` × finer than when fetched): the page
+  asks for that range again with narrower buckets, through the same route. Live updates keep coming for the
+  window at the coarse width. Zooming back out reuses the coarse buffer.
+
+The query of each engine:
+
+| Engine | Aggregation |
+|---|---|
+| InfluxDB 3 (SQL) | `date_bin(INTERVAL '<w>', time)` in `GROUP BY`, `min(value)`, `max(value)`, and the times of each through `selector_min` / `selector_max` (or a window function), `WHERE time >= <last bucket start>` |
+| InfluxDB 2 (Flux) | `window(every: <w>)` then `min()` and `max()` (selectors: each keeps the `_time` of its row), unioned and sorted by `_time`, `range(start: <last bucket start>)` |
+| ClickHouse | `GROUP BY intDiv(toUnixTimestamp64Micro(ts), <w_us>)`, `min(v)`, `argMin(ts, v)`, `max(v)`, `argMax(ts, v)` |
+
+The exact syntax of each needs to be checked against the versions in use when it is implemented.
+
+What it changes:
+
+- **Load**: the rows the database scans stay the same (the new rows since the last poll), but the rows it
+  sends drop to at most 2 per bucket and field: at 2 Hz, a few points per field and poll instead of thousands.
+  The aggregation itself is what both engines are built for.
+- **Server and page**: memory and drawing are bounded by the plot width, not by the data rate. `live_max_rows`
+  becomes a safety net only.
+- **The static Plot page benefits too**: today it loads all of history and decimates in Python. The first load
+  of a live window, and an ordinary database plot, can use the same aggregated query for the range shown, which
+  makes plotting a large table fast at last.
+- **Computed parameters** (§3.8) need the raw rows, or at least rows on the same times, to be exact: min/max
+  buckets of `a` and `b` do not give the min/max of `a - b`. Two choices: compute them on raw rows over a short
+  window (the server caps their window), or compute them in the query itself where the expression maps to SQL.
+  The first is simpler and the one I'd do first.
+- **CSV files** are aggregated by the server instead (the same buckets in pandas, on the new rows only).
+
+### 3.6 Refresh rate and throttling
 
 - The page offers rates up to the configured maximum (for example 0.2, 0.5, 1 and 2 Hz), defaulting to
   `min(2, max_rate)`.
@@ -137,7 +188,7 @@ access to the declared source anyway, so that sharing never shows a user data th
 The delay the user sees is about one period, plus the query time, plus the database's own ingestion delay.
 At 2 Hz on a local network that is well under a second. The page shows it as "updated N s ago".
 
-### 3.6 Live CSV files (appended, rows in chronological order)
+### 3.7 Live CSV files (appended, rows in chronological order)
 
 This is feasible with a **byte cursor** instead of a time cursor, and the cost is then proportional to the new
 rows, not to the file size:
@@ -167,7 +218,7 @@ cannot be followed reliably and is refused in Live mode.
 Other formats that grow while written (TDMS, MDF, HDF5) are out of scope: their loaders read indexes or
 footers that are only complete once the file is closed.
 
-### 3.7 Computed (derived) parameters in Live mode
+### 3.8 Computed (derived) parameters in Live mode
 
 The Plot page has no computed parameters today: only Extract has them (`compute_derived` in `extract.py`:
 an expression on other parameters, on the times of the first one, the others interpolated linearly). If the
@@ -193,7 +244,7 @@ Effort: about 1 day on top of option B, once the Plot page has computed paramete
 to the Plot page itself, reusing Extract's expression and checks, is a separate piece of work of about 1.5 to
 2 days.
 
-### 3.8 What the page shows
+### 3.9 What the page shows
 
 - A **Live** toggle in the figure toolbar, enabled when at least one source can be followed (a database, or
   a plain local CSV file). Traces from other sources stay static in the same figure.
@@ -215,7 +266,7 @@ to the Plot page itself, reusing Extract's expression and checks, is a separate 
   a live CSV file it stays the file's own time column.
 - New strings go through i18n, for every language of `ui/src/locales`.
 
-### 3.9 Configuration (`testsuit.toml`)
+### 3.10 Configuration (`testsuit.toml`)
 
 A new `[plot]` table (a `PlotSettings` model in `app/config.py`, next to `ToolsSettings`):
 
@@ -235,18 +286,21 @@ A new `[plot]` table (a `PlotSettings` model in `app/config.py`, next to `ToolsS
 #live_max_window = "1h"
 # The most rows read at one refresh of a source (a burst past it keeps its latest rows). Default: 200000.
 #live_max_rows = 200000
+# Points asked from the database per pixel of the plot's width, as min/max of time buckets computed by the database
+# (3: room to zoom in 3 times before asking again). Default: 3.
+#live_oversampling = 3
 ```
 
 It would be documented in the commented sample `src/testsuit/app/samples/testsuit.toml` and in
 `testsuit-local.toml`, which the Windows portable installer bundles (`installer/portable/build.sh`). Only
-`live` and `live_max_rate` are strictly needed for the ask. The others can wait and use these defaults.
+`live`, `live_max_rate` and `live_oversampling` are needed for the ask. The others can wait and use these defaults.
 
 `live = false` turns the feature off entirely: the page reads it from the app info it already loads (the same
 way the Tools tab reads `[tools] enabled`) and does not show the Live toggle, and `/plot/live` answers 403, so
 an old page or a script cannot poll anyway. A per-source opt-out (`live = false` in a `[sources.<name>]`
 table, for a production database that must not be polled) costs little more and could come with it.
 
-### 3.10 Data model and documents
+### 3.11 Data model and documents
 
 - The plot spec, which the page keeps in localStorage, gains `live: {on, window, rate}`. Specs saved before
   load with Live off.
@@ -262,13 +316,14 @@ table, for a production database that must not be polled) costs little more and 
 | Option | What it gives | Effort |
 |---|---|---|
 | **A. Rough version** | A timer in the page re-posts `/plot/figure` with a `[now - window, ∞)` range and skips the cache for database sources. No incremental fetching, a full figure each time, and the existing loaders (count + fetch per field). | about 2 days. Load on the database grows with the number of fields and the window, and the whole figure is redrawn each time. Fine for a demo at 0.5 to 1 Hz. |
-| **B. Recommended** | §3: live buffers with a time cursor, a fast path in the loaders, the throttle, deltas with `extendTraces`, Follow / Pause, `[plot]` configuration, live CSV. | about 7 to 9 days (below) |
+| **B. Recommended** | §3: live buffers with a time cursor, a fast path in the loaders, min/max aggregation in the query, the throttle, deltas with `extendTraces`, Follow / Pause, `[plot]` configuration, live CSV. | about 9 to 11 days (below) |
 
 Breakdown of B:
 
 | Work | Days |
 |---|---|
 | Fast path in the loaders (`loadSince`: InfluxDB 3, InfluxDB 2, ClickHouse; one query per table, connection kept, no count) and tests | 2 |
+| Min/max aggregation in the query (§3.5): buckets on a fixed grid, the three engines, zoom-in requery, pandas for CSV | 1.5 to 2 |
 | `LiveBuffers` in `plots.py`: cursors, overlap and deduplication, window trimming, throttling and one fetch in flight, error backoff, sharing, `/plot/live` routes | 2 |
 | CSV tail reader (byte cursor, partial lines, truncation and rotation, reading back from the end) and tests | 1 |
 | `[plot]` configuration (on/off switch, rates), validation, the two sample configurations | 0.5 |
@@ -283,7 +338,7 @@ already well structured for it.
 
 Go with option B, in two steps that can each be merged on their own:
 
-1. Live databases: the loaders' fast path, live buffers, the page, and `[plot] live` and `live_max_rate`.
+1. Live databases: the loaders' fast path with min/max aggregation in the query, live buffers, the page, and `[plot] live` and `live_max_rate`.
 2. Live CSV files: the byte cursor reader, plugged into the same buffers and the same page.
 
 Option A is worth doing only if a demo is needed within a day or two. It would be thrown away afterwards.
