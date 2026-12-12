@@ -195,7 +195,10 @@ A new `[plot]` table (a `PlotSettings` model in `app/config.py`, next to `ToolsS
 
 ```toml
 #[plot]
-# Live mode of the Plot page (databases, appended CSV files): the highest refresh rate the page may ask for, in
+# The Live mode of the Plot page (databases, appended CSV files): false hides its toggle and the server refuses
+# /plot/live (a lab that does not want the databases polled). Default: true.
+#live = true
+# The highest refresh rate the page may ask for, in
 # refreshes per second (the server holds every source to it, whatever the number of pages). Default: 2.
 #live_max_rate = 2.0
 # The rate the page starts with (at most live_max_rate). Default: 2.
@@ -210,7 +213,12 @@ A new `[plot]` table (a `PlotSettings` model in `app/config.py`, next to `ToolsS
 
 It would be documented in the commented sample `src/testsuit/app/samples/testsuit.toml` and in
 `testsuit-local.toml`, which the Windows portable installer bundles (`installer/portable/build.sh`). Only
-`live_max_rate` is strictly needed for the ask. The others can wait and use these defaults.
+`live` and `live_max_rate` are strictly needed for the ask. The others can wait and use these defaults.
+
+`live = false` turns the feature off entirely: the page reads it from the app info it already loads (the same
+way the Tools tab reads `[tools] enabled`) and does not show the Live toggle, and `/plot/live` answers 403, so
+an old page or a script cannot poll anyway. A per-source opt-out (`live = false` in a `[sources.<name>]`
+table, for a production database that must not be polled) costs little more and could come with it.
 
 ### 3.9 Data model and documents
 
@@ -237,7 +245,7 @@ Breakdown of B:
 | Fast path in the loaders (`loadSince`: InfluxDB 3, InfluxDB 2, ClickHouse; one query per table, connection kept, no count) and tests | 2 |
 | `LiveBuffers` in `plots.py`: cursors, overlap and deduplication, window trimming, throttling and one fetch in flight, error backoff, sharing, `/plot/live` routes | 2 |
 | CSV tail reader (byte cursor, partial lines, truncation and rotation, reading back from the end) and tests | 1 |
-| `[plot]` configuration, validation, the two sample configurations | 0.5 |
+| `[plot]` configuration (on/off switch, rates), validation, the two sample configurations | 0.5 |
 | Page: Live toggle, window and rate, `extendTraces`, Follow / Pause, hidden tab, status, i18n | 2 |
 | Tests against fake loaders, a smoke test with a CSV file being written, screenshots, README / exploit README / SPEC | 1 to 1.5 |
 
@@ -249,7 +257,7 @@ already well structured for it.
 
 Go with option B, in two steps that can each be merged on their own:
 
-1. Live databases: the loaders' fast path, live buffers, the page, and `[plot] live_max_rate`.
+1. Live databases: the loaders' fast path, live buffers, the page, and `[plot] live` and `live_max_rate`.
 2. Live CSV files: the byte cursor reader, plugged into the same buffers and the same page.
 
 Option A is worth doing only if a demo is needed within a day or two. It would be thrown away afterwards.
