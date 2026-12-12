@@ -343,10 +343,12 @@ COMPONENT = h(
         "commands": COMMANDS,
         "status": STATUS,
         "selftest": SELFTEST,
-        "collect": h("Filters applied to what `collect` brings back: `include` and `exclude` lists of glob patterns, "
-                     "relative to the output folder.", type="object",
+        "collect": h("What `collect` brings back: `include` and `exclude` lists of glob patterns, relative to the output "
+                     "folder; `check_inputs: false` not to read the input folder back to check that the run's inputs "
+                     "were not changed on the component (section 9.3).", type="object",
                      properties={"include": {"type": "array", "items": {"type": "string"}},
-                                 "exclude": {"type": "array", "items": {"type": "string"}}}),
+                                 "exclude": {"type": "array", "items": {"type": "string"}},
+                                 "check_inputs": {"type": "boolean", "default": True}}),
     },
     defaultSnippets=[{"label": "Linux computer with a service", "body": {
         "extends": "linux_system", "description": "${1:what it is}",
@@ -518,7 +520,8 @@ VARS = {
                       type="object", additionalProperties=COMMAND),
     "tsq_status": STATUS,
     "tsq_selftest": SELFTEST,
-    "tsq_collect": h("Filters applied to what `collect` brings back from this host (`include`, `exclude`).",
+    "tsq_collect": h("What `collect` brings back from this host (`include`, `exclude`), and whether it checks that "
+                     "the run's inputs were not changed on it (`check_inputs`, default true).",
                      type="object"),
 }
 

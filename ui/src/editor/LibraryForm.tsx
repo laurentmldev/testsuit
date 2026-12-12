@@ -488,9 +488,13 @@ function ComponentForm({ name, value, onChange, onRename, onDelete, transfer, fo
       <CommandsEditor title={tr("Command implementations")} value={t.commands} onChange={(v) => set("commands", v)} inherited={inherited} required={roles.length ? required : undefined} help={help(["commands"])} transfer={transfer} focus={focusCommand} />
       <StatusEditor value={t.status} onChange={(v) => set("status", v)} inherited={parent?.status} />
       <SelftestEditor value={t.selftest} onChange={(v) => set("selftest", v)} inherited={parent?.selftest || []} />
-      <Section title={tr("Collect filters")} help={help(["collect"])} collapsed={!t.collect}>
+      <Section title={tr("Collect")} help={help(["collect"])} collapsed={!t.collect}>
         <Field name="collect.include" label={tr("Only")} help={tr("Glob patterns of the output files to keep (relative to the output folder).")}><Tags value={t.collect?.include} onChange={(v) => set("collect", { ...t.collect, include: v.length ? v : undefined })} placeholder="*.csv" /></Field>
         <Field name="collect.exclude" label={tr("Except")} help={tr("Glob patterns of the output files to drop.")}><Tags value={t.collect?.exclude} onChange={(v) => set("collect", { ...t.collect, exclude: v.length ? v : undefined })} placeholder="*.tmp" /></Field>
+        <Field name="collect.check_inputs" label={tr("Check inputs")} help={tr("Also read the input folder back at each collect, and compare it with the inputs the run deployed: a file changed, added or removed on the component makes the run non-conform, its collected version kept in data/<slot>/input_modified. Turn it off for very large inputs.")}>
+          <Toggle value={t.collect?.check_inputs !== false} label={t.collect?.check_inputs === false ? tr("off") : tr("on (default)")}
+            onChange={(v) => { const { check_inputs: _drop, ...rest } = t.collect || {}; const next = v ? rest : { ...rest, check_inputs: false }; set("collect", Object.keys(next).length ? next : undefined); }} />
+        </Field>
       </Section>
       {described?.used_by?.length > 0 && <div className="hint-box small">{trx("Extended by {0}: the inventory shows, for each host, the commands of its role it does not implement.", <ItemLinks kind="host" names={described.used_by} />)}</div>}
     </div>

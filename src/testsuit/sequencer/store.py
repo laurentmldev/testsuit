@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS runs (
     conform INTEGER, nonconform TEXT, waiting_for TEXT, attempts INTEGER DEFAULT 0,
     binding TEXT, phase TEXT, results TEXT, expected_baseline TEXT, warnings TEXT,
     steps TEXT, local INTEGER DEFAULT 0, abort TEXT, owner TEXT, campaign_run TEXT, routing TEXT,
-    rerun_of TEXT, control TEXT, interventions TEXT
+    rerun_of TEXT, control TEXT, interventions TEXT, inputs TEXT
 );
 CREATE TABLE IF NOT EXISTS campaign_runs (
     id TEXT PRIMARY KEY, campaign TEXT, name TEXT, title TEXT, description TEXT, file TEXT, git TEXT,
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS events (
 
 ACTIVE_STATES = ("waiting_resources", "reserved", "selftest", "running", "cleaning")
 QUEUED_STATES = ("queued", "waiting_resources")
-JSON_FIELDS = ("nonconform", "binding", "expected_baseline", "warnings", "steps", "routing", "control", "interventions")
+JSON_FIELDS = ("nonconform", "binding", "expected_baseline", "warnings", "steps", "routing", "control", "interventions", "inputs")
 CAMPAIGN_JSON_FIELDS = ("git", "routing", "datasets", "entries", "expected_baseline")
 
 
@@ -82,7 +82,7 @@ class Store:
             if "bypass" not in columns:
                 self._db.execute("ALTER TABLE resources ADD COLUMN bypass TEXT")
             columns = {r["name"] for r in self._db.execute("PRAGMA table_info(runs)")}
-            for column in ("campaign_run", "routing", "rerun_of", "control", "interventions"):   # older databases
+            for column in ("campaign_run", "routing", "rerun_of", "control", "interventions", "inputs"):   # older databases
                 if column not in columns:
                     self._db.execute(f"ALTER TABLE runs ADD COLUMN {column} TEXT")
 

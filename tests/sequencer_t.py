@@ -14,6 +14,7 @@
 """Sequencer kernel: a small bench of local processes run end to end (queue, locks, phases, abort, results)."""
 import asyncio
 import copy
+import hashlib
 import json
 import re
 import shutil
@@ -474,13 +475,20 @@ def test_run_succeeded(bench):
     # a built-in deploy and collect list, per slot, the files they sent or kept and their size
     deploy = next(s for s in record["steps"] if s["phase"] == "exploit" and s["id"] == "deploy")
     assert deploy["files"]["action"] == "deploy" and deploy["files"]["dir"] == "data/analysis/input"
-    assert {"path": "data/count.txt", "size": len(read_member(run, "data/analysis/input/data/count.txt"))} in deploy["files"]["list"]
+    count_txt = read_member(run, "data/analysis/input/data/count.txt").encode()
+    assert {"path": "data/count.txt", "size": len(count_txt), "sha256": hashlib.sha256(count_txt).hexdigest()} in deploy["files"]["list"]
     collect = next(s for s in record["steps"] if s["phase"] == "test_run" and s["id"] == "collect" and s["slot"] == "dut")
     files = collect["files"]
     assert (files["action"], files["dir"], files["more"]) == ("collect", "data/dut/output", 0)
     assert files["remote"].endswith("/dut/output")
     assert [f["path"] for f in files["list"]] == sorted(f["path"] for f in files["list"])
-    assert {"path": "app.log", "size": len(read_member(run, "data/dut/output/app.log"))} in files["list"]
+    app_log = read_member(run, "data/dut/output/app.log").encode()
+    assert {"path": "app.log", "size": len(app_log), "sha256": hashlib.sha256(app_log).hexdigest()} in files["list"]
+    # the inputs deployed are collected back and found unchanged: the run's inputs are conform
+    assert files["inputs"]["checked"] and files["inputs"]["conform"] and files["inputs"]["changed"] == 0
+    assert {e["state"] for e in files["inputs"]["list"]} == {"unchanged"} and files["inputs"]["modified_dir"] is None
+    assert record["inputs"] == {"conform": True, "checked": ["analysis", "dut"], "modified": []}
+    assert not any(n.startswith("inputs of slot") for n in record["nonconform"])
     assert files["count"] == len(files["list"]) and files["bytes"] == sum(f["size"] for f in files["list"])
     assert "files" not in start
     selftest = yaml.safe_load(read_member(run, "selftest.yml"))
@@ -533,6 +541,54 @@ def run_one(bench: Bench, zip_path: Path) -> dict:
         await seq.close()
         return run
     return asyncio.run(main())
+
+
+def test_inputs_modified_on_target(bench):
+    """A collect reads the slot's input folder back: an input changed, added or removed on the target makes the run
+    non-conform, its collected version kept in data/<slot>/input_modified, the original unchanged (SPEC 9.3)."""
+    pipeline = python_bench(bench, [{"id": "tamper", "slot": "analysis", "needs": ["deploy"],
+                                     "run": "echo changed >> {{ slot.input_dir }}/check.sh && rm {{ slot.input_dir }}/check.py "
+                                            "&& printf new > {{ slot.input_dir }}/extra.bin"}])
+    run = run_one(bench, bench.build("tampered", pipeline=pipeline))
+    assert run["verdict"] == "succeeded", run
+    record = yaml.safe_load(read_member(run, "run.yml"))
+    [collect] = [s for s in record["steps"] if s["phase"] == "exploit" and s["id"] == "collect"]
+    inputs = collect["files"]["inputs"]
+    assert (inputs["checked"], inputs["conform"], inputs["changed"]) == (True, False, 3)
+    assert (inputs["dir"], inputs["modified_dir"]) == ("data/analysis/input", "data/analysis/input_modified")
+    states = {e["path"]: e["state"] for e in inputs["list"]}
+    assert states == {"check.py": "removed", "check.sh": "modified", "data/count.txt": "unchanged", "extra.bin": "added"}
+    assert [e["state"] for e in inputs["list"]][-1] == "unchanged"           # the changed files first
+    original = read_member(run, "data/analysis/input/check.sh")
+    modified = read_member(run, "data/analysis/input_modified/check.sh")
+    assert modified == original + "changed\n"
+    assert read_member(run, "data/analysis/input_modified/extra.bin") == "new"
+    assert "data/analysis/input/check.py" in results_of(run)[0]
+    check_sh = next(e for e in inputs["list"] if e["path"] == "check.sh")
+    assert check_sh["sha256"] == hashlib.sha256(original.encode()).hexdigest()
+    assert check_sh["collected_sha256"] == hashlib.sha256(modified.encode()).hexdigest()
+    assert check_sh["collected_size"] == check_sh["size"] + len("changed\n")
+    summary = record["inputs"]
+    assert (summary["conform"], summary["checked"]) == (False, ["analysis", "dut"])
+    assert {(m["slot"], m["path"], m["state"], m["collected_path"]) for m in summary["modified"]} == {
+        ("analysis", "check.sh", "modified", "data/analysis/input_modified/check.sh"),
+        ("analysis", "extra.bin", "added", "data/analysis/input_modified/extra.bin"),
+        ("analysis", "check.py", "removed", None)}
+    assert run["inputs"] == summary and run["conform"] is False
+    assert any(n.startswith("inputs of slot analysis modified on the target") for n in run["nonconform"])
+    log = read_member(run, "logs/exploit/collect[analysis].log")
+    assert "input modified on the target: check.sh" in log and "input removed on the target: check.py" in log
+
+    # collect: {check_inputs: false} on the component: not checked
+    inventory = yaml.safe_load((bench.root / "lab" / "inventory.yml").read_text())
+    inventory["all"]["hosts"]["seq_host"]["tsq_collect"] = {"check_inputs": False}
+    write(bench.root / "lab" / "inventory.yml", yaml.safe_dump(inventory))
+    run = run_one(bench, bench.build("tampered_unchecked", pipeline=pipeline))
+    record = yaml.safe_load(read_member(run, "run.yml"))
+    [collect] = [s for s in record["steps"] if s["phase"] == "exploit" and s["id"] == "collect"]
+    assert "inputs" not in collect["files"]
+    assert record["inputs"]["checked"] == ["dut"] and record["inputs"]["conform"] is True
+    assert not any(n.startswith("inputs of slot") for n in run["nonconform"])
 
 
 def test_python_steps(bench):

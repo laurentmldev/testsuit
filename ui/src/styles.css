@@ -1909,3 +1909,16 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .description-frame { width: 100%; border: 1px solid var(--border, rgba(128,128,128,.35)); border-radius: 4px; background: transparent; display: block; }
 .description-preview { display: flex; flex-direction: column; gap: 6px; }
 .description-remote { align-self: flex-end; }
+
+/* inputs changed on their target during a run (SPEC section 9.3): the collect step, the file tree and the viewer */
+.inputs-check { margin-top: 4px; }
+.inputs-check.ok { color: var(--ok); }
+.inputs-check.bad > strong { color: var(--bad); }
+.banner.inputs-changed { margin: 0 0 6px; }
+.banner.inputs-changed ul { margin: 4px 0 0; padding-left: 18px; }
+.tree-row.input-changed { color: var(--bad); }
+.input-change { border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--border)); background: var(--bad-soft); border-radius: 6px; padding: 6px 8px; margin: 6px 0; display: grid; gap: 6px; }
+.input-change-head, .input-change-diff-head { display: flex; align-items: center; gap: 8px; }
+.input-change-sums { background: var(--panel); }
+.input-change-sums tr.differs td { font-weight: 600; }
+.input-change .code-editor { background: var(--panel); }

@@ -649,6 +649,13 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
       <PauseBanners run={r} onChanged={run.refresh} />
       {r.reason && <div className="banner warn">{r.reason}</div>}
       {r.wait ? <WaitBanner run={r} onRetry={run.refresh} /> : r.waiting_for && <div className="banner info">{trx("Waiting for: {0}", r.waiting_for)}</div>}
+      {r.inputs?.conform === false && (
+        <div className="banner warn">
+          {trx("{0} input file(s) were changed on their target during the run ({1}): the run is non-conform. {2}", r.inputs.modified.length,
+            [...new Set<string>(r.inputs.modified.map((m: any) => m.slot))].join(", "),
+            <a href={`#/runs/${encodeURIComponent(r.id)}?tab=files`}>{tr("See them in the Files tab")}</a>)}
+        </div>
+      )}
       {(r.nonconform || []).length > 0 && <details className="small"><summary>{tr("Why it is non-conform")}</summary><ul>{r.nonconform.map((n: string) => <li key={n}>{n}</li>)}</ul></details>}
       {(r.warnings || []).length > 0 && <ul className="warn-list">{r.warnings.map((w: string) => <li key={w}>{w}</li>)}</ul>}
       <Interventions items={r.interventions} />
@@ -711,7 +718,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         </div>
       )}
       {tab === "files" && <FileBrowser base={`runs/${r.id}/files`} plot={editor ? `plot/runs/${r.id}` : undefined}
-        initial={file || undefined} line={line} />}
+        initial={file || undefined} line={line} inputs={r.inputs?.modified} />}
       {tab === "resources" && <ResourcesTab runId={r.id} ended={!live} />}
       {tab === "description" && r.has_description && <RunDescription runId={r.id} />}
       {tab === "requirements" && <RunsCoverage path={`runs/${r.id}/requirements`} events={["run", "step"]} title={tr("The requirements this test and its checks verify, by this run")} />}
@@ -926,9 +933,40 @@ function StepFiles({ runId, record, records }: { runId: string; record: any; rec
               </table></div>
             )}
             {f.more > 0 && <div className="muted">{tr("and {0} more file(s): see the Files tab", f.more)}</div>}
+            {f.inputs && <InputsCheck runId={runId} inputs={f.inputs} />}
           </details>
         );
       })}
+    </div>
+  );
+}
+
+const fileLink = (runId: string, path: string) => `#/runs/${encodeURIComponent(runId)}?tab=files&file=${encodeURIComponent(path)}`;
+
+/** The inputs of a slot read back from its component at a collect and compared with the ones deployed (SPEC
+ *  section 9.3): unchanged, or the files modified, added or removed there (the run then non-conform), each opening
+ *  in the Files tab against its other version. */
+function InputsCheck({ runId, inputs }: { runId: string; inputs: any }) {
+  if (!inputs.checked) return <div className="warn-text">{tr("Inputs not checked: {0}", inputs.error || "?")}</div>;
+  if (inputs.conform) return <div className="inputs-check ok">{tr("✓ Inputs unchanged on the target ({0} file(s) compared with the ones deployed).", inputs.count)}</div>;
+  const changed = inputs.list.filter((x: any) => x.state !== "unchanged");
+  return (
+    <div className="inputs-check bad">
+      <strong>{tr("⚠ {0} input file(s) changed on the target during the run: the run is non-conform.", inputs.changed)}</strong>
+      {inputs.modified_dir && <span className="muted">{" "}{trx("Their collected version is kept in {0}.", <code>{inputs.modified_dir}</code>)}</span>}
+      <div className="step-files-list"><table className="grid compact">
+        <thead><tr><th>{tr("Input")}</th><th>{tr("Change")}</th><th className="step-file-size">{tr("Size")}</th></tr></thead>
+        <tbody>
+          {changed.map((x: any) => (
+            <tr key={x.path}>
+              <td><a href={fileLink(runId, x.state === "added" ? `${inputs.modified_dir}/${x.path}` : `${inputs.dir}/${x.path}`)}
+                title={tr("Open it in the Files tab, against its other version")}><code>{x.path}</code></a></td>
+              <td>{x.state === "modified" ? tr("modified") : x.state === "added" ? tr("added") : tr("removed")}</td>
+              <td className="step-file-size">{x.size === null ? "—" : sizeText(x.size)}{" → "}{x.collected_size === null ? "—" : sizeText(x.collected_size)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
     </div>
   );
 }
