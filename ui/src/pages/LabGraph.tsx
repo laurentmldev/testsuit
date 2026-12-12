@@ -30,6 +30,7 @@ import { ComponentIcon } from "../labicons";
 import { ago, attempt, Badge, classes, navigate, notify, STATE_COLORS, time, ViaTag } from "../util";
 import { tr, trx } from "../i18n";
 import { NavIcon } from "../navicons";
+import { ComponentIssues, PinnedCount } from "./ComponentIssues";
 
 export interface LabView {
   links: LabLink[];
@@ -140,6 +141,7 @@ function ComponentNode({ data }: NodeProps) {
           : <button type="button" className="link state-button" title={tr("Its probe: what was tested, the answer, and why this state")}
             onClick={(e) => { e.stopPropagation(); onProbe(); }}><Badge value={comp.state} /></button>}
         {running && <span className={classes("pulse", running.state === "running" ? "run" : "wait")} />}
+        <PinnedCount count={comp.issues} />
         {comp.hold && <Badge value="hold" title={comp.note || ""} />}
         {comp.maintenance && <Badge value="maintenance" title={comp.note || ""} />}
         {Object.keys(comp.bypass || {}).length > 0 && <span className="badge warn" title={tr("Self-test check bypassed: {0}. Runs that use it while it fails are not conform.", Object.keys(comp.bypass).join(", "))}>{tr("bypass")}</span>}
@@ -153,6 +155,7 @@ function ComponentNode({ data }: NodeProps) {
             <strong>{comp.label || comp.id}</strong>
             <span className="muted small">{comp.label && comp.label !== comp.id && <Named kind="component" name={comp.id} />}{comp.label && comp.label !== comp.id && comp.role && " · "}{comp.role && <Named kind="role" name={comp.role} />}</span>
             <span className="muted small">{comp.host_alias ? `${comp.host_alias} (${comp.host})` : comp.host}</span>
+            {comp.serial && <span className="muted small">{trx("serial {0}", <code>{comp.serial}</code>)}</span>}
           </div>
         </div>
         {comp.description && <div className="lab-hover-text">{comp.description}</div>}
@@ -164,6 +167,7 @@ function ComponentNode({ data }: NodeProps) {
           {Object.keys(comp.bypass || {}).length > 0 && <span className="badge warn">{trx("bypassed: {0}", Object.keys(comp.bypass).join(", "))}</span>}
           {comp.lock !== "exclusive" && <span className="chip">{trx("lock {0}", comp.lock)}</span>}
           {shared && <span className="chip">{trx("in {0} stages", shared.length)}</span>}
+          {comp.issues > 0 && <span className="chip pinned-count">{tr("{0} open issue(s) pinned", comp.issues)}</span>}
         </div>
         {(comp.detail || comp.probed_at) && (
           <div className="muted small lab-hover-text">{comp.detail}{comp.detail && comp.probed_at ? " · " : ""}{comp.probed_at ? tr("probed {0}", ago(comp.probed_at)) : ""}</div>
@@ -809,8 +813,8 @@ export function SshByHand({ ssh, comp, labelOf, onComponent }: {
   );
 }
 
-export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe, onComponent, onTable, onEdit, ssh }: {
-  comp: any; view: LabView | null; labelOf: (id: string) => string; actions: ReactNode; onClose: () => void;
+export function ComponentDialog({ comp, comps, view, labelOf, actions, onClose, onProbe, onComponent, onTable, onEdit, ssh }: {
+  comp: any; comps: any[]; view: LabView | null; labelOf: (id: string) => string; actions: ReactNode; onClose: () => void;
   onProbe: () => void; onComponent: (id: string) => void; onTable: () => void; onEdit?: () => void;
   ssh?: { login: string; collect: string; jumps: string[] };
 }) {
@@ -831,7 +835,7 @@ export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe
       <div className="lab-dialog-head">
         <span className={classes("lab-icon big", STATE_COLORS[comp.state] || "muted")}><ComponentIcon icon={icon} src={src} size={44} /></span>
         <div>
-          <div><code><Named kind="component" name={comp.id} /></code>{" "}{tr("· role")}{" "}<code><Named kind="role" name={comp.role} /></code>{" "}{tr("· extends")}{" "}<code><Named kind="component_class" name={comp.extends} /></code>{" "}{tr("· host")}{" "}<code>{comp.host_alias ? `${comp.host_alias} (${comp.host})` : comp.host}</code>{" "}{tr("· lock")}{" "}{comp.lock}</div>
+          <div><code><Named kind="component" name={comp.id} /></code>{" "}{tr("· role")}{" "}<code><Named kind="role" name={comp.role} /></code>{" "}{tr("· extends")}{" "}<code><Named kind="component_class" name={comp.extends} /></code>{" "}{tr("· host")}{" "}<code>{comp.host_alias ? `${comp.host_alias} (${comp.host})` : comp.host}</code>{" "}{tr("· lock")}{" "}{comp.lock}{comp.serial && <>{" "}{tr("· serial")}{" "}<code className="serial">{comp.serial}</code></>}</div>
           <div className="muted small">{comp.stages?.length ? <>{trx("in stage{0} {1}", comp.stages.length > 1 ? "s" : "", comp.stages.join(", "))}</> : tr("ad hoc component (in no stage)")}</div>
           {comp.description && <p className="description">{comp.description}</p>}
           {icon?.error && <div className="warning-text">{icon.error}</div>}
@@ -846,6 +850,7 @@ export function ComponentDialog({ comp, view, labelOf, actions, onClose, onProbe
         <span className="muted small" title={time(comp.probed_at)}> {comp.probed_at ? tr("probed {0}", ago(comp.probed_at)) : tr("not probed yet")}</span>
         {comp.detail && <span className="muted small"> · {comp.detail}</span>}
       </p>
+      <ComponentIssues comp={comp} comps={comps} labelOf={labelOf} onComponent={onComponent} />
       {(vias.through.length > 0 || vias.relays.length > 0) && (
         <>
           <h4>{tr("Run through another component")}</h4>

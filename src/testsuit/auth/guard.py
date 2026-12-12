@@ -190,10 +190,16 @@ POST    /exports/{job_id}/cancel                    editor
 GET     /exports/{job_id}/download                  editor
 GET     /issues/bindings                            guest
 POST    /issues/bindings/{binding_id}/unbind        editor
+GET     /issues/workspaces                          guest
+GET     /issues/search                              guest
+GET     /issues/pins                                guest
+POST    /issues/pins                                editor
+POST    /issues/pins/{pin_id}/unpin                 editor
 GET     /stages                                     guest
 POST    /stages/{name}/{action}                     editor
 GET     /components                                 guest
 GET     /components/{name}/probe                    guest
+GET     /components/{name}/issues                   guest
 GET     /components/{name}/commands                 guest
 POST    /components/{name}/commands                 guest
 POST    /components/{name}/commands/{command}       editor

@@ -22,6 +22,7 @@ import { Dialog } from "../fields";
 import { handKeys, KeysByHand, rememberedKeys, rememberKeys, type HandKey } from "../keysbyhand";
 import { barToggle, Address, ago, attempt, Badge, classes, CommentsNote, ConsoleText, LiveConsole, MenuButton, openInNewTab, setQuery, time, useRoute, ViaRoute, ViaTag } from "../util";
 import { ComponentDialog, LabGraph, LinksDialog, offNote, Rendered, StageDialog, type LabLink, type LabView } from "./LabGraph";
+import { PinnedCount } from "./ComponentIssues";
 import { NavIcon } from "../navicons";
 import { editLabCommand } from "./Run";
 import { Named } from "../kinds";
@@ -497,7 +498,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
   const lab = useResource<any>("lab", ["lab"]);
   const view = useResource<LabView>("lab/view", ["lab", "run", "step", "resource", "release"]);
   const [picked, setPicked] = useState<{ kind: "component" | "stage"; id: string } | { kind: "links"; links: LabLink[] } | null>(null);
-  const comps = useResource<any[]>("components", ["component", "probe", "probing", "resource", "release", "run", "lab", "selftest"]);
+  const comps = useResource<any[]>("components", ["component", "probe", "probing", "resource", "release", "run", "lab", "selftest", "issue"]);
   const stages = useResource<any[]>("stages", ["resource", "release", "run", "lab"]);
   const [selftest, setSelftest] = useState<string | null | undefined>(undefined);
   const [reloading, setReloading] = useState(false);
@@ -573,7 +574,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
   const git = lab.data?.git;
   const row = (c: any) => (
     <tr key={c.id} id={`lab-row-${c.id}`} className={classes((c.hold || c.maintenance) && "off", focus === c.id && "focused")}>
-      <td><strong title={c.id}>{c.label || c.id}</strong><div className="muted small">{c.label && c.label !== c.id ? c.id : ""}</div>{c.description && <div className="small description">{c.description}</div>}</td>
+      <td><strong title={c.id}>{c.label || c.id}</strong> <PinnedCount count={c.issues} /><div className="muted small">{c.label && c.label !== c.id ? c.id : ""}{c.serial && <>{c.label && c.label !== c.id ? " · " : ""}{trx("serial {0}", <code className="serial">{c.serial}</code>)}</>}</div>{c.description && <div className="small description">{c.description}</div>}</td>
       <td>{c.role && <Named kind="role" name={c.role} />}</td>
       <td><code>{c.extends}</code></td>
       <td><Address host={c.host} alias={c.host_alias} /></td>
@@ -628,7 +629,7 @@ export function LabPage({ editor }: { editor?: boolean }) {
         : <p className="muted">{tr("Reading the lab…")}</p>)}
       {view.error && tab === "diagram" && <div className="error-box">{view.error}</div>}
       {picked?.kind === "component" && byId[picked.id] && (
-        <ComponentDialog comp={byId[picked.id]} view={view.data} labelOf={labelOf} onClose={() => setPicked(null)} ssh={lab.data?.components?.[picked.id]?.ssh}
+        <ComponentDialog comp={byId[picked.id]} comps={comps.data || []} view={view.data} labelOf={labelOf} onClose={() => setPicked(null)} ssh={lab.data?.components?.[picked.id]?.ssh}
           onProbe={() => setDetails(picked.id)} onComponent={(id) => setPicked({ kind: "component", id })}
           onTable={() => { setPicked(null); setQuery("focus", picked.id); setQuery("view", "table"); }}
           onEdit={editor ? () => editLab(picked.id) : undefined}

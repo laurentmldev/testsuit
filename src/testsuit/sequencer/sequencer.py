@@ -156,6 +156,7 @@ class Sequencer:
         self._export_cancel: dict[str, threading.Event] = {}
         from testsuit.sequencer.issues import Issues
         self.issues = Issues(self)                     # issues bound to results (SPEC §11.3)
+        self.editor = None                             # the Editor, when the API has it (its workspaces)
         self.subscribers: set[asyncio.Queue] = set()
         self._wake: asyncio.Event | None = None
         self.scheduled_at: str | None = None         # the last walk of the queue
