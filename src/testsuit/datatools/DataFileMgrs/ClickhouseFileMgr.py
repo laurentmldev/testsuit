@@ -353,3 +353,47 @@ class ClickhouseFileMgr(ADatabaseFileMgr):
         self.close()
 
         return rst
+
+    # ── aggregated reads (the Live mode of the Plot page): the connection is kept between them ──────────
+
+    def _live_where(self, paramName: str, minDateSec: float | None, maxDateSec: float | None) -> tuple[str, str, str, dict]:
+        """(the table, the column, the WHERE clause, its parameters) of a field within a range"""
+        fields = self._getFields()
+        if paramName not in fields:
+            raise Exception(f"no such param '{paramName}' in {self.getBaseName()}")
+        table, column, name = fields[paramName]
+        tsCol = self._ident(self._tsCol)
+        where = [f"{self._ident(column)} IS NOT NULL"]
+        if minDateSec is not None:
+            where.append(f"{tsCol} >= fromUnixTimestamp64Micro(toInt64({int(round(minDateSec * 1e6))}))")
+        if maxDateSec is not None:
+            where.append(f"{tsCol} <= fromUnixTimestamp64Micro(toInt64({int(round(maxDateSec * 1e6))}))")
+        params = {}
+        if name is not None:
+            where.append(f"toString({self._ident(self._paramNamesKey)}) = %(paramName)s")
+            params["paramName"] = name
+        return self._tableIdent(table), self._ident(column), " AND ".join(where), params
+
+    def loadAggregated(self, paramName: str, minDateSec: float | None, maxDateSec: float | None, bucketSec: float,
+                       abortEvent: threading.Event | None = None) -> pd.DataFrame | None:
+        """The min and max of each bucket, computed by ClickHouse (argMin / argMax by intDiv of the time)."""
+        from testsuit.datatools.minmax import from_bucket_rows
+        table, column, where, params = self._live_where(paramName, minDateSec, maxDateSec)
+        us = max(1, int(round(bucketSec * 1e6)))
+        tsCol = self._ident(self._tsCol)
+        query = (f"SELECT intDiv(t, {us}) AS b, argMin(t, v), min(v), argMax(t, v), max(v) FROM "
+                 f"(SELECT toUnixTimestamp64Micro(toDateTime64({tsCol}, 6)) AS t, toFloat64({column}) AS v "
+                 f"FROM {table} WHERE {where}) GROUP BY b ORDER BY b")
+        columns = self._execute(query, params, columnar=True)
+        if not columns or not len(columns[0]):
+            return None
+        return from_bucket_rows(paramName, np.asarray(columns[1], dtype="float64") / 1e6, columns[2],
+                                np.asarray(columns[3], dtype="float64") / 1e6, columns[4])
+
+    def getLastTimeSec(self, paramName: str) -> float | None:
+        table, _, where, params = self._live_where(paramName, None, None)
+        rows = self._execute(f"SELECT toUnixTimestamp64Micro(toDateTime64(max({self._ident(self._tsCol)}), 6)), count() "
+                             f"FROM {table} WHERE {where}", params)
+        if not rows or not rows[0][1]:
+            return None
+        return rows[0][0] / 1e6

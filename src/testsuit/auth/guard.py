@@ -82,6 +82,9 @@ GET     /plot/plotly.js                             guest
 POST    /plot/sources                               guest
 GET     /plot/readable                              guest
 POST    /plot/figure                                guest
+GET     /plot/live                                  guest
+POST    /plot/live                                  guest
+POST    /plot/live/detail                           guest
 POST    /plot/export/html                           editor
 POST    /plot/export/csv                            editor
 GET     /extract/info                               guest

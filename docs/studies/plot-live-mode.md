@@ -1,6 +1,10 @@
 # Feasibility study: a Live mode for the Plot page (databases, growing CSV files)
 
-Status: study, nothing implemented. December 2026.
+Status: implemented in December 2026 (`src/testsuit/exploit/editor/live.py`, `testsuit/datatools/minmax.py`, the
+`loadAggregated` of the database loaders, `ui/src/plot/live.ts`), with the changes asked after the study: the buckets
+match the plot's width (no oversampling), the window keeps being read while zoomed, and the user types the time frame.
+Not done: computed parameters (the Plot page has none), live 3D, sharing a feed between users of different
+connection files.
 
 ## 1. The ask
 

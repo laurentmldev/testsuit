@@ -75,6 +75,12 @@ One file names the modes to turn on and has one section per mode::
     max_jobs = 2                       # Extract and Inspect jobs running at once, the others queued
     memory_reserve = "1GB"             # memory kept free: a parameter that would leave less waits
 
+    [plot]                             # the Live mode of the Plot page (databases, appended CSV files)
+    live = true                        # false: no Live toggle, and the server refuses to follow any source
+    live_max_rate = 2.0                # refreshes per second at most, per source, whatever the number of pages
+    live_window = "10m"                # the time frame the page starts with (the user changes it)
+    live_max_window = "24h"            # the longest time frame the user may follow
+
     [grafana]                          # optional: the Grafana of the Grafana datasource tool (testsuit.datatools.grafana)
     url = "https://grafana.lab"
     user = "testsuit"                  # a Grafana server admin (any org), or token_file: a service account (one org)
@@ -470,6 +476,35 @@ class ToolsSettings(_Model):
         return [t for t in TOOLS if t in v]
 
 
+class PlotSettings(_Model):
+    """The Live mode of the Plot page ([plot]; testsuit.exploit.editor.live): the newest data of a database or of
+    a CSV file being written, followed at a few refreshes per second, min/max aggregated to the plot's width."""
+    live: bool = True
+    live_max_rate: float = Field(default=2.0, gt=0, le=20)
+    live_window: str = "10m"
+    live_max_window: str = "24h"
+
+    @field_validator("live_window", "live_max_window")
+    @classmethod
+    def _window(cls, v, info):
+        from testsuit.exploit.editor.live import parse_window
+        try:
+            parse_window(v)
+        except ValueError as e:
+            raise ValueError(f"plot.{info.field_name}: {e}") from None
+        return v
+
+    def model_post_init(self, _ctx) -> None:
+        from testsuit.exploit.editor.live import parse_window
+        if parse_window(self.live_window) > parse_window(self.live_max_window):
+            raise ValueError("plot.live_window: longer than plot.live_max_window")
+
+    def live_settings(self) -> dict:
+        """What testsuit.exploit.editor.live.LiveFeeds takes."""
+        return {"enabled": self.live, "max_rate": self.live_max_rate, "window": self.live_window,
+                "max_window": self.live_max_window}
+
+
 class GrafanaOrg(_Model):
     """An organization of Grafana the datasources may be created in ([grafana.orgs.<key>])."""
     name: str | None = None                   # its name in Grafana (default: the key), or:
@@ -528,6 +563,7 @@ class AppConfig(_Model):
     cache: CacheSettings = Field(default_factory=CacheSettings)
     log: LogSettings = Field(default_factory=LogSettings)
     tools: ToolsSettings = Field(default_factory=ToolsSettings)
+    plot: PlotSettings = Field(default_factory=PlotSettings)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)
     # the Grafana the Grafana datasource tool creates datasources in; None: no Grafana, the tool is not offered

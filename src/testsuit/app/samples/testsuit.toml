@@ -187,6 +187,21 @@ modes = ["exploit"]
 # this available (the machine's, or its container's cgroup limit), and fails after 5 minutes. Default: 1GB.
 #memory_reserve = "1GB"
 
+# ── [plot]: the Live mode of the Plot page ───────────────────────────────────────────────────────────────────
+# Live follows the newest data of a database source, or of a CSV file being written (rows appended in time order):
+# refreshed a few times a second, each line read as the min and max of what one pixel of the plot shows (the
+# database computes them in its query), so that a fast source never floods the database, the server or the page.
+#[plot]
+# false: no Live checkbox on the Plot page, and the server refuses to follow any source. Default: true.
+#live = true
+# The most refreshes per second, per source, whatever the number of pages following it (the page offers rates up
+# to this one, 2 per second by default). Default: 2.
+#live_max_rate = 2.0
+# The time frame the page starts with, back from the newest value (the user types another one). Default: 10m.
+#live_window = "10m"
+# The longest time frame a user may follow (s, m, h or d). Default: 24h.
+#live_max_window = "24h"
+
 # ── [grafana]: the Grafana datasources of the destinations ───────────────────────────────────────────────────
 # The Grafana datasource tool, and the "Create a Grafana datasource" option of Extract, create a datasource of a
 # database of a destination (below) in this Grafana, named "<project> - <title>" or "<project> - <title> -
