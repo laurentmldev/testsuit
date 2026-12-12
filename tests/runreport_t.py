@@ -179,3 +179,16 @@ def test_run_export_sections(run_with_lab_changes, tmp_path):
     assert hashlib.sha256(out.read_bytes()).hexdigest() != reportseal.verify_bytes(out.read_bytes())["sha256"]
     with pytest.raises(SequencerError, match="for the report of a run only"):
         asyncio.run(seq.start_export("campaign", "x", sections="review"))
+
+
+def test_files_section_shows_modified_inputs():
+    """An input found modified on the target (run.inputs): flagged, the run's inputs not conform."""
+    from testsuit.sequencer.reportlinks import OnlineLinks
+    from testsuit.sequencer.reportparts import files_html
+    run = {"id": "r1", "inputs": {"conform": False, "checked": ["dut"], "modified": [
+        {"slot": "dut", "path": "conf.txt", "state": "modified", "sha256": "a" * 64, "collected_sha256": "b" * 64}]}}
+    files = [{"slot": "dut", "kind": "input", "path": "data/dut/input/conf.txt", "size": 3, "sha256": "a" * 64,
+              "expected": "a" * 64, "state": "modified"},
+             {"slot": "dut", "kind": "input_modified", "path": "data/dut/input_modified/conf.txt", "size": 4, "sha256": "b" * 64}]
+    page = files_html(run, files, OnlineLinks(None), {})
+    assert "<b>not conform</b>: 1 input file(s) modified" in page and '<tr class="warn">' in page and "input modified" in page
