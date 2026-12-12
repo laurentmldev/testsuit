@@ -721,7 +721,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         initial={file || undefined} line={line} inputs={r.inputs?.modified} />}
       {tab === "resources" && <ResourcesTab runId={r.id} ended={!live} />}
       {tab === "description" && r.has_description && <RunDescription runId={r.id} />}
-      {tab === "requirements" && <RunsCoverage path={`runs/${r.id}/requirements`} events={["run", "step"]} title={tr("The requirements this test and its checks verify, by this run")} />}
+      {tab === "requirements" && <RunsCoverage path={`runs/${r.id}/requirements`} events={["run", "step"]} report={false} title={tr("The requirements this test and its checks verify, by this run (in its report: the Report button above)")} />}
       {tab === "review" && ended && <RunReviewTab run={r} onChanged={run.refresh} />}
       {tab === "issues" && ended && <RunIssuesTab runId={r.id} known={known.data} onChanged={known.refresh} />}
     </div>

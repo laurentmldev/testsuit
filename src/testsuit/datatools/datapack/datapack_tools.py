@@ -111,6 +111,8 @@ class DatapackError(Exception):
     """The datapack cannot be generated."""
 
 
+WORKSPACE_DIFF = "definition/workspace.diff"   # local changes of the sources at generation (not conform)
+
 def _info(text: str) -> None:
     print(text + Style.RESET_ALL)
 
@@ -168,6 +170,41 @@ def git_state(folder: Path) -> dict | None:
     except Exception:
         remote = None
     return {"commit": commit, "tag": tag, "clean": not dirty, "repo": remote, "root": repo.working_tree_dir}
+
+
+DIFF_MAX = 5 * 10**6                       # local changes recorded, at most (bytes of unified difference)
+
+
+def git_diff(folder: Path, limit: int = DIFF_MAX) -> str | None:
+    """The local changes of the git work tree holding folder, under folder: a unified difference against its commit,
+    untracked files as added ones; None when not in a work tree. Cut at limit (marked)."""
+    try:
+        import git
+        repo = git.Repo(folder, search_parent_directories=True)
+        root = Path(repo.working_tree_dir).resolve()
+        rel = folder.resolve().relative_to(root).as_posix() or "."
+    except Exception:
+        return None
+    try:
+        out = repo.git.diff("HEAD", "--no-color", "--", rel) if repo.head.is_valid() else ""
+    except Exception:
+        out = ""
+    parts = [out] if out else []
+    size = len(out)
+    for name in repo.untracked_files:
+        if size > limit:
+            break
+        if rel != "." and not (name == rel or name.startswith(rel.rstrip("/") + "/")):
+            continue
+        try:
+            parts.append(repo.git.diff("--no-index", "--no-color", "--", "/dev/null", name, with_exceptions=False))
+        except Exception:
+            parts.append(f"new file {name} (not readable)")
+        size += len(parts[-1])
+    text = "\n".join(p for p in parts if p)
+    if len(text) > limit:
+        text = text[:limit] + f"\n[… cut at {limit} bytes …]\n"
+    return text
 
 
 def _check_git_state(label: str, folder: Path, nocheck: bool) -> dict | None:
@@ -963,6 +1000,14 @@ class _Builder:
                 entry["path"] = Path(os.path.relpath(path, root)).as_posix()
             entry.update({"repo": state.get("repo"), "commit": state.get("commit"), "tag": state.get("tag"),
                           "clean": state.get("clean")})
+            if not state.get("clean"):                 # its local changes, kept in the datapack for the run report
+                folder = path if path.is_dir() else path.parent
+                key = (root, str(folder))
+                diffs = self.__dict__.setdefault("_diffs", {})
+                if key not in diffs:
+                    diffs[key] = git_diff(folder) or ""
+                if diffs[key]:
+                    entry["diff"] = WORKSPACE_DIFF
         else:
             entry.update({"repo": None, "commit": None, "tag": None, "clean": False})
         return entry
@@ -1084,7 +1129,12 @@ class _Builder:
         if self.values:
             (self.work / "values.json").write_text(json.dumps({"format": 1, "files": self.values}, ensure_ascii=False,
                                                               separators=(",", ":")), encoding="utf-8")
+        self._diffs: dict = {}
         baseline = self.baseline(name, components, testdef_git)
+        diffs = [d for d in dict.fromkeys(self._diffs.values()) if d]
+        if diffs:
+            (self.work / WORKSPACE_DIFF).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / WORKSPACE_DIFF).write_text("\n".join(diffs), encoding="utf-8")
         _dump_yaml(self.work / "baseline.yml", baseline, "# where the contents of this datapack come from (sequencer README, section 5.3)\n")
         problems = check_baseline(baseline, self.expected_baseline, parts=("datapack", "sources", "tools"))
         for problem in problems:
