@@ -3661,5 +3661,8 @@
  "pz8w1y": "verbunden, nichts Neues seit {0}",
  "16r3kl3": "verbunden, langsam: die letzte Abfrage dauerte {0}",
  "85harr": "Daten kommen an",
- "15e4g5y": "Grün: neue Werte kommen an. Grün blinkend: verbunden, aber kein neuer Wert (oder keiner im Zeitraum). Gelb: verbunden, die Abfragen sind langsam. Rot: keine Verbindung (der Grund wird angezeigt), gleich neuer Versuch. Grau: pausiert oder wartend."
+ "15e4g5y": "Grün: neue Werte kommen an. Grün blinkend: verbunden, aber kein neuer Wert (oder keiner im Zeitraum). Gelb: verbunden, die Abfragen sind langsam. Rot: keine Verbindung (der Grund wird angezeigt), gleich neuer Versuch. Grau: pausiert oder wartend.",
+ "12nvmri": "Den neuesten Daten einer Datenbank oder einer gerade geschriebenen CSV-Datei folgen: mehrmals pro Sekunde aktualisiert, in Zeitabschnitten passend zum Punkte-Budget (Min. und Max. von X, Y und Z in jedem, die anderen zwei Koordinaten interpoliert)",
+ "lgsgu9": "Jeder Zeitabschnitt liefert Min. und Max. von X, Y und Z dort, wo sie auftraten, die anderen zwei Koordinaten interpoliert; mehr Punkte: kürzere Abschnitte",
+ "1y06og8": "{0} pro Abschnitt"
 }

@@ -44,6 +44,15 @@ def nice_bucket(span: float, pixels: int) -> float:
     return max(MIN_BUCKET, float(f"{w:.6g}"))
 
 
+def buckets_at_most(span: float, count: int) -> int:
+    """The pixels to give nice_bucket so that span holds at most count buckets: the bucket rounded up to 1, 2 or 5
+    times a power of 10 instead of down (a budget of points, not a width to fill)."""
+    raw = max(MIN_BUCKET, float(span) / max(1, int(count)))
+    exp = math.floor(math.log10(raw) - 1e-9)
+    w = min(m * 10 ** e for e in (exp, exp + 1) for m in _NICE if m * 10 ** e >= raw * (1 - 1e-9))
+    return max(1, int(math.floor(float(span) / w * (1 + 1e-9))))
+
+
 def bucket_start(t: float, width: float) -> float:
     """The start of the bucket holding the time t."""
     return math.floor(t / width) * width
@@ -82,3 +91,26 @@ def from_bucket_rows(name: str, tmin, vmin, tmax, vmax) -> pd.DataFrame:
     df = pd.DataFrame({name: v[ok]}, index=t[ok])
     df = df[~df.index.duplicated(keep="first")].sort_index(kind="stable")
     return df
+
+
+def align_xyz(frames: list[pd.DataFrame | pd.Series]) -> pd.DataFrame:
+    """The 3D points of three min/max series (X, Y, Z), each held by time buckets at its own times: at every time
+    one of them has a value (its min or its max of a bucket), the other two interpolated in time between their own
+    values. The extremes of each axis are kept where they happened (a short excursion stays seen); the coordinates
+    interpolated are off by at most what that axis moves within one bucket. Only the times all three cover: {x, y,
+    z} by time, in time order."""
+    series = []
+    for f in frames:
+        s = f.iloc[:, 0] if isinstance(f, pd.DataFrame) else f
+        s = pd.to_numeric(s, errors="coerce").dropna()
+        s = s[~s.index.duplicated(keep="last")].sort_index()
+        series.append(s)
+    if any(not len(s) for s in series):
+        return pd.DataFrame({"x": [], "y": [], "z": []}, dtype="float64")
+    t0 = max(float(s.index[0]) for s in series)
+    t1 = min(float(s.index[-1]) for s in series)
+    times = np.unique(np.concatenate([np.asarray(s.index, dtype="float64") for s in series]))
+    times = times[(times >= t0) & (times <= t1)]
+    cols = {name: np.interp(times, np.asarray(s.index, dtype="float64"), s.to_numpy(dtype="float64"))
+            for name, s in zip("xyz", series)}
+    return pd.DataFrame(cols, index=times)

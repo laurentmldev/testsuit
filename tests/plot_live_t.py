@@ -163,11 +163,51 @@ def test_live_csv(root):
     assert dx[0] >= T0 + 150 - 0.02 and dx[-1] <= T0 + 160 and len(dx) > 900
 
 
+def test_live_3d(root):
+    path = root / "traj.csv"
+    rows = [(T0 + i * 0.01, np.cos(i / 300), np.sin(i / 300), 50.0 if i == 17345 else i / 1000) for i in range(20000)]
+    # X and Y peak away from Z's spike: Z's lone sample still makes a point
+    path.write_text("time,x,y,z\n" + "".join(f"{t:.3f},{x:.6f},{y:.6f},{z}\n" for t, x, y, z in rows))
+    plots = PlotData(live={"max_rate": 1000})
+    spec = {"sources": [str(path)], "projection": "3d", "xTimestamp": False, "maxPoints": 6000,
+            "traces": [{"id": "t", "fields": ["traj.csv::x", "traj.csv::y", "traj.csv::z"]}], "live": {"window": "60s"}}
+    first = json.loads(plots.live_poll(spec))
+    assert not first["errors"] and first["traces"][0]["error"] is None
+    assert first["bucket"] == 0.1                              # 6000 points / 6 a bucket: 1000 buckets of 60 s at most
+    d = first["figure"]["data"][0]
+    assert d["type"] == "scatter3d" and len(d["x"]) == len(d["z"]) == len(d["customdata"]) <= 6 * 601
+    t = d["customdata"]
+    assert t == sorted(t) and t[-1] == pytest.approx(T0 + 199.99) and t[0] >= T0 + 199.99 - 60 - 0.1
+    assert max(d["z"]) == 50.0                                 # the spike of Z kept where it happened
+    k = d["z"].index(50.0)
+    assert t[k] == pytest.approx(T0 + 173.45)
+    assert d["x"][k] == pytest.approx(np.cos(17345 / 300), abs=1e-3)   # X there interpolated within its bucket
+
+    # rows appended: only the points from the last bucket held minus the lateness, with their time and z
+    with open(path, "a") as f:
+        f.write("".join(f"{T0 + i * 0.01:.3f},0,0,{i / 1000}\n" for i in range(20000, 20300)))
+    spec["live"].update(signature=first["signature"], have=[t[-1]])
+    more = json.loads(plots.live_poll(spec))
+    s = more["series"][0]
+    assert s["since"] == pytest.approx(bucket_start(T0 + 199.99 - 2, 0.1))
+    assert len(s["x"]) == len(s["z"]) == len(s["t"]) and s["t"][0] >= s["since"] and s["t"][-1] == pytest.approx(T0 + 202.99)
+    with pytest.raises(CriteriaError, match="3D"):
+        plots.live_detail({**spec, "live": {"window": "60s", "detail": {"x0": T0 + 150, "x1": T0 + 160}}})
+
+
+def test_align_xyz():
+    from testsuit.datatools.minmax import align_xyz
+    x = pd.Series([0.0, 10.0], index=[0.0, 10.0])
+    y = pd.Series([5.0, 5.0, 5.0], index=[1.0, 4.0, 12.0])
+    z = pd.Series([1.0, 3.0], index=[2.0, 6.0])
+    out = align_xyz([x, y, z])
+    assert list(out.index) == [2.0, 4.0, 6.0]                  # only where all three are known
+    assert list(out["x"]) == [2.0, 4.0, 6.0] and list(out["z"]) == [1.0, 2.0, 3.0]
+
+
 def test_live_needs_a_live_input(root):
     (root / "a.csv").write_text("time,a\n" + "".join(f"{T0 + i},{i}\n" for i in range(10)))
     plots = PlotData()
-    with pytest.raises(CriteriaError, match="2D"):
-        plots.live_poll({**_spec(root / "a.csv", ["a.csv::a"]), "projection": "3d"})
     with pytest.raises(CriteriaError, match="can be followed live"):
         plots.live_poll(_spec(root, ["plot_live_t (2)::a"]) | {"sources": [str(root)]})     # a folder
     with pytest.raises(CriteriaError, match="at most"):

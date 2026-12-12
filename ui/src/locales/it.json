@@ -3661,5 +3661,8 @@
  "pz8w1y": "connesso, niente di nuovo da {0}",
  "16r3kl3": "connesso, lento: l'ultima query ha richiesto {0}",
  "85harr": "ricezione dei dati",
- "15e4g5y": "Verde fisso: arrivano nuovi valori. Verde lampeggiante: connesso, ma nessun nuovo valore (o nessuno nel periodo). Giallo: connesso, le query sono lente. Rosso: nessuna connessione (il motivo è mostrato), nuovo tentativo a breve. Grigio: in pausa o in attesa."
+ "15e4g5y": "Verde fisso: arrivano nuovi valori. Verde lampeggiante: connesso, ma nessun nuovo valore (o nessuno nel periodo). Giallo: connesso, le query sono lente. Rosso: nessuna connessione (il motivo è mostrato), nuovo tentativo a breve. Grigio: in pausa o in attesa.",
+ "12nvmri": "Seguire i dati più recenti di un database, o di un file CSV in scrittura: aggiornato più volte al secondo, per intervalli di tempo dimensionati sul budget di Punti (il min e il max di X, Y e Z in ciascuno, le altre due coordinate interpolate)",
+ "lgsgu9": "Ogni intervallo di tempo dà il min e il max di X, Y e Z dove sono avvenuti, le altre due coordinate interpolate; più Punti: intervalli più brevi",
+ "1y06og8": "{0} per intervallo"
 }

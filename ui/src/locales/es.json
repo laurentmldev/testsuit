@@ -3661,5 +3661,8 @@
  "pz8w1y": "conectado, nada nuevo desde hace {0}",
  "16r3kl3": "conectado, lento: la última consulta tardó {0}",
  "85harr": "recibiendo datos",
- "15e4g5y": "Verde fijo: llegan valores nuevos. Verde intermitente: conectado, pero sin valores nuevos (o ninguno en el periodo). Amarillo: conectado, las consultas son lentas. Rojo: sin conexión (se muestra el motivo), nuevo intento en breve. Gris: en pausa o esperando."
+ "15e4g5y": "Verde fijo: llegan valores nuevos. Verde intermitente: conectado, pero sin valores nuevos (o ninguno en el periodo). Amarillo: conectado, las consultas son lentas. Rojo: sin conexión (se muestra el motivo), nuevo intento en breve. Gris: en pausa o esperando.",
+ "12nvmri": "Seguir los datos más recientes de una base de datos, o de un archivo CSV que se está escribiendo: actualizado varias veces por segundo, por intervalos de tiempo ajustados al presupuesto de Puntos (el mín. y el máx. de X, Y y Z en cada uno, las otras dos coordenadas interpoladas)",
+ "lgsgu9": "Cada intervalo de tiempo da el mín. y el máx. de X, Y y Z donde ocurrieron, las otras dos coordenadas interpoladas; más Puntos: intervalos más cortos",
+ "1y06og8": "{0} por intervalo"
 }

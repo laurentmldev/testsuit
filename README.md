@@ -348,7 +348,7 @@ exploit mode its folder is not touched; a tests repository added by URL is remov
 
 ### The Plot page in Live mode
 
-**Live** (on the axes bar of the Plot page, 2D) follows the newest data of a database added with **Database…**
+**Live** (on the axes bar of the Plot page, 2D and 3D) follows the newest data of a database added with **Database…**
 (InfluxDB 3, InfluxDB 2, ClickHouse), or of a CSV file being written (picked alone, in its plain format, rows appended
 in time order): the figure is refreshed a few times a second over the time frame typed in **Last** (`10m` by
 default, `30s`, `2h`, `1d`), the x axis following the newest value. Each line is read as the min and the max of what
@@ -359,6 +359,12 @@ panning stops the following and reads the range shown again at its own resolutio
 being read, so that going back with **Follow** (or a double-click) shows no hole. **Smooth flow** (on by default) shows
 the points of each refresh as their time comes, the time axis sliding with the clock about one refresh behind the
 newest data, rather than a jump at each refresh. **Pause** stops the refreshes, as does hiding the browser tab. Fields of other inputs (a folder, other formats) stay as they are in the same figure.
+
+In 3D, there is no time axis to fill pixel by pixel: the time frame is cut into buckets so that the points stay
+within the **Points** budget (up to 6 a bucket), each bucket giving the min and the max of X, Y and Z where they
+happened, the other two coordinates of each of those points interpolated in time (off by at most what they move
+within one bucket). A short excursion along any axis stays seen. Smooth flow makes the points appear as their time
+comes; there is no zoom detail (zooming in 3D moves the camera).
 
 A light at the start of the Live bar tells a lost connection from a quiet source: **green**, new values come in;
 **blinking green**, connected, but nothing new for a while (10 refreshes, at least 5 s) or no value at all in the
