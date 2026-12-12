@@ -3661,5 +3661,8 @@
  "pz8w1y": "connectat, res de nou des de fa {0}",
  "16r3kl3": "connectat, lent: l'última consulta ha trigat {0}",
  "85harr": "rebent dades",
- "15e4g5y": "Verd fix: arriben valors nous. Verd intermitent: connectat, però cap valor nou (o cap en el període). Groc: connectat, les consultes són lentes. Vermell: sense connexió (es mostra el motiu), nou intent aviat. Gris: en pausa o esperant."
+ "15e4g5y": "Verd fix: arriben valors nous. Verd intermitent: connectat, però cap valor nou (o cap en el període). Groc: connectat, les consultes són lentes. Vermell: sense connexió (es mostra el motiu), nou intent aviat. Gris: en pausa o esperant.",
+ "12nvmri": "Seguir les dades més recents d'una base de dades, o d'un fitxer CSV que s'està escrivint: actualitzat diverses vegades per segon, per intervals de temps ajustats al pressupost de Punts (el mín. i el màx. de X, Y i Z en cadascun, les altres dues coordenades interpolades)",
+ "lgsgu9": "Cada interval de temps dona el mín. i el màx. de X, Y i Z on van passar, les altres dues coordenades interpolades; més Punts: intervals més curts",
+ "1y06og8": "{0} per interval"
 }

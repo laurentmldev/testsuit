@@ -21,7 +21,7 @@ export interface LiveSettings { enabled: boolean; max_rate: number; window: numb
 
 /** The answer of a refresh. */
 export interface LiveAnswer {
-  figure?: any; series?: { index: number; since: number | null; x: (number | null)[]; y: (number | null)[] }[];
+  figure?: any; series?: { index: number; since: number | null; x: (number | null)[]; y: (number | null)[]; z?: (number | null)[]; t?: number[] }[];
   signature: [string, string][]; start: number | null; newest: number | null; lag: number | null; bucket: number;
   window: number; throttled: boolean; errors: Record<string, string>; dropped: number; status: LiveStatus;
   traces: { id: string; points: number; shown: number; error: string | null; series: number[] }[];
@@ -36,7 +36,18 @@ export interface LiveStatus {
   error: string | null; retry: number | null; last: number | null; quiet: number | null; empty: boolean; took: number;
 }
 
-export interface Line { x: number[]; y: (number | null)[] }
+/** A line followed: in 2D, y against the time x; in 3D, the points (x, y, z) at the times t. */
+export interface Line { x: number[]; y: (number | null)[]; z?: (number | null)[]; t?: number[] }
+
+/** The times of a line's points, by which it is kept: t in 3D, x in 2D. */
+export const timesOf = (line: Line): number[] => line.t ?? line.x;
+
+/** The points [from, to) of a line. */
+export function sliceLine(line: Line, from: number, to?: number): Line {
+  const out: Line = { x: line.x.slice(from, to), y: line.y.slice(from, to) };
+  if (line.t) { out.t = line.t.slice(from, to); out.z = (line.z || []).slice(from, to); }
+  return out;
+}
 
 /** The detail of a zoom: the lines followed within [x0, x1] (seconds), by index of line. */
 export interface Detail { x0: number; x1: number; lines: Record<number, Line> }
@@ -59,7 +70,11 @@ export function windowText(seconds: number): string {
 
 /** The lines of a figure sent whole, as the page keeps them. */
 export function linesOf(figure: any): Line[] {
-  return (figure?.data || []).map((d: any) => ({ x: Array.from(d.x || []) as number[], y: Array.from(d.y || []) as (number | null)[] }));
+  return (figure?.data || []).map((d: any) => {
+    const line: Line = { x: Array.from(d.x || []) as number[], y: Array.from(d.y || []) as (number | null)[] };
+    if (d.type === "scatter3d") { line.z = Array.from(d.z || []) as (number | null)[]; line.t = Array.from(d.customdata || []) as number[]; }
+    return line;
+  });
 }
 
 /** The points of a refresh applied to the lines kept: those from since on replaced, then those before start dropped
@@ -68,17 +83,21 @@ export function applySeries(lines: Line[], series: LiveAnswer["series"], start: 
   for (const s of series || []) {
     const line = lines[s.index];
     if (!line) continue;
-    let keep = line.x.length;
+    const times = timesOf(line);
+    let keep = times.length;
     if (s.since == null) keep = 0;
-    else while (keep > 0 && line.x[keep - 1] >= s.since) keep--;
-    line.x = line.x.slice(0, keep).concat(s.x as number[]);
-    line.y = line.y.slice(0, keep).concat(s.y);
+    else while (keep > 0 && times[keep - 1] >= s.since) keep--;
+    const kept = sliceLine(line, 0, keep);
+    line.x = kept.x.concat(s.x as number[]);
+    line.y = kept.y.concat(s.y);
+    if (line.t) { line.t = kept.t!.concat(s.t || []); line.z = kept.z!.concat(s.z || []); }
   }
   if (start == null) return;
   for (const line of lines) {
+    const times = timesOf(line);
     let drop = 0;
-    while (drop < line.x.length && line.x[drop] < start) drop++;
-    if (drop) { line.x = line.x.slice(drop); line.y = line.y.slice(drop); }
+    while (drop < times.length && times[drop] < start) drop++;
+    if (drop) Object.assign(line, sliceLine(line, drop));
   }
 }
 
@@ -110,10 +129,11 @@ export function duration(seconds: number): string {
   return `${+seconds.toPrecision(3)} s`;
 }
 
-/** How many points of a line have x <= xMax (x in order). */
+/** How many points of a line have a time <= xMax (in order). */
 export function countUpTo(line: Line, xMax: number): number {
-  let lo = 0, hi = line.x.length;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (line.x[mid] <= xMax) lo = mid + 1; else hi = mid; }
+  const times = timesOf(line);
+  let lo = 0, hi = times.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (times[mid] <= xMax) lo = mid + 1; else hi = mid; }
   return lo;
 }
 

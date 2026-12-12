@@ -24,7 +24,7 @@ import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPa
 import { DatabaseDialog, dbEntries, dbLabels, useDbSources } from "../extract/ExtractPage";
 import { classes, MenuButton, notify, setQuery, useRoute } from "../util";
 import { tr, trx } from "../i18n";
-import { ago, applySeries, countUpTo, duration, linesOf, Playhead, RATES, windowSeconds, windowText, withDetail, type Detail, type Line, type LiveAnswer, type LiveSettings, type LiveStatus } from "./live";
+import { ago, applySeries, countUpTo, duration, linesOf, sliceLine, Playhead, RATES, windowSeconds, windowText, withDetail, type Detail, type Line, type LiveAnswer, type LiveSettings, type LiveStatus } from "./live";
 
 const BASE = "plot";
 const STORE = "mxp.plot";
@@ -292,7 +292,7 @@ export function PlotPage() {
   const spec = useMemo(() => ({ sources, ...options, index: options.index || null, traces }), [sources, options, traces]);
   const specText = JSON.stringify(spec);
   const uirevision = `${sources.join("|")}#${options.projection}`;
-  const liveOn = !!(options.live && liveSettings?.enabled && options.projection === "2d");
+  const liveOn = !!(options.live && liveSettings?.enabled);
   const liveRate = Math.min(options.liveRate || 2, liveSettings?.max_rate || 2);
   useEffect(() => {
     if (liveOn) return;           // the Live mode draws it (below)
@@ -336,12 +336,13 @@ export function PlotPage() {
     const cut = at !== undefined && followRef.current ? at * L.unit : undefined;
     const data = L.data.map((t, i) => {
       const line = L.lines[i] || { x: [], y: [] };
-      let shown = d ? withDetail(line, d.lines[i], d.x0 * L.unit, d.x1 * L.unit) : line;
-      if (cut !== undefined) { const n = countUpTo(shown, cut); shown = { x: shown.x.slice(0, n), y: shown.y.slice(0, n) }; }
-      return { ...t, x: shown.x, y: shown.y };
+      let shown = d && !line.t ? withDetail(line, d.lines[i], d.x0 * L.unit, d.x1 * L.unit) : line;
+      if (cut !== undefined) shown = sliceLine(shown, 0, countUpTo(shown, cut));
+      // 3D: the points up to the playhead (their times as customdata), the camera left as the user put it
+      return line.t ? { ...t, x: shown.x, y: shown.y, z: shown.z, customdata: shown.t } : { ...t, x: shown.x, y: shown.y };
     });
     const end = cut ?? (L.newest != null ? L.newest * L.unit : null);
-    const layout = followRef.current && end != null
+    const layout = followRef.current && end != null && !L.lines.some((l) => l.t)
       ? { ...L.layout, xaxis: { ...L.layout.xaxis, range: [end - L.window * L.unit, end], autorange: false } } : L.layout;
     await P.react(gd, data, layout, CONFIG);
   };
@@ -677,8 +678,10 @@ export function PlotPage() {
             <select value={options.maxPoints} onChange={(e) => setOptions({ maxPoints: Number(e.target.value) })}>
               {POINTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></label>
-          {liveSettings?.enabled && !is3d && (
-            <label className="check" title={tr("Follow the newest data of a database, or of a CSV file being written: refreshed a few times a second, each line aggregated to the plot's width (the min and max of each pixel)")}>
+          {liveSettings?.enabled && (
+            <label className="check" title={is3d
+              ? tr("Follow the newest data of a database, or of a CSV file being written: refreshed a few times a second, by time buckets sized to the Points budget (the min and max of X, Y and Z in each, the other two coordinates interpolated)")
+              : tr("Follow the newest data of a database, or of a CSV file being written: refreshed a few times a second, each line aggregated to the plot's width (the min and max of each pixel)")}>
               <input type="checkbox" checked={options.live} onChange={(e) => { setOptions({ live: e.target.checked }); setFollow(true); setPaused(false); }} />{tr("Live")}</label>
           )}
         </div>
@@ -703,7 +706,9 @@ export function PlotPage() {
               {lightOf(liveStatus?.status, liveDown, paused, Math.max(0, (now - liveAt) / 1000)).text}
               {!paused && liveStatus?.newest != null
                 ? <> · {tr("newest value {0} ago", ago(Math.max(0, now / 1000 - liveStatus.newest)))}</> : null}
-              {liveStatus?.bucket ? <> · <span title={tr("Each pixel of the plot shows the min and the max of this much time; zoom in for more")}>{tr("{0} per pixel", duration(liveStatus.bucket))}</span></> : null}
+              {liveStatus?.bucket ? <> · {is3d
+                ? <span title={tr("Each time bucket gives the min and the max of X, Y and Z where they happened, the other two coordinates interpolated; more Points: shorter buckets")}>{tr("{0} per bucket", duration(liveStatus.bucket))}</span>
+                : <span title={tr("Each pixel of the plot shows the min and the max of this much time; zoom in for more")}>{tr("{0} per pixel", duration(liveStatus.bucket))}</span>}</> : null}
               {!follow && live.current.detail ? <> · {tr("zoom detail")}</> : null}
               {liveStatus?.dropped ? <> · <span title={tr("Rows older than the newest one read: left out (rows are expected in time order)")}>{trx("{0} rows out of order", liveStatus.dropped)}</span></> : null}
             </span>

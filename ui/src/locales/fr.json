@@ -3661,5 +3661,8 @@
  "pz8w1y": "connecté, rien de nouveau depuis {0}",
  "16r3kl3": "connecté, lent : la dernière requête a pris {0}",
  "85harr": "réception des données",
- "15e4g5y": "Vert fixe : de nouvelles valeurs arrivent. Vert clignotant : connecté, mais aucune nouvelle valeur (ou aucune dans la période). Jaune : connecté, les requêtes sont lentes. Rouge : pas de connexion (la raison est affichée), nouvel essai sous peu. Gris : en pause ou en attente."
+ "15e4g5y": "Vert fixe : de nouvelles valeurs arrivent. Vert clignotant : connecté, mais aucune nouvelle valeur (ou aucune dans la période). Jaune : connecté, les requêtes sont lentes. Rouge : pas de connexion (la raison est affichée), nouvel essai sous peu. Gris : en pause ou en attente.",
+ "12nvmri": "Suivre les données les plus récentes d'une base de données, ou d'un fichier CSV en cours d'écriture : rafraîchi plusieurs fois par seconde, par tranches de temps dimensionnées selon le budget de Points (le min et le max de X, Y et Z dans chacune, les deux autres coordonnées interpolées)",
+ "lgsgu9": "Chaque tranche de temps donne le min et le max de X, Y et Z là où ils ont eu lieu, les deux autres coordonnées interpolées ; plus de Points : des tranches plus courtes",
+ "1y06og8": "{0} par tranche"
 }
