@@ -68,7 +68,8 @@ One file names the modes to turn on and has one section per mode::
     [destinations.lab-clickhouse]
     type = "clickhouse"
 
-    [tools]                            # the tools of the Tools tab (default: all of them)
+    [tools]                            # the tools (default: all of them): each a top-level tab in the exploit
+                                       # mode alone, subtabs of the Tools tab otherwise
     enabled = ["extract", "inspect", "delete", "grafana"]   # Extract (its modifier chain, derived parameters),
                                        # Inspect (stats, rate, gaps of parameters), Delete DB data, Grafana
                                        # datasource (only with [grafana])
@@ -442,7 +443,8 @@ class CacheSettings(_Model):
         return v
 
 
-# the tools of the Tools tab (exploit mode, and the Exploit tab of the sequencer), in their order: name -> label
+# the tools (top-level tabs of the exploit mode alone, subtabs of the Tools tab with both modes, of the Exploit tab of
+# the sequencer alone), in their order: name -> label
 TOOLS = {"extract": "Extract", "inspect": "Inspect", "delete": "Delete DB data", "grafana": "Grafana datasource"}
 
 

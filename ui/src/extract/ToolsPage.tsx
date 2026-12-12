@@ -11,9 +11,10 @@
 // You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 // see <https://www.gnu.org/licenses/>.
 
-// The Tools tab (#/tools/<tool> in the exploit mode, #/exploit/tools/<tool> in the sequencer): the tools turned on in
-// testsuit.toml ([tools] enabled; route /tools), as subtabs: Extract, Inspect, Delete DB data, Grafana datasource
-// (only with [grafana]). With both modes on, the exploit mode's Criteria and Plot pages lead the same row (lead).
+// The tools turned on in testsuit.toml ([tools] enabled; route /tools): Extract, Inspect, Delete DB data, Grafana
+// datasource (only with [grafana]). With both modes on, the subtabs of the Tools tab (#/tools/<tool>), after the exploit
+// mode's Criteria and Plot pages (lead); with the sequencer alone, the subtabs of the Tools subtab of Exploit
+// (#/exploit/tools/<tool>); with the exploit mode alone, each tool is a top-level tab of its own (#/tools/<tool>, no row).
 import { useEffect, useState } from "react";
 import { get } from "../api";
 import { classes } from "../util";
@@ -25,7 +26,8 @@ import { i18nTexts, tr, trx } from "../i18n";
 // the labels of the tools, as app/info gives them (TOOLS of testsuit.app.config)
 i18nTexts(["Extract", "Inspect", "Delete DB data", "Grafana datasource"]);
 
-const HINTS: Record<string, string> = {
+/** The hints of the tools (their tab's title). */
+export const TOOL_HINTS: Record<string, string> = {
   extract: tr("Write parameters to an HDF5 or CSV file, or into a database: within a time range, through a chain of steps, renamed"),
   inspect: tr("The rows, times, sample rate, gaps and values of parameters"),
   delete: tr("Delete data of a destination of testsuit.toml (its roles_delete)"),
@@ -46,7 +48,7 @@ function ToolsRow({ base, tools, tool, lead, page }: { base: string; tools: { na
   return (
     <div className="page subtabs-row"><div className="tabs subtabs">
       {(lead || []).map(([key, label, title]) => <a key={key} href={`#/${key}`} title={title} className={classes(page === key && "selected")}>{label}</a>)}
-      {tools.map((t) => <a key={t.name} href={`#/${base}/${t.name}`} title={HINTS[t.name]} className={classes(t.name === tool && "selected")}>{tr(t.label)}</a>)}
+      {tools.map((t) => <a key={t.name} href={`#/${base}/${t.name}`} title={TOOL_HINTS[t.name]} className={classes(t.name === tool && "selected")}>{tr(t.label)}</a>)}
     </div></div>
   );
 }
@@ -57,7 +59,8 @@ export function ToolsSubtabs({ base, lead, page }: { base: string; lead: LeadTab
   return <ToolsRow base={base} tools={tools || []} lead={lead} page={page} />;
 }
 
-export function ToolsPage({ base, tool, lead }: { base: string; tool: string; lead?: LeadTab[] }) {
+/** The page of a tool; row: its subtabs row (not when each tool is a top-level tab). */
+export function ToolsPage({ base, tool, lead, row = true }: { base: string; tool: string; lead?: LeadTab[]; row?: boolean }) {
   const [tools, error] = useTools();
   // no tool named, or one turned off: the first one on
   useEffect(() => {
@@ -65,11 +68,11 @@ export function ToolsPage({ base, tool, lead }: { base: string; tool: string; le
   }, [tools, tool]);
   if (error) return <div className="page"><div className="banner error">{error}</div></div>;
   if (!tools) return null;
-  if (!tools.length) return <div className="tools-host">{lead && <ToolsRow base={base} tools={[]} lead={lead} />}<div className="page"><h2>{tr("Tools")}</h2><p className="muted">{trx("No tool is turned on: {0} of testsuit.toml lists none.", <code>[tools] enabled</code>)}</p></div></div>;
+  if (!tools.length) return <div className="tools-host">{row && lead && <ToolsRow base={base} tools={[]} lead={lead} />}<div className="page"><h2>{tr("Tools")}</h2><p className="muted">{trx("No tool is turned on: {0} of testsuit.toml lists none.", <code>[tools] enabled</code>)}</p></div></div>;
   const current = tools.find((t) => t.name === tool);
   return (
     <div className="tools-host">
-      <ToolsRow base={base} tools={tools} tool={tool} lead={lead} />
+      {row && <ToolsRow base={base} tools={tools} tool={tool} lead={lead} />}
       {current?.name === "extract" && <ExtractPage key="extract" mode="extract" />}
       {current?.name === "inspect" && <ExtractPage key="inspect" mode="inspect" extractAt={tools.some((t) => t.name === "extract") ? `#/${base}/extract` : undefined} />}
       {current?.name === "delete" && <DeletePage />}
