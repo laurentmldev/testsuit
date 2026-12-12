@@ -317,6 +317,14 @@ enabled = ["extract", "inspect", "delete", "grafana"]
 #[sequencer.monitor]
 #interval = "30s"
 
+# Run reports end with a seal: their checksum, signed with the sequencer's Ed25519 key, so that a report can be shown
+# not to have changed since it was issued (tsq report-verify, or Verify a report in the UI). sign = false: the checksum
+# only. signing_key: the private key (PEM), relative to storage.root; default results/reports/signing-key.pem, made at
+# first use. Keep it safe: whoever has it can sign reports.
+#[sequencer.reports]
+#sign = true
+#signing_key = "/etc/testsuit/report-signing-key.pem"
+
 # ── [auth]: login with an OIDC provider, and the app roles ───────────────────────────────────────────────────
 # Without this section nobody logs in and everything is open (a lab machine). With it, users log in with an
 # OpenID Connect provider (Keycloak...), and every request is checked by their app role: guest, editor, admin.

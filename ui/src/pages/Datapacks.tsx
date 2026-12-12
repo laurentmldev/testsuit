@@ -18,6 +18,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { del, get, post, url, useResource } from "../api";
 import { GenerateDatapack } from "../editor/Generate";
+import { DescriptionPreview } from "../description";
 import { CampaignsTab } from "./Campaigns";
 import { RequirementsTab } from "./Requirements";
 import { IssuesTab } from "./Issues";
@@ -239,6 +240,12 @@ function Synthesis({ sid, ctx, testdef, config, setConfig }: {
       )}
       {data && (
         <>
+          {td?.description_doc && (
+            <Section title={tr("Description")}
+              actions={<button className="small" onClick={() => edit(td.description_doc.file)} title={tr("Edit the description document in the Editor")}>{tr("Edit…")}</button>}>
+              <DescriptionPreview sid={sid} testdef={testdef} config={config} />
+            </Section>
+          )}
           <LogicalConfig data={data} edit={edit} sid={sid} config={config} />
           <Criteria sid={sid} testdef={testdef} />
           <PipelineGraph sid={sid} testdef={testdef} config={config} edit={edit} />

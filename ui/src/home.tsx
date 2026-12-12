@@ -56,7 +56,9 @@ export function resolveTarget(target: string, ctx: HomeContext): { href: string;
   let [first, ...rest] = parts;
   first = ALIASES[first] ?? labels.get(first) ?? first;
   if (first === "") return { href: "#/", external: false, tab: "home" };
-  // Plot and Tools are subtabs of the sequencer's Exploit tab without the exploit mode, top-level tabs with it
+  // a tool's own top-level tab (the exploit mode alone: "Extract" is tools/extract)
+  if (first.includes("/")) { rest = [...first.split("/").slice(1), ...rest]; first = first.split("/")[0]; }
+  // Plot and Tools are subtabs of the sequencer's Exploit tab without the exploit mode, top-level ones with it
   if (!ctx.xOn && (first === "plot" || first === "tools")) { rest = [first, ...rest]; first = "exploit"; }
   if (ctx.xOn && first === "exploit" && (rest[0] === "plot" || rest[0] === "tools")) { first = rest[0]; rest = rest.slice(1); }
   // a tool by its name or its label ("Delete DB data")
@@ -67,6 +69,13 @@ export function resolveTarget(target: string, ctx: HomeContext): { href: string;
     rest[toolAt] = tool.name;
   }
   const shown = new Set(ctx.tabs.map(([key]) => key));
+  // the exploit mode alone has no Tools tab: each tool is a tab of its own (tools/<tool>), Tools alone its first one
+  if (first === "tools" && !shown.has("tools")) {
+    const own = ctx.tabs.map(([key]) => key).filter((key) => key.startsWith("tools/"));
+    if (!own.length || (rest[0] && !shown.has(`tools/${rest[0]}`))) return null;
+    if (!rest[0]) rest = [own[0].slice("tools/".length)];
+    return { href: `#/tools/${rest.join("/")}`, external: false, tab: rest[0] };
+  }
   if (!shown.has(first) && !(ctx.seqOn && first === "queue")) return null;
   if (first === "runs" && !rest.length) return { href: "#/runs-home", external: false, tab: "runs" };
   return { href: `#/${[first, ...rest].join("/")}`, external: false, tab: toolAt >= 0 && rest[toolAt] ? rest[toolAt] : first };

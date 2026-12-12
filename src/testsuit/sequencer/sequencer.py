@@ -29,6 +29,7 @@ import shutil
 import socket
 import threading
 import time
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -49,7 +50,7 @@ from testsuit.sequencer.monitor import Monitor, component_keys, selftest_compone
 from testsuit.sequencer.scheduler import (Availability, Binding, candidate_resources, find_binding, order_queue)
 from testsuit.sequencer.store import ACTIVE_STATES, QUEUED_STATES, Store
 from testsuit.sequencer.transports import Transport, create_transport, strict, traced
-from testsuit.sequencer.results import RESTORED, copy_step_logs, pack_results, unpack_results
+from testsuit.sequencer.results import LAB_DIFF, RESTORED, copy_step_logs, pack_results, unpack_results
 from testsuit.sequencer import review as review_mod
 from testsuit.sequencer.runlog import RunLog
 if TYPE_CHECKING:
@@ -156,6 +157,8 @@ class Sequencer:
         self._export_cancel: dict[str, threading.Event] = {}
         from testsuit.sequencer.issues import Issues
         self.issues = Issues(self)                     # issues bound to results (SPEC §11.3)
+        from testsuit.sequencer.reportseal import Reports
+        self.reports = Reports.of(config)              # sealed run reports (SPEC §11.2)
         self.editor = None                             # the Editor, when the API has it (its workspaces)
         self.subscribers: set[asyncio.Queue] = set()
         self._wake: asyncio.Event | None = None
@@ -575,14 +578,122 @@ class Sequencer:
             raise SequencerError(f"run {run['id']}: step {step} has no exploit report")
         return review_mod.reviewed_exploit_html(data.decode("utf-8", "replace"), record, run.get("review"))
 
-    def run_report_html(self, run_id: str, links=None) -> str:
-        """The report of a run (SPEC §11.2), as reviewed."""
+    def run_report_html(self, run_id: str, links=None, sections=None, seal: bool = False) -> str:
+        """The report of a run (SPEC §11.2), as reviewed, with the sections asked (``reportsections``; None: the
+        default ones); seal: signed (``reportseal``) and recorded as issued."""
         from testsuit.sequencer.export import log_summaries
+        from testsuit.sequencer.reportsections import Selection
         from testsuit.sequencer.runreport import run_report_html
+        selection = Selection.parse(sections)
         run = self.reviewed(self.live_run(run_id))
-        return run_report_html(run, self.run_review(run["id"]).get("entries") or [], links,
+        data = self.report_data(run, selection)
+        if seal:
+            data.integrity = self.reports.integrity_note()
+        page = run_report_html(run, self.run_review(run["id"]).get("entries") or [], links,
                                self.run_requirements(run["id"]), issues=self.issues.known_brief(run),
-                               logs=log_summaries(self, run))
+                               logs=log_summaries(self, run), sections=selection, data=data)
+        return self.reports.seal_page(page, run["id"], str(selection)) if seal else page
+
+    def report_data(self, run: dict, selection):
+        """What the sections of a run report read beside the run record (``runreport.ReportData``): only what the
+        sections selected need."""
+        from testsuit.sequencer import reportparts as parts
+        from testsuit.sequencer.results import LAB_DIFF, WORKSPACE_DIFF
+        from testsuit.sequencer.runreport import ReportData
+        data = ReportData()
+        need_baseline = any(s in selection for s in ("baseline", "configuration", "files"))
+        if need_baseline:
+            raw = self.read_run_file(run, "baseline.yml")
+            try:
+                data.baseline = yaml.safe_load(raw) if raw else None
+            except yaml.YAMLError:
+                data.baseline = None
+        if "configuration" in selection:
+            conf = ((data.baseline or {}).get("run") or {}).get("configuration")
+            if conf is None and run.get("binding"):     # a run recorded before: the lab as it is now
+                conf = {**parts.configuration_snapshot(self.lab, run.get("binding")), "source": "lab"}
+            data.configuration = conf
+        if "baseline" in selection:
+            for attr, rel in (("lab_diff", LAB_DIFF), ("workspace_diff", WORKSPACE_DIFF)):
+                raw = self.read_run_file(run, rel)
+                setattr(data, attr, raw.decode("utf-8", "replace") if raw else None)
+        if "files" in selection:
+            data.files = parts.run_files(self, run, data.baseline) if (run.get("dir") or run.get("results")) else None
+        if "description" in selection:
+            data.description = self._report_description(run, selection.has("description", "inline_remote"))
+        if "issues" in selection:
+            data.component_issues = self._component_issues(run, data.configuration)
+        return data
+
+    def _report_description(self, run: dict, inline_remote: bool) -> str | None:
+        """The test description as HTML (testsuit.sequencer.description, once there), from the run's datapack."""
+        try:
+            from testsuit.sequencer.description import render_description
+        except ImportError:
+            return None
+        folder = Path(run["dir"]) if run.get("dir") else None
+        try:
+            if folder is not None and (folder / "definition").is_dir():
+                return render_description(folder, inline_remote)
+            if run.get("results") and Path(run["results"]).is_file():
+                import tempfile
+                import zipfile
+                with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(run["results"]) as z:
+                    root = z.namelist()[0].split("/")[0]
+                    for name in z.namelist():
+                        if name.startswith(f"{root}/definition/") and not name.endswith("/"):
+                            target = Path(tmp) / name.split("/", 1)[1]
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            target.write_bytes(z.read(name))
+                    return render_description(Path(tmp), inline_remote)
+        except Exception as e:
+            log.warning(f"run {run['id']}: its description for the report: {e}")
+        return None
+
+    def _component_issues(self, run: dict, configuration: dict | None) -> list[dict]:
+        """The issues pinned to the run's components while it ran (once components can have issues pinned)."""
+        find = getattr(self.issues, "component_issues", None)
+        comps = list(dict.fromkeys((run.get("binding") or {}).get("slots", {}).values()))
+        if find is None or not comps:
+            return []
+        out: dict[str, dict] = {}
+        for comp in comps:
+            try:
+                found = find(comp, start=run.get("activated_at"), end=run.get("ended_at"))
+            except Exception as e:
+                log.warning(f"run {run['id']}: the issues of component {comp}: {e}")
+                continue
+            for issue in found or []:
+                key = str(issue.get("pin") or f"{issue.get('source')}:{issue.get('id')}")
+                entry = out.setdefault(key, {**issue, "run_components": []})
+                entry["run_components"].append(comp)
+        return list(out.values())
+
+    def has_description(self, run: dict) -> bool:
+        """Whether the datapack of a run ships a description document (SPEC §5.2.1): in its folder, else in its
+        results zip once retention removed the folder."""
+        from testsuit.sequencer.description import DESCRIPTION_DIR, MAIN, description_dir
+        if run.get("dir") and Path(run["dir"]).is_dir():
+            return (description_dir(Path(run["dir"])) / MAIN).is_file()
+        zip_path = Path(run["results"]) if run.get("results") else None
+        if zip_path is None or not zip_path.is_file():
+            return False
+        try:
+            with zipfile.ZipFile(zip_path) as archive:
+                return any(n.endswith(f"/definition/{DESCRIPTION_DIR}/{MAIN}") for n in archive.namelist())
+        except (OSError, zipfile.BadZipFile):
+            return False
+
+    def run_description_html(self, run_id: str, inline_remote: bool = False) -> str | None:
+        """The description document of a run's test definition as one HTML page (SPEC §5.2.1), its folder unpacked
+        again from the results zip when gone; None when it has none."""
+        from testsuit.sequencer.description import page, render_description
+        run = self.require_run(run_id)
+        self.restore_run_folder(run)
+        if not run.get("dir") or not Path(run["dir"]).is_dir():
+            return None
+        fragment = render_description(Path(run["dir"]), inline_remote)
+        return page(fragment, f"{run.get('testdef') or run['id']}: description") if fragment else None
 
     # ── exported reports (SPEC §11.2) ──────────────────────────────────
     def _export_stamp(self, kind: str, target: str) -> str:
@@ -595,23 +706,29 @@ class Sequencer:
         return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
     async def start_export(self, kind: str, target: str, mode: str = "complete", include_results: bool = False,
-                           sequencer_url: str = "") -> dict:
+                           sequencer_url: str = "", sections=None) -> dict:
         """Export the report of a campaign run (kind campaign) or of a run, in the background: a job whose progress
         is sent as export_progress events; an export of the same results and reviews is given again, not redone."""
         from testsuit.sequencer import export as ex
         if mode not in (ex.SYNTHETIC, ex.COMPLETE):
             raise SequencerError(f"unknown export mode '{mode}' (synthetic or complete)")
+        if sections is not None and kind != "run":
+            raise SequencerError("report sections are chosen for the report of a run only")
+        if sections is not None:                        # the sections chosen replace the mode
+            from testsuit.sequencer.reportsections import Selection
+            sections = str(Selection.parse(sections))
+            mode = ex.COMPLETE if ex.holds_pages(Selection.parse(sections)) else ex.SYNTHETIC
         if kind == "campaign":
             target = self.require_campaign_run(target)["id"]
         elif kind == "run":
             target = self.require_run(target)["id"]
         else:
             raise SequencerError(f"unknown export kind '{kind}'")
-        key = f"{kind}:{target}:{mode}:{int(bool(include_results))}:{self._export_stamp(kind, target)}"
+        key = f"{kind}:{target}:{mode}:{sections or ''}:{int(bool(include_results))}:{self._export_stamp(kind, target)}"
         for job in self.exports.values():
             if job["key"] == key and (job["state"] == "running" or (job["state"] == "done" and Path(job["file"]).is_file())):
                 return dict(job)
-        job = {"id": secrets.token_hex(6), "kind": kind, "target": target, "mode": mode,
+        job = {"id": secrets.token_hex(6), "kind": kind, "target": target, "mode": mode, "sections": sections,
                "include_results": bool(include_results), "state": "running", "stage": "starting", "done": 0,
                "total": 0, "started_at": now(), "ended_at": None, "key": key, "file": None, "name": None,
                "size": None, "error": None}
@@ -632,8 +749,12 @@ class Sequencer:
                 last[0] = time.monotonic()
                 loop.call_soon_threadsafe(self.notify, "export_progress", _export_event(job, "stage", "done", "total"))
         try:
-            build = ex.campaign_export if job["kind"] == "campaign" else ex.run_export
-            export = build(self, job["target"], job["mode"], sequencer_url, job["include_results"], progress, cancel.is_set)
+            if job["kind"] == "campaign":
+                export = ex.campaign_export(self, job["target"], job["mode"], sequencer_url, job["include_results"],
+                                            progress, cancel.is_set)
+            else:
+                export = ex.run_export(self, job["target"], job["mode"], sequencer_url, job["include_results"], progress,
+                                       cancel.is_set, sections=job.get("sections"))
             folder = self.config.storage_path("results") / "exports"
             folder.mkdir(parents=True, exist_ok=True)
             if job["kind"] == "campaign":
@@ -642,9 +763,12 @@ class Sequencer:
             else:
                 run = self.require_run(job["target"])
                 stem = f"{(run.get('name') or 'run')}_{job['target']}"
-            stem = re.sub(r"[^\w.@-]+", "_", stem) + f"_{job['mode']}_report"
+            stem = re.sub(r"[^\w.@-]+", "_", stem) + ("_report" if job.get("sections") else f"_{job['mode']}_report")
             job.update(stage="writing")
             out = ex.write(export, folder / job["id"] / stem, job["include_results"], synthetic=job["mode"] == ex.SYNTHETIC)
+            if job["kind"] == "run":                     # sealed, recorded as issued (SPEC §11.2)
+                job.update(stage="sealing")
+                self.reports.seal_file(out, job["target"], job.get("sections") or "")
             job.update(state="done", file=str(out), name=out.name, size=out.stat().st_size)
             for other in list(self.exports.values()):                    # the earlier exports of it: gone
                 if other is not job and other["key"].rsplit(":", 1)[0] == job["key"].rsplit(":", 1)[0] \
@@ -1842,6 +1966,11 @@ class RunExecution:
                         "warnings": lab.warnings},
                 "binding": self.binding.as_dict(),
                 "components": self.versions}
+        try:                                           # the stages and components used, for the run report
+            from testsuit.sequencer.reportparts import configuration_snapshot
+            part["configuration"] = configuration_snapshot(lab, part["binding"])
+        except Exception:
+            log.exception(f"run {self.run_id}: the snapshot of its configuration")
         run = self.store.get_run(self.run_id) or {}
         if run.get("routing"):                         # the tags its campaign added to the slots' own
             part["routing"] = run["routing"]
@@ -2239,6 +2368,17 @@ class RunExecution:
         baseline = dict(self.datapack.baseline or {})
         baseline["run"] = run_part
         problems = list(run["nonconform"] or [])
+        lab_git = self.seq.lab.git or {}
+        if run_part and lab_git and lab_git.get("clean") is False:  # the lab changed by hand: its changes kept, the run not conform
+            from testsuit.datatools.datapack.datapack_tools import git_diff
+            diff = git_diff(self.seq.lab.folder)       # changes elsewhere in its repository do not count
+            if diff:
+                (bag / LAB_DIFF).parent.mkdir(parents=True, exist_ok=True)
+                (bag / LAB_DIFF).write_text(diff, encoding="utf-8")
+                run_part.setdefault("lab", {})["diff"] = LAB_DIFF
+                why = f"the lab folder has local changes ({LAB_DIFF})"
+                if why not in problems:
+                    problems.append(why)
         problems += check_baseline(baseline, run.get("expected_baseline"), parts=("run",))
         run_part["conform"] = not problems
         run_part["mismatches"] = problems

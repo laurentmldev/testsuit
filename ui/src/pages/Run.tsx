@@ -31,6 +31,7 @@ import { RunIssuesTab, TargetIssues, useRunIssues } from "./Issues";
 import { tr, trx } from "../i18n";
 import { NavIcon } from "../navicons";
 import { ShellCode } from "../shell";
+import { RunDescription } from "../description";
 
 const ENDED = ["succeeded", "failed", "error", "skipped"];
 /** The id of a phase's finally lane in the graph (after "phase:<id>/"), a name no step or sub-pipeline can take. */
@@ -604,6 +605,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
   if (run.error) return <div className="page"><div className="error-box">{run.error}</div></div>;
   if (!r) return <div className="page muted">{tr("Loading…")}</div>;
   const tabs: [string, string][] = [["pipeline", tr("Pipeline")], ["steps", tr("Steps ({0})", records.length)], ["files", tr("Files")], ["resources", tr("Resources")]];
+  if (r.has_description) tabs.push(["description", tr("Description")]);
   tabs.push(["requirements", tr("Requirements")]);
   const ended = ["done", "cancelled"].includes(r.state);
   if (ended) tabs.push(["review", r.review?.state === "open" ? tr("Review (open)") : tr("Review")]);
@@ -718,7 +720,8 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
       {tab === "files" && <FileBrowser base={`runs/${r.id}/files`} plot={editor ? `plot/runs/${r.id}` : undefined}
         initial={file || undefined} line={line} inputs={r.inputs?.modified} />}
       {tab === "resources" && <ResourcesTab runId={r.id} ended={!live} />}
-      {tab === "requirements" && <RunsCoverage path={`runs/${r.id}/requirements`} events={["run", "step"]} title={tr("The requirements this test and its checks verify, by this run")} />}
+      {tab === "description" && r.has_description && <RunDescription runId={r.id} />}
+      {tab === "requirements" && <RunsCoverage path={`runs/${r.id}/requirements`} events={["run", "step"]} report={false} title={tr("The requirements this test and its checks verify, by this run (in its report: the Report button above)")} />}
       {tab === "review" && ended && <RunReviewTab run={r} onChanged={run.refresh} />}
       {tab === "issues" && ended && <RunIssuesTab runId={r.id} known={known.data} onChanged={known.refresh} />}
     </div>

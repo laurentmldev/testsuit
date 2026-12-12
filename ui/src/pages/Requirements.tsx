@@ -334,8 +334,9 @@ export function CoverageView({ data, node = "", children = true, showTests = tru
   );
 }
 
-/** The Requirements tab of a run, or the requirements section of a campaign run: their coverage, and the report. */
-export function RunsCoverage({ path, events, title }: { path: string; events: string[]; title?: string }) {
+/** The Requirements tab of a run, or the requirements section of a campaign run: their coverage, and (report) the
+ *  buttons of its report (a run's is in its report, from the run's own Report button). */
+export function RunsCoverage({ path, events, title, report = true }: { path: string; events: string[]; title?: string; report?: boolean }) {
   const res = useResource<any>(path, events);
   if (res.error) return <div className="error-box">{res.error}</div>;
   if (!res.data) return <Spinner className="block" text={tr("Reading the requirements…")} />;
@@ -345,8 +346,10 @@ export function RunsCoverage({ path, events, title }: { path: string; events: st
       <div className="cov-actions">
         {title && <span className="muted">{title}</span>}
         <span className="spacer" />
-        <a className="button small" href={url(`${path}/report`)} target="_blank" rel="noreferrer" title={tr("Both matrices as a page of their own")}>{tr("Report")}</a>
-        <a className="button small" href={url(`${path}/report?download=true`)} title={tr("Both matrices as a self-contained HTML file")}>{tr("Download")}</a>
+        {report && <>
+          <a className="button small" href={url(`${path}/report`)} target="_blank" rel="noreferrer" title={tr("Both matrices as a page of their own")}>{tr("Report")}</a>
+          <a className="button small" href={url(`${path}/report?download=true`)} title={tr("Both matrices as a self-contained HTML file")}>{tr("Download")}</a>
+        </>}
       </div>
       <CoverageView data={res.data} />
     </div>

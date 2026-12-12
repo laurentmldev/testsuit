@@ -188,7 +188,7 @@ def test_review_on_the_sequencer(campaign):
     report = seq.run_report_html(run_id)
     assert "the bench counts slowly" in report and "raw: " in report and "DRAFT" in report
     # its logs: its own and each step's, in figures, linked
-    assert "<h2>Logs</h2>" in report and "run log (what the sequencer did)" in report and "error line(s)" in report
+    assert "<h3>Logs</h3>" in report and "run log (what the sequencer did)" in report and "error line(s)" in report
     from testsuit.sequencer.campaigns import report_html, report_text
     campaign_page = report_html(view)
     assert "DRAFT" in campaign_page and "accepted by review" in campaign_page and "BUG-7" in campaign_page

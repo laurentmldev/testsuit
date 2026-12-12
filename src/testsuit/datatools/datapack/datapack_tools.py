@@ -111,6 +111,8 @@ class DatapackError(Exception):
     """The datapack cannot be generated."""
 
 
+WORKSPACE_DIFF = "definition/workspace.diff"   # local changes of the sources at generation (not conform)
+
 def _info(text: str) -> None:
     print(text + Style.RESET_ALL)
 
@@ -168,6 +170,41 @@ def git_state(folder: Path) -> dict | None:
     except Exception:
         remote = None
     return {"commit": commit, "tag": tag, "clean": not dirty, "repo": remote, "root": repo.working_tree_dir}
+
+
+DIFF_MAX = 5 * 10**6                       # local changes recorded, at most (bytes of unified difference)
+
+
+def git_diff(folder: Path, limit: int = DIFF_MAX) -> str | None:
+    """The local changes of the git work tree holding folder, under folder: a unified difference against its commit,
+    untracked files as added ones; None when not in a work tree. Cut at limit (marked)."""
+    try:
+        import git
+        repo = git.Repo(folder, search_parent_directories=True)
+        root = Path(repo.working_tree_dir).resolve()
+        rel = folder.resolve().relative_to(root).as_posix() or "."
+    except Exception:
+        return None
+    try:
+        out = repo.git.diff("HEAD", "--no-color", "--", rel) if repo.head.is_valid() else ""
+    except Exception:
+        out = ""
+    parts = [out] if out else []
+    size = len(out)
+    for name in repo.untracked_files:
+        if size > limit:
+            break
+        if rel != "." and not (name == rel or name.startswith(rel.rstrip("/") + "/")):
+            continue
+        try:
+            parts.append(repo.git.diff("--no-index", "--no-color", "--", "/dev/null", name, with_exceptions=False))
+        except Exception:
+            parts.append(f"new file {name} (not readable)")
+        size += len(parts[-1])
+    text = "\n".join(p for p in parts if p)
+    if len(text) > limit:
+        text = text[:limit] + f"\n[… cut at {limit} bytes …]\n"
+    return text
 
 
 def _check_git_state(label: str, folder: Path, nocheck: bool) -> dict | None:
@@ -491,6 +528,7 @@ class _Builder:
         self.work = self.testdef_dir / WORK_FOLDER
         self.manifest: dict[str, Any] = {}
         self.requirements: dict | None = None          # snapshot of the linked requirements (write_requirements)
+        self.description: dict | None = None           # the description document shipped (write_description)
         self.dictionaries: list[tuple[str, Path]] = []   # (layer, file)
         self.datasets: list[dict] = []
         self.dataset_keys: list[tuple[dict, str]] = []   # (keys, origin)
@@ -869,6 +907,33 @@ class _Builder:
             shutil.copy2(path, target)
             target.chmod(stat.S_IREAD | stat.S_IWRITE | stat.S_IRGRP | stat.S_IROTH)
 
+    def write_description(self, testdef: Testdef) -> None:
+        """The description document of the test definition (sequencer SPEC section 5.2.1), rendered with the keys,
+        with every local picture, link and include copied: definition/description/. A local content missing, or a
+        key that does not render, fails the generation."""
+        if not testdef.description_file:
+            return
+        from testsuit.sequencer.description import DESCRIPTION_DIR, MAIN, collect
+        main = _expand(testdef.description_file, self.testdef_dir)
+        keys = self.keys()
+        root = (git_state(self.testdef_dir) or {}).get("root")
+        got = collect(main, self.work / "definition" / DESCRIPTION_DIR,
+                      render=lambda text, where: keys.render_string(text, where=f"description '{where}'"),
+                      root=Path(root) if root else self.testdef_dir, shown=lambda p: self._relative(str(p)))
+        if got.problems:
+            raise DatapackError("\n".join(got.problems))
+        for warning in got.warnings:
+            _warn(warning)
+        folder = self.work / "definition" / DESCRIPTION_DIR
+        self.description = {
+            "file": self._relative(str(main)), "main": f"definition/{DESCRIPTION_DIR}/{MAIN}",
+            "files": [{"path": f"definition/{DESCRIPTION_DIR}/{rel}", "from": self._relative(src),
+                       "sha256": _sha256(folder / rel)} for src, rel in got.files.items()],
+            **({"remote": [r["url"] for r in got.remote]} if got.remote else {}),
+        }
+        _info(Fore.LIGHTBLACK_EX + f"[description: {len(got.files)} file(s) in definition/{DESCRIPTION_DIR}/"
+              + (f", {len(got.remote)} remote reference(s)" if got.remote else "") + "]")
+
     def write_requirements(self, testdef: Testdef, context: dict) -> None:
         """The requirements the test, its checks and its input files (@tr, under @uid test cases) list, fetched once:
         definition/requirements.yml (sequencer SPEC section 5.4). An unknown, deleted or rejected one, or a test case
@@ -935,6 +1000,14 @@ class _Builder:
                 entry["path"] = Path(os.path.relpath(path, root)).as_posix()
             entry.update({"repo": state.get("repo"), "commit": state.get("commit"), "tag": state.get("tag"),
                           "clean": state.get("clean")})
+            if not state.get("clean"):                 # its local changes, kept in the datapack for the run report
+                folder = path if path.is_dir() else path.parent
+                key = (root, str(folder))
+                diffs = self.__dict__.setdefault("_diffs", {})
+                if key not in diffs:
+                    diffs[key] = git_diff(folder) or ""
+                if diffs[key]:
+                    entry["diff"] = WORKSPACE_DIFF
         else:
             entry.update({"repo": None, "commit": None, "tag": None, "clean": False})
         return entry
@@ -1029,6 +1102,7 @@ class _Builder:
 
         from testsuit import __version__
         self.write_definition()
+        self.write_description(testdef)
         self.write_requirements(testdef, context)
         self.write_issues()
         _dump_yaml(self.work / "context.yml", context, "# every key of the datapack, resolved\n")
@@ -1050,11 +1124,17 @@ class _Builder:
             **({"campaign": {**self._campaign_record(), "git": self.campaign.get("git")}} if self.campaign is not None else {}),
             **({"versions_pinned_by_campaign": self.versions_pinned} if self.versions_pinned else {}),
             **({"skipped": self.skipped} if self.skipped else {}),
+            **({"description": self.description} if self.description else {}),
         })
         if self.values:
             (self.work / "values.json").write_text(json.dumps({"format": 1, "files": self.values}, ensure_ascii=False,
                                                               separators=(",", ":")), encoding="utf-8")
+        self._diffs: dict = {}
         baseline = self.baseline(name, components, testdef_git)
+        diffs = [d for d in dict.fromkeys(self._diffs.values()) if d]
+        if diffs:
+            (self.work / WORKSPACE_DIFF).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / WORKSPACE_DIFF).write_text("\n".join(diffs), encoding="utf-8")
         _dump_yaml(self.work / "baseline.yml", baseline, "# where the contents of this datapack come from (sequencer README, section 5.3)\n")
         problems = check_baseline(baseline, self.expected_baseline, parts=("datapack", "sources", "tools"))
         for problem in problems:
