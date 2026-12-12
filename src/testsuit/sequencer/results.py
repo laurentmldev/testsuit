@@ -33,9 +33,11 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from testsuit.datatools.datapack.datapack_tools import _sha256, write_bag
+from testsuit.datatools.datapack.datapack_tools import WORKSPACE_DIFF, _sha256, write_bag  # noqa: F401
 
 COMPRESSED = (".gz", ".zst", ".xz", ".bz2", ".zip", ".7z", ".png", ".jpg", ".jpeg", ".mp4", ".h5", ".parquet")
+
+LAB_DIFF = "data/_sequencer/lab.diff"   # the local changes of the lab when the run ended (a non-conformity)
 
 
 def pack_results(bag: Path, output_dir: Path, name: str, threshold: int, mode: str = "zip",

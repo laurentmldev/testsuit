@@ -118,6 +118,7 @@ from testsuit.sequencer.config import (
     LabSettings,
     MonitorSettings,
     QueueSettings,
+    ReportsSettings,
     SelftestSettings,
     ServerOptions,
     StorageSettings,
@@ -382,6 +383,7 @@ class SequencerSettings(_Model):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     selftest: SelftestSettings = Field(default_factory=SelftestSettings)
     monitor: MonitorSettings = Field(default_factory=MonitorSettings)
+    reports: ReportsSettings = Field(default_factory=ReportsSettings)
     plugins: list[str] = Field(default_factory=list)       # in addition to the installed entry points
 
     @field_validator("listen")

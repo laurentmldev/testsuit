@@ -113,6 +113,12 @@ class MonitorSettings(_Model):
         return parse_duration(v)
 
 
+class ReportsSettings(_Model):
+    """[sequencer.reports]: how run reports are sealed (SPEC section 11.2)."""
+    sign: bool = True                         # sign each report (Ed25519), else only its checksum is recorded
+    signing_key: str = ""                     # the private key (PEM); "": reports/signing-key.pem under storage.results
+
+
 class Config(_Model):
     lab: LabSettings = Field(default_factory=LabSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
@@ -120,6 +126,7 @@ class Config(_Model):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     selftest: SelftestSettings = Field(default_factory=SelftestSettings)
     monitor: MonitorSettings = Field(default_factory=MonitorSettings)
+    reports: ReportsSettings = Field(default_factory=ReportsSettings)
     plugins: list[str] = Field(default_factory=list)
 
     # where the file was read from, and which settings it gave (the others are defaults)
@@ -149,6 +156,12 @@ class Config(_Model):
 
     def storage_path(self, name: str) -> Path:
         return self._path(getattr(self.storage, name), self.root)
+
+    @property
+    def signing_key(self) -> Path:
+        """The private key that signs the run reports (relative to storage.root)."""
+        return (self._path(self.reports.signing_key, self.root) if self.reports.signing_key
+                else self.storage_path("results") / "reports" / "signing-key.pem")
 
     @property
     def workspaces(self) -> list[Path]:
@@ -194,7 +207,7 @@ def config_of(app) -> Config:
     """The configuration of the sequencer in an AppConfig (testsuit.toml): its [sequencer] table."""
     seq = app.sequencer
     config = Config(lab=seq.lab, storage=seq.storage, queue=seq.queue, selftest=seq.selftest, monitor=seq.monitor,
-                    plugins=list(seq.plugins),
+                    reports=seq.reports, plugins=list(seq.plugins),
                     server=ServerSettings(listen=seq.listen, editor=seq.server.editor, workspaces=seq.server.workspaces))
     config.file = app.file
     given = dict((app.given or {}).get("sequencer") or {})
