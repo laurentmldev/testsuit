@@ -139,7 +139,7 @@ def _step_keys(lab: Lab, needs, binding, context: dict, phase: str, params: dict
         concrete, lc, stage = bound
         keys["slot"] = slot_keys(lc.id)
         keys["component"] = {"id": concrete.id, "host": concrete.host, "host_alias": concrete.host_alias,
-                             "label": concrete.label, "role": concrete.role, "extends": concrete.extends, "slot": lc.id,
+                             "label": concrete.label, "serial": concrete.serial, "role": concrete.role, "extends": concrete.extends, "slot": lc.id,
                              "stage": stage.id if stage else "", "vars": concrete.vars_in(stage),
                              "input_dir": "<remote root>/<slot>/input", "output_dir": "<remote root>/<slot>/output",
                              "remote_root": "<remote root>", "state": "<probed state>"}
@@ -367,6 +367,7 @@ RUNTIME_KEYS = {
     "component.host": "its address (ansible_host, a name of tsq_hosts translated to its address)",
     "component.host_alias": "the tsq_hosts name its address is given by ( when it gives the address itself)",
     "component.label": "its label",
+    "component.serial": "its serial number (tsq_serial, '' when none)",
     "component.role": "its role",
     "component.extends": "the component class it extends (its implementation)",
     "component.slot": "the slot it is bound to",
@@ -385,7 +386,7 @@ RUNTIME_KEYS = {
     "stage.components.<host>": "a lab component of that lab stage by inventory name (also stage.id, "
                                "stage.type, stage.vars)",
     "lab.hosts.<name>": "the address of a name of the lab's tsq_hosts table (lab.hosts.bench-pi)",
-    "lab.components.<host>": "any host of the lab inventory: id, host, role, label, vars "
+    "lab.components.<host>": "any host of the lab inventory: id, host, role, label, serial, vars "
                              "(lab.components.psu_1.vars.ansible_host)",
     "via.host": "in a status probe with 'via': the component it runs on (also via.id, via.vars)",
     "params.<name>": "parameters of the sub-pipeline (uses ... with:)",

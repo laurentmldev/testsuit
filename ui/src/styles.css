@@ -1911,6 +1911,13 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .xr-config-session { white-space: nowrap; }
 .key-tree li > .key-value + .link { margin-left: 8px; }
 
+/* issues pinned to lab components (ComponentIssues.tsx) */
+.pinned-count { display: inline-flex; align-items: center; gap: 3px; border-color: #d97706; }
+h4.with-actions { display: flex; align-items: center; gap: 6px; }
+.pinned-issues td:first-child { white-space: nowrap; }
+.pin-results { max-height: 240px; overflow: auto; margin-bottom: 8px; }
+code.serial { font-size: 0.95em; }
+
 /* inputs changed on their target during a run (SPEC section 9.3): the collect step, the file tree and the viewer */
 .inputs-check { margin-top: 4px; }
 .inputs-check.ok { color: var(--ok); }

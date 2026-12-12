@@ -158,6 +158,7 @@ class Sequencer:
         self.issues = Issues(self)                     # issues bound to results (SPEC §11.3)
         from testsuit.sequencer.reportseal import Reports
         self.reports = Reports.of(config)              # sealed run reports (SPEC §11.2)
+        self.editor = None                             # the Editor, when the API has it (its workspaces)
         self.subscribers: set[asyncio.Queue] = set()
         self._wake: asyncio.Event | None = None
         self.scheduled_at: str | None = None         # the last walk of the queue

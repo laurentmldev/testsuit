@@ -113,11 +113,11 @@ class Lab:
     def lab_keys(self, component: Component | None = None, stage: Stage | None = None) -> dict:
         """The keys giving the other components to commands, probes and self-tests: ``lab.components.<host>``
         (every host of the inventory), ``lab.hosts.<name>`` (the address of a name of ``tsq_hosts``) and ``stage`` (the component's stage: ``stage.components.<host>``,
-        ``stage.roles.<role>``, ``stage.vars``), each component with its id, host, role, label and variables
+        ``stage.roles.<role>``, ``stage.vars``), each component with its id, host, role, label, serial and variables
         as seen in that stage (``{{ stage.roles.stage_server.host }}``, ``{{ stage.components.srv_1.vars.ip }}``)."""
         def info(c: Component, where: Stage | None) -> dict:
             return {"id": c.id, "host": c.host, "host_alias": c.host_alias, "role": c.role, "label": c.label,
-                    "vars": c.vars_in(where)}
+                    "serial": c.serial, "vars": c.vars_in(where)}
         inv = self.inventory
         keys: dict = {"lab": {"hosts": dict(inv.hosts),
                               "components": {c.id: info(c, inv.stages[c.stages[0]] if c.stages else None)
@@ -280,6 +280,7 @@ class Lab:
                 "components": {c.id: {"role": c.role, "extends": c.extends, "host": c.host,
                                       "host_alias": c.host_alias, "lock": c.lock,
                                       "stages": c.stages, "label": c.label, "description": c.description,
+                                      "serial": c.serial,
                                       **self._ssh_by_hand(c)}
                                for c in self.inventory.components.values()},
                 "roles": {r.name: {"extends": r.extends, "source": r.source, "commands": sorted(r.commands)}

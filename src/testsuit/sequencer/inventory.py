@@ -95,6 +95,13 @@ class Component:
         return str(self.vars.get("tsq_description") or "")
 
     @property
+    def serial(self) -> str:
+        """``tsq_serial``: its serial number, given on the host itself (a group's is not inherited: each piece of
+        hardware has its own); '' when none. Documentation and reports only."""
+        value = self._host_tree.get("tsq_serial")
+        return "" if value is None else str(value).strip()
+
+    @property
     def icon(self) -> str:
         """``tsq_icon``: how the Lab view draws it, one of ``ICONS`` or an image file relative to the inventory
         (empty: a plain box)."""
