@@ -1904,3 +1904,8 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .key-tree .badge { margin-left: 6px; }
 .xr-config-session { white-space: nowrap; }
 .key-tree li > .key-value + .link { margin-left: 8px; }
+
+/* the description document of a test definition (description.tsx): a frame as high as its content */
+.description-frame { width: 100%; border: 1px solid var(--border, rgba(128,128,128,.35)); border-radius: 4px; background: transparent; display: block; }
+.description-preview { display: flex; flex-direction: column; gap: 6px; }
+.description-remote { align-self: flex-end; }

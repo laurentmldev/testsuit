@@ -53,6 +53,7 @@ A test definition names its setup and the setup configuration it uses:
 # testdef/max_speed/testdef.yml
 id: toytrain_max_speed
 name: Max speed
+description_file: description.md       # OPTIONAL: its description document (Markdown), see below
 setup_file: ../../setup/toytrain_setup.yml
 setup_config: sim_bench
 dictionaries: [scenario.yml]           # its own keys, relative to this file
@@ -149,6 +150,30 @@ user_keys:
 ```
 
 The generation refuses to start until each is given (`--set operator.name="J. Doe" --set bench_mode=full`), and a value outside its `choices` is refused. They are set by hand like any other key (recorded under `keys_set_by_hand`; the datapack stays conform, since no dictionary defines them). The Editor's Generate form has a field for each (a list to pick from for `choices`), and its checks count them as defined.
+
+### Description document
+
+`description_file` names a Markdown file that describes the test: what it checks, the bench, the procedure. It is rendered with the keys at generation (as the test definition's fields; write `{% raw %}{{ }}{% endraw %}` for literal braces), and shipped in the datapack under `definition/description/` with every local file it shows, so that the Run page and the run report show it as it was when the datapack was generated:
+
+```markdown
+# Max speed on {{ bench.name }}
+
+The train must reach {{ scenario.max_speed }} km/h in less than {{ scenario.max_time }} s.
+
+![The bench](images/bench.jpg)                       <!-- a picture of the tests repository -->
+![Track plan](https://wiki.example.org/track.png)     <!-- a picture on the web: left as a link -->
+See the [calibration sheet](docs/calibration.pdf).    <!-- a linked file: shipped too -->
+
+@include{docs/safety.md}                              <!-- Markdown: included, its keys rendered -->
+@include{{{ speed_profiles.path }}/profile.csv}        <!-- a text file of a dataset of the baseline -->
+@include{workspace:specs/STS-12.docx}                 <!-- an Office document, from the repository root -->
+@include{https://example.org/spec.pdf}                <!-- a PDF on the web -->
+```
+
+- A picture `![alt](...)`, a link `[text](...)` or an include `@include{...}` (alone on its line) names a web address, or a local file: relative to the file that names it, absolute, `workspace:<path>` (from the root of the tests repository) or `file://`. A dataset of the baseline is reached by its key, `{{ <dataset>.path }}/<path>`. What code blocks and code spans show is not a reference.
+- Every local file is copied into the datapack and its reference rewritten to the copy; a missing one fails the generation, and the Editor reports it on the test definition. Web addresses are kept as they are.
+- An include shows Markdown (included, its own references relative to it), text (a code block), a picture, a PDF (its pages as pictures, with pypdfium2) or an Office document (Word, Excel, PowerPoint, OpenDocument: converted to PDF by LibreOffice when it is installed, else shown by mammoth, openpyxl or python-pptx when installed; `pip install "testsuit[docs]"`), each with a link to download it; any other file is linked.
+- Remote contents are links, fetched by the page when it opens (a web server that does not allow it leaves the link), or fetched by the server and embedded, for a self-sufficient document (the **Show the remote contents** box, the report's choice). Raw HTML in the Markdown is shown as text.
 
 ### Inputs
 

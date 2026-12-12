@@ -29,6 +29,7 @@ import shutil
 import socket
 import threading
 import time
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -582,6 +583,32 @@ class Sequencer:
         return run_report_html(run, self.run_review(run["id"]).get("entries") or [], links,
                                self.run_requirements(run["id"]), issues=self.issues.known_brief(run),
                                logs=log_summaries(self, run))
+
+    def has_description(self, run: dict) -> bool:
+        """Whether the datapack of a run ships a description document (SPEC §5.2.1): in its folder, else in its
+        results zip once retention removed the folder."""
+        from testsuit.sequencer.description import DESCRIPTION_DIR, MAIN, description_dir
+        if run.get("dir") and Path(run["dir"]).is_dir():
+            return (description_dir(Path(run["dir"])) / MAIN).is_file()
+        zip_path = Path(run["results"]) if run.get("results") else None
+        if zip_path is None or not zip_path.is_file():
+            return False
+        try:
+            with zipfile.ZipFile(zip_path) as archive:
+                return any(n.endswith(f"/definition/{DESCRIPTION_DIR}/{MAIN}") for n in archive.namelist())
+        except (OSError, zipfile.BadZipFile):
+            return False
+
+    def run_description_html(self, run_id: str, inline_remote: bool = False) -> str | None:
+        """The description document of a run's test definition as one HTML page (SPEC §5.2.1), its folder unpacked
+        again from the results zip when gone; None when it has none."""
+        from testsuit.sequencer.description import page, render_description
+        run = self.require_run(run_id)
+        self.restore_run_folder(run)
+        if not run.get("dir") or not Path(run["dir"]).is_dir():
+            return None
+        fragment = render_description(Path(run["dir"]), inline_remote)
+        return page(fragment, f"{run.get('testdef') or run['id']}: description") if fragment else None
 
     # ── exported reports (SPEC §11.2) ──────────────────────────────────
     def _export_stamp(self, kind: str, target: str) -> str:

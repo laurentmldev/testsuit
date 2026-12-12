@@ -347,6 +347,13 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
         return await run(editor.synthesis, session(sid), str(body["testdef"]), body.get("setup_config"),
                          bool(body.get("versions", True)), bool(body.get("run_checks", True)))
 
+    @app.post("/edit/sessions/{sid}/description")
+    async def description(sid: str, body: dict):
+        """The description document of a test definition, rendered as generation would ship it (SPEC 5.2.1):
+        {testdef, setup_config?, inline_remote?} gives {file, html, problems, warnings, files, remote, refs}."""
+        return await run(editor.description, session(sid), str(body["testdef"]), body.get("setup_config"),
+                         bool(body.get("inline_remote")))
+
     @app.post("/edit/sessions/{sid}/exploit_keys")
     async def exploit_keys(sid: str, body: dict):
         """The keys the criteria of an exploit step read that nothing defines (the step's ``with:`` gives them)."""

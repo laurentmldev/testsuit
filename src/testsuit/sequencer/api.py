@@ -257,6 +257,7 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
             run["replaced_steps"] = ctx.history
             run["running_phase"] = ctx.phase_runner.id if ctx.phase_runner is not None else None
         run["wait"] = seq.wait_info(run)                 # why it, or its next phase, does not start yet
+        run["has_description"] = seq.has_description(run)
         reviewed = seq.reviewed(run)
         if reviewed is not run:                          # its review (SPEC §11.1): run.yml's results stay as they ran
             from testsuit.sequencer.review import review_view
@@ -288,6 +289,16 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
         page = await asyncio.to_thread(seq.run_report_html, run["id"], links)
         headers = {"Content-Disposition": f'attachment; filename="{run["id"]}_report.html"'} if download else {}
         return HTMLResponse(page, headers=headers)
+
+    @app.get("/runs/{run_id}/description")
+    async def run_description(run_id: str, inline_remote: bool = False):
+        """The description document of the run's test definition (SPEC §5.2.1), one HTML page: local contents
+        embedded, remote ones linked (fetched and embedded with inline_remote)."""
+        from fastapi.responses import HTMLResponse
+        page = await asyncio.to_thread(seq.run_description_html, run_or_404(run_id)["id"], inline_remote)
+        if page is None:
+            raise HTTPException(404, "this run's test definition has no description")
+        return HTMLResponse(page)
 
     @app.post("/runs/{run_id}/export")
     async def export_run(run_id: str, request: Request, body: dict | None = None):

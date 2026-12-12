@@ -72,8 +72,11 @@ plotly = []
 jupyter = []
 file_formats = []
 editor = []
+# the description document of a test definition: PDF pages as pictures, Word, Excel and PowerPoint files shown when
+# LibreOffice is not installed (it converts them better): pip install "testsuit[docs]"
+docs = ["pypdfium2>=4.30", "mammoth>=1.6", "openpyxl>=3.1", "python-pptx>=1.0"]
 # what the test suite needs on top of the runtime deps: pip install -e ".[test]"
-test = ["testsuit[sequencer]", "moto>=5"]
+test = ["testsuit[sequencer]", "testsuit[docs]", "moto>=5"]
 # the test sequencer (tsq, tsqd), with the criteria editor in its Editor: pip install "testsuit[sequencer]"
 sequencer = ["asyncssh>=2.14", "python-multipart>=0.0.9", "jq>=1.6"]
 # contributor tooling: pip install -e ".[dev]"

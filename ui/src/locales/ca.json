@@ -3511,5 +3511,16 @@
  "zutmt0": "la sonda de l'altre component o algunes de les seves ordres passen per aquest (via)",
  "zwysz7": "Etiquetes dinàmiques",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació"
+ "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació",
+ "1oxye7y": "Mostrant la descripció, obtenint els seus continguts remots…",
+ "7x6fq4": "Mostrant la descripció…",
+ "a9ya3k": "Els continguts remots (adreces web) són enllaços; el servidor els pot obtenir i mostrar-los aquí en lloc seu",
+ "xm0vda": "Mostra els continguts remots ({0})",
+ "p7ta4n": "Mostra els continguts remots",
+ "1etqdfy": "Document de descripció",
+ "1o99irb": "Un fitxer Markdown que descriu la prova, generat amb les claus a la generació i lliurat al datapack amb les imatges, fitxers i documents que mostra: es veu a la pàgina Datapacks, la pàgina del run i a l'informe del run.",
+ "lvhyhd": "Mostrar-lo de nou, tal com està desat",
+ "p0jl1": "Fitxer de descripció",
+ "ftesx6": "cap fitxer en aquest camí a la sessió",
+ "eammw8": "Edita el document de descripció a l'editor"
 }

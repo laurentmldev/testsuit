@@ -120,6 +120,8 @@ class Testdef(_Model):
     id: str
     name: str
     description: str = ""
+    # the description document (Markdown), relative to the test definition (sequencer SPEC section 5.2.1)
+    description_file: str = ""
     setup_file: str
     setup_config: str
     dictionaries: list[str] = Field(default_factory=list)

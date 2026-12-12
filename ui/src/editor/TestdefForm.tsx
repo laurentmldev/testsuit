@@ -19,6 +19,7 @@ import { useResource } from "../api";
 import { Combo, Field, helpText, Section, Tags, Text, type Choice } from "../fields";
 import { joinPath, Markdown, relPath } from "../util";
 import { DictionaryDialog } from "./DictionaryDialog";
+import { DescriptionPreview } from "../description";
 import { clone, useSession, type Doc } from "./state";
 import { tr, trx } from "../i18n";
 
@@ -47,6 +48,10 @@ export function TestdefForm({ doc, api }: { doc: Doc; api: { setData: (d: any) =
   const config = setup?.configurations?.[data.setup_config];
   const dictChoices: Choice[] = files.filter((f) => f.kind === "dictionary").map((f) => ({ value: relPath(doc.path, f.path), description: f.path }));
   const [dictionary, setDictionary] = useState<string | null>(null);
+  // the Markdown files of the session, for the description document
+  const mdChoices: Choice[] = files.filter((f) => /\.(md|markdown)$/i.test(f.path)).map((f) => ({ value: relPath(doc.path, f.path), description: f.path }));
+  const descriptionPath = data.description_file ? joinPath(doc.path, data.description_file) : null;
+  const [previewKey, setPreviewKey] = useState(0);
   // every requirement of the sources, for the quick search of the Requirements field
   const reqSearch = useResource<any>(`edit/sessions/${sid}/requirements/search?path=${encodeURIComponent(doc.path)}`);
   const reqChoices: Choice[] = useMemo(() => (reqSearch.data?.items || []).map((r: any) => ({
@@ -63,6 +68,16 @@ export function TestdefForm({ doc, api }: { doc: Doc; api: { setData: (d: any) =
         </Field>
         <Field label={tr("Name")} help={help("name")}><Text value={data.name} onChange={(v) => set("name", v)} /></Field>
         <Field label={tr("Description")} help={help("description")} wide><Text multiline value={data.description} onChange={(v) => set("description", v)} /></Field>
+      </Section>
+      <Section title={tr("Description document")} collapsed={!data.description_file}
+        help={tr("A Markdown file that describes the test, rendered with the keys at generation and shipped in the datapack with the pictures, files and documents it shows: shown on the Datapacks page, the Run page and in the run report.")}
+        actions={data.description_file ? <button className="small" onClick={() => setPreviewKey((n) => n + 1)} title={tr("Render it again, as saved")}>{tr("Refresh")}</button> : undefined}>
+        <Field label={tr("Description file")} help={help("description_file")} wide
+          error={descriptionPath && !files.some((f) => f.path === descriptionPath) ? tr("no file at this path in the session") : null}>
+          <Combo mono value={data.description_file} onChange={(v) => set("description_file", v)} choices={mdChoices} />
+          {descriptionPath && files.some((f) => f.path === descriptionPath) && <button className="link small" onClick={() => open(descriptionPath)}>{trx("open {0}", descriptionPath)}</button>}
+        </Field>
+        {data.description_file && <DescriptionPreview key={`${data.description_file}|${previewKey}`} sid={sid} testdef={doc.path} />}
       </Section>
       <Section title={tr("Setup")} help={tr("The setup says which stage slots and slots the test needs; the configuration picks one of its sets.")}>
         <Field label={tr("Setup file")} help={help("setup_file")} error={data.setup_file && !setup ? tr("no setup at this path in the session") : null}>

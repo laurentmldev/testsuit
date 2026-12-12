@@ -2000,7 +2000,19 @@ class Editor:
         for severity, problem in self._reqs_problems(session, rel, raw):
             line, column = _find_line(text, problem)
             problems.append({"file": rel, "line": line, "column": column, "severity": severity, "message": problem})
+        for severity, problem in self._description_problems(session, rel):
+            line, column = yamledit.locate(text, ["description_file"]) or (1, 1)
+            problems.append({"file": rel, "line": line, "column": column, "severity": severity, "message": problem})
         return problems
+
+    def _description_problems(self, session: EditSession, rel: str) -> list[tuple[str, str]]:
+        """The problems of the description document (a local content missing, a key that does not render): errors,
+        since they fail the generation; and its warnings."""
+        try:
+            got = self.description(session, rel, rendered=False)
+        except Exception as e:
+            return [("error", f"description: {e}")]
+        return [("error", p) for p in got["problems"]] + [("warning", w) for w in got["warnings"]]
 
     def requirements(self, session: EditSession, source: str | None = None, campaign: str | None = None,
                      refresh: bool = False) -> dict:
@@ -3062,16 +3074,64 @@ class Editor:
         for m in missing_role_inputs(raw, config, lab.library if lab is not None else None, render):
             by_slot[m["slot"]]["missing_inputs"].append({k: m[k] for k in ("name", "type", "description")})
             problems.append(missing_input_problem(m))
+        description = None
+        if testdef.description_file:
+            try:
+                got = self.description(session, testdef_rel, setup_config, rendered=False)
+                description = {k: got[k] for k in ("file", "problems", "warnings", "files", "remote")}
+            except SequencerError as e:
+                description = {"file": testdef.description_file, "problems": [f"description: {e}"], "warnings": [],
+                               "files": [], "remote": []}
+            problems += description["problems"]
         if run_checks:
             problems += self._run_problems(session, testdef_rel, config)
         return {"testdef": {"path": testdef_rel, "id": testdef.id, "name": testdef.name,
                             "description": getattr(testdef, "description", "") or "",
+                            "description_doc": description,
                             "setup_file": shown(builder.setup_file), "setup_config": config,
                             "own_config": config == (yaml.safe_load(self.path(session, testdef_rel).read_text(encoding="utf-8")) or {}).get("setup_config"),
                             "configurations": sorted(raw.get("configurations") or {})},
                 "setup": {"id": raw.get("id"), "name": raw.get("name")},
                 "stage_slots": stage_slots, "slots": components, "dictionaries": dictionaries,
                 "baseline": baseline, "requirements": self._requirements_of(session, testdef_rel), "problems": problems}
+
+    def description(self, session: EditSession, testdef_rel: str, setup_config: str | None = None,
+                    inline_remote: bool = False, rendered: bool = True) -> dict:
+        """The description document of a test definition as generation would ship it (SPEC section 5.2.1):
+        ``{file, html, problems, warnings, files, remote, refs}``, ``file`` relative to the session (None when the
+        test definition has none). The datasets of the baseline are not imported: a target in one is not checked.
+        ``inline_remote``: remote contents fetched and embedded. ``rendered=False``: the checks only, no HTML."""
+        import tempfile
+
+        from testsuit.datatools.datapack.datapack_tools import _expand, git_state
+        from testsuit.sequencer import description as desc
+        try:
+            builder, testdef, _ = self._builder(session, testdef_rel, setup_config)
+            keys = builder.keys()
+        except SequencerError:
+            raise
+        except Exception as e:
+            raise SequencerError(str(e)) from e
+        empty = {"file": None, "html": None, "problems": [], "warnings": [], "files": [], "remote": [], "refs": []}
+        if not testdef.description_file:
+            return empty
+        main = _expand(testdef.description_file, builder.testdef_dir)
+        folder = session.folder.resolve()
+
+        def shown(path: Path) -> str:
+            path = Path(path)
+            return self.rel(session, path) if path.resolve().is_relative_to(folder) else path.as_posix()
+
+        root = (git_state(builder.testdef_dir) or {}).get("root")
+        args = dict(render=lambda text, where: keys.render_string(text, where=f"description '{where}'"),
+                    root=Path(root) if root else session.folder, shown=shown,
+                    unchecked=lambda p: "dataset folder>" in p or "given at generation>" in p)
+        file = shown(main)
+        if rendered:
+            return {"file": file, **desc.preview(main, inline_remote=inline_remote, **args)}
+        with tempfile.TemporaryDirectory(prefix="tsd-desc-") as tmp:
+            got = desc.collect(main, Path(tmp), copy=False, **args)
+        return {**empty, "file": file, **{k: v for k, v in desc.summary(got).items()}}
 
     def _requirements_of(self, session: EditSession, testdef_rel: str) -> dict | None:
         """The requirements a test definition covers, as generation would snapshot them: each with its title, path,

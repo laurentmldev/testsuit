@@ -152,6 +152,7 @@ PATCH   /runs/{run_id}                              editor
 GET     /runs/{run_id}/review                       guest
 POST    /runs/{run_id}/review                       editor
 GET     /runs/{run_id}/report                       guest
+GET     /runs/{run_id}/description                  guest
 POST    /runs/{run_id}/export                       editor
 GET     /runs/{run_id}/issues                       guest
 POST    /runs/{run_id}/issues                       editor
@@ -250,6 +251,7 @@ POST    /edit/sessions/{sid}/slot_keys              guest
 POST    /edit/sessions/{sid}/eval_key               guest
 POST    /edit/sessions/{sid}/preview                guest
 POST    /edit/sessions/{sid}/synthesis              guest
+POST    /edit/sessions/{sid}/description            guest
 POST    /edit/sessions/{sid}/exploit_keys           guest
 POST    /edit/sessions/{sid}/run_problems           guest
 POST    /edit/sessions/{sid}/versions               editor

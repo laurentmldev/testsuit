@@ -851,7 +851,15 @@ TESTDEF = {
     "properties": {
         "id": h("Test identifier, part of the datapack name.", type="string"),
         "name": h("Readable name.", type="string"),
-        "description": h("What the test checks.", type="string"),
+        "description": h("What the test checks, in a few words.", type="string"),
+        "description_file": h(
+            "The description document of the test: a Markdown file, relative to this file, rendered with the keys "
+            "(`{{ key }}`) at generation and shipped in the datapack with everything it shows. Pictures "
+            "`![alt](path)`, links `[text](path)` and includes `@include{path}` (alone on a line: Markdown, text, "
+            "picture, PDF, Word, Excel or PowerPoint file) name a web address, or a local path: relative to the file "
+            "naming it, absolute, `workspace:<path>` (root of the tests repository) or `{{ <dataset>.path }}/<path>` "
+            "(a dataset of the baseline). Local contents are copied into the datapack; a missing one fails the "
+            "generation. Shown on the Datapacks page, the Run page and in the run report.", type="string"),
         "setup_file": h("The setup file, relative to this file.", type="string"),
         "setup_config": h("The setup configuration used (`datapack --setup-config` can choose another).",
                           type="string"),
