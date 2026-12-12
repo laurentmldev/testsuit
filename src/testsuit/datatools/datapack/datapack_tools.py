@@ -528,6 +528,7 @@ class _Builder:
         self.work = self.testdef_dir / WORK_FOLDER
         self.manifest: dict[str, Any] = {}
         self.requirements: dict | None = None          # snapshot of the linked requirements (write_requirements)
+        self.description: dict | None = None           # the description document shipped (write_description)
         self.dictionaries: list[tuple[str, Path]] = []   # (layer, file)
         self.datasets: list[dict] = []
         self.dataset_keys: list[tuple[dict, str]] = []   # (keys, origin)
@@ -906,6 +907,33 @@ class _Builder:
             shutil.copy2(path, target)
             target.chmod(stat.S_IREAD | stat.S_IWRITE | stat.S_IRGRP | stat.S_IROTH)
 
+    def write_description(self, testdef: Testdef) -> None:
+        """The description document of the test definition (sequencer SPEC section 5.2.1), rendered with the keys,
+        with every local picture, link and include copied: definition/description/. A local content missing, or a
+        key that does not render, fails the generation."""
+        if not testdef.description_file:
+            return
+        from testsuit.sequencer.description import DESCRIPTION_DIR, MAIN, collect
+        main = _expand(testdef.description_file, self.testdef_dir)
+        keys = self.keys()
+        root = (git_state(self.testdef_dir) or {}).get("root")
+        got = collect(main, self.work / "definition" / DESCRIPTION_DIR,
+                      render=lambda text, where: keys.render_string(text, where=f"description '{where}'"),
+                      root=Path(root) if root else self.testdef_dir, shown=lambda p: self._relative(str(p)))
+        if got.problems:
+            raise DatapackError("\n".join(got.problems))
+        for warning in got.warnings:
+            _warn(warning)
+        folder = self.work / "definition" / DESCRIPTION_DIR
+        self.description = {
+            "file": self._relative(str(main)), "main": f"definition/{DESCRIPTION_DIR}/{MAIN}",
+            "files": [{"path": f"definition/{DESCRIPTION_DIR}/{rel}", "from": self._relative(src),
+                       "sha256": _sha256(folder / rel)} for src, rel in got.files.items()],
+            **({"remote": [r["url"] for r in got.remote]} if got.remote else {}),
+        }
+        _info(Fore.LIGHTBLACK_EX + f"[description: {len(got.files)} file(s) in definition/{DESCRIPTION_DIR}/"
+              + (f", {len(got.remote)} remote reference(s)" if got.remote else "") + "]")
+
     def write_requirements(self, testdef: Testdef, context: dict) -> None:
         """The requirements the test, its checks and its input files (@tr, under @uid test cases) list, fetched once:
         definition/requirements.yml (sequencer SPEC section 5.4). An unknown, deleted or rejected one, or a test case
@@ -1074,6 +1102,7 @@ class _Builder:
 
         from testsuit import __version__
         self.write_definition()
+        self.write_description(testdef)
         self.write_requirements(testdef, context)
         self.write_issues()
         _dump_yaml(self.work / "context.yml", context, "# every key of the datapack, resolved\n")
@@ -1095,6 +1124,7 @@ class _Builder:
             **({"campaign": {**self._campaign_record(), "git": self.campaign.get("git")}} if self.campaign is not None else {}),
             **({"versions_pinned_by_campaign": self.versions_pinned} if self.versions_pinned else {}),
             **({"skipped": self.skipped} if self.skipped else {}),
+            **({"description": self.description} if self.description else {}),
         })
         if self.values:
             (self.work / "values.json").write_text(json.dumps({"format": 1, "files": self.values}, ensure_ascii=False,

@@ -3617,5 +3617,16 @@
  "1y0sbwt": "risolta, non è questo componente…",
  "2x4ppz": "serie {0}",
  "1itf1ay": "{0} issue aperte fissate",
- "6l5ys6": "· serie"
+ "6l5ys6": "· serie",
+ "1oxye7y": "Visualizzazione della descrizione, recupero dei suoi contenuti remoti…",
+ "7x6fq4": "Visualizzazione della descrizione…",
+ "a9ya3k": "I contenuti remoti (indirizzi web) sono link; il server può recuperarli e mostrarli qui al loro posto",
+ "xm0vda": "Mostra i contenuti remoti ({0})",
+ "p7ta4n": "Mostra i contenuti remoti",
+ "1etqdfy": "Documento di descrizione",
+ "1o99irb": "Un file Markdown che descrive il test, reso con le chiavi alla generazione e fornito nel datapack con le immagini, i file e i documenti che mostra: visibile nella pagina Datapacks, nella pagina del run e nel report del run.",
+ "lvhyhd": "Visualizzarlo di nuovo, come salvato",
+ "p0jl1": "File di descrizione",
+ "ftesx6": "nessun file a questo percorso nella sessione",
+ "eammw8": "Modifica il documento di descrizione nell'editor"
 }

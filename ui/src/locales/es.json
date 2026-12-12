@@ -3617,5 +3617,16 @@
  "1y0sbwt": "corregida, no es este componente…",
  "2x4ppz": "serie {0}",
  "1itf1ay": "{0} incidencia(s) abierta(s) fijada(s)",
- "6l5ys6": "· serie"
+ "6l5ys6": "· serie",
+ "1oxye7y": "Mostrando la descripción, obteniendo sus contenidos remotos…",
+ "7x6fq4": "Mostrando la descripción…",
+ "a9ya3k": "Los contenidos remotos (direcciones web) son enlaces; el servidor puede obtenerlos y mostrarlos aquí en su lugar",
+ "xm0vda": "Mostrar los contenidos remotos ({0})",
+ "p7ta4n": "Mostrar los contenidos remotos",
+ "1etqdfy": "Documento de descripción",
+ "1o99irb": "Un archivo Markdown que describe la prueba, generado con las claves en la generación y entregado en el datapack con las imágenes, archivos y documentos que muestra: se ve en la página Datapacks, la página del run y en el informe del run.",
+ "lvhyhd": "Mostrarlo de nuevo, tal como está guardado",
+ "p0jl1": "Archivo de descripción",
+ "ftesx6": "ningún archivo en esta ruta en la sesión",
+ "eammw8": "Editar el documento de descripción en el editor"
 }

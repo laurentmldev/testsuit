@@ -3,6 +3,7 @@
 id: toytrain_max_speed
 name: Max speed
 description: The speed never exceeds the speed limit while the pilot accelerates.
+description_file: description.md          # its description document, shipped in the datapack
 setup_file: ../../setup/toytrain_setup.yml
 setup_config: sim_bench
 dictionaries:

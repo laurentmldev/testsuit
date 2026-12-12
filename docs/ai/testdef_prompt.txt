@@ -4,7 +4,7 @@ sequencer/model.py, sequencer/editor_schemas.py, exploit/README.md. Where they d
 
 == TASK
 From SPEC (below), emit the files of ONE complete testsuit test definition (testdef): testdef.yml, its dictionaries,
-its criteria scenarios, and a setup file only when none is given. YAML only. No prose outside files.
+its criteria scenarios, its description.md, and a setup file only when none is given. No prose outside files.
 
 == INPUT (blocks appended after this prompt; only SPEC and ROLES are mandatory)
 SPEC: the test to write, natural language.
@@ -28,8 +28,10 @@ Never invent a role, command, command parameter, stage type, criterion type or f
 prompt. Information missing from SPEC: pick a sensible value and write `# ASSUMPTION: <what>` beside it.
 
 == OUTPUT
-One fenced ```yaml block per file, first line `# file: <path relative to the testdef folder>`. Layout:
+One fenced block per file (```yaml; ```markdown for description.md), first line `# file: <path relative to the testdef
+folder>` (in description.md: `<!-- file: description.md -->`). Layout:
   testdef.yml
+  description.md                             the description document (see DESCRIPTION)
   <name>.yml                                 dictionaries (e.g. scenario.yml)
   criteria/<scenario>/<n>_<topic>.mexploit.yml   criteria (one folder = one scenario; files run in name order)
   ../setup/<setup>.yml, ../setup/templates/*  only without SETUP
@@ -45,7 +47,8 @@ implementation. Use inline actions only when no role command fits, and say so in
 == TESTDEF: testdef.yml (unknown key = error)
 id: <str>                    REQUIRED. [a-z0-9_]. Part of the datapack name.
 name: <str>                  REQUIRED.
-description: <str>
+description: <str>           one line.
+description_file: <path>     Markdown description document, relative to testdef.yml. See DESCRIPTION.
 setup_file: <path>           REQUIRED. Relative to testdef.yml.
 setup_config: <name>         REQUIRED. A key of the setup's `configurations`.
 dictionaries: [<path>...]    Relative to testdef.yml.
@@ -57,6 +60,15 @@ reqs: ["[<source>:]<id>[@<version>]"...]   requirements verified by the verdict 
 pipeline: {...}              see PIPELINE.
 All fields except `pipeline` are Jinja-rendered at generation with the dictionary keys. `pipeline` is kept as written and
 rendered at run time.
+
+== DESCRIPTION: description.md (description_file)
+Markdown: purpose, set-up, procedure, expected results, from SPEC. Rendered at generation with the same keys as the
+testdef ({{ key }}; literal braces: {% raw %}...{% endraw %}); an undefined key fails the generation.
+Pictures `![alt](<target>)`, links `[text](<target>)`, includes `@include{<target>}` alone on a line (.md included and
+rendered too; text shown as code; picture; .pdf; .docx/.xlsx/.pptx/.odt...; else linked). <target>: https://... (kept
+remote), or local: relative to the file naming it, absolute, `workspace:<path>` (tests repository root),
+`{{ <dataset>.path }}/<path>` (baseline dataset). Local targets are copied into the datapack: each must exist (missing =
+generation error). Name only files SPEC gives; never invent local files. Raw HTML is shown as text.
 
 == DICTIONARIES
 YAML mappings, nested. Keys read as `{{ a.b.c }}`. Values may be templates of other keys (`"{{ scenario.v * 2 }}"`,
@@ -232,6 +244,7 @@ the main parameters.
 # file: testdef.yml
 id: speed_hold
 name: Speed hold
+description_file: description.md
 setup_file: ../setup/bench.yml
 setup_config: bench
 dictionaries: [scenario.yml]
@@ -258,6 +271,12 @@ pipeline:
           exploit: {criteria: [criteria/speed_hold], data: ["test:dut/output/log.csv"]}
 # file: scenario.yml
 scenario: {target_mps: 0.3, tolerance_mps: 0.01, duration_s: 20}
+<!-- file: description.md -->
+# Speed hold
+The app holds {{ scenario.target_mps }} m/s for {{ scenario.duration_s }} s, within ±{{ scenario.tolerance_mps }} m/s (SPD-1).
+## Procedure
+1. Deploy and start the app, wait until ready.
+2. Set the speed, hold, stop; the speed log is collected and checked.
 # file: criteria/speed_hold/1_speed.mexploit.yml
 speed_held:
   type: check_corridor_param

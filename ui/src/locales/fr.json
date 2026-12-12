@@ -3617,5 +3617,16 @@
  "1y0sbwt": "corrigé, pas ce composant…",
  "2x4ppz": "série {0}",
  "1itf1ay": "{0} ticket(s) ouvert(s) épinglé(s)",
- "6l5ys6": "· série"
+ "6l5ys6": "· série",
+ "1oxye7y": "Rendu de la description, récupération de ses contenus distants…",
+ "7x6fq4": "Rendu de la description…",
+ "a9ya3k": "Les contenus distants (adresses web) sont des liens ; le serveur peut les récupérer et les afficher ici à la place",
+ "xm0vda": "Afficher les contenus distants ({0})",
+ "p7ta4n": "Afficher les contenus distants",
+ "1etqdfy": "Document de description",
+ "1o99irb": "Un fichier Markdown qui décrit le test, rendu avec les clés à la génération et livré dans le datapack avec les images, fichiers et documents qu'il montre : affiché sur la page Datapacks, la page du run et dans le rapport du run.",
+ "lvhyhd": "L'afficher à nouveau, tel qu'enregistré",
+ "p0jl1": "Fichier de description",
+ "ftesx6": "aucun fichier à ce chemin dans la session",
+ "eammw8": "Modifier le document de description dans l'éditeur"
 }

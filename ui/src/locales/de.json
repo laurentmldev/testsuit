@@ -3617,5 +3617,16 @@
  "1y0sbwt": "behoben, nicht diese Komponente…",
  "2x4ppz": "Seriennr. {0}",
  "1itf1ay": "{0} offene(s) Ticket(s) angeheftet",
- "6l5ys6": "· Seriennr."
+ "6l5ys6": "· Seriennr.",
+ "1oxye7y": "Beschreibung wird dargestellt, ihre entfernten Inhalte werden abgerufen…",
+ "7x6fq4": "Beschreibung wird dargestellt…",
+ "a9ya3k": "Entfernte Inhalte (Webadressen) sind Links; der Server kann sie abrufen und stattdessen hier anzeigen",
+ "xm0vda": "Entfernte Inhalte anzeigen ({0})",
+ "p7ta4n": "Entfernte Inhalte anzeigen",
+ "1etqdfy": "Beschreibungsdokument",
+ "1o99irb": "Eine Markdown-Datei, die den Test beschreibt, bei der Generierung mit den Schlüsseln gerendert und mit den Bildern, Dateien und Dokumenten, die sie zeigt, im Datapack ausgeliefert: angezeigt auf der Datapacks-Seite, der Run-Seite und im Run-Bericht.",
+ "lvhyhd": "Erneut darstellen, wie gespeichert",
+ "p0jl1": "Beschreibungsdatei",
+ "ftesx6": "keine Datei unter diesem Pfad in der Sitzung",
+ "eammw8": "Das Beschreibungsdokument im Editor bearbeiten"
 }

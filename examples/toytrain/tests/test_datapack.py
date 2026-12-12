@@ -93,6 +93,11 @@ def test_sample_datapack(sample_copy, test):
     assert (pack / "definition" / "criteria" / test / f"{test}.mexploit.yml").is_file()
     assert sorted(p.name for p in (pack / "definition" / "criteria").iterdir()) == [test]
     assert (pack / "data" / "analysis" / "input" / "check_data.py").is_file()   # the python step's script
+    if test == "max_speed":                     # its description document, rendered, with what it shows
+        description = (pack / "definition" / "description" / "description.md").read_text()
+        assert description.startswith("# Max speed") and "never exceeds 0.5 m/s" in description
+        assert "](files/speed_profile.svg" in description and "@include{files/scenario.yml}" in description
+        assert (pack / "definition" / "description" / "files" / "speed_profile.svg").is_file()
 
     # the sequencer fields are kept as written: the pipeline is rendered at run time
     definition = yaml.safe_load((pack / "definition" / "testdef.yml").read_text())
