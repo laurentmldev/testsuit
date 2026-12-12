@@ -46,7 +46,7 @@ def component_keys(comp: Component, root: str, via: Component | None = None, lab
     lab: the lab, for the other components (``{{ stage.roles.<role>.host }}``, ``{{ lab.components.<host> }}``)."""
     stage = lab.inventory.stages[comp.stages[0]] if lab is not None and comp.stages else None
     keys = {"component": {"id": comp.id, "concrete": comp.id, "host": comp.host, "host_alias": comp.host_alias, "role": comp.role, "extends": comp.extends,
-                          "label": comp.label, "vars": comp.vars_in(stage), "remote_root": root,
+                          "label": comp.label, "serial": comp.serial, "vars": comp.vars_in(stage), "remote_root": root,
                           "stage": stage.id if stage else "",
                           "input_dir": f"{root}/{comp.id}/input", "output_dir": f"{root}/{comp.id}/output"},
             "remote_root": root}
