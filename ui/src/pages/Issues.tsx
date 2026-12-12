@@ -23,8 +23,8 @@ import { attempt, classes, Markdown, openInNewTab, Spinner, time } from "../util
 import { tr, trx } from "../i18n";
 
 const REVIEWER = "tsq.reviewer";
-const who = () => { try { return localStorage.getItem(REVIEWER) || ""; } catch { return ""; } };
-const remember = (name: string) => { try { localStorage.setItem(REVIEWER, name); } catch { /* asked again */ } };
+export const who = () => { try { return localStorage.getItem(REVIEWER) || ""; } catch { return ""; } };
+export const remember = (name: string) => { try { localStorage.setItem(REVIEWER, name); } catch { /* asked again */ } };
 
 /** A target's key, as reviews and bindings name it (SPEC §11.1). */
 export function targetKey(t: any): string {

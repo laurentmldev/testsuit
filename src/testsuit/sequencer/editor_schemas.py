@@ -494,6 +494,10 @@ VARS = {
                   "listing `tags` only binds to a component or stage having them all. The id is always a tag.",
                   type="array", items={"type": "string"}, examples=[["calibrated", "rev_b"]]),
     "tsq_label": h("Name shown in the UI and the CLI (default: the host name).", type="string"),
+    "tsq_serial": h("Serial number of the piece of hardware this host is (optional), shown on the Infra tab and in "
+                    "run reports, given to commands as `{{ component.serial }}`. Set on the host itself: a group's is "
+                    "not inherited. Documentation only: no command, lock or binding depends on it.",
+                    type=["string", "integer"], examples=["SN-2026-00042"]),
     "tsq_icon": h("How the Lab view draws the component: one of the pictures it has ("
                   + ", ".join(f"`{i}`" for i in ICONS) + "), or an image file of the lab repository ("
                   + ", ".join(ICON_EXTENSIONS) + "), relative to the inventory. Default: a plain box. Set on a group, "

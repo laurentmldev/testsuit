@@ -24,7 +24,7 @@ package "Lab side (lab repository, lab operators)" as labside {
   class "Stage type" as StageType
   class "Component (inventory host)" as Component #DCE9FA;line:3A78C2;line.bold;text:1F4E8C {
     host, transport, remote root
-    lock mode
+    lock mode, serial number
     monitored state
   }
   class "Lab role (abstract)" as LabRole #DCE9FA;line:3A78C2;line.bold;text:1F4E8C {
@@ -80,6 +80,10 @@ package "Sequencer (runs)" as runside {
   class "Results datapack" as Results {
     outputs, logs, baseline
   }
+  class "Issue pin" as Pin {
+    issue of a workspace's issues.yml,
+    note, history
+  }
 }
 
 Lab "1" *-- "*" Stage
@@ -115,4 +119,5 @@ Run "*" -[#3A78C2]-> "1" Datapack : activates
 LStage ..> Stage : bound to at activation\n(same stage type), locked
 LComp .[#3A78C2].> Component : bound to at activation\n(same role), locked
 Run "1" --> "0..1" Results : packs
+Pin "*" --> "1..*" Component : pinned to
 @enduml

@@ -44,6 +44,7 @@ log = logging.getLogger("testsuit.sequencer")
 def add_editor_routes(app: FastAPI, seq) -> Editor:
     editor = Editor(seq)
     app.state.editor = editor
+    seq.editor = editor                          # its repositories: the workspaces issues are pinned from (pins.py)
 
     def session(session_id: str):
         try:
