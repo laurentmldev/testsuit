@@ -412,3 +412,25 @@ class AFileMgr(metaclass=abc.ABCMeta):
         :return: loaded parameters (or callback results), each passed through finalizeParam()
         """
         ...      
+
+    # ── aggregated reads (the Live mode of the Plot page) ─────────────────────────────────────────────────
+
+    def loadAggregated(self, paramName: str, minDateSec: float | None, maxDateSec: float | None, bucketSec: float,
+                       abortEvent: threading.Event | None = None) -> pd.DataFrame | None:
+        """The parameter within [minDateSec, maxDateSec] (None: open), as the min and the max of each time bucket of
+        bucketSec seconds, at their own times (testsuit.datatools.minmax): a one-column DataFrame indexed by
+        seconds, None when there is no data. Here: loaded whole, then aggregated in pandas; the database loaders
+        aggregate in their query instead."""
+        from testsuit.datatools.minmax import minmax_buckets
+        from testsuit.misc.MonitorProgress import consoleSilentProgressCb
+        frames = self.loadParams([paramName], monitorProgress=MonitorProgress(name="aggregate", progressCb=consoleSilentProgressCb),
+                                 abortEvent=abortEvent, minDateSec=minDateSec, maxDateSec=maxDateSec, silent=True)
+        frames = [f for f in frames if isinstance(f, (pd.DataFrame, pd.Series)) and len(f)]
+        if not frames:
+            return None
+        return minmax_buckets(frames[0], bucketSec)
+
+    def getLastTimeSec(self, paramName: str) -> float | None:
+        """The time (seconds since 1970) of the newest value of the parameter, None when it has none or when the
+        format cannot tell without reading it all (the database loaders ask their server)."""
+        return None

@@ -139,6 +139,7 @@ def create_app(config: AppConfig, tsqd=None, stop: Callable[[], None] | None = N
                                             tools=config.tools.enabled,
                                             tool_limits={"max_jobs": config.tools.max_jobs,
                                                          "memory_reserve": config.tools.memory_reserve},
+                                            plot_live=config.plot.live_settings(),
                                             files=RemoteFiles.from_config(config, catalog))
         catalogs.append(catalog)
 

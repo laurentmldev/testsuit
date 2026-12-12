@@ -346,6 +346,27 @@ Without login there are no users, so every workspace is shared, as before. A per
 for itself: two workspaces never share a name, whoever owns them. Removing one takes it off the list: in the
 exploit mode its folder is not touched; a tests repository added by URL is removed only once clean, with its clone.
 
+### The Plot page in Live mode
+
+**Live** (on the axes bar of the Plot page, 2D) follows the newest data of a database added with **Database…**
+(InfluxDB 3, InfluxDB 2, ClickHouse), or of a CSV file being written (picked alone, in its plain format, rows appended
+in time order): the figure is refreshed a few times a second over the time frame typed in **Last** (`10m` by
+default, `30s`, `2h`, `1d`), the x axis following the newest value. Each line is read as the min and the max of what
+one pixel of the plot shows, computed by the database in its query, so that a fast source never floods the database,
+the server or the page; each refresh reads only what is new (a database: from the newest value back by 2 s, for rows
+written late; a CSV file: the lines appended since, a line being written waiting for the next refresh). Zooming or
+panning stops the following and reads the range shown again at its own resolution, while the whole time frame keeps
+being read, so that going back with **Follow** (or a double-click) shows no hole. **Pause** stops the refreshes, as
+does hiding the browser tab. Fields of other inputs (a folder, other formats) stay as they are in the same figure.
+
+```toml
+[plot]
+live = true                 # false: no Live checkbox, and the server refuses to follow any source
+live_max_rate = 2.0         # refreshes per second at most, per source, whatever the number of pages (default 2)
+live_window = "10m"         # the time frame the page starts with
+live_max_window = "24h"     # the longest one a user may follow
+```
+
 ### The Tools tab
 
 The tools turned on in `testsuit.toml` (all by default) are at `#/tools/<tool>`. With the exploit mode alone, each

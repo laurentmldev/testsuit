@@ -358,6 +358,78 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
 
         return self._fieldNamesList
    
+    def _select_of(self, requestedFieldFullName: str, time_filter: str, matching_tables: list[str],
+                   is_mapping_mode: bool) -> tuple[str, dict]:
+        """(the SQL selecting the times and values of a field: time, value, param_name, what it resolved to)"""
+        # Resolve table/field
+        paramName = None
+        paramNamesKey = None
+        paramValuesKeys = None
+        paramNamePart = None
+        
+        if is_mapping_mode:
+            if "." not in requestedFieldFullName:
+                raise Exception(f"Invalid param name format for mapping mode: {requestedFieldFullName}")
+            requestedTableName, paramNamePart = requestedFieldFullName.split(".", 1)
+            paramNamesKey, paramValuesKeys = self._resolve_mapping(requestedTableName)
+            
+            if len(paramValuesKeys) == 1:
+                paramName = paramNamePart
+                requestedFieldName = paramValuesKeys[0]
+            else:
+                paramName = None
+                requestedFieldName = None
+                
+                if len(requestedFieldFullName.split('.'))==2:
+                    paramName=requestedFieldFullName.split('.')[1]
+                    requestedFieldName="VALUE"
+                    if requestedFieldName not in paramValuesKeys:
+                        paramName=None
+                        requestedFieldName=None
+                else:
+                    for vk in paramValuesKeys:
+                        if paramNamePart.endswith(f".{vk}"):
+                            paramName = paramNamePart[:-len(f".{vk}")]
+                            requestedFieldName = vk
+                            break
+                if paramName is None:
+                    raise Exception(f"Cannot resolve valueKey for field '{requestedFieldFullName}' with paramValuesKeys={paramValuesKeys}")
+        else:
+            # Legacy mode
+            if len(requestedFieldFullName.split(".")) == 1:
+                requestedTableName = requestedFieldFullName
+                requestedFieldName = "value"
+            else:                
+                requestedTableName = requestedFieldFullName.split(".")[0]
+                requestedFieldName = requestedFieldFullName.split(".")[1]
+                paramNamePart = requestedFieldName
+
+        if requestedTableName not in matching_tables:
+            raise Exception(f"table '{requestedTableName}' not listed in input config file: "+self._table)
+        
+        # Check schema
+        if requestedFieldName not in self._table_columns(requestedTableName):
+            raise Exception(f"no such param '{requestedTableName}.{requestedFieldName}'")
+
+        # Build where clause
+        where_conditions = [time_filter]
+        if is_mapping_mode:
+            where_conditions.append(f'"{paramNamesKey}" = \'{paramName}\'')
+        elif self._paramNamesKey and self._paramValuesKey:
+            where_conditions.append(f'"{self._paramNamesKey}" = \'{paramNamePart}\'')
+        where_clause = " AND ".join(where_conditions)
+        
+        select = (f'SELECT time, "{requestedFieldName}" as value, \'{requestedFieldFullName}\' as param_name FROM "{requestedTableName}" WHERE {where_clause}')
+        return select, {
+            'requestedTableName': requestedTableName,
+            'requestedFieldName': requestedFieldName,
+            'is_mapping_mode': is_mapping_mode,
+            'paramName': paramName,
+            'paramNamesKey': paramNamesKey,
+            'paramValuesKeys': paramValuesKeys,
+            'where_clause': where_clause
+        }
+
     def loadParams(self,
                     paramNamesList: list[str],
                     indexNamesList: list[str] | None = None,
@@ -430,74 +502,9 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
                 if abortEvent and abortEvent.is_set():
                     raise Exception("Received abort event, InfluxDB params extraction interrupted")
 
-                # Resolve table/field
-                paramName = None
-                paramNamesKey = None
-                paramValuesKeys = None
-                paramNamePart = None
-                
-                if is_mapping_mode:
-                    if "." not in requestedFieldFullName:
-                        raise Exception(f"Invalid param name format for mapping mode: {requestedFieldFullName}")
-                    requestedTableName, paramNamePart = requestedFieldFullName.split(".", 1)
-                    paramNamesKey, paramValuesKeys = self._resolve_mapping(requestedTableName)
-                    
-                    if len(paramValuesKeys) == 1:
-                        paramName = paramNamePart
-                        requestedFieldName = paramValuesKeys[0]
-                    else:
-                        paramName = None
-                        requestedFieldName = None
-                        
-                        if len(requestedFieldFullName.split('.'))==2:
-                            paramName=requestedFieldFullName.split('.')[1]
-                            requestedFieldName="VALUE"
-                            if requestedFieldName not in paramValuesKeys:
-                                paramName=None
-                                requestedFieldName=None
-                        else:
-                            for vk in paramValuesKeys:
-                                if paramNamePart.endswith(f".{vk}"):
-                                    paramName = paramNamePart[:-len(f".{vk}")]
-                                    requestedFieldName = vk
-                                    break
-                        if paramName is None:
-                            raise Exception(f"Cannot resolve valueKey for field '{requestedFieldFullName}' with paramValuesKeys={paramValuesKeys}")
-                else:
-                    # Legacy mode
-                    if len(requestedFieldFullName.split(".")) == 1:
-                        requestedTableName = requestedFieldFullName
-                        requestedFieldName = "value"
-                    else:                
-                        requestedTableName = requestedFieldFullName.split(".")[0]
-                        requestedFieldName = requestedFieldFullName.split(".")[1]
-                        paramNamePart = requestedFieldName
-
-                if requestedTableName not in matching_tables:
-                    raise Exception(f"table '{requestedTableName}' not listed in input config file: "+self._table)
-                
-                # Check schema
-                if requestedFieldName not in self._table_columns(requestedTableName):
-                    raise Exception(f"no such param '{requestedTableName}.{requestedFieldName}'")
-
-                # Build where clause
-                where_conditions = [time_filter]
-                if is_mapping_mode:
-                    where_conditions.append(f'"{paramNamesKey}" = \'{paramName}\'')
-                elif self._paramNamesKey and self._paramValuesKey:
-                    where_conditions.append(f'"{self._paramNamesKey}" = \'{paramNamePart}\'')
-                where_clause = " AND ".join(where_conditions)
-                
-                union_selects.append(f'SELECT time, "{requestedFieldName}" as value, \'{requestedFieldFullName}\' as param_name FROM "{requestedTableName}" WHERE {where_clause}')
-                batch_info[requestedFieldFullName] = {
-                    'requestedTableName': requestedTableName,
-                    'requestedFieldName': requestedFieldName,
-                    'is_mapping_mode': is_mapping_mode,
-                    'paramName': paramName,
-                    'paramNamesKey': paramNamesKey,
-                    'paramValuesKeys': paramValuesKeys,
-                    'where_clause': where_clause
-                }
+                select, info = self._select_of(requestedFieldFullName, time_filter, matching_tables, is_mapping_mode)
+                union_selects.append(select)
+                batch_info[requestedFieldFullName] = info
             
             if not union_selects:
                 continue
@@ -571,6 +578,47 @@ class InfluxDbV3FileMgr(ADatabaseFileMgr):
         
         return rst 
     
+    # ── aggregated reads (the Live mode of the Plot page): the connection is kept between them ──────────
+
+    def _time_filter(self, minDateSec: float | None, maxDateSec: float | None) -> str:
+        conditions = [f"time >= '{_usDate(minDateSec, math.floor)}'" if minDateSec is not None
+                      else "time > '1970-01-01T00:00:00Z'"]
+        if maxDateSec is not None:
+            conditions.append(f"time <= '{_usDate(maxDateSec, math.ceil)}'")
+        return " AND ".join(conditions)
+
+    def _live_select(self, paramName: str, minDateSec: float | None, maxDateSec: float | None) -> str:
+        self._connect()
+        tables = self._get_matching_tables()
+        if not tables:
+            raise Exception(f"No tables found matching pattern '{self._table}'")
+        select, _ = self._select_of(paramName, self._time_filter(minDateSec, maxDateSec), tables, self._mapping is not None)
+        return select
+
+    def loadAggregated(self, paramName: str, minDateSec: float | None, maxDateSec: float | None, bucketSec: float,
+                       abortEvent: threading.Event | None = None) -> pd.DataFrame | None:
+        """The min and max of each bucket, computed by InfluxDB (date_bin, selector_min / selector_max)."""
+        from testsuit.datatools.minmax import from_bucket_rows
+        select = self._live_select(paramName, minDateSec, maxDateSec)
+        us = max(1, int(round(bucketSec * 1e6)))
+        query = (f"SELECT date_bin(INTERVAL '{us} microseconds', time, TIMESTAMP '1970-01-01T00:00:00Z') AS b, "
+                 "selector_min(value, time)['time'] AS tmin, selector_min(value, time)['value'] AS vmin, "
+                 "selector_max(value, time)['time'] AS tmax, selector_max(value, time)['value'] AS vmax "
+                 f"FROM ({select}) GROUP BY b ORDER BY b")
+        df = self._query_to_dataframe(query)
+        if df is None or not len(df):
+            return None
+
+        def seconds(col):
+            return pd.to_datetime(df[col], utc=True).astype("int64").to_numpy(dtype="float64") / 1e9
+        return from_bucket_rows(paramName, seconds("tmin"), df["vmin"], seconds("tmax"), df["vmax"])
+
+    def getLastTimeSec(self, paramName: str) -> float | None:
+        df = self._query_to_dataframe(f"SELECT max(time) AS t FROM ({self._live_select(paramName, None, None)})")
+        if df is None or not len(df) or pd.isna(df["t"].iloc[0]):
+            return None
+        return pd.Timestamp(df["t"].iloc[0]).value / 1e9
+
 ###############################################################################################################""
 
 class InfluxDbV2FileMgr(ADatabaseFileMgr):
@@ -911,3 +959,35 @@ class InfluxDbV2FileMgr(ADatabaseFileMgr):
         self.close()
         
         return rst
+
+    # ── aggregated reads (the Live mode of the Plot page): the connection is kept between them ──────────
+
+    def _flux_of(self, paramName: str, minDateSec: float | None, maxDateSec: float | None) -> str:
+        start = _usDate(minDateSec, math.floor) if minDateSec is not None else '1970-01-01T00:00:00Z'
+        stop = f", stop: {_usDate(maxDateSec, math.ceil, 1)}" if maxDateSec is not None else ""
+        return (f'from(bucket: "{self._bucket}") |> range(start: {start}{stop}) '
+                f'|> filter(fn: (r) => r._measurement == "{self._measurement}") '
+                f'|> filter(fn: (r) => r["_field"] == "{paramName}") |> keep(columns: ["_time", "_value"])')
+
+    def loadAggregated(self, paramName: str, minDateSec: float | None, maxDateSec: float | None, bucketSec: float,
+                       abortEvent: threading.Event | None = None) -> pd.DataFrame | None:
+        """The min and max of each bucket, computed by InfluxDB (window, then the min and max selectors, which keep
+        the time of their row; Flux's windows are on the epoch's grid)."""
+        self._connect()
+        us = max(1, int(round(bucketSec * 1e6)))
+        query = (f"data = {self._flux_of(paramName, minDateSec, maxDateSec)} |> window(every: {us}us)\n"
+                 'union(tables: [data |> min(), data |> max()]) |> group() |> keep(columns: ["_time", "_value"]) '
+                 '|> sort(columns: ["_time"])')
+        df = self._query_to_dataframe(query)
+        if df is None or not len(df):
+            return None
+        t = pd.to_datetime(df["_time"], utc=True).astype("int64").to_numpy(dtype="float64") / 1e9
+        out = pd.DataFrame({paramName: pd.to_numeric(df["_value"], errors="coerce").to_numpy(dtype="float64")}, index=t)
+        return out[~out.index.duplicated(keep="first")].sort_index(kind="stable")
+
+    def getLastTimeSec(self, paramName: str) -> float | None:
+        self._connect()
+        df = self._query_to_dataframe(f"{self._flux_of(paramName, None, None)} |> last()")
+        if df is None or not len(df):
+            return None
+        return pd.Timestamp(df["_time"].iloc[0]).value / 1e9

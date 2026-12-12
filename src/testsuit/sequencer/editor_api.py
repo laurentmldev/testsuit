@@ -521,7 +521,13 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
         remote_files.touch(p)       # a file of a source, cached: kept for its retention from now on
         return p
 
-    plots = PlotData(plot_allowed)
+    # the Live mode of the Plot page: [plot] of the same testsuit.toml as [tools] below
+    from testsuit.app.config import ConfigError as _ConfigError, load_config as _load_config
+    try:
+        plot_live = _load_config().plot.live_settings()
+    except _ConfigError:
+        plot_live = None
+    plots = PlotData(plot_allowed, live=plot_live)
     app.include_router(plot_routes(lambda: plots), prefix="/plot")
 
     # the Extract page: parameters of the same data written to HDF5 files in <root>/extract, downloaded from there

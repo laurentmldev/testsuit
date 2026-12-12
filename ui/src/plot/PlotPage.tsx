@@ -24,6 +24,7 @@ import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPa
 import { DatabaseDialog, dbEntries, dbLabels, useDbSources } from "../extract/ExtractPage";
 import { classes, MenuButton, notify, setQuery, useRoute } from "../util";
 import { tr, trx } from "../i18n";
+import { ago, applySeries, duration, linesOf, RATES, windowSeconds, windowText, withDetail, type Detail, type Line, type LiveAnswer, type LiveSettings } from "./live";
 
 const BASE = "plot";
 const STORE = "mxp.plot";
@@ -51,6 +52,8 @@ interface Trace {
 interface Options {
   projection: "2d" | "3d"; title: string; subtitle: string; xLabel: string; yLabel: string; zLabel: string;
   legend: boolean; xTimestamp: boolean; index: string; maxPoints: number;
+  // the Live mode (live.ts): on, the time frame typed ("10m"; empty: the server's default), refreshes per second (0: 2)
+  live: boolean; liveWindow: string; liveRate: number;
 }
 interface State { sources: string[]; traces: Trace[]; options: Options }
 interface FileInfo { name: string; path: string; type: string; entries: number | null; info: string[]; error: string | null; copy?: string; copySize?: number }
@@ -59,7 +62,7 @@ interface Sources { sources: SourceInfo[]; fields: string[]; total: number; trun
 interface TraceReport { id: string; points: number; shown: number; error: string | null; series: number[] }
 
 const OPTIONS: Options = { projection: "2d", title: "", subtitle: "", xLabel: "", yLabel: "", zLabel: "", legend: true,
-  xTimestamp: true, index: "", maxPoints: 100000 };
+  xTimestamp: true, index: "", maxPoints: 100000, live: false, liveWindow: "", liveRate: 0 };
 
 function load(): State {
   try {
@@ -181,8 +184,21 @@ export function PlotPage() {
   const view = useRef<{ x?: number[]; y?: number[] }>({});
   const roots: Root[] = info?.roots || [];
   const fresh = useRef<Set<string>>(new Set());                // sources just added: plotted at once when small
+  // the Live mode: what the server offers, whether the x axis follows the newest data, paused, the last refresh
+  const [liveSettings, setLiveSettings] = useState<LiveSettings | null>(null);
+  const [follow, setFollow] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<LiveAnswer | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const followRef = useRef(true), pausedRef = useRef(false);
+  useEffect(() => { followRef.current = follow; }, [follow]);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
+  // the figure followed: its lines as sent, the window of each line kept, the detail of a zoom
+  const live = useRef<{ data: any[]; layout: any; lines: Line[]; signature: any; detail: Detail | null; unit: number;
+    start: number | null; newest: number | null; window: number }>({ data: [], layout: null, lines: [], signature: null, detail: null, unit: 1, start: null, newest: null, window: 600 });
 
   useEffect(() => { get<Info>("exploit").then(setInfo).catch(() => setInfo(null)); }, []);
+  useEffect(() => { get<LiveSettings>(`${BASE}/live`).then(setLiveSettings).catch(() => setLiveSettings(null)); }, []);
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* full */ } }, [state]);
 
   const setOptions = (o: Partial<Options>) => setState((s) => ({ ...s, options: { ...s.options, ...o } }));
@@ -250,7 +266,10 @@ export function PlotPage() {
   const spec = useMemo(() => ({ sources, ...options, index: options.index || null, traces }), [sources, options, traces]);
   const specText = JSON.stringify(spec);
   const uirevision = `${sources.join("|")}#${options.projection}`;
+  const liveOn = !!(options.live && liveSettings?.enabled && options.projection === "2d");
+  const liveRate = Math.min(options.liveRate || 2, liveSettings?.max_rate || 2);
   useEffect(() => {
+    if (liveOn) return;           // the Live mode draws it (below)
     const visible = traces.filter((t) => !t.hidden);
     if (!sources.length || !visible.length) {
       setEmpty(true); setFigError(null); setReports({});
@@ -276,7 +295,105 @@ export function PlotPage() {
     }, 250);
     return () => { stale = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specText]);
+  }, [specText, liveOn]);
+
+  // ── the Live mode ─────────────────────────────────────────────────────
+  // the lines followed, with the detail of a zoom, drawn; the x axis on the window while following
+  const drawLive = async () => {
+    const L = live.current, gd = plotBox.current as any;
+    if (!gd || !L.layout) return;
+    const P = await plotly();
+    const d = L.detail;
+    const data = L.data.map((t, i) => {
+      const line = L.lines[i] || { x: [], y: [] };
+      const shown = d ? withDetail(line, d.lines[i], d.x0 * L.unit, d.x1 * L.unit) : line;
+      return { ...t, x: shown.x, y: shown.y };
+    });
+    const layout = followRef.current && L.start != null && L.newest != null
+      ? { ...L.layout, xaxis: { ...L.layout.xaxis, range: [L.start, L.newest * L.unit], autorange: false } } : L.layout;
+    await P.react(gd, data, layout, CONFIG);
+  };
+  // the refreshes: at the rate picked, none while paused or while the tab is hidden; what the page holds is sent, so
+  // that only the points added come back
+  useEffect(() => {
+    if (!liveOn) { setLiveStatus(null); return; }
+    const visible = traces.filter((t) => !t.hidden);
+    if (!sources.length || !visible.length) {
+      setEmpty(true); setFigError(null); setReports({}); setLiveStatus(null);
+      if (plotBox.current) plotly().then((P) => P.purge(plotBox.current)).catch(() => undefined);
+      return;
+    }
+    const L = live.current;
+    L.signature = null; L.detail = null; L.unit = options.xTimestamp ? 1e3 : 1;
+    const body = JSON.parse(specText);
+    let stopped = false, timer = 0;
+    const tick = async () => {
+      if (stopped) return;
+      const t0 = performance.now();
+      if (!pausedRef.current && !document.hidden) {
+        try {
+          const have = L.signature ? L.lines.map((l) => (l.x.length ? l.x[l.x.length - 1] : null)) : null;
+          const answer = await post<LiveAnswer>(`${BASE}/live`, { ...body, live: { window: options.liveWindow.trim(),
+            width: plotBox.current?.clientWidth || 1200, signature: L.signature, have } });
+          if (stopped) return;
+          setReports(Object.fromEntries(answer.traces.map((r) => [r.id, r])));
+          setLiveStatus(answer); setNow(Date.now());
+          L.start = answer.start; L.newest = answer.newest; L.window = answer.window;
+          if (answer.figure) {
+            const { data, layout } = themed(answer.figure, uirevision);
+            L.data = data; L.layout = layout; L.lines = linesOf(answer.figure); L.signature = answer.signature;
+          } else if (answer.series) applySeries(L.lines, answer.series, answer.start);
+          else { L.layout = null; L.signature = null; }
+          if (!L.layout) { setEmpty(true); setFigError(tr("No trace could be drawn: see the traces.")); if (plotBox.current) (await plotly()).purge(plotBox.current); }
+          else { await drawLive(); setEmpty(false); setFigError(null); }
+        } catch (e: any) {
+          if (!stopped) setFigError(e.message || String(e));
+        }
+      }
+      if (!stopped) timer = window.setTimeout(tick, Math.max(50, 1000 / liveRate - (performance.now() - t0)));
+    };
+    tick();
+    return () => { stopped = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveOn, specText, liveRate]);
+  // "updated 0.4 s ago" moves on between refreshes
+  useEffect(() => {
+    if (!liveOn) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [liveOn]);
+  // a zoom: the x axis stops following, and the range shown is asked at its own resolution (the window goes on)
+  const detailTimer = useRef(0);
+  const askDetail = (x0: number, x1: number) => {
+    clearTimeout(detailTimer.current);
+    detailTimer.current = window.setTimeout(async () => {
+      const L = live.current;
+      if (!(x1 > x0) || x1 - x0 >= 0.9 * L.window) { L.detail = null; drawLive().catch(() => undefined); return; }
+      try {
+        const answer = await post<{ signature: any; x0: number; x1: number; series: { index: number; x: number[]; y: (number | null)[] }[] }>(
+          `${BASE}/live/detail`, { ...JSON.parse(specText), live: { window: options.liveWindow.trim(), width: plotBox.current?.clientWidth || 1200, detail: { x0, x1 } } });
+        if (JSON.stringify(answer.signature) !== JSON.stringify(L.signature)) return;     // another figure since
+        L.detail = { x0: answer.x0, x1: answer.x1, lines: Object.fromEntries(answer.series.map((s) => [s.index, { x: s.x, y: s.y }])) };
+        await drawLive();
+      } catch (e: any) { notify(e.message || String(e), "error"); }
+    }, 300);
+  };
+  useEffect(() => {
+    const el = plotBox.current as any;
+    if (!el || empty || !liveOn) return;
+    const on = (e: any) => {
+      const L = live.current;
+      if (e["xaxis.autorange"]) { followNow(); return; }      // a double-click: the whole time frame again, followed
+      const r = e["xaxis.range[0]"] !== undefined ? [e["xaxis.range[0]"], e["xaxis.range[1]"]] : e["xaxis.range"];
+      if (!r) return;
+      setFollow(false); followRef.current = false;
+      askDetail(seconds(r[0]) / (typeof r[0] === "number" ? L.unit : 1), seconds(r[1]) / (typeof r[1] === "number" ? L.unit : 1));
+    };
+    el.on?.("plotly_relayout", on);
+    return () => el.removeListener?.("plotly_relayout", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [empty, liveOn, specText]);
+  const followNow = () => { setFollow(true); followRef.current = true; live.current.detail = null; drawLive().catch(() => undefined); };
 
   // the view (zoom) of a 2D figure: the CSV export keeps to it
   useEffect(() => {
@@ -485,8 +602,8 @@ export function PlotPage() {
           <MenuButton label={tr("Export")} disabled={empty} items={[
             { label: tr("PNG image"), title: tr("The figure as it is shown, 1600×900"), onClick: exportPng },
             // the data itself (HTML holds the points, CSV is them): editors only, with login on
-            ...(can("editor") ? [{ label: tr("Interactive HTML"), title: tr("A page of its own (works offline): zoom, hover, rotate"), onClick: () => exportFile("html") }] : []),
-            ...(!is3d && can("editor") ? [{ label: tr("CSV of the view"), title: tr("Every point inside the current zoom, all traces on one time column"), onClick: () => exportFile("csv") }] : []),
+            ...(can("editor") && !liveOn ? [{ label: tr("Interactive HTML"), title: tr("A page of its own (works offline): zoom, hover, rotate"), onClick: () => exportFile("html") }] : []),
+            ...(!is3d && can("editor") && !liveOn ? [{ label: tr("CSV of the view"), title: tr("Every point inside the current zoom, all traces on one time column"), onClick: () => exportFile("csv") }] : []),
           ]} />
         </div>
         <div className="plot-toolbar plot-axes">
@@ -499,7 +616,34 @@ export function PlotPage() {
             <select value={options.maxPoints} onChange={(e) => setOptions({ maxPoints: Number(e.target.value) })}>
               {POINTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></label>
+          {liveSettings?.enabled && !is3d && (
+            <label className="check" title={tr("Follow the newest data of a database, or of a CSV file being written: refreshed a few times a second, each line aggregated to the plot's width (the min and max of each pixel)")}>
+              <input type="checkbox" checked={options.live} onChange={(e) => { setOptions({ live: e.target.checked }); setFollow(true); setPaused(false); }} />{tr("Live")}</label>
+          )}
         </div>
+        {liveOn && (
+          <div className="plot-toolbar plot-live">
+            <label title={tr("The time frame followed, back from the newest value: 30s, 10m, 2h, 1d (at most {0})", windowText(liveSettings!.max_window))}>{tr("Last")}
+              <input className="mono plot-live-window" value={options.liveWindow} placeholder={windowText(liveSettings!.window)}
+                onChange={(e) => setOptions({ liveWindow: e.target.value })}
+                style={options.liveWindow.trim() && windowSeconds(options.liveWindow) === null ? { borderColor: "var(--bad)" } : undefined} /></label>
+            <label title={tr("Refreshes per second (at most {0}, set in testsuit.toml)", liveSettings!.max_rate)}>{tr("Rate")}
+              <select value={liveRate} onChange={(e) => setOptions({ liveRate: Number(e.target.value) })}>
+                {[...new Set([...RATES.filter((r) => r <= liveSettings!.max_rate), liveRate])].sort((a, b) => a - b).map((r) => <option key={r} value={r}>{tr("{0}/s", r)}</option>)}
+              </select></label>
+            <button className="small" onClick={() => setPaused(!paused)} title={paused ? tr("Refresh again") : tr("Stop refreshing (the figure stays as it is)")}>{paused ? tr("Resume") : tr("Pause")}</button>
+            {!follow && <button className="small primary" onClick={followNow} title={tr("Back to the whole time frame, the x axis following the newest data")}>{tr("Follow")}</button>}
+            <span className="muted small">
+              {paused ? tr("paused") : liveStatus?.newest != null
+                ? tr("newest value {0} ago", ago(Math.max(0, now / 1000 - liveStatus.newest)))
+                : tr("waiting for data")}
+              {liveStatus?.bucket ? <> · <span title={tr("Each pixel of the plot shows the min and the max of this much time; zoom in for more")}>{tr("{0} per pixel", duration(liveStatus.bucket))}</span></> : null}
+              {!follow && live.current.detail ? <> · {tr("zoom detail")}</> : null}
+              {liveStatus?.dropped ? <> · <span title={tr("Rows older than the newest one read: left out (rows are expected in time order)")}>{trx("{0} rows out of order", liveStatus.dropped)}</span></> : null}
+            </span>
+          </div>
+        )}
+        {liveOn && liveStatus && Object.entries(liveStatus.errors).map(([f, e]) => <div key={f} className="banner warn small">{tr("{0}: {1} (tried again shortly; the data shown stays)", paramOf(f), e)}</div>)}
         {figError && <div className="banner error">{figError}</div>}
         <div className="plot-figure">
           <div ref={plotBox} className="plot-canvas" />
