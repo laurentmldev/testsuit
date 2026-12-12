@@ -23,6 +23,8 @@ change as issues are opened and closed, without commits. ``storage.results/issue
          issue: {source: bench, id: '42', key: 'bench#42', title, state, url}, run: <run it was bound from>,
          created: true, by, at, removed: {by, at, reason}}
 
+Issues are also **pinned** to lab components (``pins.py``, ``storage.results/issues/pins.yml``).
+
 The issue sources of a run are those of its datapack (``definition/issues.yml``, written at generation): its
 credentials are references, read on the sequencer's host. Issue states are read from the tools at most every few
 minutes (a cache), and kept in the bindings as last seen.
@@ -129,6 +131,14 @@ class Issues:
         self._lists: dict[tuple[str, str, str], _List] = {}                     # (backend identity, state, filter)
         self.stale: dict[str, str] = {}          # source -> why its list is the one last read (its server down)
         self._sources: dict[str, IssueSources | None] = {}                     # run id
+        from testsuit.sequencer.pins import Pins
+        self.pins = Pins(seq, self)              # issues pinned to lab components (pins.py)
+
+    def component_issues(self, component: str, start: str | None = None, end: str | None = None,
+                         refresh: bool = False) -> list[dict]:
+        """The issues pinned to a lab component: now (open ones), or between start and end (a run's activated_at and
+        ended_at: whatever their state). See ``Pins.of_component``."""
+        return self.pins.of_component(component, start, end, refresh)
 
     # ── bindings ───────────────────────────────────────────────────────
     @property

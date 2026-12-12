@@ -62,6 +62,7 @@ all:
           ansible_host: 10.42.0.10
           tsq_extends: arduino_unoq
           tsq_label: CALC-Pilot
+          tsq_serial: UNOQ-24-0117                     # its serial number: Infra tab and run reports (README section 6)
           tsq_icon: embedded
           tsq_links: [switch]
         calc_tm:
@@ -69,6 +70,7 @@ all:
           tsq_role: telemetry
           tsq_extends: rpi5
           tsq_label: CALC-TM
+          tsq_serial: RPI5-8G-3F2A91
           tsq_icon: board
           tsq_links: [switch]
         au:
@@ -76,6 +78,7 @@ all:
           tsq_role: acquisition
           tsq_extends: rpi5
           tsq_label: AU
+          tsq_serial: RPI5-8G-3F2B07
           tsq_icon: board
           tsq_links: [switch]
         switch:

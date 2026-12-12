@@ -222,7 +222,7 @@ function useInvHelp() {
 }
 
 const VAR_KEYS = ["ansible_host", "ansible_user", "ansible_port", "ansible_ssh_private_key_file", "tsq_role", "tsq_lock",
-  "tsq_label", "tsq_icon", "tsq_links", "tsq_description", "tsq_tags", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_ssh_jump", "tsq_extends", "tsq_commands", "tsq_status", "tsq_selftest", "tsq_collect", "tsq_stage_type",
+  "tsq_label", "tsq_serial", "tsq_icon", "tsq_links", "tsq_description", "tsq_tags", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_ssh_jump", "tsq_extends", "tsq_commands", "tsq_status", "tsq_selftest", "tsq_collect", "tsq_stage_type",
   "tsq_library", "tsq_hosts"];
 
 function knownVars(schemas: any, path: Path, exclude: string[] = []): Choice[] {
@@ -317,7 +317,7 @@ function DefaultsForm({ inv, update }: { inv: Inv; update: (fn: (d: Inv) => void
       </Field>
       <Field label={tr("Other variables")} help={tr("Any other variable is kept, and reachable in templates as `{{ component.vars.<name> }}`. A name like `custom_grp.keyA` is a key of a group of variables, written nested in the YAML and read as `{{ component.vars.custom_grp.keyA }}`.")} wide>
         <KeyValues nested value={vars} onChange={(v) => update((d) => setAt(d, ["all", "vars"], v))} known={knownVars(schemas, ["all", "vars"], ["tsq_hosts"])}
-          exclude={["tsq_transport", "tsq_remote_root", "tsq_shell", "ansible_user", "ansible_ssh_private_key_file", "tsq_library", "tsq_description", "tsq_hosts"]} />
+          exclude={["tsq_transport", "tsq_remote_root", "tsq_shell", "ansible_user", "ansible_ssh_private_key_file", "tsq_library", "tsq_description", "tsq_hosts", "tsq_serial"]} />
       </Field>
     </div>
   );
@@ -482,7 +482,7 @@ function GroupForm({ inv, group, update, onSelect, onAdd, focusCommand }: {
         value={group.vars.tsq_commands} onChange={(v) => set("tsq_commands", Object.keys(v).length ? v : undefined)} focus={focusCommand} />
       <Section title={tr("Stage variables")} help={tr("Variables of every component of the group (host variables win, key by key for a group of variables like `custom_grp.keyA`).")}>
         <KeyValues nested value={group.vars} onChange={(v) => update((d) => setAt(d, varsPath, v))} known={knownVars(schemas, ["all", "children", "_", "vars"], ["tsq_stage_type", "tsq_commands"])}
-          exclude={["tsq_stage_type", "tsq_commands", "tsq_description", "tsq_tags"]} />
+          exclude={["tsq_stage_type", "tsq_commands", "tsq_description", "tsq_tags", "tsq_serial"]} />
       </Section>
     </div>
   );
@@ -572,6 +572,8 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
         <button className="small danger" onClick={remove}>{tr("Delete")}</button>
       </div>
       <Field label={tr("Label")} help={help(["all", "hosts", "_", "tsq_label"])} field="tsq_label"><Text value={vars.tsq_label} onChange={(v) => set("tsq_label", v)} placeholder={name} /></Field>
+      <Field label={tr("Serial number")} help={help(["all", "hosts", "_", "tsq_serial"])} field="tsq_serial" hint={tr("optional: shown on the Infra tab and in run reports")}>
+        <Text value={vars.tsq_serial == null ? undefined : String(vars.tsq_serial)} onChange={(v) => set("tsq_serial", v)} placeholder={tr("none")} /></Field>
       <Field label={tr("Description")} help={help(["all", "hosts", "_", "tsq_description"])} field="tsq_description"><Text multiline value={vars.tsq_description} onChange={(v) => set("tsq_description", v)} placeholder={tr("What this component is (its own: the stage's and the lab's are not inherited)")} /></Field>
       <Field label={tr("Picture")} help={help(["all", "hosts", "_", "tsq_icon"])} field="tsq_icon" hint={tr("how the Lab diagram draws it")}>
         <IconPicker host={name} value={vars.tsq_icon} inherited={vars.tsq_icon == null ? effective("tsq_icon") : undefined} onChange={(v) => set("tsq_icon", v)} />
@@ -651,7 +653,7 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
       <div data-field="tsq_selftest"><SelftestEditor value={vars.tsq_selftest} onChange={(v) => set("tsq_selftest", v.length ? v : undefined)} inherited={(base?.selftest || []).map((c: any) => (typeof c === "string" ? { spec: { id: c }, from: baseName } : c))} /></div>
       <Section title={tr("Other variables")} help={tr("Any variable: `ansible_user`, `ansible_port`, or your own, reachable as `{{ component.vars.<name> }}` in commands. A name like `custom_grp.keyA` is a key of a group of variables, written nested in the YAML and read as `{{ component.vars.custom_grp.keyA }}`.")}>
         <KeyValues nested value={vars} onChange={(v) => update((d) => setAt(d, path, v))} known={knownVars(schemas, ["all", "hosts", "_"])}
-          exclude={["tsq_label", "tsq_description", "tsq_icon", "tsq_links", "tsq_tags", "ansible_host", "tsq_role", "tsq_extends", "tsq_lock", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_ssh_jump", "tsq_commands", "tsq_status", "tsq_selftest"]} />
+          exclude={["tsq_label", "tsq_serial", "tsq_description", "tsq_icon", "tsq_links", "tsq_tags", "ansible_host", "tsq_role", "tsq_extends", "tsq_lock", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_ssh_jump", "tsq_commands", "tsq_status", "tsq_selftest"]} />
       </Section>
     </div>
   );

@@ -349,6 +349,34 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
     async def issue_unbind(binding_id: int, body: dict, request: Request):
         return await asyncio.to_thread(seq.issues.unbind, binding_id, str(body.get("reason") or ""), who(request, body))
 
+    # ── issues pinned to lab components (SPEC §11.3, pins.py) ────────
+    @app.get("/issues/workspaces")
+    async def issue_workspaces():
+        """The workspaces the user sees, each with the issue sources of its issues.yml: where an issue is pinned from."""
+        return await asyncio.to_thread(seq.issues.pins.workspaces)
+
+    @app.get("/issues/search")
+    async def issue_pick(workspace: str, source: str | None = None, q: str = ""):
+        """Open issues of a workspace's sources, to pick one to pin (q: searched by the tools)."""
+        return await asyncio.to_thread(seq.issues.pins.search, workspace, source, q)
+
+    @app.get("/issues/pins")
+    async def issue_pins(component: str | None = None, workspace: str | None = None, closed: bool = False,
+                         removed: bool = False, refresh: bool = False):
+        """The issues pinned to components, as last seen (read again with refresh); open ones unless closed."""
+        return await asyncio.to_thread(seq.issues.pins.listing, component, workspace, closed, removed, refresh)
+
+    @app.post("/issues/pins")
+    async def issue_pin(body: dict, request: Request):
+        """{workspace, issue (a reference or a URL), components, note?}: pin an issue to components."""
+        return await asyncio.to_thread(seq.issues.pins.pin, body, who(request, body))
+
+    @app.post("/issues/pins/{pin_id}/unpin")
+    async def issue_unpin(pin_id: int, body: dict, request: Request):
+        """{component? (else all of them), reason}: unpin an issue."""
+        return await asyncio.to_thread(seq.issues.pins.unpin, pin_id, body.get("component") or None,
+                                       str(body.get("reason") or ""), who(request, body))
+
     @app.get("/runs/{run_id}/exploit/{step}/report")
     async def exploit_report(run_id: str, step: str):
         """The exploit report of an exploit step ('<phase>:<step>', or its id), its checks as reviewed."""
@@ -570,6 +598,7 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
         inv = seq.lab.inventory
         stored = seq.store.resources()
         holders = seq.store.holders()
+        issue_counts = seq.issues.pins.counts() if kind == "component" else {}
         rows = []
         items = inv.stages.values() if kind == "stage" else inv.components.values()
         for item in items:
@@ -580,7 +609,8 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
                 row.update(type=item.type, components=item.components, description=item.description)
             else:
                 row.update(role=item.role, extends=item.extends, host=item.host, host_alias=item.host_alias, lock=item.lock, stages=item.stages,
-                           label=item.label, description=item.description, adhoc=item.adhoc, state=res.get("state") or "unknown",
+                           label=item.label, description=item.description, serial=item.serial,
+                           issues=issue_counts.get(item.id, 0), adhoc=item.adhoc, state=res.get("state") or "unknown",
                            expected=res.get("expected"), detail=res.get("detail"), probed_at=res.get("probed_at"),
                            selftest_failed=res.get("selftest_failed"), probing=item.id in seq.monitor.running,
                            bypass={c: b for c, b in (res.get("bypass") or {}).items() if b.get("until", "") > now()})
@@ -613,6 +643,13 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
         if name not in seq.lab.inventory.components:
             raise HTTPException(404, f"no component '{name}'")
         return probe_report(name)
+
+    @app.get("/components/{name}/issues")
+    async def component_issues(name: str, start: str | None = None, end: str | None = None, refresh: bool = False):
+        """The issues pinned to a component: now (open ones), or between start and end (ISO times, any state)."""
+        if name not in seq.lab.inventory.components:
+            raise HTTPException(404, f"no component '{name}'")
+        return await asyncio.to_thread(seq.issues.component_issues, name, start, end, refresh)
 
     @app.get("/components/{name}/commands")
     async def component_commands(name: str):

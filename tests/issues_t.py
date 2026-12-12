@@ -790,3 +790,83 @@ def test_issue_types(tracker):
     types = rm.issue_types()
     assert [t["name"] for t in types] == ["Feature", "Bug"] and default_type(types, True) == "Bug"
     assert default_type(types, False) == "Feature" and rm.create("x", "y", issue_type="Feature").type == "Feature"
+
+
+# ── issues pinned to lab components ───────────────────────────────────────────
+
+def test_issues_pinned_to_components(tmp_path, tracker, monkeypatch):
+    """Serial numbers of components, and issues of a workspace's sources pinned to one or several components: listed
+    as last seen, read again on demand, unpinned with a reason, and found for a time window (a run's)."""
+    monkeypatch.setattr(datapack_tools, "git_state", lambda folder: {"commit": "0" * 40, "tag": None, "clean": False})
+    bench = Bench(tmp_path)
+    inv_file = tmp_path / "lab" / "inventory.yml"
+    inv = yaml.safe_load(inv_file.read_text())
+    inv["all"]["children"]["bench_1"]["hosts"]["counter_1"]["tsq_serial"] = "SN-0001"
+    inv["all"]["children"]["bench_2"]["vars"]["tsq_serial"] = "not inherited"
+    inv_file.write_text(yaml.safe_dump(inv))
+    (bench.dp / "issues.yml").write_text(yaml.safe_dump(_issues_cfg(tracker.url)))
+    bench.config.server.workspaces = [str(bench.dp)]
+    gl = IssueSources(_issues_cfg(tracker.url)).backend("bench")
+    first, second = gl.create("counter resets when hot", "", []), gl.create("psu drifts", "", [])
+
+    async def main():
+        seq = bench.sequencer()
+        try:
+            comps = seq.lab.inventory.components
+            assert comps["counter_1"].serial == "SN-0001" and comps["counter_2"].serial == "" and comps["seq_host"].serial == ""
+            assert seq.lab.describe()["components"]["counter_1"]["serial"] == "SN-0001"
+            assert seq.lab.lab_keys()["lab"]["components"]["counter_1"]["serial"] == "SN-0001"
+            pins = seq.issues.pins
+            ws = pins.workspaces()
+            assert [w["id"] for w in ws] == ["workspace0"] and [s["name"] for s in ws[0]["sources"]] == ["bench", "gh", "jira"]
+            assert {i["key"] for i in pins.search("workspace0", "bench")} == {"bench#1", "bench#2"}
+            with pytest.raises(Exception, match="no component nope"):
+                pins.pin({"workspace": "workspace0", "issue": "bench#1", "components": ["nope"]}, "ann")
+            p = pins.pin({"workspace": "workspace0", "issue": first.url, "components": ["counter_1"], "note": "hot"}, "ann")
+            assert p["issue"]["key"] == "bench#1" and [c["id"] for c in p["components"]] == ["counter_1"] and p["by"] == "ann"
+            with pytest.raises(Exception, match="already pinned"):
+                pins.pin({"workspace": "workspace0", "issue": "bench#1", "components": ["counter_1"]}, "ann")
+            p = pins.pin({"workspace": "workspace0", "issue": "bench#1", "components": ["counter_1", "counter_2"]}, "lee")
+            assert [c["id"] for c in p["components"]] == ["counter_1", "counter_2"] and len(pins.all()) == 1
+            pins.pin({"workspace": "workspace0", "issue": "bench#2", "components": "seq_host"}, "lee")
+            assert pins.counts() == {"counter_1": 1, "counter_2": 1, "seq_host": 1}
+            got = seq.issues.component_issues("counter_2")
+            assert [(i["key"], i["title"], i["pin"], i["workspace"], i["note"], i["components"], i["pinned"]["by"])
+                    for i in got] == [("bench#1", "counter resets when hot", 1, "workspace0", "hot", ["counter_1", "counter_2"], "lee")]
+            # closed in the tool: still open as last seen, until read again
+            tracker.issues["gitlab"][0]["state"] = "closed"
+            assert len(seq.issues.component_issues("counter_1")) == 1
+            assert seq.issues.component_issues("counter_1", refresh=True) == []
+            assert pins.all()[0]["issue"]["state"] == "closed" and pins.counts() == {"seq_host": 1}
+            assert [p["issue"]["key"] for p in pins.listing(component="counter_1", closed=True)] == ["bench#1"]
+            # unpinned from one component, then from all: the window of a run still finds it
+            with pytest.raises(Exception, match="say why"):
+                pins.unpin(2, "seq_host", "", "lee")
+            before = seq_now()
+            pins.unpin(1, "counter_2", "not this one", "lee")
+            assert [c["id"] for c in pins.all()[0]["components"]] == ["counter_1"]
+            assert pins.all()[0]["unpinned"][0]["id"] == "counter_2" and pins.all()[0]["unpinned"][0]["pinned"]["by"] == "lee"
+            assert seq.issues.component_issues("counter_2") == []
+            assert [i["key"] for i in seq.issues.component_issues("counter_2", before, seq_now())] == ["bench#1"]
+            assert seq.issues.component_issues("counter_2", seq_now(), None) == []
+            pins.unpin(2, None, "fixed", "lee")
+            assert [p["id"] for p in pins.all()] == [1] and pins.all(removed=True)[1]["removed"]["reason"] == "fixed"
+            assert [i["key"] for i in seq.issues.component_issues("seq_host", before, None)] == ["bench#2"]
+            # the API
+            from testsuit.sequencer.api import create_app
+            routes = {(r.path, m): r.endpoint for r in create_app(seq).routes if hasattr(r, "endpoint") for m in r.methods}
+            rows = {c["id"]: c for c in await routes[("/components", "GET")]()}
+            assert rows["counter_1"]["serial"] == "SN-0001" and rows["counter_1"]["issues"] == 0
+            listed = await routes[("/components/{name}/issues", "GET")]("counter_1", None, None, False)
+            assert listed == []
+        finally:
+            await seq.close()
+    asyncio.run(main())
+
+
+def seq_now() -> str:
+    from testsuit.sequencer.util import now
+    time.sleep(1.05)                             # times are to the second
+    out = now()
+    time.sleep(1.05)
+    return out
