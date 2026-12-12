@@ -167,7 +167,33 @@ cannot be followed reliably and is refused in Live mode.
 Other formats that grow while written (TDMS, MDF, HDF5) are out of scope: their loaders read indexes or
 footers that are only complete once the file is closed.
 
-### 3.7 What the page shows
+### 3.7 Computed (derived) parameters in Live mode
+
+The Plot page has no computed parameters today: only Extract has them (`compute_derived` in `extract.py`:
+an expression on other parameters, on the times of the first one, the others interpolated linearly). If the
+Plot page gets them, keeping them live is reasonable, on three conditions:
+
+- **Computed on the new points only.** An expression evaluated point by point (`a * 2 + b`, `t`) gives the
+  same values on a chunk as on the whole series. So each poll evaluates it on the new rows of its base
+  parameter and appends the result to its own buffer. The cost is negligible next to the query.
+- **Held back to a watermark.** The other parameters are interpolated at the base's times, which needs a point
+  of each one *after* that time. A computed point is therefore produced only up to the oldest of the cursors
+  of the parameters it reads. Points after that are computed at the next poll, once the slowest parameter has
+  caught up. Without this, the latest points would be NaN, or extrapolated wrongly, and never corrected. The
+  lag of a computed trace is the lag of its slowest input.
+- **Stateless expressions only, at first.** Anything that depends on the past (filters, moving means,
+  integrals, `autoz`, the downsampling of the steps chain) needs its state carried from poll to poll. Each one
+  would need an incremental version: a filter keeps its `zi` (scipy `lfilter`), and a moving mean keeps its last
+  window. Until then, a trace that needs one stays static in Live mode and says so.
+
+The `lateness` overlap (§3.2) can rewrite a few points that were already computed. They are computed again
+for that overlap and replace the old ones, as for the raw parameters.
+
+Effort: about 1 day on top of option B, once the Plot page has computed parameters. Adding computed parameters
+to the Plot page itself, reusing Extract's expression and checks, is a separate piece of work of about 1.5 to
+2 days.
+
+### 3.8 What the page shows
 
 - A **Live** toggle in the figure toolbar, enabled when at least one source can be followed (a database, or
   a plain local CSV file). Traces from other sources stay static in the same figure.
@@ -189,7 +215,7 @@ footers that are only complete once the file is closed.
   a live CSV file it stays the file's own time column.
 - New strings go through i18n, for every language of `ui/src/locales`.
 
-### 3.8 Configuration (`testsuit.toml`)
+### 3.9 Configuration (`testsuit.toml`)
 
 A new `[plot]` table (a `PlotSettings` model in `app/config.py`, next to `ToolsSettings`):
 
@@ -220,7 +246,7 @@ way the Tools tab reads `[tools] enabled`) and does not show the Live toggle, an
 an old page or a script cannot poll anyway. A per-source opt-out (`live = false` in a `[sources.<name>]`
 table, for a production database that must not be polled) costs little more and could come with it.
 
-### 3.9 Data model and documents
+### 3.10 Data model and documents
 
 - The plot spec, which the page keeps in localStorage, gains `live: {on, window, rate}`. Specs saved before
   load with Live off.
