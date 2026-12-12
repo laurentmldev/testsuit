@@ -23,8 +23,17 @@ export interface LiveSettings { enabled: boolean; max_rate: number; window: numb
 export interface LiveAnswer {
   figure?: any; series?: { index: number; since: number | null; x: (number | null)[]; y: (number | null)[] }[];
   signature: [string, string][]; start: number | null; newest: number | null; lag: number | null; bucket: number;
-  window: number; throttled: boolean; errors: Record<string, string>; dropped: number;
+  window: number; throttled: boolean; errors: Record<string, string>; dropped: number; status: LiveStatus;
   traces: { id: string; points: number; shown: number; error: string | null; series: number[] }[];
+}
+
+/** The connection light (LiveFeeds.status): the worst state of the sources followed. state: ok (new values come), quiet
+ * (connected, nothing new for a while, or no value at all: empty), slow (the last query took longer than a refresh),
+ * error (kind: credentials, unreachable, missing, query; tried again in retry seconds). Seconds: last (since the last
+ * query that succeeded), quiet (since new values came), took (the slowest last query). */
+export interface LiveStatus {
+  state: "ok" | "quiet" | "slow" | "error"; kind: "credentials" | "unreachable" | "missing" | "query" | null;
+  error: string | null; retry: number | null; last: number | null; quiet: number | null; empty: boolean; took: number;
 }
 
 export interface Line { x: number[]; y: (number | null)[] }

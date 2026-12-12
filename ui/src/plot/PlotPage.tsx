@@ -19,12 +19,12 @@
 // testsuit.exploit.editor.plots) and drawn here by plotly.js; the page is kept in the browser's storage.
 import { can, needs } from "../auth";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { get, post, url } from "../api";
+import { ApiError, get, post, url } from "../api";
 import { PathList, PathPicker, type Info, type Root } from "../exploit/ExploitPage";
 import { DatabaseDialog, dbEntries, dbLabels, useDbSources } from "../extract/ExtractPage";
 import { classes, MenuButton, notify, setQuery, useRoute } from "../util";
 import { tr, trx } from "../i18n";
-import { ago, applySeries, countUpTo, duration, linesOf, Playhead, RATES, windowSeconds, windowText, withDetail, type Detail, type Line, type LiveAnswer, type LiveSettings } from "./live";
+import { ago, applySeries, countUpTo, duration, linesOf, Playhead, RATES, windowSeconds, windowText, withDetail, type Detail, type Line, type LiveAnswer, type LiveSettings, type LiveStatus } from "./live";
 
 const BASE = "plot";
 const STORE = "mxp.plot";
@@ -163,6 +163,29 @@ async function download(path: string, body: unknown, name: string) {
 
 // ── the page ───────────────────────────────────────────────────────────
 
+
+/** The connection light of the Live mode, and what it says: grey (paused, waiting for the first answer), red (testsuit
+ * or the source not answering, why, when it is tried again), yellow (slow queries), blinking green (connected, no new
+ * value), green (new values come). since: seconds since the status came. */
+function lightOf(status: LiveStatus | undefined, down: string | null, paused: boolean, since: number): { state: string; text: string } {
+  if (paused) return { state: "idle", text: tr("paused") };
+  if (down) return { state: "error", text: down };
+  if (!status) return { state: "idle", text: tr("waiting for data") };
+  const retry = status.retry == null ? "" : " · " + tr("tried again in {0}", duration(Math.max(1, Math.ceil(status.retry - since))));
+  switch (status.state) {
+    case "error": return { state: "error", text: ({
+      credentials: tr("Access refused: check the user, password or token of the connection"),
+      unreachable: tr("Cannot reach the database (address, port, network, or the server is down)"),
+      missing: tr("File not found"),
+      query: tr("The query failed (table, measurement or field?)"),
+    } as Record<string, string>)[status.kind || "query"] + retry };
+    case "quiet": return { state: "quiet", text: status.empty ? tr("connected, no data in the time frame")
+      : tr("connected, nothing new for {0}", ago((status.quiet ?? 0) + since)) };
+    case "slow": return { state: "slow", text: tr("connected, slow: the last query took {0}", duration(status.took)) };
+    default: return { state: "ok", text: tr("receiving data") };
+  }
+}
+
 export function PlotPage() {
   const [state, setState] = useState<State>(load);
   const { sources, traces, options } = state;
@@ -191,6 +214,8 @@ export function PlotPage() {
   const [paused, setPaused] = useState(false);
   const [liveStatus, setLiveStatus] = useState<LiveAnswer | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [liveAt, setLiveAt] = useState(0);              // when the last answer came (Date.now())
+  const [liveDown, setLiveDown] = useState<string | null>(null);   // why the last poll failed
   const followRef = useRef(true), pausedRef = useRef(false);
   useEffect(() => { followRef.current = follow; }, [follow]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
@@ -350,7 +375,7 @@ export function PlotPage() {
             width: plotBox.current?.clientWidth || 1200, signature: L.signature, have } });
           if (stopped) return;
           setReports(Object.fromEntries(answer.traces.map((r) => [r.id, r])));
-          setLiveStatus(answer); setNow(Date.now());
+          setLiveStatus(answer); setNow(Date.now()); setLiveAt(Date.now()); setLiveDown(null);
           L.start = answer.start; L.newest = answer.newest; L.window = margin ? base : answer.window;
           if (answer.figure) {
             const { data, layout } = themed(answer.figure, uirevision);
@@ -366,7 +391,8 @@ export function PlotPage() {
             setEmpty(false); setFigError(null);
           }
         } catch (e: any) {
-          if (!stopped) setFigError(e.message || String(e));
+          // refused by testsuit (a file gone, a field no longer there): its reason; else testsuit itself does not answer
+          if (!stopped) setLiveDown(e instanceof ApiError ? e.message : tr("testsuit does not answer: {0}", e.message || String(e)));
         }
       }
       if (!stopped) timer = window.setTimeout(tick, Math.max(50, 1000 / liveRate - (performance.now() - t0)));
@@ -670,10 +696,13 @@ export function PlotPage() {
               <input type="checkbox" checked={options.liveSmooth} onChange={(e) => setOptions({ liveSmooth: e.target.checked })} />{tr("Smooth flow")}</label>
             <button className="small" onClick={() => setPaused(!paused)} title={paused ? tr("Refresh again") : tr("Stop refreshing (the figure stays as it is)")}>{paused ? tr("Resume") : tr("Pause")}</button>
             {!follow && <button className="small primary" onClick={followNow} title={tr("Back to the whole time frame, the x axis following the newest data")}>{tr("Follow")}</button>}
-            <span className="muted small">
-              {paused ? tr("paused") : liveStatus?.newest != null
-                ? tr("newest value {0} ago", ago(Math.max(0, now / 1000 - liveStatus.newest)))
-                : tr("waiting for data")}
+            {(() => { const l = lightOf(liveStatus?.status, liveDown, paused, Math.max(0, (now - liveAt) / 1000));
+              return <span className={classes("live-light", l.state)} role="img" aria-label={l.text}
+                title={`${l.text}\n\n${tr("Steady green: new values come in. Blinking green: connected, but no new value (or none in the time frame). Yellow: connected, the queries are slow. Red: no connection (the reason is shown), tried again shortly. Grey: paused or waiting.")}`} />; })()}
+            <span className={classes("small", liveDown || liveStatus?.status?.state === "error" ? "live-bad" : liveStatus?.status?.state === "slow" ? "live-slow" : "muted")}>
+              {lightOf(liveStatus?.status, liveDown, paused, Math.max(0, (now - liveAt) / 1000)).text}
+              {!paused && liveStatus?.newest != null
+                ? <> · {tr("newest value {0} ago", ago(Math.max(0, now / 1000 - liveStatus.newest)))}</> : null}
               {liveStatus?.bucket ? <> · <span title={tr("Each pixel of the plot shows the min and the max of this much time; zoom in for more")}>{tr("{0} per pixel", duration(liveStatus.bucket))}</span></> : null}
               {!follow && live.current.detail ? <> · {tr("zoom detail")}</> : null}
               {liveStatus?.dropped ? <> · <span title={tr("Rows older than the newest one read: left out (rows are expected in time order)")}>{trx("{0} rows out of order", liveStatus.dropped)}</span></> : null}
@@ -682,7 +711,7 @@ export function PlotPage() {
         )}
         {liveOn && liveStatus && Object.entries(liveStatus.errors).map(([f, e]) => <div key={f} className="banner warn small">{tr("{0}: {1} (tried again shortly; the data shown stays)", paramOf(f), e)}</div>)}
         {figError && <div className="banner error">{figError}</div>}
-        <div className="plot-figure">
+        <div className={classes("plot-figure", liveOn && !paused && (liveDown || liveStatus?.status?.state === "error") && "plot-stale")}>
           <div ref={plotBox} className="plot-canvas" />
           {empty && !figError && (
             <div className="plot-empty muted">

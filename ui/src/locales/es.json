@@ -3650,5 +3650,16 @@
  "zutmt0": "la sonda del otro componente o algunos de sus comandos pasan por este (via)",
  "zwysz7": "Etiquetas dinámicas",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación"
+ "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación",
+ "1f84mbe": "testsuit no responde: {0}",
+ "gp864s": "nuevo intento en {0}",
+ "6eb6tk": "Acceso denegado: compruebe el usuario, la contraseña o el token de la conexión",
+ "1x39wwo": "No se puede alcanzar la base de datos (dirección, puerto, red, o el servidor está parado)",
+ "11pmr46": "Archivo no encontrado",
+ "ps45ci": "La consulta falló (¿tabla, medida o campo?)",
+ "1090rd1": "conectado, sin datos en el periodo",
+ "pz8w1y": "conectado, nada nuevo desde hace {0}",
+ "16r3kl3": "conectado, lento: la última consulta tardó {0}",
+ "85harr": "recibiendo datos",
+ "15e4g5y": "Verde fijo: llegan valores nuevos. Verde intermitente: conectado, pero sin valores nuevos (o ninguno en el periodo). Amarillo: conectado, las consultas son lentas. Rojo: sin conexión (se muestra el motivo), nuevo intento en breve. Gris: en pausa o esperando."
 }

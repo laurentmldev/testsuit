@@ -360,6 +360,13 @@ being read, so that going back with **Follow** (or a double-click) shows no hole
 the points of each refresh as their time comes, the time axis sliding with the clock about one refresh behind the
 newest data, rather than a jump at each refresh. **Pause** stops the refreshes, as does hiding the browser tab. Fields of other inputs (a folder, other formats) stay as they are in the same figure.
 
+A light at the start of the Live bar tells a lost connection from a quiet source: **green**, new values come in;
+**blinking green**, connected, but nothing new for a while (10 refreshes, at least 5 s) or no value at all in the
+time frame; **yellow**, connected, but the last query took longer than a refresh; **red**, no connection, with the
+reason (access refused: user, password or token; the database cannot be reached; file not found; the query failed;
+testsuit itself not answering) and when it is tried again, the figure faded since what it shows is old. With reduced
+motion asked by the system, the blinking green is a dimmed green instead.
+
 ```toml
 [plot]
 live = true                 # false: no Live checkbox, and the server refuses to follow any source
