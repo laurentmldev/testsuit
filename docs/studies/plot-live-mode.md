@@ -81,7 +81,7 @@ the wall clock of the server: the clocks of the database and of testsuit may dif
 - At start, or after a reset, the first fetch is `time >= now_db - window`, where `now_db` is the latest
   timestamp in the table (one cheap `max(time)` query), so a table with no new data still shows its last
   window.
-- The buffer keeps only `window` of data (default 5 min, picked in the page) and trims the older rows. Its
+- The buffer keeps only `window` of data (the time frame the user picks in the page: last 10 min by default) and trims the older rows. Its
   memory is bounded by window × rate of the data, and counts in the 2 GB of the Plot cache.
 - A per-fetch row cap (`live_max_rows`, default 200 000) protects the server from a field that suddenly sends
   a burst. Past it, the fetch keeps the most recent rows and the trace is marked as truncated.
@@ -129,10 +129,9 @@ even incrementally, would load the database, the network and the server for noth
 1 500 px wide. The database should send only the points needed to draw the window at a reasonable zoom, and
 compute the min and max of each time bucket itself.
 
-- **Bucket width** = window / (plot width in pixels × `oversampling`). The page sends its plot width with each
-  poll. `oversampling` (default 3, in `testsuit.toml`) leaves room to zoom in a little without a new query.
-  For a 15 min window on 1 500 px at ×3, a bucket is 200 ms, so each field is at most 2 × 4 500 = 9 000 points,
-  whatever the data rate.
+- **Bucket width** = the time range shown / the plot width in pixels: the database sends what the view can
+  show, no more. The page sends its plot width with each poll. For a 10 min window on 1 500 px, a bucket is
+  400 ms, so each field is at most 2 × 1 500 = 3 000 points, whatever the data rate.
 - **Buckets on a fixed grid**: their starts are multiples of the width since 1970, not of the window's start,
   so a bucket has the same bounds from one poll to the next and deltas stay stable. The last bucket is still
   filling: each poll asks again from the start of the last bucket it received (this replaces the `lateness`
@@ -143,9 +142,11 @@ compute the min and max of each time bucket itself.
   instead. A bucket with one row gives that row once.
 - **Below the data rate, raw rows**: if the bucket would be narrower than the time between two samples, it
   holds one row anyway, so the answer is the raw data. No count query is needed to decide.
-- **Zooming in** past what the buckets hold (more than `oversampling` × finer than when fetched): the page
-  asks for that range again with narrower buckets, through the same route. Live updates keep coming for the
-  window at the coarse width. Zooming back out reuses the coarse buffer.
+- **Zooming in** asks for the range zoomed again, aggregated to the plot width at that zoom (a detail fetch,
+  through the same route, and again at each further zoom). Meanwhile, **the coarse acquisition of the whole
+  window goes on** at each poll, so that going back to the big picture shows no hole: the detail is drawn over
+  the coarse data for the range zoomed, and dropped when the view zooms out. While zoomed on the newest data,
+  the detail is extended at each poll too, at its own bucket width.
 
 The query of each engine:
 
@@ -162,7 +163,7 @@ What it changes:
 - **Load**: the rows the database scans stay the same (the new rows since the last poll), but the rows it
   sends drop to at most 2 per bucket and field: at 2 Hz, a few points per field and poll instead of thousands.
   The aggregation itself is what both engines are built for.
-- **Server and page**: memory and drawing are bounded by the plot width, not by the data rate. `live_max_rows`
+- **Server and page**: memory and drawing are bounded by the plot width (the coarse window, plus the detail of a zoom), not by the data rate. `live_max_rows`
   becomes a safety net only.
 - **The static Plot page benefits too**: today it loads all of history and decimates in Python. The first load
   of a live window, and an ordinary database plot, can use the same aggregated query for the range shown, which
@@ -248,7 +249,7 @@ to the Plot page itself, reusing Extract's expression and checks, is a separate 
 
 - A **Live** toggle in the figure toolbar, enabled when at least one source can be followed (a database, or
   a plain local CSV file). Traces from other sources stay static in the same figure.
-- **Window** (1 min, 5 min, 15 min, 1 h) and **Rate** (capped by the configuration).
+- **Time frame**: the user types it (`10m` by default, `30s`, `2h`...), at most `live_max_window`; and **Rate** (capped by the configuration).
 - **Follow**: the x axis slides with the newest data. Zooming or panning pauses following, and the data keeps
   coming in. A **Follow** button resumes it (the same idea as "follow running" on the run page). The zoom
   survives updates thanks to the existing `uirevision`.
@@ -286,14 +287,13 @@ A new `[plot]` table (a `PlotSettings` model in `app/config.py`, next to `ToolsS
 #live_max_window = "1h"
 # The most rows read at one refresh of a source (a burst past it keeps its latest rows). Default: 200000.
 #live_max_rows = 200000
-# Points asked from the database per pixel of the plot's width, as min/max of time buckets computed by the database
-# (3: room to zoom in 3 times before asking again). Default: 3.
-#live_oversampling = 3
+# The time frame the page starts with (the user changes it). Default: 10m.
+#live_window = "10m"
 ```
 
 It would be documented in the commented sample `src/testsuit/app/samples/testsuit.toml` and in
 `testsuit-local.toml`, which the Windows portable installer bundles (`installer/portable/build.sh`). Only
-`live`, `live_max_rate` and `live_oversampling` are needed for the ask. The others can wait and use these defaults.
+`live`, `live_max_rate` and `live_window` are needed for the ask. The others can wait and use these defaults.
 
 `live = false` turns the feature off entirely: the page reads it from the app info it already loads (the same
 way the Tools tab reads `[tools] enabled`) and does not show the Live toggle, and `/plot/live` answers 403, so
