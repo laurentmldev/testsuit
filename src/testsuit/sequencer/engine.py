@@ -22,6 +22,7 @@ A phase runs its steps as asyncio tasks: a step starts when every step it ``need
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import inspect
 import json
 import logging
@@ -30,6 +31,7 @@ import shlex
 import shutil
 import socket
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -187,18 +189,70 @@ class StepRecord:
 FILES_LISTED = 500                                # the files a deploy or collect step lists, at most
 
 
-def files_of(action: str, folder: Path, bag: Path, remote: str) -> dict:
-    """The files under a local folder of the run (a slot's input deployed, its output collected), with their size,
-    for the step record: the first FILES_LISTED by path, the count and the total size of all of them."""
-    found = sorted((p.relative_to(folder).as_posix(), p.stat().st_size)
-                   for p in (folder.rglob("*") if folder.is_dir() else []) if p.is_file())
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _files_under(folder: Path) -> dict[str, Path]:
+    return {p.relative_to(folder).as_posix(): p for p in (folder.rglob("*") if folder.is_dir() else []) if p.is_file()}
+
+
+def _where(folder: Path, bag: Path) -> str:
     try:
-        where = folder.relative_to(bag).as_posix()
+        return folder.relative_to(bag).as_posix()
     except ValueError:
-        where = str(folder)
-    return {"action": action, "dir": where, "remote": remote, "count": len(found), "bytes": sum(s for _, s in found),
-            "list": [{"path": path, "size": size} for path, size in found[:FILES_LISTED]],
+        return str(folder)
+
+
+def files_of(action: str, folder: Path, bag: Path, remote: str) -> dict:
+    """The files under a local folder of the run (a slot's input deployed, its output collected), with their size
+    and SHA-256, for the step record: the first FILES_LISTED by path, the count and the total size of all of them."""
+    found = sorted((rel, p.stat().st_size, p) for rel, p in _files_under(folder).items())
+    return {"action": action, "dir": _where(folder, bag), "remote": remote, "count": len(found),
+            "bytes": sum(s for _, s, _ in found),
+            "list": [{"path": rel, "size": size, "sha256": sha256_of(p)} for rel, size, p in found[:FILES_LISTED]],
             "more": max(0, len(found) - FILES_LISTED)}
+
+
+INPUTS_MODIFIED = "input_modified"                # data/<slot>/input_modified/: the inputs found changed on the target
+
+
+def compare_inputs(original: Path, collected: Path, keep: Path, bag: Path, remote: str) -> dict:
+    """The inputs of a slot as deployed (``original``, data/<slot>/input) against the input folder collected back from
+    its component (``collected``): every file unchanged, modified, added or removed on the target (SPEC section 9.3).
+    The collected version of each modified or added file is kept under ``keep`` (data/<slot>/input_modified), the
+    original staying where it is. The changed files are listed first, then the others, FILES_LISTED at most."""
+    if keep.exists():
+        shutil.rmtree(keep)
+    before, after = _files_under(original), _files_under(collected)
+    entries = []
+    for rel in sorted(set(before) | set(after)):
+        a, b = before.get(rel), after.get(rel)
+        entry = {"path": rel, "size": a.stat().st_size if a else None, "sha256": sha256_of(a) if a else None,
+                 "collected_size": b.stat().st_size if b else None, "collected_sha256": sha256_of(b) if b else None}
+        if a is None:
+            entry["state"] = "added"
+        elif b is None:
+            entry["state"] = "removed"
+        elif entry["size"] != entry["collected_size"] or entry["sha256"] != entry["collected_sha256"]:
+            entry["state"] = "modified"
+        else:
+            entry["state"] = "unchanged"
+        if entry["state"] in ("added", "modified"):
+            target = keep / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(b, target)
+        entries.append(entry)
+    changed = [e for e in entries if e["state"] != "unchanged"]
+    ordered = changed + [e for e in entries if e["state"] == "unchanged"]
+    return {"checked": True, "conform": not changed, "dir": _where(original, bag),
+            "modified_dir": _where(keep, bag) if any(e["state"] != "removed" for e in changed) else None,
+            "remote": remote, "count": len(entries), "changed": len(changed), "list": ordered[:FILES_LISTED],
+            "more": max(0, len(ordered) - FILES_LISTED)}
 
 
 class Aborted(Exception):
@@ -243,6 +297,10 @@ class RunContext:
     passes: dict[str, int] = field(default_factory=dict)
     history: list[dict] = field(default_factory=list)
     interventions: list[dict] = field(default_factory=list)
+    # the slots a built-in deploy sent the inputs of in this run, and the last check of their inputs at a collect
+    # (slot id -> the step's files.inputs), for the run's 'inputs' (SPEC section 9.3)
+    deployed: set[str] = field(default_factory=set)
+    input_checks: dict[str, dict] = field(default_factory=dict)
 
     def intervene(self, action: str, step: str, by: str = "", reason: str = "", **extra: Any) -> dict:
         """Record an operator action on the run (an event, kept with the run)."""
@@ -764,7 +822,9 @@ class StepRunner:
                 return ERROR, f"transport: {e}"
             if not result.completed or result.exit_status:
                 return ERROR, f"cannot create {comp.output_dir}: {result.error or result.output.strip()}"
-            self.record.files = files_of("deploy", local_data / "input", self.ctx.bag, f"{comp.transport.host}:{comp.input_dir}")
+            self.record.files = await asyncio.to_thread(files_of, "deploy", local_data / "input", self.ctx.bag,
+                                                        f"{comp.transport.host}:{comp.input_dir}")
+            self.ctx.deployed.add(comp.id)
             self.note(f"deployed {self.record.files['count']} file(s), {self.record.files['bytes']} bytes")
             self.ctx.expect_state(comp.concrete.id, "configured")
             return SUCCEEDED, ""
@@ -780,9 +840,13 @@ class StepRunner:
                 return ERROR, f"transport: {e}"
             self.apply_collect_filters(target)
             self.ctx.collected_bytes += size
-            self.record.files = files_of("collect", target, self.ctx.bag, f"{comp.transport.host}:{comp.output_dir}")
+            self.record.files = await asyncio.to_thread(files_of, "collect", target, self.ctx.bag,
+                                                        f"{comp.transport.host}:{comp.output_dir}")
             self.note(f"collected {size} bytes" + (f", kept {self.record.files['count']} file(s), {self.record.files['bytes']} bytes"
                                                     if self.slot.resolved.collect else f", {self.record.files['count']} file(s)"))
+            inputs = await self.check_inputs(local_data)
+            if inputs is not None:
+                self.record.files = {**self.record.files, "inputs": inputs}
             if self.ctx.max_output is not None and self.ctx.collected_bytes > self.ctx.max_output:
                 return ERROR, f"collected outputs over storage.max_run_output ({self.ctx.max_output} bytes)"
             return SUCCEEDED, ""
@@ -802,6 +866,44 @@ class StepRunner:
             self.ctx.expect_state(comp.concrete.id, "idle")
             return SUCCEEDED, ""
         raise SequencerError(f"unknown built-in command '{name}'")
+
+    async def check_inputs(self, local_data: Path) -> dict | None:
+        """At a built-in collect, the slot's input folder on the component collected too and compared with the inputs
+        the run deployed (SPEC section 9.3): a file changed, added or removed there makes the run non-conform, its
+        collected version kept in data/<slot>/input_modified. None when the run deployed no input to the slot, or the
+        component's ``collect: {check_inputs: false}`` turns it off."""
+        comp = self.slot
+        if comp.id not in self.ctx.deployed or (comp.resolved.collect or {}).get("check_inputs") is False:
+            return None
+        remote = f"{comp.transport.host}:{comp.input_dir}"
+        scratch = Path(tempfile.mkdtemp(prefix=f".inputs-{comp.id}-", dir=self.ctx.bag.parent))
+        try:
+            await comp.transport.get(comp.input_dir, scratch / "input")
+            inputs = await asyncio.to_thread(compare_inputs, local_data / "input", scratch / "input",
+                                             local_data / INPUTS_MODIFIED, self.ctx.bag, remote)
+        except Exception as e:
+            self.note(f"inputs not checked: cannot read {remote}: {e}")
+            inputs = {"checked": False, "conform": None, "remote": remote, "error": str(e)}
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+        self.ctx.input_checks[comp.id] = inputs
+        if not inputs["checked"]:
+            return inputs
+        if inputs["conform"]:
+            self.note(f"inputs unchanged on the target: {inputs['count']} file(s)")
+            return inputs
+        changes = [e for e in inputs["list"] if e["state"] != "unchanged"]
+        for e in changes:
+            self.note(f"input {e['state']} on the target: {e['path']}"
+                      + (f" ({e['size']} -> {e['collected_size']} bytes, sha256 {e['sha256'][:12]} -> {e['collected_sha256'][:12]})"
+                         if e["state"] == "modified" else ""))
+        if inputs["modified_dir"]:
+            self.note(f"their collected version is kept in {inputs['modified_dir']}")
+        shown = ", ".join(f"{e['path']} ({e['state']})" for e in changes[:5]) + (" ..." if len(changes) > 5 else "")
+        self.ctx.notify("nonconform", {"run": self.ctx.run_id, "slot": comp.id,
+                                       "reason": f"inputs of slot {comp.id} modified on the target {comp.concrete.id} during "
+                                                 f"the run: {inputs['changed']} file(s), {shown}"})
+        return inputs
 
     async def download(self, transport, remote: str, local: Path) -> int:
         """A transport's get, its progress on the step (the Run page's bar) when the transport tells it (the
