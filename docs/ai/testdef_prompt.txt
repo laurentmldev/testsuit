@@ -121,7 +121,8 @@ pipeline:
       steps: [<step>...]
       finally: [<step>...]            always run after steps, even on failure/cancel/kill. Without needs: in written order.
       timeout: <duration>
-      comments: [<markdown> | {text, step, color}]   notes, never run. color: yellow|orange|red|pink|purple|blue|green|grey|#rrggbb
+      comments: [<markdown> | {text, step, color}]   notes, never run; shown beside their step in the test plan.
+                                                    color: yellow|orange|red|pink|purple|blue|green|grey|#rrggbb
 
 STEP:
 - id: <id>                            unique in its phase (steps+finally together) or sub-pipeline; no . [ /
@@ -207,6 +208,8 @@ Set a step timeout. Use only for actions a person must do on the bench.
 
 == CRITERIA (mexploit scenario files)
 File = mapping of checks, run in order: `<check name>: {type: <criterion>, description: <str>, reqs: [<id>], <fields>}`.
+Give every check a one-line `description` of what it verifies: the test plan (generated from the testdef before any
+run, for review) lists each check by name, type, description and reqs, read as written.
 Names unique per file; later checks see cp.<name> of earlier computed_param/time_origin. Unknown field = warning,
 soon error. Files are Jinja templates rendered with the run-time keys: quote templated values ("{{ scenario.max }}").
 `{% for p in list %}` loops: each entry name must contain the loop variable. `{% include "x.inc.yml" %}` (never name

@@ -237,7 +237,8 @@ class Reports:
         if self.registry is None:
             return
         entry = {"sha256": seal.get("sha256"), "run": seal.get("run"), "sections": seal.get("sections"),
-                 "at": seal.get("at"), "kind": kind, **({"name": name} if name else {})}
+                 "at": seal.get("at"), "kind": kind, **({"plan": seal["plan"]} if seal.get("plan") else {}),
+                 **({"name": name} if name else {})}
         with self._lock:
             self.registry.parent.mkdir(parents=True, exist_ok=True)
             with open(self.registry, "a", encoding="utf-8") as f:
@@ -269,6 +270,12 @@ class Reports:
     def seal_page(self, page: str, run_id: str, sections: str = "", kind: str = "page") -> str:
         sealed, seal = seal_text(page, {"run": run_id, "sections": sections}, self.signer)
         self._record(seal, kind)
+        return sealed
+
+    def seal_plan(self, page: str, plan: str, sections: str = "") -> str:
+        """Seal the test plan of a test definition (SPEC section 5.2.2): ``plan`` names it, ``<workspace>:<path>``."""
+        sealed, seal = seal_text(page, {"plan": plan, "sections": sections}, self.signer)
+        self._record(seal, "plan")
         return sealed
 
     def seal_file(self, path: Path, run_id: str, sections: str = "") -> dict:

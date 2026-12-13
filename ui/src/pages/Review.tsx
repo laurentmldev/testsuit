@@ -254,16 +254,16 @@ export function ExportButton({ kind, id }: { kind: "campaign" | "run"; id: strin
   );
 }
 
-type SectionDef = { id: string; title: string; help: string; default: boolean; collapsed: boolean; options: { id: string; help: string; default: boolean }[] };
-type SectionPick = { include: boolean; collapsed: boolean; options: string[] };
+export type SectionDef = { id: string; title: string; help: string; default: boolean; collapsed: boolean; options: { id: string; help: string; default: boolean }[] };
+export type SectionPick = { include: boolean; collapsed: boolean; options: string[] };
 const SECTIONS_KEY = "tsq.reportSections";
 // the sections' texts, as the sequencer gives them (GET reports/sections), for the translators
 i18nTexts(["Review synthesis", "the verdict as reviewed, the state of the review and its comments, the non-conformities and the operators' interventions", "every entry of the review journal", "Test description", "the description of the test definition (empty when it has none)", "remote contents written in the report (self-sufficient), not fetched when it opens", "Configuration", "the stages and components the run used, with their role and serial number: a diagram and a table", "Issues", "the issues of the run's failures and those pinned to its components", "Criteria", "the checks of the exploit steps, as reviewed", "the exploit steps' logs and exploit reports", "Pipeline steps", "every step: state, duration, exit status, review", "the logs: the run's own and each step's, in figures with their error and warning lines (and in full in an export)", "Baseline", "testsuit and plugin versions, lab and datapack workspace versions, the test definition's baseline, local changes and their differences", "Input and output files", "every input and output file with its size and checksum, and whether the inputs were left unchanged", "a preview of each file (exports)", "Requirements", "the requirements cover matrix and its inverse"]);
 
-/** The sections picked: remembered in the browser, else the defaults the sequencer gives. */
-function initialPicks(defs: SectionDef[]): Record<string, SectionPick> {
+/** The sections picked: remembered in the browser (under key), else the defaults the sequencer gives. */
+export function initialPicks(defs: SectionDef[], key: string = SECTIONS_KEY): Record<string, SectionPick> {
   let saved: Record<string, SectionPick> = {};
-  try { saved = JSON.parse(localStorage.getItem(SECTIONS_KEY) || "{}") || {}; } catch { /* none */ }
+  try { saved = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch { /* none */ }
   const out: Record<string, SectionPick> = {};
   for (const d of defs) {
     const s = saved[d.id];
@@ -279,7 +279,7 @@ export function sectionsText(defs: SectionDef[], picks: Record<string, SectionPi
 }
 
 /** Which sections the report holds, in its order, whether each is folded when it opens, and their options. */
-function SectionPicker({ defs, picks, onChange }: { defs: SectionDef[]; picks: Record<string, SectionPick>; onChange: (p: Record<string, SectionPick>) => void }) {
+export function SectionPicker({ defs, picks, onChange }: { defs: SectionDef[]; picks: Record<string, SectionPick>; onChange: (p: Record<string, SectionPick>) => void }) {
   const set = (id: string, change: Partial<SectionPick>) => onChange({ ...picks, [id]: { ...picks[id], ...change } });
   return (
     <table className="grid compact report-sections">
@@ -409,7 +409,7 @@ export function VerifyReport() {
       {result && (result.error ? <div className="banner error">{result.error}</div> : (
         <div className={classes("banner", ok ? "ok" : "error")}>
           <div><b>{ok ? tr("Intact: issued by this sequencer") : result.intact ? tr("Intact, but not issued by this sequencer") : tr("Not intact")}</b>{" "}<code>{result.name}</code></div>
-          {result.seal && <div className="small">{trx("run {0}, sealed {1}", <code>{result.seal.run}</code>, time(result.seal.at))}{result.signed ? <> · {trx("signed by {0}", <code>{result.seal.fp}</code>)}</> : <> · {tr("not signed")}</>}</div>}
+          {result.seal && <div className="small">{result.seal.plan ? trx("test plan {0}, sealed {1}", <code>{result.seal.plan}</code>, time(result.seal.at)) : trx("run {0}, sealed {1}", <code>{result.seal.run}</code>, time(result.seal.at))}{result.signed ? <> · {trx("signed by {0}", <code>{result.seal.fp}</code>)}</> : <> · {tr("not signed")}</>}</div>}
           {(result.problems || []).map((p: string) => <div key={p} className="small">{p}</div>)}
         </div>))}
     </details>

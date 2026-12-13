@@ -49,6 +49,16 @@ const edit = await api("edit").catch(() => null);
 if (edit?.enabled) {
   await visit("edit");
   await visit("datapacks", 4000);
+  const plan = page.locator("button.test-plan");          // the Test plan dialog of the test definition shown
+  if (await plan.count() && await plan.first().isEnabled()) {
+    await plan.first().click();
+    await page.locator(".report-sections").waitFor({ timeout: 10000 });
+    if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-datapacks-test-plan.png` });
+    const href = await page.locator(".dialog a.button", { hasText: "Open" }).getAttribute("href");
+    const served = await fetch(new URL(href, `${base}/ui/`));
+    if (!served.ok || !(await served.text()).includes("test plan")) errors.push(`test plan: ${served.status}`);
+    await page.locator(".dialog button", { hasText: "Close" }).first().click();
+  }
   await visit("datapacks?view=campaigns", 3000);
   await visit("datapacks?view=requirements", 3000);
   await visit("exploit/plot", 2500, "sequencer-plot");
