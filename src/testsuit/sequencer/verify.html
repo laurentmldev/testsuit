@@ -1,0 +1,190 @@
+<!doctype html>
+<!--
+Copyright (C) 2026 Laurent Millet-Lacombe
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+This file is part of testsuit.
+testsuit is free software: you can redistribute it and/or modify it under the terms of the GNU Affero
+General Public License as published by the Free Software Foundation, either version 3 of the License,
+or (at your option) any later version.
+testsuit is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General
+Public License for more details.
+You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
+see <https://www.gnu.org/licenses/>.
+-->
+<!-- The verifier of sealed testsuit reports (sequencer SPEC section 11.2): one file, opened as it is in a browser,
+     with no server nor network. It checks a report (.html) or an exported zip: its checksum, its Ed25519 signature
+     (WebCrypto) and whether the key is the one expected (its fingerprint, pre-filled when the sequencer gave this
+     file). -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify a testsuit report</title>
+<style>
+:root { --bg:#fff; --fg:#1d2330; --muted:#667085; --line:#e4e7ec; --ok:#16794c; --okbg:#e7f6ee; --bad:#b42318;
+        --badbg:#fdecea; --warn:#93370d; --warnbg:#fef0c7; --card:#f8f9fb; --run:#175cd3; }
+@media (prefers-color-scheme: dark) { :root { --bg:#14171c; --fg:#e6e8eb; --muted:#98a2b3; --line:#2c323b; --ok:#6ce9a6;
+        --okbg:#0f2d20; --bad:#fda29b; --badbg:#3a1512; --warn:#fec84b; --warnbg:#3a2a07; --card:#1b1f26; --run:#84adff; } }
+body { background:var(--bg); color:var(--fg); font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; margin:0; padding:24px 16px; }
+main { max-width:820px; margin:0 auto; } h1 { font-size:20px; margin:0 0 6px; } .muted { color:var(--muted); }
+label { display:block; margin:14px 0 4px; font-weight:600; } input[type=text] { width:100%; box-sizing:border-box; font:13px ui-monospace,Menlo,Consolas,monospace;
+  padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); }
+#drop { margin:16px 0; padding:28px; border:2px dashed var(--line); border-radius:10px; text-align:center; cursor:pointer; background:var(--card); }
+#drop.over { border-color:var(--run); }
+.result { margin-top:16px; padding:12px 16px; border-radius:8px; border:1px solid var(--line); }
+.result.ok { background:var(--okbg); color:var(--ok); } .result.bad { background:var(--badbg); color:var(--bad); }
+.result.warn { background:var(--warnbg); color:var(--warn); } .result b { font-size:15px; }
+ul { margin:6px 0 0; padding-left:20px; } code { font-size:12.5px; word-break:break-all; }
+dl { display:grid; grid-template-columns:max-content 1fr; gap:2px 14px; margin:8px 0 0; color:var(--fg); } dt { color:var(--muted); } dd { margin:0; }
+</style></head>
+<body><main>
+<h1>Verify a testsuit report</h1>
+<p class="muted">Checks that a run report, a test plan or an exported zip was not changed since it was sealed, and that the
+sequencer whose key you expect sealed it. Everything happens in this page: the file is not sent anywhere.</p>
+<label for="fp">Fingerprint of the sequencer's key</label>
+<input type="text" id="fp" placeholder="SHA256:..." value="__TSQ_FINGERPRINT__" spellcheck="false">
+<div class="muted" style="font-size:12px">As its owner published it (it is printed at the end of each of its reports, but a report's own copy proves nothing: take it from elsewhere). Empty: the signature is checked, not whose it is.</div>
+<div id="drop" tabindex="0">Drop a report here (.html or .zip), or click to pick one<input type="file" id="file" accept=".html,.htm,.zip" hidden></div>
+<div id="out"></div>
+</main>
+<script>
+"use strict";
+const MARK = new TextEncoder().encode("\n<!--tsq-seal ");
+const CONTEXT = "tsq-report-seal-v1\n";
+const enc = new TextEncoder(), dec = new TextDecoder();
+const fpInput = document.getElementById("fp");
+if (fpInput.value.indexOf("__TSQ_") === 0) fpInput.value = "";
+
+const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (bytes) => hex(await crypto.subtle.digest("SHA-256", bytes));
+const b64decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64encode = (bytes) => btoa(String.fromCharCode(...bytes));
+
+// as Python's json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+function canonical(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v);
+  if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
+  return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonical(v[k])).join(",") + "}";
+}
+
+function lastIndexOf(data, needle) {
+  outer: for (let i = data.length - needle.length; i >= 0; i--) {
+    for (let j = 0; j < needle.length; j++) if (data[i + j] !== needle[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+
+async function inflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// the files of a zip, by name: {name: Uint8Array}, read from its central directory
+async function unzip(data) {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let eocd = -1;
+  for (let i = data.length - 22; i >= Math.max(0, data.length - 65557); i--) if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("not a zip file");
+  const count = view.getUint16(eocd + 10, true);
+  let p = view.getUint32(eocd + 16, true);
+  if (p === 0xffffffff) throw new Error("a zip over 4 GB: check it with tsq report-verify --offline");
+  const files = {};
+  for (let n = 0; n < count; n++) {
+    if (view.getUint32(p, true) !== 0x02014b50) throw new Error("a damaged zip");
+    const method = view.getUint16(p + 10, true), size = view.getUint32(p + 20, true);
+    const nameLen = view.getUint16(p + 28, true), extraLen = view.getUint16(p + 30, true), commentLen = view.getUint16(p + 32, true);
+    const local = view.getUint32(p + 42, true);
+    const name = dec.decode(data.subarray(p + 46, p + 46 + nameLen));
+    p += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith("/")) continue;
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    const raw = data.subarray(start, start + size);
+    if (method === 0) files[name] = raw;
+    else if (method === 8) files[name] = await inflate(raw);
+    else throw new Error(`${name}: compression method ${method} not supported`);
+  }
+  return files;
+}
+
+async function verify(data) {
+  const out = { problems: [], seal: null, intact: false, signed: false, signatureOk: null };
+  if (data[0] === 0x50 && data[1] === 0x4b && data[2] === 3 && data[3] === 4) {
+    const files = await unzip(data);
+    if (!files["SEAL.json"]) { out.problems.push("a zip without a seal (SEAL.json)"); return out; }
+    const seal = out.seal = JSON.parse(dec.decode(files["SEAL.json"]));
+    const expected = seal.files || {};
+    const names = Object.keys(files).filter((n) => n !== "SEAL.json");
+    for (const name of [...new Set([...names, ...Object.keys(expected)])].sort()) {
+      if (!(name in expected)) out.problems.push(`${name}: added after the seal`);
+      else if (!files[name]) out.problems.push(`${name}: removed after the seal`);
+      else if (await sha256(files[name]) !== expected[name]) out.problems.push(`${name}: changed after the seal`);
+    }
+    // the checksum of the list: Python's json.dumps(files, sort_keys=True) (", " and ": " separators, ASCII only)
+    const ascii = (v) => JSON.stringify(v).replace(/[\u0080-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    const listed = "{" + Object.keys(expected).sort().map((k) => ascii(k) + ": " + ascii(expected[k])).join(", ") + "}";
+    if (await sha256(enc.encode(listed)) !== seal.sha256) out.problems.push("the list of files of the seal does not match its checksum");
+  } else {
+    const at = lastIndexOf(data, MARK);
+    if (at < 0) { out.problems.push("no seal: not a sealed testsuit report, or its last line was removed"); return out; }
+    let text = dec.decode(data.subarray(at + MARK.length)).trimEnd();
+    if (text.endsWith("-->")) text = text.slice(0, -3);
+    try { out.seal = JSON.parse(text); } catch (e) { out.problems.push("its seal does not read"); return out; }
+    if (await sha256(data.subarray(0, at)) !== out.seal.sha256) out.problems.push("its contents changed after the seal");
+  }
+  out.intact = out.problems.length === 0;
+  const seal = out.seal;
+  if (seal.alg === "Ed25519" && seal.sig && seal.key) {
+    out.signed = true;
+    try {
+      const raw = b64decode(seal.key);
+      const key = await crypto.subtle.importKey("raw", raw, { name: "Ed25519" }, false, ["verify"]);
+      const { sig, ...rest } = seal;
+      const ok = await crypto.subtle.verify({ name: "Ed25519" }, key, b64decode(sig), enc.encode(CONTEXT + canonical(rest)));
+      const fp = "SHA256:" + b64encode(new Uint8Array(await crypto.subtle.digest("SHA-256", raw))).replace(/=+$/, "");
+      out.signatureOk = ok && fp === seal.fp;
+      out.fingerprint = fp;
+    } catch (e) {
+      out.signatureOk = null;
+      out.problems.push(`this browser cannot check Ed25519 signatures (${e.message || e}): use a recent one, or tsq report-verify --offline`);
+    }
+    if (out.signatureOk === false) { out.problems.push("its signature is not valid"); out.intact = false; }
+  }
+  return out;
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+async function check(file) {
+  const outEl = document.getElementById("out");
+  outEl.innerHTML = '<p class="muted">Checking…</p>';
+  let r;
+  try { r = await verify(new Uint8Array(await file.arrayBuffer())); }
+  catch (e) { outEl.innerHTML = `<div class="result bad"><b>Not checked</b>: ${esc(e.message || e)}</div>`; return; }
+  const expected = fpInput.value.trim();
+  const keyMatches = expected ? r.signed && r.signatureOk && r.fingerprint === expected : null;
+  let cls, verdict;
+  if (!r.intact) { cls = "bad"; verdict = "Not intact: it changed after it was sealed, or its seal is not valid"; }
+  else if (!r.signed) { cls = "warn"; verdict = "Intact, but not signed: its checksum alone does not prove who sealed it"; }
+  else if (r.signatureOk === null) { cls = "warn"; verdict = "Intact, but its signature could not be checked"; }
+  else if (keyMatches === false) { cls = "bad"; verdict = "Intact and signed, but NOT by the key expected"; }
+  else if (keyMatches) { cls = "ok"; verdict = "Intact and sealed by the sequencer expected"; }
+  else { cls = "warn"; verdict = "Intact and signed: give the fingerprint expected to know by whom"; }
+  const s = r.seal || {};
+  outEl.innerHTML = `<div class="result ${cls}"><b>${esc(verdict)}</b> <code>${esc(file.name)}</code>`
+    + (r.seal ? `<dl><dt>${s.plan ? "Test plan" : "Run"}</dt><dd><code>${esc(s.plan || s.run || "")}</code></dd>`
+      + `<dt>Sealed</dt><dd>${esc(s.at || "")}</dd>`
+      + (s.sections ? `<dt>Sections</dt><dd><code>${esc(s.sections)}</code></dd>` : "")
+      + `<dt>Key</dt><dd>${r.signed ? `<code>${esc(r.fingerprint || s.fp || "")}</code>` : "not signed"}</dd></dl>` : "")
+    + (r.problems.length ? "<ul>" + r.problems.map((p) => `<li>${esc(p)}</li>`).join("") + "</ul>" : "")
+    + "</div>";
+}
+
+const drop = document.getElementById("drop"), input = document.getElementById("file");
+drop.addEventListener("click", () => input.click());
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") input.click(); });
+input.addEventListener("change", () => input.files[0] && check(input.files[0]));
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) check(e.dataTransfer.files[0]); });
+</script>
+</body></html>

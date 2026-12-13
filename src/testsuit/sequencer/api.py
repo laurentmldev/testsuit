@@ -327,6 +327,14 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
         return {"pem": await asyncio.to_thread(seq.reports.signer.public_pem),
                 "fingerprint": seq.reports.signer.fingerprint(), "sign": seq.config.reports.sign}
 
+    @app.get("/reports/verifier")
+    async def report_verifier():
+        """The standalone verifier of the reports (``verify.html``), this sequencer's fingerprint filled in: opened as
+        it is in a browser, it checks a report or a zip export with no server nor network."""
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse(await asyncio.to_thread(seq.reports.verifier_html),
+                            headers={"Content-Disposition": 'attachment; filename="verify.html"'})
+
     @app.post("/reports/verify")
     async def verify_report(request: Request):
         """Check a report file (the body, raw bytes, an HTML report or a zip export): its seal, signature, whether

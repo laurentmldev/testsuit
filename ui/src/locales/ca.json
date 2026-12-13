@@ -3685,5 +3685,7 @@
  "1rz128a": "El que farà la prova, llegit de la seva definició de prova tal com està escrita en aquest espai de treball (canvis locals inclosos): no es genera cap datapack, no s'executa res. Les mateixes seccions que un informe d'execució, per a una revisió abans de la prova.",
  "1d7na4k": "{0} problema(es) per corregir abans de generar: el pla els llista al principi.",
  "lhpl10": "Baixa: un fitxer HTML segellat (Verifica un informe… a la pàgina d'execució el comprova). Obre: el pla en una pestanya nova.",
- "btkcyd": "pla de prova {0}, segellat {1}"
+ "btkcyd": "pla de prova {0}, segellat {1}",
+ "1tg0xd5": "Sense cap servidor: {0}, una pàgina que comprova un informe al navegador, sense connexió, amb l'empremta de la clau d'aquest seqüenciador ja omplerta. Envieu-la amb els vostres informes.",
+ "1gra57k": "el verificador autònom (verify.html)"
 }

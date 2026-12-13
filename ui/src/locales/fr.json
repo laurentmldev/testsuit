@@ -3685,5 +3685,7 @@
  "1rz128a": "Ce que fera le test, lu dans sa définition de test telle qu'écrite dans cet espace de travail (modifications locales comprises) : aucun datapack n'est généré, rien n'est exécuté. Les mêmes sections qu'un rapport d'exécution, pour une revue avant le test.",
  "1d7na4k": "{0} problème(s) à corriger avant de générer : le plan les liste en tête.",
  "lhpl10": "Télécharger : un fichier HTML scellé (Vérifier un rapport… sur la page d'exécution le contrôle). Ouvrir : le plan dans un nouvel onglet.",
- "btkcyd": "plan de test {0}, scellé {1}"
+ "btkcyd": "plan de test {0}, scellé {1}",
+ "1tg0xd5": "Sans aucun serveur : {0}, une page qui vérifie un rapport dans le navigateur, hors ligne, avec l'empreinte de la clé de ce séquenceur déjà remplie. Envoyez-la avec vos rapports.",
+ "1gra57k": "le vérificateur autonome (verify.html)"
 }

@@ -406,6 +406,7 @@ export function VerifyReport() {
       <summary>{tr("Verify a report…")}</summary>
       <p className="muted small">{tr("Pick a report file (.html or exported .zip) to check that it was not changed since this sequencer issued it.")}</p>
       <input type="file" accept=".html,.htm,.zip" disabled={busy} onChange={(e) => check(e.target.files?.[0])} />
+      <p className="muted small">{trx("Without any server: {0}, one page that checks a report in the browser, offline, this sequencer's key fingerprint filled in. Send it with your reports.", <a href={url("reports/verifier")} download="verify.html">{tr("the standalone verifier (verify.html)")}</a>)}</p>
       {result && (result.error ? <div className="banner error">{result.error}</div> : (
         <div className={classes("banner", ok ? "ok" : "error")}>
           <div><b>{ok ? tr("Intact: issued by this sequencer") : result.intact ? tr("Intact, but not issued by this sequencer") : tr("Not intact")}</b>{" "}<code>{result.name}</code></div>

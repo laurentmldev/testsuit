@@ -3685,5 +3685,7 @@
  "1rz128a": "Was der Test tun wird, aus seiner Testdefinition gelesen, wie sie in diesem Arbeitsbereich steht (lokale Änderungen inbegriffen): kein Datapack wird erzeugt, nichts wird ausgeführt. Dieselben Abschnitte wie ein Laufbericht, für eine Prüfung vor dem Test.",
  "1d7na4k": "{0} Problem(e) vor dem Erzeugen zu beheben: der Plan listet sie oben auf.",
  "lhpl10": "Herunterladen: eine versiegelte HTML-Datei (Einen Bericht prüfen… auf der Laufseite prüft sie). Öffnen: der Plan in einem neuen Tab.",
- "btkcyd": "Testplan {0}, versiegelt {1}"
+ "btkcyd": "Testplan {0}, versiegelt {1}",
+ "1tg0xd5": "Ganz ohne Server: {0}, eine Seite, die einen Bericht im Browser offline prüft, mit dem Fingerabdruck des Schlüssels dieses Sequenzers bereits eingetragen. Senden Sie sie mit Ihren Berichten.",
+ "1gra57k": "der eigenständige Prüfer (verify.html)"
 }

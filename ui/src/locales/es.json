@@ -3685,5 +3685,7 @@
  "1rz128a": "Lo que hará la prueba, leído de su definición de prueba tal como está escrita en este espacio de trabajo (cambios locales incluidos): no se genera ningún datapack, no se ejecuta nada. Las mismas secciones que un informe de ejecución, para una revisión antes de la prueba.",
  "1d7na4k": "{0} problema(s) que corregir antes de generar: el plan los enumera al principio.",
  "lhpl10": "Descargar: un archivo HTML sellado (Verificar un informe… en la página de ejecución lo comprueba). Abrir: el plan en una pestaña nueva.",
- "btkcyd": "plan de prueba {0}, sellado {1}"
+ "btkcyd": "plan de prueba {0}, sellado {1}",
+ "1tg0xd5": "Sin ningún servidor: {0}, una página que comprueba un informe en el navegador, sin conexión, con la huella de la clave de este secuenciador ya rellenada. Envíela con sus informes.",
+ "1gra57k": "el verificador autónomo (verify.html)"
 }

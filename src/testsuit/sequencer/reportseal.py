@@ -258,9 +258,16 @@ class Reports:
                         return entry
         return None
 
+    def verifier_html(self) -> str:
+        """The standalone verifier (``verify.html``): one page that checks a report in a browser, with no server nor
+        network, this sequencer's fingerprint filled in."""
+        page = (Path(__file__).parent / "verify.html").read_text(encoding="utf-8")
+        return page.replace("__TSQ_FINGERPRINT__", html.escape(self.signer.fingerprint() or ""))
+
     def integrity_note(self) -> str:
         fp = self.signer.fingerprint()
-        how = ("Check it with <code>tsq report-verify &lt;file&gt;</code> or on the sequencer (Runs, Verify a report). "
+        how = ("Check it without any server in the standalone verifier (<code>verify.html</code>, given by the sequencer: "
+               "Verify a report) or with <code>tsq report-verify --offline &lt;file&gt;</code>. "
                "Any change to this file breaks its seal.")
         if fp:
             return (f'<div class="integrity">This report is sealed: signed by the sequencer\'s key '

@@ -194,6 +194,7 @@ POST    /exports/{job_id}/cancel                    editor
 GET     /exports/{job_id}/download                  editor
 GET     /reports/sections                           guest
 GET     /reports/public-key                         guest
+GET     /reports/verifier                           guest
 POST    /reports/verify                             guest
 GET     /issues/bindings                            guest
 POST    /issues/bindings/{binding_id}/unbind        editor

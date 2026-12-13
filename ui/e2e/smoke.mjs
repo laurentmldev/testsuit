@@ -56,7 +56,23 @@ if (edit?.enabled) {
     if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-datapacks-test-plan.png` });
     const href = await page.locator(".dialog a.button", { hasText: "Open" }).getAttribute("href");
     const served = await fetch(new URL(href, `${base}/ui/`));
-    if (!served.ok || !(await served.text()).includes("test plan")) errors.push(`test plan: ${served.status}`);
+    const sealed = Buffer.from(await served.arrayBuffer());
+    if (!served.ok || !sealed.toString().includes("test plan")) errors.push(`test plan: ${served.status}`);
+    // the standalone verifier, opened from a file with no server: the plan intact and sealed by this sequencer, then
+    // the plan changed by one character
+    const verifier = await (await fetch(`${base}/seq/reports/verifier`)).text();
+    const file = `${fs.mkdtempSync("/tmp/tsq-verify-")}/verify.html`;
+    fs.writeFileSync(file, verifier);
+    const vpage = await browser.newPage();
+    vpage.on("pageerror", (e) => errors.push(`verify.html: ${e.message}`));
+    await vpage.goto(`file://${file}`);
+    for (const [name, data, want] of [["plan.html", sealed, "ok"], ["changed.html", Buffer.from(sealed.toString().replace("test plan", "test plon")), "bad"]]) {
+      await vpage.setInputFiles("#file", { name, mimeType: "text/html", buffer: data });
+      await vpage.locator(".result").waitFor({ timeout: 10000 });
+      const cls = await vpage.locator(".result").getAttribute("class");
+      if (!cls.includes(want)) errors.push(`verify.html on ${name}: ${cls}: ${await vpage.locator(".result").innerText()}`);
+    }
+    await vpage.close();
     await page.locator(".dialog button", { hasText: "Close" }).first().click();
   }
   await visit("datapacks?view=campaigns", 3000);

@@ -3685,5 +3685,7 @@
  "1rz128a": "Ciò che farà il test, letto dalla sua definizione di test così come è scritta in questo spazio di lavoro (modifiche locali incluse): nessun datapack viene generato, nulla viene eseguito. Le stesse sezioni di un rapporto di esecuzione, per una revisione prima del test.",
  "1d7na4k": "{0} problema/i da correggere prima di generare: il piano li elenca in cima.",
  "lhpl10": "Scarica: un file HTML sigillato (Verifica un rapporto… nella pagina dell'esecuzione lo controlla). Apri: il piano in una nuova scheda.",
- "btkcyd": "piano di test {0}, sigillato {1}"
+ "btkcyd": "piano di test {0}, sigillato {1}",
+ "1tg0xd5": "Senza alcun server: {0}, una pagina che verifica un rapporto nel browser, offline, con l'impronta della chiave di questo sequencer già compilata. Inviala con i tuoi rapporti.",
+ "1gra57k": "il verificatore autonomo (verify.html)"
 }

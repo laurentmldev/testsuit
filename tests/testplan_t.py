@@ -113,6 +113,10 @@ def test_test_plan_routes(planned, tmp_path):
         checked = client.post("/reports/verify", content=got.content).json()
         assert checked["intact"] and checked["seal"]["plan"] == f"workspace0:{TESTDEF}" and checked["issued"]["kind"] == "plan"
         assert client.get(f"/edit/sessions/{sid}/testplan", params={"testdef": TESTDEF, "sections": "nope"}).status_code == 400
+        # the standalone verifier: this sequencer's fingerprint filled in, nothing left to fill
+        verifier = client.get("/reports/verifier")
+        assert verifier.headers["content-disposition"] == 'attachment; filename="verify.html"'
+        assert f'value="{checked["fingerprint"]}"' in verifier.text and "__TSQ_" not in verifier.text.split("<script>")[0]
 
 
 def test_seal_plan(tmp_path):
