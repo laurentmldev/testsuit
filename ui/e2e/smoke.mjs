@@ -49,6 +49,23 @@ const edit = await api("edit").catch(() => null);
 if (edit?.enabled) {
   await visit("edit");
   await visit("datapacks", 4000);
+  const plan = page.locator("button.test-plan");          // the Test plan dialog of the test definition shown
+  if (await plan.count() && await plan.first().isEnabled()) {
+    await plan.first().click();
+    await page.locator(".report-sections").waitFor({ timeout: 10000 });
+    if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-datapacks-test-plan.png` });
+    const href = await page.locator(".dialog a.button", { hasText: "Open" }).getAttribute("href");
+    const served = await fetch(new URL(href, `${base}/ui/`));
+    const planBytes = Buffer.from(await served.arrayBuffer());
+    if (!served.ok || !planBytes.toString().includes("test plan")) errors.push(`test plan: ${served.status}`);
+    // its SHA-256, given with it to show beside the download
+    const sha = (await import("node:crypto")).createHash("sha256").update(planBytes).digest("hex");
+    if (served.headers.get("x-content-sha256") !== sha) errors.push(`test plan: X-Content-SHA256 ${served.headers.get("x-content-sha256")}, not ${sha}`);
+    await page.locator(".dialog button.primary", { hasText: "Download" }).click();       // the SHA-256 shown after
+    const shown = await page.locator(".dialog .sha256-line code").first().innerText({ timeout: 15000 }).catch(() => "");
+    if (!/^[0-9a-f]{64}$/.test(shown)) errors.push(`test plan: SHA-256 shown '${shown}'`);    // its "issued" minute may differ
+    await page.locator(".dialog button", { hasText: "Close" }).first().click();
+  }
   await visit("datapacks?view=campaigns", 3000);
   await visit("datapacks?view=requirements", 3000);
   await visit("exploit/plot", 2500, "sequencer-plot");

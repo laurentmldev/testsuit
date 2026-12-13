@@ -36,7 +36,7 @@ from testsuit.exploit.editor.routes import criteria_routes
 from testsuit.sequencer.api import zip_entry
 from testsuit.sequencer.editor import EditConflict, Editor
 from testsuit.sequencer.editor_schemas import schemas
-from testsuit.sequencer.util import SequencerError
+from testsuit.sequencer.util import SequencerError, sha256_header
 
 log = logging.getLogger("testsuit.sequencer")
 
@@ -354,6 +354,26 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
         {testdef, setup_config?, inline_remote?} gives {file, html, problems, warnings, files, remote, refs}."""
         return await run(editor.description, session(sid), str(body["testdef"]), body.get("setup_config"),
                          bool(body.get("inline_remote")))
+
+    @app.get("/edit/sessions/{sid}/testplan")
+    async def test_plan(sid: str, testdef: str, setup_config: str | None = None, sections: str | None = None,
+                        download: bool = False):
+        """The test plan of a test definition (SPEC 5.2.2): what it will do, as written, before any datapack is
+        generated; a self-contained HTML page, its SHA-256 in the ``X-Content-SHA256`` header. sections: as for a run
+        report, ``id[.option][.collapsed]`` comma-separated (``GET /edit/testplan/sections``); none: the default
+        ones."""
+        from fastapi.responses import HTMLResponse
+        page, _ = await run(editor.test_plan, session(sid), testdef, setup_config or None, sections)
+        name = Path(testdef).parent.name or Path(testdef).stem
+        headers = {"Content-Disposition": f'attachment; filename="{name}_test_plan.html"'} if download else {}
+        return HTMLResponse(page, headers={**headers, **sha256_header(page)})
+
+    @app.get("/edit/testplan/sections")
+    async def test_plan_sections():
+        """The sections a test plan can hold, in their order, with their options and defaults."""
+        from testsuit.sequencer.reportsections import describe
+        from testsuit.sequencer.testplan import PLAN_SECTIONS
+        return describe(PLAN_SECTIONS)
 
     @app.post("/edit/sessions/{sid}/exploit_keys")
     async def exploit_keys(sid: str, body: dict):

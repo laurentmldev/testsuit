@@ -193,8 +193,6 @@ GET     /exports/{job_id}                           editor
 POST    /exports/{job_id}/cancel                    editor
 GET     /exports/{job_id}/download                  editor
 GET     /reports/sections                           guest
-GET     /reports/public-key                         guest
-POST    /reports/verify                             guest
 GET     /issues/bindings                            guest
 POST    /issues/bindings/{binding_id}/unbind        editor
 GET     /issues/workspaces                          guest
@@ -223,6 +221,7 @@ POST    /lab/probe                                  editor
 POST    /lab/reload                                 admin
 GET     /edit                                       guest
 GET     /edit/schemas                               guest
+GET     /edit/testplan/sections                     guest
 POST    /edit/reachability                          editor
 POST    /edit/repositories                          editor
 DELETE  /edit/repositories/{repo_id}                editor
@@ -264,6 +263,7 @@ POST    /edit/sessions/{sid}/eval_key               guest
 POST    /edit/sessions/{sid}/preview                guest
 POST    /edit/sessions/{sid}/synthesis              guest
 POST    /edit/sessions/{sid}/description            guest
+GET     /edit/sessions/{sid}/testplan               guest
 POST    /edit/sessions/{sid}/exploit_keys           guest
 POST    /edit/sessions/{sid}/run_problems           guest
 POST    /edit/sessions/{sid}/versions               editor

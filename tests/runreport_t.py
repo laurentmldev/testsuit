@@ -14,7 +14,7 @@
 
 """Run reports made of sections (sequencer SPEC section 11.2): picking them, folding them, their contents (the
 configuration diagram and table, the baseline with the lab's local changes, the files with their checksums), exports
-holding only the pages their options ask for, and sealed reports checked for changes."""
+holding only the pages their options ask for, and the SHA-256 of an export, shown beside its download."""
 import asyncio
 import hashlib
 import json
@@ -29,7 +29,6 @@ import yaml
 from sequencer_t import Bench, exploit_bench, run_until_done
 from testsuit.datatools.datapack import datapack_tools
 from testsuit.sequencer import export as ex
-from testsuit.sequencer import reportseal
 from testsuit.sequencer.inventory import Component
 from testsuit.sequencer.reportsections import SECTIONS, Selection
 from testsuit.sequencer.util import SequencerError
@@ -52,42 +51,6 @@ def test_sections_selection():
     with pytest.raises(SequencerError, match="given twice"):
         Selection.parse("review,review.journal")
     assert not ex.holds_pages(Selection.parse("review,steps,files")) and ex.holds_pages(Selection.parse("files.contents"))
-
-
-def test_seal(tmp_path):
-    reports = reportseal.Reports(tmp_path / "key.pem", tmp_path / "issued.jsonl")
-    page = reports.seal_page("<html><body>verdict -- succeeded</body></html>", "r1", "review")
-    result = reports.verify(page.encode())
-    assert result["intact"] and result["signature_ok"] and result["ours"] and result["issued"]["run"] == "r1"
-    assert (tmp_path / "key.pem").stat().st_mode & 0o777 == 0o600
-    tampered = reports.verify(page.replace("succeeded", "failed  ").encode())
-    assert not tampered["intact"] and tampered["problems"] == ["its contents changed after the seal"]
-    # a seal forged with another key: intact in itself, but neither this sequencer's nor issued by it
-    other = reportseal.Reports(tmp_path / "other.pem", None)
-    forged = other.seal_page(page.split(reportseal.MARK)[0].replace("succeeded", "failed"), "r1")
-    result = reports.verify(forged.encode())
-    assert result["intact"] and result["ours"] is False and result["issued"] is None
-    # the signature itself changed
-    seal = json.loads(page[page.rfind(reportseal.MARK) + len(reportseal.MARK):].removesuffix("-->\n"))
-    seal["run"] = "r2"
-    bad = page.split(reportseal.MARK)[0] + reportseal.MARK + json.dumps(seal) + "-->\n"
-    assert reports.verify(bad.encode())["problems"] == ["its signature is not valid"]
-    # unsigned: the checksum alone, still recorded as issued
-    plain = reportseal.Reports(tmp_path / "none.pem", tmp_path / "issued.jsonl", sign=False)
-    result = plain.verify(plain.seal_page("<p>x</p>", "r3").encode())
-    assert result["intact"] and not result["signed"] and result["issued"]["run"] == "r3"
-    assert not (tmp_path / "none.pem").exists()
-    # a zip export: each file's checksum, signed
-    z = tmp_path / "export.zip"
-    with zipfile.ZipFile(z, "w") as f:
-        f.writestr("index.html", "<p>report</p>")
-        f.writestr("logs/a.html", "<p>log</p>")
-    reports.seal_file(z, "r1")
-    assert reports.verify(z.read_bytes())["intact"]
-    with zipfile.ZipFile(z, "a") as f:
-        f.writestr("extra.html", "<p>added</p>")
-    assert reports.verify(z.read_bytes())["problems"] == ["extra.html: added after the seal"]
-    assert reportseal.verify_bytes(b"<html></html>")["problems"][0].startswith("no seal")
 
 
 @pytest.fixture
@@ -146,12 +109,8 @@ def test_run_report_sections(run_with_lab_changes, tmp_path):
     assert re.findall(r'<details class="rsec" id="sec-(\w+)"( open)?>', small) == [("review", " open"), ("steps", ""), ("files", " open")]
     assert "Review journal" not in small and "<h3>Logs</h3>" not in small and "<svg class=\"cfg-diagram\"" not in small
     assert "Review journal" in seq.run_report_html(run["id"], sections="review.journal")
-    # sealed when asked: intact, signed by this sequencer, recorded as issued
-    sealed = seq.run_report_html(run["id"], sections="review", seal=True)
-    result = seq.reports.verify(sealed.encode())
-    assert result["intact"] and result["ours"] and result["issued"]["run"] == run["id"] and "This report is sealed" in sealed
     (Path(__file__).parent / "tmp").mkdir(exist_ok=True)
-    (Path(__file__).parent / "tmp" / "runreport.html").write_text(seq.run_report_html(run["id"], seal=True))
+    (Path(__file__).parent / "tmp" / "runreport.html").write_text(seq.run_report_html(run["id"]))
 
 
 def test_run_export_sections(run_with_lab_changes, tmp_path):
@@ -175,8 +134,8 @@ def test_run_export_sections(run_with_lab_changes, tmp_path):
     done = asyncio.run(job("review,steps"))
     assert done["state"] == "done", done
     out = Path(done["file"])
-    assert out.name.endswith("_report.html") and seq.reports.verify(out.read_bytes())["issued"]["kind"] == "export"
-    assert hashlib.sha256(out.read_bytes()).hexdigest() != reportseal.verify_bytes(out.read_bytes())["sha256"]
+    assert out.name.endswith("_report.html") and "tsq-seal" not in out.read_text()
+    assert done["sha256"] == hashlib.sha256(out.read_bytes()).hexdigest()          # shown beside its download
     with pytest.raises(SequencerError, match="for the report of a run only"):
         asyncio.run(seq.start_export("campaign", "x", sections="review"))
 

@@ -60,7 +60,7 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def configuration_svg(conf: dict) -> str:
+def configuration_svg(conf: dict, apart: tuple[str, str] = ("other components", "not in a stage of the run")) -> str:
     """The stages used, each a frame holding its components (a component of several stages in each), the others
     apart; each component shows its id, slot, role and serial number. No arrow: the sequencer's own links are left
     out. Every component carries data-comp, for the table to highlight it."""
@@ -74,7 +74,7 @@ def configuration_svg(conf: dict) -> str:
         groups.append((f'{st["id"]}', f'{st.get("type") or ""} · slot {st["slot"]}', members))
     rest = [c for c in comps if c["id"] not in placed]
     if rest:
-        groups.append(("other components", "not in a stage of the run", rest))
+        groups.append((apart[0], apart[1], rest))
     if not groups:
         return ""
     col_w, box_h, gap, head, per_row = 250, 62, 10, 44, 4
@@ -383,7 +383,6 @@ pre.diff span { display:block; white-space:pre; } pre.diff .p { color:var(--ok);
 pre.diff .m { color:var(--bad); background:var(--badbg); } pre.diff .h { color:var(--muted); font-weight:600; }
 code.sha { font-size:11.5px; } table.files tr.warn td { background:var(--errbg); }
 .description img { max-width:100%; }
-.integrity { margin-top:28px; padding-top:10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
 @media print { .rtoc button { display:none; } }
 """
 

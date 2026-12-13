@@ -69,10 +69,12 @@ class Section:
 
 
 class Selection:
-    """The sections a report holds, in the report's order."""
+    """The sections a report holds, in the report's order. ``catalog``: the sections such a report can hold (a
+    subclass gives those of another report, as ``testplan.PlanSelection``)."""
+    catalog: tuple[SectionDef, ...] = SECTIONS
 
     def __init__(self, sections: list[Section]):
-        order = {s.id: i for i, s in enumerate(SECTIONS)}
+        order = {s.id: i for i, s in enumerate(self.catalog)}
         self.sections = sorted(sections, key=lambda s: order[s.id])
         self._by_id = {s.id: s for s in self.sections}
 
@@ -97,7 +99,7 @@ class Selection:
         """The sections in by default, with their default options (everything True: all their options, as the former
         complete export; False: none, as the former synthetic one)."""
         return cls([Section(s.id, s.collapsed, frozenset(s.options) if everything else frozenset()
-                            if everything is False else frozenset(s.on)) for s in SECTIONS if s.default])
+                            if everything is False else frozenset(s.on)) for s in cls.catalog if s.default])
 
     @classmethod
     def parse(cls, value) -> Selection:
@@ -105,7 +107,7 @@ class Selection:
         ``{id: {collapsed, options: [...]}}`` (``include: false`` leaves it out), or None (the default)."""
         if value is None or value == "":
             return cls.default()
-        if isinstance(value, Selection):
+        if isinstance(value, cls):
             return value
         items: list[Section] = []
         if isinstance(value, dict):
@@ -114,14 +116,14 @@ class Selection:
                 if spec.get("include", True) is False:
                     continue
                 items.append(_section(str(sid), [*(spec.get("options") or [])]
-                                      + ([COLLAPSED] if spec.get("collapsed") else [])))
+                                      + ([COLLAPSED] if spec.get("collapsed") else []), cls.catalog))
         else:
             parts = value.split(",") if isinstance(value, str) else list(value)
             for item in parts:
                 item = str(item).strip()
                 if item:
                     sid, *flags = item.split(".")
-                    items.append(_section(sid, flags))
+                    items.append(_section(sid, flags, cls.catalog))
         seen = set()
         for s in items:
             if s.id in seen:
@@ -130,10 +132,15 @@ class Selection:
         return cls(items)
 
 
-def _section(sid: str, flags: list[str]) -> Section:
-    d = BY_ID.get(sid)
+    def title(self, section_id: str) -> str:
+        return next(s.title for s in self.catalog if s.id == section_id)
+
+
+def _section(sid: str, flags: list[str], catalog: tuple[SectionDef, ...] = SECTIONS) -> Section:
+    by_id = {s.id: s for s in catalog}
+    d = by_id.get(sid)
     if d is None:
-        raise SequencerError(f"unknown report section '{sid}' (known: {', '.join(BY_ID)})")
+        raise SequencerError(f"unknown report section '{sid}' (known: {', '.join(by_id)})")
     options = set()
     collapsed = False
     for f in flags:
@@ -148,7 +155,7 @@ def _section(sid: str, flags: list[str]) -> Section:
     return Section(sid, collapsed, frozenset(options))
 
 
-def describe() -> list[dict]:
+def describe(catalog: tuple[SectionDef, ...] = SECTIONS) -> list[dict]:
     """The sections, for the UI: {id, title, help, options: [{id, help}], default, collapsed}."""
     return [{"id": s.id, "title": s.title, "help": s.help, "default": s.default, "collapsed": s.collapsed,
-             "options": [{"id": k, "help": v, "default": k in s.on} for k, v in s.options.items()]} for s in SECTIONS]
+             "options": [{"id": k, "help": v, "default": k in s.on} for k, v in s.options.items()]} for s in catalog]

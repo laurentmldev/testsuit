@@ -22,6 +22,7 @@ import { DescriptionPreview } from "../description";
 import { CampaignsTab } from "./Campaigns";
 import { RequirementsTab } from "./Requirements";
 import { IssuesTab } from "./Issues";
+import { initialPicks, SectionPicker, sectionsText, Sha256Line, type SectionDef, type SectionPick } from "./Review";
 import { NavIcon } from "../navicons";
 import { KeysExplorer } from "../editor/KeysExplorer";
 import { CredentialsFields, RepoPushDialog, splitPatch, useCredentials } from "../editor/Publish";
@@ -31,7 +32,7 @@ import { RunGraph } from "./Run";
 import { Named } from "../kinds";
 import { Dialog, Field, Section, Text } from "../fields";
 import { barToggle, attempt, classes, Markdown, navigate, notify, openInNewTab, setQuery, Spinner, type Route } from "../util";
-import { tr, trx } from "../i18n";
+import { i18nTexts, tr, trx } from "../i18n";
 
 const INTRO = tr("Each **test definition** gives one datapack: pick one to see what it is made of, update the versions it is built from, and generate it. The files are read and changed where the sequencer reads them (in place); **Edit workspace files…** (on the right of the workspace bar) opens them in the Editor in a new browser tab, where they can be reviewed and pushed; **Edit** beside **Generate…** opens the test definition picked there.");
 
@@ -152,6 +153,7 @@ function Synthesis({ sid, ctx, testdef, config, setConfig }: {
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [generate, setGenerate] = useState(false);
+  const [plan, setPlan] = useState(false);
   // the versions of the baseline are listed after the rest, one source at a time (a remote can be slow)
   const [listing, setListing] = useState<Record<string, { importer: string; source: string; started: number; seconds?: number; done?: boolean }>>({});
   const [started, setStarted] = useState(Date.now());
@@ -214,6 +216,8 @@ function Synthesis({ sid, ctx, testdef, config, setConfig }: {
         <div className="synthesis-actions">
           <button className="edit-testdef" onClick={() => openInNewTab({ path: `edit/${sid}`, query: { file: testdef } })}
             title={tr("Open this test definition ({0}) in the Editor, in a new browser tab", testdef)}>{trx("{0}Edit", <NavIcon name="edit" size={16} />)}</button>
+          <button className="test-plan" disabled={!data} onClick={() => setPlan(true)}
+            title={tr("The test plan of this test definition: what the test will do, as written, before any datapack is generated or run. Pick its sections, then open it or download it as a file to share")}>{tr("Test plan…")}</button>
           <button className="primary" disabled={!data} onClick={() => setGenerate(true)}
             title={tr("Generate the datapack of this test definition")}>{trx("{0}Generate…", <NavIcon name="datapacks" size={16} />)}</button>
         </div>
@@ -254,8 +258,65 @@ function Synthesis({ sid, ctx, testdef, config, setConfig }: {
           <CoveredRequirements reqs={data.requirements} edit={() => edit(testdef)} />
         </>
       )}
+      {plan && <TestPlanDialog sid={sid} testdef={testdef} config={config} problems={data?.problems?.length || 0} onClose={() => setPlan(false)} />}
       {generate && <GenerateDatapack sid={sid} workspace={ctx.workspace} repository={ctx.repository} testdef={testdef} config={config || data?.testdef?.setup_config} onClose={() => setGenerate(false)} />}
     </div>
+  );
+}
+
+const PLAN_SECTIONS_KEY = "tsq.testPlanSections";
+// the sections' texts, as the sequencer gives them (GET edit/testplan/sections), for the translators
+i18nTexts(["Test description", "the description document of the test definition, rendered with the keys (empty when it has none)", "remote contents written in the plan (self-sufficient), not fetched when it opens", "Logical configuration", "the stage slots and slots of the setup configuration, with their role, slot class and configuration: a diagram and a table", "Input files", "the input files of each slot: its target, how it is made and from what", "Pipeline", "every phase and step, sub-pipelines expanded, with their targets, actions, conditions and comment cards", "how the lab implements each command now (the components it would bind)", "Criteria", "the criteria the exploit steps check: each check with its type, description and requirements", "Requirements", "the requirements the test definition and its checks cover, and what verifies each", "Baseline", "the datasets and the versions the next generation would take, the git state of the workspace, the testsuit and plugin versions", "Dictionaries", "the dictionaries and their keys, lowest precedence first"]);
+
+/** The test plan of a test definition (sequencer SPEC 5.2.2): its sections picked as those of a run report, then
+ *  opened in a new tab or downloaded as one HTML file, its SHA-256 shown to send with it. */
+function TestPlanDialog({ sid, testdef, config, problems, onClose }: { sid: string; testdef: string; config: string | null; problems: number; onClose: () => void }) {
+  const [defs, setDefs] = useState<SectionDef[] | null>(null);
+  const [picks, setPicks] = useState<Record<string, SectionPick>>({});
+  const [downloaded, setDownloaded] = useState<{ name: string; sha: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    get<SectionDef[]>("edit/testplan/sections").then((d) => { setDefs(d); setPicks(initialPicks(d, PLAN_SECTIONS_KEY)); }).catch(() => setDefs([]));
+  }, []);
+  const choose = (p: Record<string, SectionPick>) => {
+    setPicks(p);
+    try { localStorage.setItem(PLAN_SECTIONS_KEY, JSON.stringify(p)); } catch { /* private window */ }
+  };
+  const sections = defs ? sectionsText(defs, picks) : "";
+  // downloaded through the page, to show the SHA-256 the server gives with it (X-Content-SHA256)
+  const download = async () => {
+    setBusy(true);
+    try {
+      const response = await fetch(url(query(true)));
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail || response.statusText);
+      const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") || "")?.[1] || "test_plan.html";
+      const blob = await response.blob();
+      const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      setDownloaded({ name, sha: response.headers.get("x-content-sha256") || "" });
+    } catch (e: any) {
+      notify(tr("The test plan could not be downloaded: {0}", String(e?.message || e)), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const query = (download: boolean) => `edit/sessions/${sid}/testplan?testdef=${encodeURIComponent(testdef)}${config ? `&setup_config=${encodeURIComponent(config)}` : ""}&sections=${encodeURIComponent(sections)}${download ? "&download=true" : ""}`;
+  return (
+    <Dialog title={tr("Test plan")} onClose={onClose} wide
+      footer={<><button onClick={onClose}>{tr("Close")}</button>
+        <a className={classes("button", !sections && "disabled")} href={sections ? url(query(false)) : undefined} target="_blank" rel="noreferrer"
+          title={tr("The test plan as a page of its own, in a new tab (print it from there as a PDF)")}>{tr("Open")}</a>
+        <button className="primary" disabled={!sections || busy} onClick={download}
+          title={tr("One HTML file that opens as it is, to send or archive; its SHA-256 is shown, to send with it")}>{tr("Download")}</button></>}>
+      <div className="export-options">
+        <p className="small">{tr("What the test will do, read from its test definition as written in this workspace (local changes included): no datapack is generated, nothing is run. The same sections as a run report, for a review before the test.")}</p>
+        {problems > 0 && <div className="banner warn small">{tr("{0} problem(s) to fix before generating: the plan lists them at its top.", problems)}</div>}
+        {defs ? <SectionPicker defs={defs} picks={picks} onChange={choose} /> : <p className="muted">{tr("Reading the sections…")}</p>}
+        <p className="muted small">{tr("Download: one HTML file, its SHA-256 shown here to send with it. Open: the plan in a new tab.")}</p>
+        {downloaded && <div className="banner ok">{tr("Downloaded:")}{" "}<code>{downloaded.name}</code>{downloaded.sha && <Sha256Line sha={downloaded.sha} name={downloaded.name} />}</div>}
+      </div>
+    </Dialog>
   );
 }
 

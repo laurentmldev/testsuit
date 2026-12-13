@@ -510,46 +510,9 @@ def cmd_export(args, client: Client) -> int:
         for chunk in response.iter_content(1 << 20):
             f.write(chunk)
     print(f"{out} ({job['size']} bytes)" + ("; open it with: tsq view " + str(out) if out.suffix == ".zip" else ""))
+    if job.get("sha256"):
+        print(f"sha256 {job['sha256']}  (check it with: sha256sum {out.name})")
     return 0
-
-
-def cmd_report_verify(args, client: Client | None) -> int:
-    """Check the seal of a report file (SPEC section 11.2): with the sequencer (did it sign and issue it?), or
-    offline (--offline: its checksum and signature; --key: whether the key is that one)."""
-    from testsuit.sequencer import reportseal
-    data = Path(args.file).read_bytes()
-    if args.offline or client is None:
-        result = reportseal.verify_bytes(data)
-        if args.key and result["signed"]:
-            from cryptography.hazmat.primitives import serialization
-            pub = serialization.load_pem_public_key(Path(args.key).read_bytes())
-            raw = pub.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-            result["ours"] = reportseal.fingerprint(raw) == (result["seal"] or {}).get("fp")
-    else:
-        result = client.request("POST", "/reports/verify", data=data,
-                                headers={"Content-Type": "application/octet-stream"}).json()
-    seal = result.get("seal") or {}
-    if args.json:
-        print(json.dumps(result, indent=1))
-    else:
-        print(f"{args.file}: " + ("INTACT" if result["intact"] else "NOT INTACT"))
-        if seal:
-            print(f"  run {seal.get('run')}, sealed {seal.get('at')}" + (f", sections {seal['sections']}" if seal.get("sections") else ""))
-            print(f"  sha256 {seal.get('sha256')}")
-            if result["signed"]:
-                print(f"  signed by {seal.get('fp')}: signature " + ("valid" if result["signature_ok"] else "NOT valid"))
-            else:
-                print("  not signed (checksum only)")
-        if result.get("ours") is not None:
-            print("  the key is " + ("this sequencer's" if not args.offline else "the one given") if result["ours"]
-                  else "  the key is NOT " + ("this sequencer's" if not args.offline else "the one given"))
-        if not args.offline and client is not None:
-            issued = result.get("issued")
-            print(f"  issued by this sequencer on {issued.get('at')}" if issued else "  not in this sequencer's issued reports")
-        for p in result.get("problems") or []:
-            print(f"  problem: {p}")
-    ok = result["intact"] and result.get("ours") is not False and (args.offline or client is None or bool(result.get("issued")))
-    return 0 if ok else 1
 
 
 def cmd_view(args, client: Client | None) -> int:
@@ -949,12 +912,6 @@ def parser() -> argparse.ArgumentParser:
                                       "steps.logs,baseline,files.contents,requirements); replaces --synthetic")
     s.add_argument("-o", "--output", help="file or folder (default: here)")
     s.set_defaults(fn=cmd_export)
-    s = sub.add_parser("report-verify", help="check that a report file is intact and was issued by the sequencer")
-    s.add_argument("file", help="a report (.html) or an exported zip")
-    s.add_argument("--offline", action="store_true", help="without the sequencer: its checksum and signature only")
-    s.add_argument("--key", help="with --offline: the sequencer's public key (PEM, GET /reports/public-key)")
-    s.add_argument("--json", action="store_true")
-    s.set_defaults(fn=cmd_report_verify)
     s = sub.add_parser("view", help="serve an exported report zip on localhost, without unpacking it")
     s.add_argument("zip")
     s.add_argument("--port", type=int, default=0)

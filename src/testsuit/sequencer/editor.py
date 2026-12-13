@@ -3134,6 +3134,51 @@ class Editor:
             got = desc.collect(main, Path(tmp), copy=False, **args)
         return {**empty, "file": file, **{k: v for k, v in desc.summary(got).items()}}
 
+    def test_plan(self, session: EditSession, testdef_rel: str, setup_config: str | None = None, sections=None):
+        """The test plan of a test definition (SPEC section 5.2.2), as written in the session's folder: ``(html,
+        selection)``, with the sections asked (``testplan.PlanSelection`` or its text; None: the default ones)."""
+        from datetime import datetime, timezone
+
+        from testsuit.datatools.datapack.baseline import tool_versions
+        from testsuit.datatools.datapack.datapack_tools import git_state
+        from testsuit.sequencer import testplan
+        selection = testplan.PlanSelection.parse(sections)
+        syn = self.synthesis(session, testdef_rel, setup_config, versions=False, run_checks=True)
+        path = self.path(session, testdef_rel)
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        pipeline = raw.get("pipeline") if isinstance(raw, dict) and isinstance(raw.get("pipeline"), dict) else None
+        data = testplan.PlanData(syn, workspace=str(session.repo),
+                                 issued_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+        if "pipeline" in selection:
+            try:
+                data.flat = self.flatten(session, testdef_rel, setup_config)
+            except SequencerError as ex:
+                data.flat = {"phases": [], "problems": [str(ex)]}
+        if "description" in selection and (syn["testdef"].get("description_doc") or {}).get("file"):
+            try:
+                got = self.description(session, testdef_rel, setup_config, selection.has("description", "inline_remote"))
+                data.description, data.description_problems = got.get("html"), list(got.get("problems") or [])
+            except SequencerError as ex:
+                data.description_problems = [f"description: {ex}"]
+        if "criteria" in selection:
+            folder = session.folder.resolve()
+            data.criteria = testplan.criteria_of(
+                pipeline, path.parent,
+                lambda p: self.rel(session, p) if Path(p).resolve().is_relative_to(folder) else Path(p).as_posix())
+        if "configuration" in selection:
+            lab, _ = self.lab_for(session)
+            roles = lab.library.roles if lab is not None else {}
+            data.roles = {name: getattr(r, "description", "") or "" for name, r in roles.items()}
+        if "baseline" in selection:
+            folder = session.folder.resolve()
+            for d in syn.get("baseline") or []:          # a source in the workspace, as the plan's reader knows it
+                src = Path(str(d.get("source") or ""))
+                if src.is_absolute() and src.resolve().is_relative_to(folder):
+                    d["source"] = self.rel(session, src)
+            data.git = git_state(path.parent)
+            data.tools = tool_versions()
+        return testplan.test_plan_html(data, pipeline, selection), selection
+
     def _requirements_of(self, session: EditSession, testdef_rel: str) -> dict | None:
         """The requirements a test definition covers, as generation would snapshot them: each with its title, path,
         status and link, and what verifies it (the run verdict, or checks of the criteria); None when it lists none."""

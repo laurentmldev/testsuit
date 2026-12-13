@@ -39,7 +39,6 @@ class ReportData:
     workspace_diff: str | None = None        # the datapack workspace's local changes at generation
     description: str | None = None           # the test description as HTML (None: none)
     component_issues: list[dict] = field(default_factory=list)
-    integrity: str = ""                      # what the report's seal says, shown at its end
 
 
 def _notes(notes: list[dict] | None) -> str:
@@ -264,7 +263,6 @@ def run_report_html(run: dict, journal: list[dict] | None = None, links=None, re
 </dl>
 <nav class="rtoc">{toc}<span class="spacer"></span><button type="button" data-fold="open">Expand all</button><button type="button" data-fold="close">Collapse all</button></nav>
 {body}
-{data.integrity}
 </main><script>{parts.SCRIPT}</script></body></html>
 """
 
