@@ -17,10 +17,8 @@ configuration diagram and table, the baseline with the lab's local changes, the 
 holding only the pages their options ask for, and the SHA-256 of an export, shown beside its download."""
 import asyncio
 import hashlib
-import json
 import re
 import subprocess
-import zipfile
 from pathlib import Path
 
 import pytest
