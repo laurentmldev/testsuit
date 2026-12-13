@@ -247,7 +247,7 @@ export function ExportButton({ kind, id }: { kind: "campaign" | "run"; id: strin
   return (
     <>
       {kind === "run"
-        ? <button onClick={() => setOpen(true)} title={tr("The report of this run as reviewed: pick its sections, then open it or export it as a sealed file")}>{tr("Report…")}</button>
+        ? <button onClick={() => setOpen(true)} title={tr("The report of this run as reviewed: pick its sections, then open it or export it as a file")}>{tr("Report…")}</button>
         : <button onClick={() => setOpen(true)} title={tr("Download the report as reviewed: the synthetic page, or the complete report (every page down to the logs, exploit reports and previews of the input files), navigable offline")}>{tr("Export…")}</button>}
       {open && <ExportDialog kind={kind} id={id} onClose={() => setOpen(false)} />}
     </>
@@ -359,14 +359,13 @@ function ExportDialog({ kind, id, onClose }: { kind: "campaign" | "run"; id: str
         <div className="export-options">
           {kind === "run" ? (defs ? <>
             <SectionPicker defs={defs} picks={picks} onChange={choose} />
-            <p className="muted small">{tr("Export: one sealed HTML file that opens as it is, with a page for each log, exploit report or file preview the options ask for; a zip when it would be too large. Open: the report alone, in a new tab.")}</p>
+            <p className="muted small">{tr("Export: one HTML file that opens as it is, with a page for each log, exploit report or file preview the options ask for; a zip when it would be too large. Open: the report alone, in a new tab.")}</p>
           </> : <p className="muted">{tr("Reading the sections…")}</p>) : <>
             <label className="radio"><input type="radio" checked={mode === "synthetic"} onChange={() => setMode("synthetic")} /> {trx("{0}: the report alone, one HTML page, its links to this sequencer. Small enough to email.", <b>{tr("Synthetic")}</b>)}</label>
             <label className="radio"><input type="radio" checked={mode === "complete"} onChange={() => setMode("complete")} /> {trx("{0}: every page{1}: the run reports, the steps' logs (a long log cut, its errors and warnings kept), the exploit reports and a preview of each input file, navigable offline. One HTML file that opens as it is; a zip when it would be too large.", <b>{tr("Complete")}</b>, tr(" from the campaign run down to each run"))}</label>
           </>}
           {(kind === "run" || mode === "complete") && <label className="check"><input type="checkbox" checked={results} onChange={(e) => setResults(e.target.checked)} />{" "}{tr("with the results zips (always a zip, then)")}</label>}
           <p className="muted small">{tr("The report is as reviewed: while a review is open, it is marked DRAFT.")}</p>
-          {kind === "run" && <VerifyReport />}
           {job?.state === "failed" && <div className="banner error">{trx("The export failed: {0}", job.error)}</div>}
           {job?.state === "cancelled" && <div className="banner warn">{tr("The export was cancelled.")}</div>}
         </div>
@@ -376,44 +375,23 @@ function ExportDialog({ kind, id, onClose }: { kind: "campaign" | "run"; id: str
             <div>{job.stage || "starting"}{job.total ? tr(" · {0} of {1}", job.done, job.total) : ""}</div>
             <div className="progress"><div style={{ width: `${pct}%` }} /></div>
             <p className="muted small">{tr("The export goes on if you close this; its file is kept until the results or their reviews change.")}</p>
-          </> : <div className="banner ok">{tr("Ready:")}{" "}<code>{job.name}</code> ({Math.round((job.size || 0) / 1000)}{" "}{tr("kB)")}{String(job.name).endsWith(".zip") && <>{" "}{trx("· open {0} once extracted, or {1}", <code>index.html</code>, <code>{trx("tsq view {0}", job.name)}</code>)}</>}</div>}
+          </> : <div className="banner ok">{tr("Ready:")}{" "}<code>{job.name}</code> ({Math.round((job.size || 0) / 1000)}{" "}{tr("kB)")}{String(job.name).endsWith(".zip") && <>{" "}{trx("· open {0} once extracted, or {1}", <code>index.html</code>, <code>{trx("tsq view {0}", job.name)}</code>)}</>}{job.sha256 && <Sha256Line sha={job.sha256} name={job.name} />}</div>}
         </div>
       )}
     </Dialog>
   );
 }
 
-/** Check a report file someone sent: intact since it was sealed, signed by this sequencer, issued by it. */
-export function VerifyReport() {
-  const [result, setResult] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
-  const check = async (file: File | undefined) => {
-    if (!file) return;
-    setBusy(true);
-    try {
-      const response = await fetch(url("reports/verify"), { method: "POST", body: file, headers: { "content-type": "application/octet-stream" } });
-      const body = await response.json();
-      setResult(response.ok ? { ...body, name: file.name } : { error: body?.detail || response.statusText, name: file.name });
-    } catch (e: any) {
-      setResult({ error: String(e?.message || e), name: file.name });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const ok = result && !result.error && result.intact && result.ours !== false && result.issued;
+/** The SHA-256 of a file downloaded, to copy and send with it: whoever receives the file checks it with sha256sum. */
+export function Sha256Line({ sha, name }: { sha: string; name?: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(sha).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => null);
   return (
-    <details className="verify-report">
-      <summary>{tr("Verify a report…")}</summary>
-      <p className="muted small">{tr("Pick a report file (.html or exported .zip) to check that it was not changed since this sequencer issued it.")}</p>
-      <input type="file" accept=".html,.htm,.zip" disabled={busy} onChange={(e) => check(e.target.files?.[0])} />
-      <p className="muted small">{trx("Without any server: {0}, one page that checks a report in the browser, offline, this sequencer's key fingerprint filled in. Send it with your reports.", <a href={url("reports/verifier")} download="verify.html">{tr("the standalone verifier (verify.html)")}</a>)}</p>
-      {result && (result.error ? <div className="banner error">{result.error}</div> : (
-        <div className={classes("banner", ok ? "ok" : "error")}>
-          <div><b>{ok ? tr("Intact: issued by this sequencer") : result.intact ? tr("Intact, but not issued by this sequencer") : tr("Not intact")}</b>{" "}<code>{result.name}</code></div>
-          {result.seal && <div className="small">{result.seal.plan ? trx("test plan {0}, sealed {1}", <code>{result.seal.plan}</code>, time(result.seal.at)) : trx("run {0}, sealed {1}", <code>{result.seal.run}</code>, time(result.seal.at))}{result.signed ? <> · {trx("signed by {0}", <code>{result.seal.fp}</code>)}</> : <> · {tr("not signed")}</>}</div>}
-          {(result.problems || []).map((p: string) => <div key={p} className="small">{p}</div>)}
-        </div>))}
-    </details>
+    <div className="sha256-line small">
+      {trx("SHA-256 {0}", <code className="mono" style={{ userSelect: "all", wordBreak: "break-all" }}>{sha}</code>)}{" "}
+      <button className="small" onClick={copy} title={tr("Copy the checksum, to send it with the file")}>{copied ? tr("Copied") : tr("Copy")}</button>
+      <div className="muted">{trx("Send it with the file: {0} on the file received gives the same value when it is unchanged.", <code>{name ? `sha256sum ${name}` : "sha256sum"}</code>)}</div>
+    </div>
   );
 }
 

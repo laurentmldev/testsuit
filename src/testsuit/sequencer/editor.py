@@ -3134,11 +3134,9 @@ class Editor:
             got = desc.collect(main, Path(tmp), copy=False, **args)
         return {**empty, "file": file, **{k: v for k, v in desc.summary(got).items()}}
 
-    def test_plan(self, session: EditSession, testdef_rel: str, setup_config: str | None = None, sections=None,
-                  integrity: str = ""):
+    def test_plan(self, session: EditSession, testdef_rel: str, setup_config: str | None = None, sections=None):
         """The test plan of a test definition (SPEC section 5.2.2), as written in the session's folder: ``(html,
-        selection)``, with the sections asked (``testplan.PlanSelection`` or its text; None: the default ones).
-        integrity: what its seal says, at its end; not sealed here: the API seals what it serves."""
+        selection)``, with the sections asked (``testplan.PlanSelection`` or its text; None: the default ones)."""
         from datetime import datetime, timezone
 
         from testsuit.datatools.datapack.baseline import tool_versions
@@ -3149,7 +3147,7 @@ class Editor:
         path = self.path(session, testdef_rel)
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         pipeline = raw.get("pipeline") if isinstance(raw, dict) and isinstance(raw.get("pipeline"), dict) else None
-        data = testplan.PlanData(syn, workspace=str(session.repo), integrity=integrity,
+        data = testplan.PlanData(syn, workspace=str(session.repo),
                                  issued_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
         if "pipeline" in selection:
             try:

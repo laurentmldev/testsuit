@@ -37,7 +37,7 @@ from testsuit.sequencer.manualstep import awaiting
 from testsuit.sequencer.model import comment_cards
 from testsuit.sequencer.results import external_files
 from testsuit.sequencer.sequencer import Sequencer
-from testsuit.sequencer.util import SequencerError, now, parse_duration
+from testsuit.sequencer.util import SequencerError, now, parse_duration, sha256_header
 
 STEP_FILES = ("datapack.yml", "context.yml", "baseline.yml", "run.yml", "selftest.yml")
 
@@ -281,7 +281,8 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
 
     @app.get("/runs/{run_id}/report")
     async def run_report(run_id: str, request: Request, download: bool = False, sections: str | None = None):
-        """The report of a run as reviewed, a self-contained HTML page (links to the sequencer), sealed (SPEC §11.2).
+        """The report of a run as reviewed, a self-contained HTML page (links to the sequencer) (SPEC §11.2); its
+        SHA-256 in the ``X-Content-SHA256`` header.
         sections: the sections it holds, ``id[.option][.collapsed]`` comma-separated (``GET /reports/sections``);
         none: the default ones."""
         from fastapi.responses import HTMLResponse
@@ -293,9 +294,9 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
         except SequencerError as e:
             raise HTTPException(400, str(e)) from e
         links = OnlineLinks(str(request.base_url) if download else "../../")
-        page = await asyncio.to_thread(seq.run_report_html, run["id"], links, selection, True)
+        page = await asyncio.to_thread(seq.run_report_html, run["id"], links, selection)
         headers = {"Content-Disposition": f'attachment; filename="{run["id"]}_report.html"'} if download else {}
-        return HTMLResponse(page, headers=headers)
+        return HTMLResponse(page, headers={**headers, **sha256_header(page)})
 
     @app.get("/runs/{run_id}/description")
     async def run_description(run_id: str, inline_remote: bool = False):
@@ -320,29 +321,6 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
         """The sections a run report can hold, in their order, with their options and defaults."""
         from testsuit.sequencer.reportsections import describe
         return describe()
-
-    @app.get("/reports/public-key")
-    async def report_public_key():
-        """The public key that signs the reports (PEM) and its fingerprint (none when reports are not signed)."""
-        return {"pem": await asyncio.to_thread(seq.reports.signer.public_pem),
-                "fingerprint": seq.reports.signer.fingerprint(), "sign": seq.config.reports.sign}
-
-    @app.get("/reports/verifier")
-    async def report_verifier():
-        """The standalone verifier of the reports (``verify.html``), this sequencer's fingerprint filled in: opened as
-        it is in a browser, it checks a report or a zip export with no server nor network."""
-        from fastapi.responses import HTMLResponse
-        return HTMLResponse(await asyncio.to_thread(seq.reports.verifier_html),
-                            headers={"Content-Disposition": 'attachment; filename="verify.html"'})
-
-    @app.post("/reports/verify")
-    async def verify_report(request: Request):
-        """Check a report file (the body, raw bytes, an HTML report or a zip export): its seal, signature, whether
-        this sequencer signed and issued it."""
-        data = await request.body()
-        if not data:
-            raise HTTPException(400, "send the report file as the request body")
-        return await asyncio.to_thread(seq.reports.verify, data)
 
     @app.get("/exports/{job_id}")
     async def export_job(job_id: str):

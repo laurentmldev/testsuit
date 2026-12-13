@@ -12,16 +12,16 @@
 # see <https://www.gnu.org/licenses/>.
 
 """The test plan of a test definition (sequencer SPEC section 5.2.2): what it will do, read from the test definition
-as written, before any datapack is generated: its sections picked and folded, its checks, its problems, its seal and its
-routes."""
+as written, before any datapack is generated: its sections picked and folded, its checks, its problems and its routes
+(the SHA-256 given with it)."""
 import copy
+import hashlib
 import re
 
 import pytest
 from editor_t import Repos
 from sequencer_t import PIPELINE
 
-from testsuit.sequencer import reportseal
 from testsuit.sequencer.testplan import PLAN_SECTIONS, PlanSelection, scenario_checks
 from testsuit.sequencer.util import SequencerError
 
@@ -109,19 +109,5 @@ def test_test_plan_routes(planned, tmp_path):
                                                                      "download": "true"})
         assert got.status_code == 200, got.text
         assert got.headers["content-disposition"] == 'attachment; filename="count_test_plan.html"'
-        assert "This report is sealed" in got.text
-        checked = client.post("/reports/verify", content=got.content).json()
-        assert checked["intact"] and checked["seal"]["plan"] == f"workspace0:{TESTDEF}" and checked["issued"]["kind"] == "plan"
+        assert got.headers["x-content-sha256"] == hashlib.sha256(got.content).hexdigest()   # shown beside the download
         assert client.get(f"/edit/sessions/{sid}/testplan", params={"testdef": TESTDEF, "sections": "nope"}).status_code == 400
-        # the standalone verifier: this sequencer's fingerprint filled in, nothing left to fill
-        verifier = client.get("/reports/verifier")
-        assert verifier.headers["content-disposition"] == 'attachment; filename="verify.html"'
-        assert f'value="{checked["fingerprint"]}"' in verifier.text and "__TSQ_" not in verifier.text.split("<script>")[0]
-
-
-def test_seal_plan(tmp_path):
-    reports = reportseal.Reports(tmp_path / "key.pem", tmp_path / "issued.jsonl")
-    page = reports.seal_plan("<html>plan</html>", "workspace0:t/testdef.yml", "criteria")
-    result = reports.verify(page.encode())
-    assert result["intact"] and result["seal"]["plan"] == "workspace0:t/testdef.yml" and result["issued"]["kind"] == "plan"
-    assert not reports.verify(page.replace("plan</html>", "plan!</html>").encode())["intact"]

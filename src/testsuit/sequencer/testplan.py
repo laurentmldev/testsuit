@@ -69,7 +69,6 @@ class PlanData:
     workspace: str = ""                          # the workspace (tests repository) it was read from
     tools: list[dict] = field(default_factory=list)
     issued_at: str = ""
-    integrity: str = ""                          # what the plan's seal says, shown at its end
 
 
 # ── criteria ───────────────────────────────────────────────────────────────
@@ -453,6 +452,5 @@ def test_plan_html(data: PlanData, raw_pipeline: dict | None = None, sections=No
 {f'<p>{e(str(td["description"]))}</p>' if td.get("description") else ""}
 <nav class="rtoc">{toc}<span class="spacer"></span><button type="button" data-fold="open">Expand all</button><button type="button" data-fold="close">Collapse all</button></nav>
 {body}
-{data.integrity}
 </main><script>{parts.SCRIPT}</script></body></html>
 """

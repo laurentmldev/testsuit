@@ -55,7 +55,8 @@ from testsuit.sequencer import review as review_mod
 from testsuit.sequencer.runlog import RunLog
 if TYPE_CHECKING:
     from testsuit.reqs.coverage import Coverage
-from testsuit.sequencer.util import SequencerError, deep_merge, dump_yaml, now, parse_duration, render, wait_event
+from testsuit.sequencer.util import (SequencerError, deep_merge, dump_yaml, file_sha256, now, parse_duration, render,
+                                     wait_event)
 
 log = logging.getLogger("testsuit.sequencer")
 
@@ -157,8 +158,6 @@ class Sequencer:
         self._export_cancel: dict[str, threading.Event] = {}
         from testsuit.sequencer.issues import Issues
         self.issues = Issues(self)                     # issues bound to results (SPEC §11.3)
-        from testsuit.sequencer.reportseal import Reports
-        self.reports = Reports.of(config)              # sealed run reports (SPEC §11.2)
         self.editor = None                             # the Editor, when the API has it (its workspaces)
         self.subscribers: set[asyncio.Queue] = set()
         self._wake: asyncio.Event | None = None
@@ -578,21 +577,18 @@ class Sequencer:
             raise SequencerError(f"run {run['id']}: step {step} has no exploit report")
         return review_mod.reviewed_exploit_html(data.decode("utf-8", "replace"), record, run.get("review"))
 
-    def run_report_html(self, run_id: str, links=None, sections=None, seal: bool = False) -> str:
+    def run_report_html(self, run_id: str, links=None, sections=None) -> str:
         """The report of a run (SPEC §11.2), as reviewed, with the sections asked (``reportsections``; None: the
-        default ones); seal: signed (``reportseal``) and recorded as issued."""
+        default ones)."""
         from testsuit.sequencer.export import log_summaries
         from testsuit.sequencer.reportsections import Selection
         from testsuit.sequencer.runreport import run_report_html
         selection = Selection.parse(sections)
         run = self.reviewed(self.live_run(run_id))
         data = self.report_data(run, selection)
-        if seal:
-            data.integrity = self.reports.integrity_note()
-        page = run_report_html(run, self.run_review(run["id"]).get("entries") or [], links,
+        return run_report_html(run, self.run_review(run["id"]).get("entries") or [], links,
                                self.run_requirements(run["id"]), issues=self.issues.known_brief(run),
                                logs=log_summaries(self, run), sections=selection, data=data)
-        return self.reports.seal_page(page, run["id"], str(selection)) if seal else page
 
     def report_data(self, run: dict, selection):
         """What the sections of a run report read beside the run record (``runreport.ReportData``): only what the
@@ -731,7 +727,7 @@ class Sequencer:
         job = {"id": secrets.token_hex(6), "kind": kind, "target": target, "mode": mode, "sections": sections,
                "include_results": bool(include_results), "state": "running", "stage": "starting", "done": 0,
                "total": 0, "started_at": now(), "ended_at": None, "key": key, "file": None, "name": None,
-               "size": None, "error": None}
+               "size": None, "sha256": None, "error": None}
         self.exports[job["id"]] = job
         self._export_cancel[job["id"]] = cancel = threading.Event()
         loop = asyncio.get_running_loop()
@@ -766,10 +762,8 @@ class Sequencer:
             stem = re.sub(r"[^\w.@-]+", "_", stem) + ("_report" if job.get("sections") else f"_{job['mode']}_report")
             job.update(stage="writing")
             out = ex.write(export, folder / job["id"] / stem, job["include_results"], synthetic=job["mode"] == ex.SYNTHETIC)
-            if job["kind"] == "run":                     # sealed, recorded as issued (SPEC §11.2)
-                job.update(stage="sealing")
-                self.reports.seal_file(out, job["target"], job.get("sections") or "")
-            job.update(state="done", file=str(out), name=out.name, size=out.stat().st_size)
+            job.update(stage="checksum")
+            job.update(state="done", file=str(out), name=out.name, size=out.stat().st_size, sha256=file_sha256(out))
             for other in list(self.exports.values()):                    # the earlier exports of it: gone
                 if other is not job and other["key"].rsplit(":", 1)[0] == job["key"].rsplit(":", 1)[0] \
                         and other["state"] != "running" and other.get("file"):
@@ -783,7 +777,7 @@ class Sequencer:
         finally:
             job["ended_at"] = now()
             self._export_cancel.pop(job["id"], None)
-            loop.call_soon_threadsafe(self.notify, "export", _export_event(job, "state", "name", "size", "error"))
+            loop.call_soon_threadsafe(self.notify, "export", _export_event(job, "state", "name", "size", "sha256", "error"))
 
     def export_job(self, job_id: str) -> dict:
         job = self.exports.get(job_id)

@@ -56,23 +56,14 @@ if (edit?.enabled) {
     if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-datapacks-test-plan.png` });
     const href = await page.locator(".dialog a.button", { hasText: "Open" }).getAttribute("href");
     const served = await fetch(new URL(href, `${base}/ui/`));
-    const sealed = Buffer.from(await served.arrayBuffer());
-    if (!served.ok || !sealed.toString().includes("test plan")) errors.push(`test plan: ${served.status}`);
-    // the standalone verifier, opened from a file with no server: the plan intact and sealed by this sequencer, then
-    // the plan changed by one character
-    const verifier = await (await fetch(`${base}/seq/reports/verifier`)).text();
-    const file = `${fs.mkdtempSync("/tmp/tsq-verify-")}/verify.html`;
-    fs.writeFileSync(file, verifier);
-    const vpage = await browser.newPage();
-    vpage.on("pageerror", (e) => errors.push(`verify.html: ${e.message}`));
-    await vpage.goto(`file://${file}`);
-    for (const [name, data, want] of [["plan.html", sealed, "ok"], ["changed.html", Buffer.from(sealed.toString().replace("test plan", "test plon")), "bad"]]) {
-      await vpage.setInputFiles("#file", { name, mimeType: "text/html", buffer: data });
-      await vpage.locator(".result").waitFor({ timeout: 10000 });
-      const cls = await vpage.locator(".result").getAttribute("class");
-      if (!cls.includes(want)) errors.push(`verify.html on ${name}: ${cls}: ${await vpage.locator(".result").innerText()}`);
-    }
-    await vpage.close();
+    const planBytes = Buffer.from(await served.arrayBuffer());
+    if (!served.ok || !planBytes.toString().includes("test plan")) errors.push(`test plan: ${served.status}`);
+    // its SHA-256, given with it to show beside the download
+    const sha = (await import("node:crypto")).createHash("sha256").update(planBytes).digest("hex");
+    if (served.headers.get("x-content-sha256") !== sha) errors.push(`test plan: X-Content-SHA256 ${served.headers.get("x-content-sha256")}, not ${sha}`);
+    await page.locator(".dialog button.primary", { hasText: "Download" }).click();       // the SHA-256 shown after
+    const shown = await page.locator(".dialog .sha256-line code").first().innerText({ timeout: 15000 }).catch(() => "");
+    if (!/^[0-9a-f]{64}$/.test(shown)) errors.push(`test plan: SHA-256 shown '${shown}'`);    // its "issued" minute may differ
     await page.locator(".dialog button", { hasText: "Close" }).first().click();
   }
   await visit("datapacks?view=campaigns", 3000);

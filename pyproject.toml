@@ -122,8 +122,8 @@ python_files = ["*_t.py"]
 [tool.setuptools.package-data]
 # JS/CSS libraries embedded in the HTML report (offline, single file)
 "testsuit.exploit.runner" = ["report_libs/*"]
-# GitLab Custom executor scripts, the sequencer documentation and the standalone report verifier
-"testsuit.sequencer" = ["gitlab/*", "*.md", "verify.html"]
+# GitLab Custom executor scripts and the sequencer documentation
+"testsuit.sequencer" = ["gitlab/*", "*.md"]
 # the web UI of the testsuit app (built from ui/: npm run build)
 # and the sample testsuit.toml, with its variant for a personal local use (testsuit.app.sample_config)
 "testsuit.app" = ["ui/*", "ui/assets/*", "logo.svg", "testsuit.ico", "samples/*.toml"]

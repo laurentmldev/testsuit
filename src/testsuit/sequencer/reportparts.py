@@ -383,7 +383,6 @@ pre.diff span { display:block; white-space:pre; } pre.diff .p { color:var(--ok);
 pre.diff .m { color:var(--bad); background:var(--badbg); } pre.diff .h { color:var(--muted); font-weight:600; }
 code.sha { font-size:11.5px; } table.files tr.warn td { background:var(--errbg); }
 .description img { max-width:100%; }
-.integrity { margin-top:28px; padding-top:10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
 @media print { .rtoc button { display:none; } }
 """
 

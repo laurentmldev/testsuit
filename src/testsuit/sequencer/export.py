@@ -435,7 +435,6 @@ def _add_run(seq, export: Export, run: dict, folder: str, links: PageLinks, prog
         links.held.add(path)
     reviewed = seq.reviewed(run)
     data = seq.report_data(reviewed, sel)
-    data.integrity = seq.reports.integrity_note() if folder == "." else ""
     export.pages[me] = run_report_html(reviewed, review.get("entries") or [], links.at(me), cov, previews, title_suffix,
                                        issues=seq.issues.known_brief(reviewed), logs=log_summaries(seq, run),
                                        sections=sel, data=data)
@@ -497,7 +496,6 @@ def run_export(seq, run_id: str, mode: str = COMPLETE, sequencer_url: str = "", 
         prog = _Progress(progress, cancelled, 1)
         reviewed = seq.reviewed(run)
         data = seq.report_data(reviewed, sel)
-        data.integrity = seq.reports.integrity_note()
         from testsuit.sequencer.runreport import run_report_html
         export = Export(title, {"index.html": run_report_html(reviewed, seq.run_review(run["id"]).get("entries") or [],
                                                               online, seq.run_requirements(run["id"]),

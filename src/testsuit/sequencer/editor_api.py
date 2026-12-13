@@ -36,7 +36,7 @@ from testsuit.exploit.editor.routes import criteria_routes
 from testsuit.sequencer.api import zip_entry
 from testsuit.sequencer.editor import EditConflict, Editor
 from testsuit.sequencer.editor_schemas import schemas
-from testsuit.sequencer.util import SequencerError
+from testsuit.sequencer.util import SequencerError, sha256_header
 
 log = logging.getLogger("testsuit.sequencer")
 
@@ -359,16 +359,14 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
     async def test_plan(sid: str, testdef: str, setup_config: str | None = None, sections: str | None = None,
                         download: bool = False):
         """The test plan of a test definition (SPEC 5.2.2): what it will do, as written, before any datapack is
-        generated; a self-contained HTML page, sealed. sections: as for a run report, ``id[.option][.collapsed]``
-        comma-separated (``GET /edit/testplan/sections``); none: the default ones."""
+        generated; a self-contained HTML page, its SHA-256 in the ``X-Content-SHA256`` header. sections: as for a run
+        report, ``id[.option][.collapsed]`` comma-separated (``GET /edit/testplan/sections``); none: the default
+        ones."""
         from fastapi.responses import HTMLResponse
-        s = session(sid)
-        page, selection = await run(editor.test_plan, s, testdef, setup_config or None, sections,
-                                    seq.reports.integrity_note())
-        page = await asyncio.to_thread(seq.reports.seal_plan, page, f"{s.repo}:{testdef}", str(selection))
+        page, _ = await run(editor.test_plan, session(sid), testdef, setup_config or None, sections)
         name = Path(testdef).parent.name or Path(testdef).stem
         headers = {"Content-Disposition": f'attachment; filename="{name}_test_plan.html"'} if download else {}
-        return HTMLResponse(page, headers=headers)
+        return HTMLResponse(page, headers={**headers, **sha256_header(page)})
 
     @app.get("/edit/testplan/sections")
     async def test_plan_sections():

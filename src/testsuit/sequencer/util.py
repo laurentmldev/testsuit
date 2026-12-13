@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -78,6 +79,20 @@ def format_size(size: int) -> str:
             return f"{size:.0f}{unit}" if unit == "B" else f"{size:.1f}{unit}"
         size /= 1000
     return str(size)
+
+
+def file_sha256(path) -> str:
+    """The SHA-256 of a file, in hexadecimal (shown beside a report downloaded, to check it with sha256sum)."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def sha256_header(page: str) -> dict[str, str]:
+    """The header that gives the SHA-256 of a page served (UTF-8), for the UI to show beside its download."""
+    return {"X-Content-SHA256": hashlib.sha256(page.encode("utf-8")).hexdigest()}
 
 
 def now() -> str:
