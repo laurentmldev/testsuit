@@ -237,7 +237,7 @@ label = "Production"               # a vertical text along the left edge, to tel
 
 [[ui.home.bullets]]                # its buttons (default: one for each top-level tab but Tools, and each tool)
 title = "Grafana"
-url = "https://grafana.example.org"   # another app (a new browser tab), or a tab of the app: "Plot", "Tools/Extract"
+url = "https://grafana.example.org"   # another app (a new browser tab), or a route of the app as is: "exploit", "tools/extract"
 color = "#a855f7"
 icon = "chart"                    # a built-in icon, an http(s) URL of an image (an icon library), or a picture file
 roles = ["lab-viewer", "editor"]   # with [auth]: who sees it (OIDC roles or app roles); default everybody
@@ -272,13 +272,12 @@ written vertically along the left edge ("Production", "Dev", in `label_color`, `
 `[[ui.home.bullets]]` has a `title`, a `url`, a `color` (any CSS color; the text on it is black or white, whichever
 reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria plot tools extract inspect
 delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.
-`url` is an http(s) URL, opened in a new browser tab, or a tab of the app by its path, by its label or key, in any
-case: `Criteria`, `Plot`, `Infra`, `Configuration`, `Tools/Extract`, `Tools/Delete DB data`, `Extract`, `Exploit/Plot` (Plot and
-Tools are subtabs of Exploit with the sequencer alone, top-level tabs with the exploit mode; with the exploit mode
-alone, each tool is a top-level tab of its own: `Tools/Extract` and `Extract` both open it; either path works). A
-button to a tab this app does not show is greyed out. `roles`: with login on, the OIDC roles, or the app roles
+`url` is an http(s) URL, opened in a new browser tab, or a route of the app as is, as the browser shows it after
+`#/` (`http://127.0.0.1:8650/ui/#/exploit`: `exploit`): `exploit`, `plot`, `tools/extract`, `lab`, `config`, `runs/42`
+(a leading `#/` or `/` is fine too); testsuit neither interprets nor checks it.
+`roles`: with login on, the OIDC roles, or the app roles
 (`guest`, `editor`, `admin`: that role or a higher one), that see the button; the server sends only those of the
-user's roles. Without buttons, one for each top-level tab and each tool of the app. With the Home page and the
+user's roles. Without buttons, one for each top-level tab and each tool of the app (to a tab this browser does not show, such as Datapacks without the Editor, left out). With the Home page and the
 sequencer, the Runs tab is `#/runs-home` (its Queue or All runs subtab, as before).
 
 **Data sources and destinations.** The databases the **Extract** and **Plot** tools read (*Database…*, shown only when a source is declared) and writes (*Output*) are

@@ -134,6 +134,15 @@ if (info.available.includes("exploit")) {
   await page.waitForTimeout(1000);
   if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-exploit-plot.png` });
 }
+// the Home page (ui.home): each button to the app links to its url as is (#/<url>), each one to another app to it
+if (info.home) {
+  await visit("home", 1500);
+  const shown = await page.$$eval("a.home-bullet", (as) => as.map((a) => a.getAttribute("href")));
+  for (const b of info.home.bullets) {
+    const href = /^https?:\/\//i.test(b.url) ? b.url : `#/${b.url.replace(/^#?\/*/, "")}`;
+    if (!shown.includes(href) && !info.home.default) errors.push(`home: no button to ${href} (url "${b.url}")`);
+  }
+}
 await browser.close();
 if (errors.length) {
   console.error(errors.join("\n"));

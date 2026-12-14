@@ -43,7 +43,7 @@ One file names the modes to turn on and has one section per mode::
     label_font_size = "40px"           # its CSS size (default: 6% of the window's height)
     [[ui.home.bullets]]                # default: one for each top-level tab and each tool
     title = "Grafana"
-    url = "https://grafana.example.org"   # an http(s) URL (a new browser tab), or a tab of the app: "Plot", "Tools/Extract"
+    url = "https://grafana.example.org"   # an http(s) URL (a new browser tab), or a route of the app as the browser shows it after #/: "exploit", "tools/extract"
     color = "#a855f7"
     icon = "chart"                     # a built-in icon, or an http(s) URL of an image (default: the tab's)
     roles = ["lab-viewer", "editor"]   # OIDC roles or app roles that see it (default: everybody)
@@ -230,7 +230,7 @@ ICON_SUFFIXES = (".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")   # t
 class HomeBullet(_Model):
     """A button of the Home page ([[ui.home.bullets]]): to a tab of the app, or to another app (Grafana...)."""
     title: str
-    url: str                                  # http(s) URL, or a tab of the app by its path: "Plot", "Tools/Extract"
+    url: str                                  # http(s) URL, or a route of the app as is (#/<url>): "plot", "tools/extract"
     color: str | None = None                  # a CSS color (default: one of a palette, by position)
     icon: str | None = None                   # one of HOME_ICONS, an http(s) URL, or an image file (default: the tab's, or "link")
     roles: list[str] = Field(default_factory=list)   # OIDC roles, or app roles (that role or a higher one); none: all
@@ -674,16 +674,16 @@ class AppConfig(_Model):
         """The buttons of the Home page: ui.home.bullets, else one for each top-level tab and each tool."""
         if self.ui.home.bullets is not None:
             return self.ui.home.bullets
+        # each url is the route of its tab as the browser shows it (#/<url>), as a configured button's
         seq, x = self.on("sequencer"), self.on("exploit")
-        tabs = [("Runs", "Runs", "runs"), ("Datapacks", "Datapacks", "datapacks"), ("Infra", "Infra", "lab")] if seq else []
-        if x:
-            tabs += ([] if seq else [("Criteria", "Criteria", "criteria")]) + [
-                ("Exploit", "Exploit", "exploit"), ("Plot", "Plot", "plot")]      # each tool has its own button below
+        tabs = [("Runs", "runs-home", "runs"), ("Datapacks", "datapacks", "datapacks"), ("Infra", "lab", "lab")] if seq else []
+        if x:   # the Criteria tab of the exploit mode alone opens its Run subtab (#/exploit); with the sequencer, Tools' first subtab
+            tabs += [("Exploit" if seq else "Criteria", "exploit", "exploit" if seq else "criteria"), ("Plot", "plot", "plot")]
         else:
-            tabs += [("Exploit", "Exploit", "exploit"), ("Plot", "Exploit/Plot", "plot")]
-        tools_path = "Tools" if x else "Exploit/Tools"
+            tabs += [("Exploit", "exploit", "exploit"), ("Plot", "exploit/plot", "plot")]
+        tools_path = "tools" if x else "exploit/tools"   # each tool has its own button
         tabs += [(TOOLS[t], f"{tools_path}/{t}", {"grafana": "gauge"}.get(t, t)) for t in self.tools.enabled]
-        tabs += [("Configuration", "Configuration", "config")]
+        tabs += [("Configuration", "config", "config")]
         palette = ["#2f6fde", "#22c55e", "#3fb3b3", "#a855f7", "#f97316", "#0ea5e9", "#e11d48", "#ca8a04", "#64748b"]
         return [HomeBullet(title=title, url=url, icon=icon, color=palette[i % len(palette)])
                 for i, (title, url, icon) in enumerate(tabs)]
