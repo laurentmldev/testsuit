@@ -97,7 +97,7 @@ if (edit?.enabled) {
 if (info.available.includes("exploit") && info.available.includes("sequencer")) {
   // no Criteria tab: #/criteria alone opens the Exploit tab
   await page.goto(`${base}/ui/#/criteria`);
-  await page.waitForSelector("text=Run exploit_runner", { timeout: 20000 });
+  await page.waitForSelector("text=Run Exploit", { timeout: 20000 });
   if (await page.$('header nav a[href="#/criteria"]')) errors.push("both modes on: the exploit mode shows a Criteria tab");
 }
 if (info.available.includes("exploit") && !info.available.includes("sequencer")) {
@@ -125,7 +125,7 @@ if (info.available.includes("exploit") && !info.available.includes("sequencer"))
 if (info.available.includes("exploit")) {
   // its Run page (the Run subtab of Criteria)
   await page.goto(`${base}/ui/#/exploit`);
-  await page.waitForSelector("text=Run exploit_runner", { timeout: 20000 });
+  await page.waitForSelector("text=Run Exploit", { timeout: 20000 });
   await page.waitForTimeout(1500);
   if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-exploit-runner.png` });
   // its Plot page
