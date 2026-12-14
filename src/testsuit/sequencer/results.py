@@ -14,7 +14,8 @@
 """Results datapack (README section 10.1): the run folder packed with the layout of the datapack.
 
 - ``data/<component>/input/``: the inputs, unchanged; ``data/<component>/output/``: what was collected, and
-  ``step_<step>.log``, the log of each step run on that slot, ``logs/`` linking to it (``copy_step_logs``);
+  ``steps/<index>_<step>.log``, the log of each step run on that slot numbered in execution order, ``logs/``
+  linking to it (``copy_step_logs``);
   the zip holds the content under both paths, its symbolic links followed;
 - ``logs/``: the log of every step; ``selftest.yml``, ``run.yml`` and the completed ``baseline.yml``.
 
@@ -87,32 +88,48 @@ def pack_results(bag: Path, output_dir: Path, name: str, threshold: int, mode: s
     return zip_path
 
 
-def step_log_name(step: str, phase: str | None = None) -> str:
-    """The name of a step's log copied into its slot's output folder: ``step_<step>.log``, or
-    ``step_<phase>.<step>.log`` when the step id comes back on the slot in several phases."""
+STEP_LOGS = "steps"              # in data/<slot>/output/: the log of each step run on that slot
+STEP_INDEX_WIDTH = 3            # digits of the execution index of a step log, at least (more for over 999 steps)
+
+
+def step_log_name(step: str, phase: str | None = None, index: int | None = None, width: int = STEP_INDEX_WIDTH) -> str:
+    """The name of a step's log moved into its slot's ``steps/`` output folder: ``<index>_<step>.log``, the
+    index its place among the steps of that slot in execution order, zero-padded to width digits so the names
+    sort that way; ``<index>_<phase>.<step>.log`` when the step id comes back on the slot in several phases.
+    Without index: ``<step>.log``."""
     name = f"{phase}.{step}" if phase else step
-    return "step_" + "".join("_" if c in '/\\:*?"<>|' else c for c in name) + ".log"
+    name = "".join("_" if c in '/\\:*?"<>|' else c for c in name) + ".log"
+    return f"{index:0{width}d}_{name}" if index is not None else name
 
 
 def copy_step_logs(bag: Path, records) -> list[str]:
     """Move the log of each step run on a slot (``logs/<phase>/<step>[<slot>].log``) to
-    ``data/<slot>/output/step_<step>.log``, a relative symbolic link left in its place (a copy where links
-    cannot be made), at the end of the run: next to what was collected from that
-    component, after every collect, phase input and exploit step has read the output folders. records: the
-    step records (``StepRecord`` or their dicts). Return the paths written, relative to the run folder."""
+    ``data/<slot>/output/steps/<index>_<step>.log``, a relative symbolic link left in its place (a copy where
+    links cannot be made), at the end of the run: next to what was collected from that component, after every
+    collect, phase input and exploit step has read the output folders. The index numbers the steps of each
+    slot from 1 in execution order: by start time, then in the order the steps were reached (that of records)
+    for those started in the same second; a step run again by an operator keeps its single log and is placed
+    by its last start. records: the step records (``StepRecord`` or their dicts), in the order they were
+    created. A file already there (collected under ``steps/`` from the component) is not overwritten: that log
+    stays in ``logs/`` only. Return the paths written, relative to the run folder."""
     entries = []
-    for rec in records:
+    for order, rec in enumerate(records):
         rec = rec if isinstance(rec, dict) else rec.as_dict()
         if rec.get("slot") and rec.get("log") and (bag / rec["log"]).is_file():
-            entries.append((rec["phase"], rec["id"], rec["slot"], rec["log"]))
+            entries.append((rec.get("started") or "", order, rec["phase"], rec["id"], rec["slot"], rec["log"]))
+    entries.sort(key=lambda e: (e[4], e[0] == "", e[0], e[1]))       # by slot, then in execution order
     phases: dict[tuple[str, str], set[str]] = {}
-    for phase, step, slot, _ in entries:
+    counts: dict[str, int] = {}
+    for _, _, phase, step, slot, _ in entries:
         phases.setdefault((slot, step), set()).add(phase)
-    written = []
-    for phase, step, slot, log in entries:
-        folder = bag / "data" / slot / "output"
-        target = folder / step_log_name(step, phase if len(phases[(slot, step)]) > 1 else None)
-        if not target.resolve().is_relative_to((bag / "data").resolve()):
+        counts[slot] = counts.get(slot, 0) + 1
+    written, index = [], {}
+    for _, _, phase, step, slot, log in entries:
+        index[slot] = index.get(slot, 0) + 1
+        folder = bag / "data" / slot / "output" / STEP_LOGS
+        target = folder / step_log_name(step, phase if len(phases[(slot, step)]) > 1 else None, index[slot],
+                                        max(STEP_INDEX_WIDTH, len(str(counts[slot]))))
+        if not target.resolve().is_relative_to((bag / "data").resolve()) or target.exists():
             continue
         folder.mkdir(parents=True, exist_ok=True)
         source = bag / log
