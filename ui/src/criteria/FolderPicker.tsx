@@ -53,7 +53,7 @@ export function currentWorkspace(mode: ExploitMode | null): XWorkspace | null {
 function pick(id: string) {
   try { localStorage.setItem(KEY, id); } catch { /* the default one at the next load */ }
   setExploitWorkspace(id);
-  if (!/^#\/(criteria|exploit|plot|extract)/.test(window.location.hash)) window.location.hash = "#/criteria";
+  if (!/^#\/(criteria|exploit|plot|extract)/.test(window.location.hash)) window.location.hash = "#/exploit";
   window.location.reload();
 }
 
