@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import { get, post } from "../api";
 import { Choices, Dialog, Field, Text } from "../fields";
 import { DiffView } from "../monaco";
-import { attempt, classes, Markdown } from "../util";
+import { attempt, classes, Markdown, notify } from "../util";
 import { SessionContext, useSession, useSessionData } from "./state";
 import { tr, trx } from "../i18n";
 
@@ -225,6 +225,40 @@ export function CredentialsFields({ creds, help }: { creds: Credentials; help: s
       )}
       {creds.auth === "ssh" && <Field label={tr("Passphrase")}><input type="password" value={creds.secret} onChange={(e) => creds.setSecret(e.target.value)} autoComplete="off" /></Field>}
     </>
+  );
+}
+
+/** The Editor's Pull: fetches the session's branch and puts its changes on top of the latest upstream commit
+ * (POST .../rebase), with the user's credentials for this fetch only. In place, the folder's own commits not pushed
+ * are replayed on it; in a scratch clone, the changes not pushed are kept on top. */
+export function PullSessionDialog({ onClose, onPulled }: { onClose: () => void; onPulled: () => void }) {
+  const { sid, info } = useSession();
+  const creds = useCredentials(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pull = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await post(`edit/sessions/${sid}/rebase`, creds.value);
+      if (r.ok) {
+        notify(r.updated ? tr("pulled: now on {0}", r.base.slice(0, 10)) : tr("already on the latest commit"));
+        onPulled();
+      } else setError(r.error + (r.conflicts?.length ? `: ${r.conflicts.join(", ")}` : ""));
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={tr("Pull the latest revision")} onClose={onClose} footer={
+      <button className="primary" disabled={busy || !creds.complete} onClick={pull}>{busy ? tr("Pulling…") : tr("Pull")}</button>
+    }>
+      <p>{trx("Fetches the branch {0} and brings this session to its latest commit. The changes made here and not pushed stay, on top of it; where upstream changed the same lines, the files are left with conflict markers to fix.", <code>{info.branch}</code>)}</p>
+      {error && <div className="banner error"><strong>{tr("Not pulled:")}</strong> {error}</div>}
+      <CredentialsFields creds={creds} help={tr("Your own, if the repository needs them to be read: used for this pull only, never stored.")} />
+    </Dialog>
   );
 }
 

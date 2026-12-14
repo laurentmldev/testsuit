@@ -28,7 +28,7 @@ import { TestdefForm } from "./TestdefForm";
 import { PipelineEditor } from "./PipelineEditor";
 import { TemplateEditor } from "./TemplateEditor";
 import { GenerateDialog } from "./Generate";
-import { PublishDialog } from "./Publish";
+import { PublishDialog, PullSessionDialog } from "./Publish";
 import { RequirementsForm } from "./RequirementsForm";
 import { IssuesForm } from "./IssuesForm";
 import { WorkspaceTag } from "./workspace";
@@ -332,6 +332,8 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
                 <span className="spacer" />
                 <button onClick={validateAll} disabled={checking} title={tr("Check every file, as tsq lab reload and tsq validate would")}>{checking ? <>{trx("{0}Checking…", <span className="spinner" aria-hidden="true" />)}</> : tr("Check everything")}</button>
                 {info.kind === "workspace" && <button onClick={() => setDialog("generate")} title={tr("Run the datapack tool on a test definition, as datapack <testdef> would")}>{tr("Generate a datapack")}</button>}
+                {info.kind === "workspace" && info.git !== false && info.branch &&
+                  <button onClick={() => setDialog("pull")} title={tr("Fetch the branch and bring this session to its latest commit, keeping the changes not pushed on top (with your own git credentials, used for this pull only)")}>{tr("Pull…")}</button>}
                 {info.git !== false && <button className="primary" onClick={() => setDialog("publish")}>{tr("Review and push…")}</button>}
               </div>
               <button className="session-close" onClick={async () => {
@@ -366,6 +368,11 @@ export function SessionPage({ id, route }: { id: string; route: Route }) {
             {dialog === "publish" && <PublishDialog onClose={() => {
               setDialog(null);
               session.refreshFiles();
+            }} />}
+            {dialog === "pull" && <PullSessionDialog onClose={() => setDialog(null)} onPulled={() => {
+              setDialog(null);
+              session.refreshFiles();
+              session.refreshContext();
             }} />}
             {dialog === "new" && <NewFileDialog onClose={() => setDialog(null)} onCreated={(p) => {
               setDialog(null);

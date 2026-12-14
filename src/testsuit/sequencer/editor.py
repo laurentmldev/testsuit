@@ -3787,9 +3787,11 @@ class Editor:
         return {"ok": True, **record}
 
     def rebase(self, session: EditSession, credentials: dict | None = None) -> dict:
-        """Fetch the upstream branch and put the session's changes on top of it."""
+        """Fetch the upstream branch and put the session's changes on top of it: the Editor's Pull, and the rebase
+        offered when a push finds the branch moved. updated: the session's base revision changed."""
         credentials = credentials or {}
         self._need_git(session)
+        previous = _git(session.root, "rev-parse", "HEAD").strip()
         result = subprocess.run(["git", *self._user_git_config(self._origin(session.root), session.root), "fetch", "--quiet",
                                  "--tags", "origin"], cwd=session.root, capture_output=True, text=True, timeout=300,
                                 env=self._git_env(credentials))
@@ -3820,7 +3822,7 @@ class Editor:
                 conflicts = [line[3:] for line in _git(session.root, "status", "--porcelain").splitlines()
                              if line[:2] in ("UU", "AA", "DU", "UD")]
         del stashed
-        return {"ok": not conflicts, "base": session.base, "conflicts": conflicts,
+        return {"ok": not conflicts, "base": session.base, "updated": session.base != previous, "conflicts": conflicts,
                 **({"error": "conflicts with the latest revision: fix the marked files"} if conflicts else {})}
 
 

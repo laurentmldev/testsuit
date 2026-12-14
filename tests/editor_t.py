@@ -572,6 +572,22 @@ def test_rejected_push_then_rebase(repos):
     assert yaml.safe_load(repos.upstream_file("datapack/setup/globals.yml")) == {"duration": "1s", "min_count": 5}
 
 
+def test_pull_keeps_the_changes_on_top(repos):
+    """The Editor's Pull (rebase): a session brought to the latest upstream commit keeps its changes not pushed on
+    top, and tells whether its revision moved."""
+    editor = repos.editor
+    first, second = editor.open("workspace0"), editor.open("workspace0")
+    assert editor.rebase(second)["updated"] is False                  # nothing new upstream
+    editor.write(first, "setup/globals.yml", data={"duration": "1s", "min_count": 3})
+    assert editor.push(first, "Longer", "Ada", "ada@example.com", credentials=CREDS)["ok"]
+
+    editor.write(second, "testdef/count/notes.md", content="kept\n")
+    pulled = editor.rebase(second)
+    assert pulled["ok"] and pulled["updated"] and pulled["base"] == git(repos.root / "upstream.git", "rev-parse", "HEAD").strip()
+    assert "duration: 1s" in (editor.get(second.id).root / "datapack/setup/globals.yml").read_text()
+    assert [f["path"] for f in editor.diff(second)["files"]] == ["datapack/testdef/count/notes.md"]
+
+
 def test_push_needs_the_users_credentials(repos):
     editor = repos.editor
     session = editor.open("workspace0")
