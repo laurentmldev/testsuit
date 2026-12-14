@@ -21,7 +21,7 @@ import { url } from "./api";
 import { UserMenu } from "./auth";
 import { hasNavIcon, NavIcon } from "./navicons";
 import { classes } from "./util";
-import { tr } from "./i18n";
+import { i18nTexts, tr } from "./i18n";
 
 export type HomeBullet = { title: string; url: string; color: string | null; icon: string | null };
 export type HomeInfo = {
@@ -29,6 +29,12 @@ export type HomeInfo = {
   label_font: string | null; label_font_size: string | null;
   default: boolean; bullets: HomeBullet[];
 };
+
+// the titles of the default buttons that no tab has (the server's, translated here)
+i18nTexts(["Run criteria", "Edit criteria"]);
+
+// the icon of a route whose tab's is not the right one: the Edit subtab of Criteria (#/criteria), an empty box and a pen
+const ROUTE_ICONS: Record<string, string> = { criteria: "criteria-edit" };
 
 // the words of the page, in one place (to translate)
 const TEXT = {
@@ -41,12 +47,13 @@ export type HomeContext = { routes: Set<string> };
 
 /** The link of a button, with no logic of its own: an http(s) URL as it is (external), anything else a route of this
  *  app as it is, as the browser shows it after "#/" ("exploit", "tools/extract", "#/plot" and "/plot" too). Its
- *  icon by default: that of the last part of the route that has one ("tools/extract": extract, "runs/42": runs). */
+ *  icon by default: that of the last part of the route that has one ("tools/extract": extract, "runs/42": runs;
+ *  "criteria", the Edit subtab of Criteria: criteria-edit). */
 export function resolveTarget(target: string): { href: string; external: boolean; tab: string; top: string } {
   if (/^https?:\/\//i.test(target)) return { href: target, external: true, tab: "", top: "" };
   const route = target.replace(/^#?\/*/, "");
   const parts = route.split(/[?#]/)[0].split("/").filter(Boolean);
-  return { href: `#/${route}`, external: false, tab: [...parts].reverse().find(hasNavIcon) ?? "", top: parts[0] ?? "" };
+  return { href: `#/${route}`, external: false, tab: [...parts].reverse().map((p) => ROUTE_ICONS[p] ?? p).find(hasNavIcon) ?? "", top: parts[0] ?? "" };
 }
 
 /** Black or white, whichever reads better on a color (a CSS color of any form). */

@@ -270,8 +270,8 @@ an ultra-wide one getting bands of the theme's background on its sides), the use
 the name lists the app role, the OIDC roles, the sources and destinations, as in the top bar), an optional `label`
 written vertically along the left edge ("Production", "Dev", in `label_color`, `label_font` and `label_font_size`), big round buttons, and in small text at the bottom the version of testsuit and, when `TESTSUIT_APP_VERSION` is set, the version of the app deployed with it. Each
 `[[ui.home.bullets]]` has a `title`, a `url`, a `color` (any CSS color; the text on it is black or white, whichever
-reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria plot tools extract inspect
-delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.
+reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria criteria-edit plot tools
+extract inspect delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.
 `url` is an http(s) URL, opened in a new browser tab, or a route of the app as is, as the browser shows it after
 `#/` (`http://127.0.0.1:8650/ui/#/exploit`: `exploit`): `exploit`, `plot`, `tools/extract`, `lab`, `config`, `runs/42`
 (a leading `#/` or `/` is fine too); testsuit neither interprets nor checks it.

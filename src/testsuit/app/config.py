@@ -221,8 +221,8 @@ class SplashSettings(_Model):
 
 
 # the built-in icons of the buttons of the Home page (ui/src/navicons.tsx): the tabs, the tools, a few more
-HOME_ICONS = ("home", "runs", "datapacks", "lab", "exploit", "config", "criteria", "plot", "tools", "extract",
-              "inspect", "delete", "chart", "database", "file", "eye", "link", "book", "terminal", "gauge")
+HOME_ICONS = ("home", "runs", "datapacks", "lab", "exploit", "config", "criteria", "criteria-edit", "plot", "tools",
+              "extract", "inspect", "delete", "chart", "database", "file", "eye", "link", "book", "terminal", "gauge")
 APP_ROLES = ("guest", "editor", "admin")
 ICON_SUFFIXES = (".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")   # the image file of an icon
 
@@ -677,8 +677,10 @@ class AppConfig(_Model):
         # each url is the route of its tab as the browser shows it (#/<url>), as a configured button's
         seq, x = self.on("sequencer"), self.on("exploit")
         tabs = [("Runs", "runs-home", "runs"), ("Datapacks", "datapacks", "datapacks"), ("Infra", "lab", "lab")] if seq else []
-        if x:   # the Criteria tab of the exploit mode alone opens its Run subtab (#/exploit); with the sequencer, Tools' first subtab
-            tabs += [("Exploit" if seq else "Criteria", "exploit", "exploit" if seq else "criteria"), ("Plot", "plot", "plot")]
+        if x and seq:   # the exploit mode's Criteria is the first subtab of Tools (the criteria edited on the Datapacks tab)
+            tabs += [("Exploit", "exploit", "exploit"), ("Plot", "plot", "plot")]
+        elif x:   # the exploit mode alone: the Run (#/exploit) and Edit (#/criteria) subtabs of its Criteria tab
+            tabs += [("Run criteria", "exploit", "criteria"), ("Edit criteria", "criteria", "criteria-edit"), ("Plot", "plot", "plot")]
         else:
             tabs += [("Exploit", "exploit", "exploit"), ("Plot", "exploit/plot", "plot")]
         tools_path = "tools" if x else "exploit/tools"   # each tool has its own button

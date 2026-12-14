@@ -123,8 +123,8 @@ modes = ["exploit"]
 # app roles (guest, editor, admin: that role or a higher one) that see it (default: everybody).
 # icon (default: the icon of the tab), one of:
 #   - a built-in icon (testsuit's own line drawings, not an external library), by its name:
-#       home, runs, datapacks, lab, exploit, config, criteria, plot, tools, extract, inspect, delete,
-#       chart, database, file, eye, link, book, terminal, gauge
+#       home, runs, datapacks, lab, exploit, config, criteria (a ticked box), criteria-edit (an empty box and
+#       a pen), plot, tools, extract, inspect, delete, chart, database, file, eye, link, book, terminal, gauge
 #   - an http(s) URL of an image, for instance the raw .svg of an icon library (Lucide, Tabler...)
 #   - a picture of your own: a file (svg, png, jpg, gif, webp, ico), next to this file
 #[[ui.home.bullets]]
