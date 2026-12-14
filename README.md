@@ -86,9 +86,16 @@ python.exe -m pip install <plugin, wheel or git URL>
 (run in the unzipped folder). `testsuit` and the `mxp`, `exploit_runner` and `tsqd` processes it starts load them at each
 launch. A new folder starts without them: install them again. The embeddable Python of the zip ignores `PYTHONPATH`, so a
 plugin is installed with pip rather than declared by `TESTSUIT_PLUGINS` and a folder.
-The embeddable Python cannot build a package either (no setuptools, and pip's isolated build fails with it): for a
-plugin in a source folder, build its wheel with another Python (`python -m pip wheel . --no-deps -w dist` in that folder),
-then install the wheel with the `python.exe` of the install folder (its full path, so that no other Python or venv gets it).
+The embeddable Python cannot build a package either (no setuptools, and pip's isolated build fails with it: "Cannot
+import build backend 'setuptools.build_meta'"). For a plugin in a source folder, build its wheel with another Python (your
+usual one, a venv is fine), then install the wheel with the `python.exe` of the install folder, by its full path so that
+no other Python or venv gets it:
+
+```bat
+cd C:\path\to\myplugin
+python -m pip wheel . --no-deps -w dist
+"%APPDATA%\testsuit\install\python.exe" -m pip install dist\myplugin-1.0-py3-none-any.whl
+```
 
 To hand a **customized folder** to others (your `testsuit.toml`, your `testsuit.ico`, your plugins), zip the install
 folder itself once it works: plugins installed with pip are in its `Lib\site-packages`, so they travel with it. First stop
