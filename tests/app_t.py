@@ -280,9 +280,10 @@ def test_home_page(tmp_path, home):
         info = client.get("/app/info").json()["home"]
         assert info["default"] and info["background"] is None and info["label"] is None
         assert [(b["title"], b["url"]) for b in info["bullets"]] == [
-            ("Criteria", "exploit"), ("Plot", "plot"),
+            ("Run criteria", "exploit"), ("Edit criteria", "criteria"), ("Plot", "plot"),
             ("Extract", "tools/extract"), ("Delete DB data", "tools/delete"), ("Configuration", "config")]
         assert all(b["color"] for b in info["bullets"])
+        assert [b["icon"] for b in info["bullets"][:2]] == ["criteria", "criteria-edit"]
     # off by default with the sequencer; its tabs when turned on
     assert AppConfig(modes=["sequencer", "exploit"]).home_on is False
     seq = AppConfig(modes=["sequencer"], ui={"home": {"enabled": True}})

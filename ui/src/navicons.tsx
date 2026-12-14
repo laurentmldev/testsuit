@@ -21,6 +21,7 @@ const PATHS: Record<string, string> = {
   config: "M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4",
   // the tabs of the exploit mode (with exploit and config above)
   criteria: "M9 11l2.5 2.5L16 8.5M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z",   // a ticked box
+  "criteria-edit": "M20 12.5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7.5M18.4 2.6a2.12 2.12 0 0 1 3 3L12 15l-4 1l1-4z",   // an empty box, a pen on it
   plot: "M3 3v18h18M6.5 15.5l4-5l3.5 3l5.5-7",   // a curve on axes
   tools: "M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.8 1.8 0 0 0 2.5 2.5l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.3-.5-.5-2.3z",   // a wrench
   // the subtabs of Datapacks
