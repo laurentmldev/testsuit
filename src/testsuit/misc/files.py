@@ -14,7 +14,6 @@
 """File and path helpers."""
 from collections.abc import Callable
 import os,hashlib,platform,subprocess,re
-from colorama import init as colorama_init
 
 def expandPath(path: str) -> str:
     """Absolute, symlink-free version of path, with '~' expanded (and cygwin paths converted on Windows)."""
@@ -23,6 +22,7 @@ def expandPath(path: str) -> str:
     # try to robustify cygwin paths
     if platform.system().startswith("Windows"):
         respath=subprocess.run(["cygpath","-wa",respath],stdout=subprocess.PIPE,text=True).stdout.strip()
+        from colorama import init as colorama_init  # here: tsdata (no colorama) reads text files with this module
         colorama_init() # call to subprocess breaks shell colors. TODO: find better way to fix it ...
 
     return os.path.realpath(respath)
