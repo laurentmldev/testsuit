@@ -163,3 +163,37 @@ def explain_path_error(e: BaseException, windows: bool | None = None, long_paths
         if isinstance(item, tuple):
             paths += [str(p) for p in item[:2]]
     return path_too_long_hint(paths, windows, long_paths) if paths else None
+
+
+# ── text files of any encoding ──────────────────────────────────────────────────────────────────────────────────
+# Files written on Windows are often in its ANSI code page (cp1252: "°" is the byte 0xb0), not UTF-8.
+
+def decode_text(data: bytes) -> str:
+    """The text of the bytes of a file: UTF-8 (a BOM dropped), else Windows' cp1252, else latin-1 (never fails)."""
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            pass
+    return data.decode("latin-1")
+
+
+def read_text_any(path: str | os.PathLike) -> str:
+    """The text of a file written in UTF-8 or in Windows' cp1252 (see decode_text)."""
+    with open(path, "rb") as f:
+        return decode_text(f.read())
+
+
+def to_utf8(path: str | os.PathLike) -> bool:
+    """Rewrite a text file in UTF-8 when it is not (a BOM dropped too). True when it was rewritten."""
+    with open(path, "rb") as f:
+        data = f.read()
+    try:
+        data.decode("utf-8")
+        if not data.startswith(b"\xef\xbb\xbf"):
+            return False
+    except UnicodeDecodeError:
+        pass
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(decode_text(data))
+    return True

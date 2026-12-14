@@ -58,6 +58,8 @@ import jinja2.ext
 import jinja2.lexer as tokens
 import yaml
 
+from testsuit.misc.files import decode_text, read_text_any
+
 __all__ = ["Keys", "TemplateError", "expand_dotted_keys", "has_template", "load_yaml_mapping", "parse_key_value",
            "run_time_keys", "keys_set_by_hand", "undefined_keys"]
 
@@ -208,10 +210,22 @@ class _SourcesLoader(jinja2.FileSystemLoader):
         return super().get_source(environment, template)
 
 
+class _AnyEncodingLoader(jinja2.FileSystemLoader):
+    """FileSystemLoader for templates written in UTF-8 or in Windows' cp1252 (files from various users and
+    machines): read as latin-1, which maps each byte to one character, then decoded again (decode_text)."""
+
+    def __init__(self, searchpath):
+        super().__init__(searchpath, encoding="latin-1")
+
+    def get_source(self, environment, template):
+        source, filename, uptodate = super().get_source(environment, template)
+        return decode_text(source.encode("latin-1")), filename, uptodate
+
+
 def _environment(search_path: Iterable[Path] = (), marks: bool = False) -> _Environment:
     env = _Environment(
         extensions=[_ValueMarks] if marks else [],
-        loader=jinja2.FileSystemLoader([str(p) for p in search_path]),
+        loader=_AnyEncodingLoader([str(p) for p in search_path]),
         undefined=jinja2.StrictUndefined,
         keep_trailing_newline=True,
         autoescape=False,
@@ -250,8 +264,7 @@ def load_yaml_mapping(path: str | os.PathLike) -> dict:
     """Load a YAML file whose root is a mapping (an empty file gives an empty mapping)."""
     path = Path(path)
     try:
-        with open(path, encoding="utf-8") as f:
-            data = yaml.safe_load(f)
+        data = yaml.safe_load(read_text_any(path))
     except OSError as e:
         raise TemplateError(f"cannot read '{path}': {e}") from e
     except yaml.YAMLError as e:
