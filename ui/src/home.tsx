@@ -14,9 +14,8 @@
 // The Home page (ui.home of testsuit.toml): the whole window, a background image (one for the light theme, one for
 // the dark one), the user menu at the top right, an optional vertical label along the left edge ("Production",
 // "Dev"), and big round buttons to the tabs of the app, its tools, or other apps (Grafana...). The server sends only
-// the buttons of the user's roles. A button to the app names its tab by path ("Plot", "Tools/Extract", "Infra"),
-// resolved here against the tabs this app shows: one to a tab missing here is greyed out (left out when the buttons
-// are the default ones).
+// the buttons of the user's roles. A button to the app gives its route as is ("exploit", "tools/extract": #/<url>);
+// a default one (no ui.home.bullets) to a tab this app does not show (Datapacks without the editor) is left out.
 import type { CSSProperties } from "react";
 import { url } from "./api";
 import { UserMenu } from "./auth";
@@ -34,53 +33,20 @@ export type HomeInfo = {
 // the words of the page, in one place (to translate)
 const TEXT = {
   newTab: tr("opens in a new browser tab"),
-  missing: (path: string) => tr("No tab “{0}” in this app (ui.home.bullets of testsuit.toml)", path),
   home: tr("Home"),
 };
 
-/** What the paths of the buttons resolve against: the tabs shown (key, label), the modes, the tools. */
-export type HomeContext = { tabs: string[][]; seqOn: boolean; xOn: boolean; tools: { name: string; label: string }[] };
+/** The first parts of the routes this app shows (a default button to another one is left out). */
+export type HomeContext = { routes: Set<string> };
 
-const norm = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, "");
-// names of tabs that are not their key
-const ALIASES: Record<string, string> = { infra: "lab", configuration: "config", allruns: "runs", home: "" };
-
-/** The link of a button: an http(s) URL as it is (external), "#/..." as it is, else a path of tabs ("Tools/Extract")
- *  as the hash route of this app; null when the tab is not shown here. */
-export function resolveTarget(target: string, ctx: HomeContext): { href: string; external: boolean; tab: string } | null {
-  if (/^https?:\/\//i.test(target)) return { href: target, external: true, tab: "" };
-  if (target.startsWith("#/")) return { href: target, external: false, tab: target.slice(2).split("/")[0] };
-  const parts = target.replace(/^\/+/, "").split("/").filter(Boolean).map(norm);
-  if (!parts.length) return { href: "#/", external: false, tab: "home" };
-  const labels = new Map(ctx.tabs.map(([key, label]) => [norm(label), key]));
-  let [first, ...rest] = parts;
-  first = ALIASES[first] ?? labels.get(first) ?? first;
-  if (first === "") return { href: "#/", external: false, tab: "home" };
-  // a tool's own top-level tab (the exploit mode alone: "Extract" is tools/extract)
-  if (first.includes("/")) { rest = [...first.split("/").slice(1), ...rest]; first = first.split("/")[0]; }
-  // Plot and Tools are subtabs of the sequencer's Exploit tab without the exploit mode, top-level ones with it
-  if (!ctx.xOn && (first === "plot" || first === "tools")) { rest = [first, ...rest]; first = "exploit"; }
-  if (ctx.xOn && first === "exploit" && (rest[0] === "plot" || rest[0] === "tools")) { first = rest[0]; rest = rest.slice(1); }
-  // a tool by its name or its label ("Delete DB data")
-  const toolAt = first === "tools" ? 0 : first === "exploit" && rest[0] === "tools" ? 1 : -1;
-  if (toolAt >= 0 && rest[toolAt]) {
-    const tool = ctx.tools.find((t) => t.name === rest[toolAt] || norm(t.label) === rest[toolAt]);
-    if (!tool) return null;
-    rest[toolAt] = tool.name;
-  }
-  const shown = new Set(ctx.tabs.map(([key]) => key));
-  // the exploit mode alone has no Tools tab: each tool is a tab of its own (tools/<tool>), Tools alone its first one
-  if (first === "tools" && !shown.has("tools")) {
-    const own = ctx.tabs.map(([key]) => key).filter((key) => key.startsWith("tools/"));
-    if (!own.length || (rest[0] && !shown.has(`tools/${rest[0]}`))) return null;
-    if (!rest[0]) rest = [own[0].slice("tools/".length)];
-    return { href: `#/tools/${rest.join("/")}`, external: false, tab: rest[0] };
-  }
-  if (!shown.has(first) && !(ctx.seqOn && first === "queue")) return null;
-  if (first === "runs" && !rest.length) return { href: "#/runs-home", external: false, tab: "runs" };
-  // the Criteria tab of the exploit mode alone opens its Run subtab first (#/exploit)
-  if (first === "criteria" && !rest.length && !ctx.seqOn) return { href: "#/exploit", external: false, tab: "criteria" };
-  return { href: `#/${[first, ...rest].join("/")}`, external: false, tab: toolAt >= 0 && rest[toolAt] ? rest[toolAt] : first };
+/** The link of a button, with no logic of its own: an http(s) URL as it is (external), anything else a route of this
+ *  app as it is, as the browser shows it after "#/" ("exploit", "tools/extract", "#/plot" and "/plot" too). Its
+ *  icon by default: that of the last part of the route that has one ("tools/extract": extract, "runs/42": runs). */
+export function resolveTarget(target: string): { href: string; external: boolean; tab: string; top: string } {
+  if (/^https?:\/\//i.test(target)) return { href: target, external: true, tab: "", top: "" };
+  const route = target.replace(/^#?\/*/, "");
+  const parts = route.split(/[?#]/)[0].split("/").filter(Boolean);
+  return { href: `#/${route}`, external: false, tab: [...parts].reverse().find(hasNavIcon) ?? "", top: parts[0] ?? "" };
 }
 
 /** Black or white, whichever reads better on a color (a CSS color of any form). */
@@ -109,8 +75,8 @@ export function HomePage({ home, ctx, versions }: { home: HomeInfo; ctx: HomeCon
     ...(dark ? { "--home-bg-dark": `url("${dark}")` } : {}),
   } as CSSProperties;
   const bullets = home.bullets
-    .map((b) => ({ b, target: resolveTarget(b.url, ctx) }))
-    .filter(({ target }) => target || !home.default);
+    .map((b) => ({ b, target: resolveTarget(b.url) }))
+    .filter(({ target }) => !home.default || target.external || ctx.routes.has(target.top));
   return (
     <div className="home" style={style}>
       {home.label && <div className="home-label" style={{
@@ -122,7 +88,7 @@ export function HomePage({ home, ctx, versions }: { home: HomeInfo; ctx: HomeCon
       <nav className="home-bullets" aria-label={TEXT.home}>
         {bullets.map(({ b, target }, i) => {
           const color = b.color || "var(--accent)";
-          const icon = b.icon || (target && !target.external && hasNavIcon(target.tab) ? target.tab : target?.external ? "link" : null);
+          const icon = b.icon || (target.external ? "link" : target.tab || null);
           const body = <>
             {icon && (/^https?:/.test(icon) ? <img className="home-bullet-icon" src={icon} alt="" />
               : icon.startsWith("app/") ? <img className="home-bullet-icon" src={url(icon)} alt="" />
@@ -130,9 +96,6 @@ export function HomePage({ home, ctx, versions }: { home: HomeInfo; ctx: HomeCon
             <span className="home-bullet-title">{home.default ? tr(b.title) : b.title}</span>
           </>;
           const look = { background: color, color: b.color ? textOn(b.color) : "#fff" };
-          if (!target) {
-            return <span key={i} className="home-bullet disabled" style={look} title={TEXT.missing(b.url)} aria-disabled="true">{body}</span>;
-          }
           return (
             <a key={i} className={classes("home-bullet", target.external && "external")} style={look} href={target.href}
                title={target.external ? `${b.url}: ${TEXT.newTab}` : undefined}

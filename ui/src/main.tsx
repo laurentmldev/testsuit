@@ -286,7 +286,7 @@ function App({ initial }: { initial: AppInfo }) {
     : nav.find(([key]) => key === tabOf(page))?.[1] ?? tr("Runs");
   useTabTitle(editing ? undefined : isHome ? tr("Home") : tabLabel);
   if (stopped) return <div className="app"><main><AppStopped /></main></div>;
-  if (isHome) return <><HomePage home={info.home!} ctx={{ tabs: xTools ? [...nav, ...TOOLS_LEAD] : nav, seqOn, xOn, tools: info.tools || [] }} versions={{ testsuit: info.testsuit, app: info.app_version ?? null }} /><Toasts /></>;
+  if (isHome) return <><HomePage home={info.home!} ctx={{ routes: new Set([...nav.map(([key]) => key.split("/")[0]), ...(homeOn ? ["runs-home"] : []), ...(xOn ? ["exploit", "plot", "tools"] : [])]) }} versions={{ testsuit: info.testsuit, app: info.app_version ?? null }} /><Toasts /></>;
   let content;
   const needsFolder = xPage && (page === "criteria" || page === "exploit") && xMode && !currentWorkspace(xMode);
   // the workspace of this browser first (x/mode): the pages of the exploit mode call its API

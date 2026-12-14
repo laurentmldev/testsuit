@@ -280,13 +280,18 @@ def test_home_page(tmp_path, home):
         info = client.get("/app/info").json()["home"]
         assert info["default"] and info["background"] is None and info["label"] is None
         assert [(b["title"], b["url"]) for b in info["bullets"]] == [
-            ("Criteria", "Criteria"), ("Exploit", "Exploit"), ("Plot", "Plot"),
-            ("Extract", "Tools/extract"), ("Delete DB data", "Tools/delete"), ("Configuration", "Configuration")]
+            ("Criteria", "exploit"), ("Plot", "plot"),
+            ("Extract", "tools/extract"), ("Delete DB data", "tools/delete"), ("Configuration", "config")]
         assert all(b["color"] for b in info["bullets"])
     # off by default with the sequencer; its tabs when turned on
     assert AppConfig(modes=["sequencer", "exploit"]).home_on is False
     seq = AppConfig(modes=["sequencer"], ui={"home": {"enabled": True}})
-    assert seq.home_on and [b.url for b in seq.home_bullets()][:5] == ["Runs", "Datapacks", "Infra", "Exploit", "Exploit/Plot"]
+    assert seq.home_on and [b.url for b in seq.home_bullets()][:5] == ["runs-home", "datapacks", "lab", "exploit", "exploit/plot"]
+    # each url is the route of its tab as is (#/<url>): with both modes, the exploit mode's Criteria, Plot and tools
+    both = AppConfig(modes=["sequencer", "exploit"], ui={"home": {"enabled": True}}, tools={"enabled": ["extract"]})
+    assert [(b.title, b.url) for b in both.home_bullets()] == [
+        ("Runs", "runs-home"), ("Datapacks", "datapacks"), ("Infra", "lab"), ("Exploit", "exploit"), ("Plot", "plot"),
+        ("Extract", "tools/extract"), ("Configuration", "config")]
     # configured: backgrounds (a file, a URL), the side label, buttons for everybody or for some roles
     (tmp_path / "home.png").write_bytes(b"\x89PNG\r\n\x1a\n")
     file = tmp_path / "testsuit.toml"
@@ -305,7 +310,7 @@ def test_home_page(tmp_path, home):
         icon = "chart"
         [[ui.home.bullets]]
         title = "Extract"
-        url = "Tools/Extract"
+        url = "tools/extract"
         roles = ["lab-data", "editor"]
         '''))
     config = load_config(file)
@@ -329,9 +334,9 @@ def test_home_page(tmp_path, home):
         assert client.get("/app/home/dark.svg").status_code == 200
     # a picture of one's own as icon: served by index
     (tmp_path / "me.PNG").write_bytes(b"\x89PNG\r\n\x1a\n")
-    file.write_text('[[ui.home.bullets]]\ntitle = "Me"\nurl = "Plot"\nicon = "me.PNG"\n'
-                    '[[ui.home.bullets]]\ntitle = "Gone"\nurl = "Plot"\nicon = "gone.png"\n'
-                    '[[ui.home.bullets]]\ntitle = "Lib"\nurl = "Plot"\nicon = "https://icons.example.org/a.svg"\n')
+    file.write_text('[[ui.home.bullets]]\ntitle = "Me"\nurl = "plot"\nicon = "me.PNG"\n'
+                    '[[ui.home.bullets]]\ntitle = "Gone"\nurl = "plot"\nicon = "gone.png"\n'
+                    '[[ui.home.bullets]]\ntitle = "Lib"\nurl = "plot"\nicon = "https://icons.example.org/a.svg"\n')
     config = load_config(file)
     assert config.home_icon_file(0) == tmp_path / "me.PNG" and config.home_icon_file(2) is None
     with TestClient(create_app(config, plugins=False)) as client:
@@ -348,7 +353,7 @@ def test_home_page(tmp_path, home):
     file.write_text('[ui.home]\nenabled = false')
     with TestClient(create_app(load_config(file), plugins=False)) as client:
         assert client.get("/app/info").json()["home"] is None
-    for text, message in (('[[ui.home.bullets]]\ntitle = "x"\nurl = "Plot"\nicon = "rocket"', "unknown icon"),
+    for text, message in (('[[ui.home.bullets]]\ntitle = "x"\nurl = "plot"\nicon = "rocket"', "unknown icon"),
                           ('[[ui.home.bullets]]\ntitle = " "\nurl = "Plot"', "title is empty"),
                           ('[[ui.home.bullets]]\ntitle = "x"', "url")):
         file.write_text(text)

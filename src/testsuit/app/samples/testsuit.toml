@@ -117,9 +117,9 @@ modes = ["exploit"]
 #label_font = "Georgia, serif"
 #label_font_size = "40px"
 # One [[ui.home.bullets]] per button, in their order (default: one for each top-level tab except Tools, and one
-# for each tool; "Tools/extract" points to the Extract tool).
-# url: an http(s) URL (opened in a new browser tab), or a tab of the app by its path: "Plot", "Infra",
-# "Tools/Extract", "Exploit/Plot". color: any CSS color (default: a palette). roles: with [auth], the OIDC roles or
+# for each tool).
+# url: an http(s) URL (opened in a new browser tab), or a route of the app as is, as the browser shows it after
+# "#/": "exploit", "plot", "tools/extract", "lab", "runs/42" ("#/exploit" works too). color: any CSS color (default: a palette). roles: with [auth], the OIDC roles or
 # app roles (guest, editor, admin: that role or a higher one) that see it (default: everybody).
 # icon (default: the icon of the tab), one of:
 #   - a built-in icon (testsuit's own line drawings, not an external library), by its name:
@@ -141,7 +141,7 @@ modes = ["exploit"]
 # And with a picture of your own:
 #[[ui.home.bullets]]
 #title = "Bench"
-#url = "Exploit"
+#url = "exploit"
 #icon = "bench.png"
 
 # ── [exploit]: the exploit mode ──────────────────────────────────────────────────────────────────────────────
