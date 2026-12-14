@@ -1958,6 +1958,7 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .xr-report.just-ended.ok { border-color: var(--ok); background: var(--ok-soft); }
 .xr-report.just-ended.bad { border-color: var(--bad); background: var(--bad-soft); }
 /* the progress of a run: the whole run, then each session (purple, as the sessions of the form) */
+.xr-log-alarm { margin-left: 8px; }
 .xr-progress { margin: 8px 0; display: grid; gap: 4px; }
 .xr-progress-head { display: flex; gap: 8px; align-items: baseline; }
 .xr-progress-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
