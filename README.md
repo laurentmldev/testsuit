@@ -86,6 +86,25 @@ python.exe -m pip install <plugin, wheel or git URL>
 (run in the unzipped folder). `testsuit` and the `mxp`, `exploit_runner` and `tsqd` processes it starts load them at each
 launch. A new folder starts without them: install them again. The embeddable Python of the zip ignores `PYTHONPATH`, so a
 plugin is installed with pip rather than declared by `TESTSUIT_PLUGINS` and a folder.
+The embeddable Python cannot build a package either (no setuptools, and pip's isolated build fails with it: "Cannot
+import build backend 'setuptools.build_meta'"). For a plugin in a source folder, build its wheel with another Python (your
+usual one, a venv is fine), then install the wheel with the `python.exe` of the install folder, by its full path so that
+no other Python or venv gets it:
+
+```bat
+cd C:\path\to\myplugin
+python -m pip wheel . --no-deps -w dist
+"%APPDATA%\testsuit\install\python.exe" -m pip install dist\myplugin-1.0-py3-none-any.whl
+```
+
+To hand a **customized folder** to others (your `testsuit.toml`, your `testsuit.ico`, your plugins), zip the install
+folder itself once it works: plugins installed with pip are in its `Lib\site-packages`, so they travel with it. First stop
+testsuit (`testsuit.cmd stop`), and check that no plugin was installed in editable mode (`python.exe -m pip list
+--editable` lists none: an editable install points to the source folder of your machine, which the others lack; install
+the plugin's wheel or folder without `-e`) and that pip changed none of testsuit's libraries (`python.exe -m pip check`).
+Zip the folder (`%APPDATA%\testsuit\install`), not `%APPDATA%\testsuit` (logs and personal state); the `__pycache__`
+folders may be left out. The others unzip it anywhere and run `create-shortcut.cmd`, which takes your `testsuit.ico`. A
+later app zip unzipped over it keeps the plugins; a new folder of libraries does not: install them again in it.
 
 It is built by [installer/portable/build.sh](installer/portable/build.sh) (the embeddable Python of
 python.org, the wheel of testsuit with its web UI and its dependencies), on Windows, by the `portable` workflow, which

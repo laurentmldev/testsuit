@@ -40,7 +40,16 @@ desktop, right-click testsuit.cmd, Send to, Desktop (create shortcut).
 
 Plugins (entry points of the testsuit.plugins group) are installed with the Python of this folder:
   python.exe -m pip install <plugin, wheel or git URL>
+This Python cannot build a package (no setuptools): for a plugin in a source folder, build its wheel with another Python
+first (python -m pip wheel . --no-deps -w dist, in that folder), then install the wheel with the python.exe of this
+folder (give its full path, so that no other Python or venv gets it).
 Installing a new version of testsuit as a new folder does not carry them: install them again in it.
+
+To give this folder, customized, to others (your testsuit.toml, testsuit.ico and plugins): stop testsuit
+(testsuit.cmd stop), check that "python.exe -m pip list --editable" lists nothing (an editable install, pip install -e,
+points to a folder of your machine: install the plugin without -e) and that "python.exe -m pip check" finds no problem,
+then zip this folder (not %APPDATA%\testsuit, which holds your logs); the __pycache__ folders may be left out. The
+others unzip it anywhere and run create-shortcut.cmd, which uses your testsuit.ico.
 
 If Windows (SmartScreen) warns about the zip, right-click it, Properties, Unblock, before unzipping.
 Licensed under the GNU Affero General Public License v3 or later (LICENSE.txt). Source:

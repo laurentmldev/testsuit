@@ -77,9 +77,11 @@ find "$SITE" -name "*.lib" -delete
 # testsuit itself apart in app\ (the small layer), its libraries in Lib\site-packages (the heavy one)
 mkdir -p "$BUILD/app"
 mv "$SITE/testsuit" "$SITE"/testsuit-*.dist-info "$BUILD/app/"
-# the version record under a fixed name (importlib.metadata finds testsuit-*.dist-info whatever follows the dash): a new
-# app zip unzipped over an old install replaces it, instead of leaving two, the old one possibly read for the version
-mv "$BUILD"/app/testsuit-*.dist-info "$BUILD/app/testsuit-app.dist-info"
+# the version record under a fixed name: a new app zip unzipped over an old install replaces it, instead of leaving two,
+# the old one possibly read for the version. No dash in it: pip (24.1 and later) takes what follows a dash for the version
+# and refuses to install anything (a plugin) beside an invalid one; without a dash, it reads the version in METADATA, as
+# importlib.metadata does. testsuit.cmd and tsdata.cmd remove the testsuit-app.dist-info of the versions before.
+mv "$BUILD"/app/testsuit-*.dist-info "$BUILD/app/testsuit.dist-info"
 # the top-level names of Lib/site-packages that go to part 2 of the libraries, the heavy ones of the plots, filters and S3
 # (normalized: their dist-info and .libs follow); also, the requirements of testsuit counted in the id of part 2
 HEAVY="scipy matplotlib mpl_toolkits plotly pillow pil boto3 botocore s3transfer lxml fonttools contourpy kiwisolver cycler narwhals jmespath pyparsing"

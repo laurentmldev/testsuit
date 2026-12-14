@@ -13,6 +13,10 @@ rem Public License for more details.
 rem You should have received a copy of the GNU Affero General Public License along with testsuit. If not,
 rem see <https://www.gnu.org/licenses/>.
 
+rem The version record of earlier versions of testsuit (app\testsuit-app.dist-info, now app\testsuit.dist-info: pip
+rem refused its name), left by a new app zip unzipped over an old folder.
+if exist "%~dp0app\testsuit.dist-info" if exist "%~dp0app\testsuit-app.dist-info" rmdir /s /q "%~dp0app\testsuit-app.dist-info"
+
 rem The full edition is in layers: the libraries (python.exe, Lib\) come in two zips, each with an id of its own, app\ holds
 rem testsuit. app\deps-needed.txt says which ones this testsuit needs (the id of part 1, then of part 2), and the zip of each
 rem part has the file deps-partN-ID.txt: refuse a mismatch with a clear message naming the zips to unzip.
