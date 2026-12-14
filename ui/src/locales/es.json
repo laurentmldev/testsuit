@@ -3729,5 +3729,12 @@
  "zutmt0": "la sonda del otro componente o algunos de sus comandos pasan por este (via)",
  "zwysz7": "Etiquetas dinámicas",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación"
+ "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación",
+ "99tdq0": "menos",
+ "1sgpk2o": "más",
+ "1vfi0uj": "por sesión, tal como los dio la ejecución",
+ "1eicxnw": "exploit",
+ "1m9qne3": "… y {0} más, en el informe",
+ "j0lld2": "Abrir el informe en él",
+ "s6n5gs": "{0} error(es) registrado(s) por mexploit"
 }
