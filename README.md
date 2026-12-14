@@ -56,7 +56,11 @@ except the configuration below, so no administrator right is needed and there is
 (SmartScreen, Smart App Control, an antivirus or a company policy) to block; delete the folder to remove it. Get it from
 the `portable` workflow (the three artifacts of a run, the app zip and the two library zips; attach the library zips to a release only when their `<id>` differs from the previous one, on each `v*` tag or by hand from
 the Actions tab). Windows 10 or later, 64-bit. If Windows warns about the downloaded zip, right-click it, *Properties*,
-*Unblock*, before unzipping.
+*Unblock*, before unzipping. **Long paths:** Windows refuses a path of 260 characters or more unless long paths are enabled; exploit_runner copies
+the scenarios and writes its results deep under its results folder, so a run under a deep folder can fail ("path not
+found", WinError 3). exploit_runner and `mxp` then say so, with the length of the path: enable long paths once (in a
+terminal run as administrator: `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`,
+then restart testsuit), or use a shorter results folder (`results` of the `[exploit]` section of `testsuit.toml`, such as `C:/xr`).
 
 `testsuit.cmd` always reads the **`testsuit.toml` of its own folder** (the install folder), not the one of the user's
 configuration folder nor one of the folder it is started from; `--config` or `TESTSUIT_CONFIG` override that. The first run

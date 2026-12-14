@@ -110,3 +110,56 @@ def checksumFile(path: str, root_path: str, block_size: int = 4096) -> str | Non
 def checksumFolder(path: str) -> bool | None:
     """Write the sha256 of every file under path into '<path>.sha256' (see processFolderFiles for the return value)."""
     return processFolderFiles(path,checksumFile)
+
+
+# ── Windows path length ─────────────────────────────────────────────────
+# Windows refuses a path of 260 characters or more (MAX_PATH, with its ending null) unless long paths are enabled
+# for the machine (LongPathsEnabled), which Python supports: a copy or a write then fails with "the path is not
+# found" (WinError 3) or "the file name is too long" (WinError 206), which says nothing of the length.
+WINDOWS_MAX_PATH = 260
+LONG_PATHS_HELP = ("enable long paths for Windows (once, in a terminal run as administrator: reg add "
+                   "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f, "
+                   "then restart the program), or use a shorter results folder (results_path of the exploit_runner "
+                   "configuration; in the testsuit app, results of the [exploit] section of testsuit.toml, such as "
+                   "C:/xr), or shorter folder and file names")
+
+
+def windows_long_paths_enabled() -> bool:
+    """Whether the paths of 260 characters or more are allowed on this Windows machine (LongPathsEnabled)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            return bool(winreg.QueryValueEx(key, "LongPathsEnabled")[0])
+    except (ImportError, OSError):
+        return False
+
+
+def path_too_long_hint(paths, windows: bool | None = None, long_paths: bool | None = None) -> str | None:
+    """What to do when the longest of paths is too long for Windows (long paths not enabled); None when it is not,
+    or not on Windows. windows, long_paths: the OS and its setting, read from this machine when not given."""
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return None
+    longest = max((str(p) for p in paths), key=len, default="")
+    if len(longest) < WINDOWS_MAX_PATH:
+        return None
+    if long_paths is None:
+        long_paths = windows_long_paths_enabled()
+    if long_paths:
+        return None
+    return (f"path too long for Windows: {len(longest)} characters (at most {WINDOWS_MAX_PATH - 1} unless long paths "
+            f"are enabled): {longest}. To fix it: {LONG_PATHS_HELP}.")
+
+
+def explain_path_error(e: BaseException, windows: bool | None = None, long_paths: bool | None = None) -> str | None:
+    """What to do when e (an OSError, or a shutil.Error listing the files a copy failed on) comes from a path too
+    long for Windows; None otherwise."""
+    paths = []
+    if isinstance(e, OSError):
+        paths += [p for p in (e.filename, getattr(e, "filename2", None)) if p]
+    errors = e.args[0] if e.args and isinstance(e.args[0], list) else []
+    for item in errors:          # shutil.Error: [(src, dst, why)...]
+        if isinstance(item, tuple):
+            paths += [str(p) for p in item[:2]]
+    return path_too_long_hint(paths, windows, long_paths) if paths else None
