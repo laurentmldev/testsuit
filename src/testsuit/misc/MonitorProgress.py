@@ -451,6 +451,18 @@ class MonitorProgress:
         with self._lock:
             return self._percent_unlocked()
         
+    def snapshot(self) -> dict:
+        """The state of this monitor and of its children, as plain data: {name, total, done (the items completed at
+        this level, children not counted), completed (their ids), percent (None while some total is not set),
+        children: [snapshot...] in the order they were created}. Thread-safe."""
+        with self._lock:
+            subs = list(self._sub_monitors.values())
+            out = {"name": self._name, "total": self._total,
+                   "done": len(self._completed_ids) + self._completed_count,
+                   "completed": sorted(self._completed_ids), "percent": self._percent_unlocked()}
+        out["children"] = [sub.snapshot() for sub in subs]
+        return out
+
     def set_debug(self, debug: bool) -> None:
         self._debug=debug
 
