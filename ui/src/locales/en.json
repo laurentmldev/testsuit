@@ -1272,6 +1272,7 @@
  "1n93mwc": "+ Add route",
  "1naxktf": "Problems {0}",
  "1nb7x4c": "Reload the lab now from its latest pushed commit (tsq lab reload --pull)?",
+ "1nbfkmo": "Data not found for {0}: remove it or pick other data",
  "1ndv4bv": "none: every issue of the tool.",
  "1ne3a92": "+ how to make it",
  "1negnzv": "The default value of each parameter the role declares for this command: a pipeline step sets them with `with:`, the command reads them as `{{ params.<name> }}`. Templates, rendered at run time with the step's keys. Empty: no default, every step that runs it gives the value.",

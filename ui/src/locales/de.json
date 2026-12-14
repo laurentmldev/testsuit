@@ -1272,6 +1272,7 @@
  "1n93mwc": "+ Route hinzufügen",
  "1naxktf": "Probleme {0}",
  "1nb7x4c": "Das Labor jetzt aus seinem letzten gepushten Commit neu laden (tsq lab reload --pull)?",
+ "1nbfkmo": "Daten für {0} nicht gefunden: entfernen oder andere Daten wählen",
  "1ndv4bv": "keiner: jedes Ticket des Werkzeugs.",
  "1ne3a92": "+ wie man es erzeugt",
  "1negnzv": "Der Standardwert jedes Parameters, den die Rolle für diesen Befehl deklariert: ein Pipeline-Schritt setzt sie mit `with:`, der Befehl liest sie als `{{ params.<name> }}`. Vorlagen, zur Laufzeit mit den Schlüsseln des Schritts gerendert. Leer: kein Standard, jeder Schritt, der ihn ausführt, gibt den Wert an.",

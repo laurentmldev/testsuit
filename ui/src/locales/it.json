@@ -1272,6 +1272,7 @@
  "1n93mwc": "+ Aggiungi route",
  "1naxktf": "Problemi {0}",
  "1nb7x4c": "Ricaricare ora il laboratorio dal suo ultimo commit inviato (tsq lab reload --pull)?",
+ "1nbfkmo": "Dati non trovati per {0}: rimuovili o scegli altri dati",
  "1ndv4bv": "nessuno: ogni issue dello strumento.",
  "1ne3a92": "+ come produrlo",
  "1negnzv": "Il valore predefinito di ogni parametro che il ruolo dichiara per questo comando: un passo della pipeline li imposta con `with:`, il comando li legge come `{{ params.<name> }}`. Template, resi al momento dell'esecuzione con le chiavi del passo. Vuoto: nessun valore predefinito, ogni passo che lo esegue dà il valore.",

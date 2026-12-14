@@ -1272,6 +1272,7 @@
  "1n93mwc": "+ Ajouter une route",
  "1naxktf": "Problèmes {0}",
  "1nb7x4c": "Recharger le lab maintenant depuis son dernier commit poussé (tsq lab reload --pull) ?",
+ "1nbfkmo": "Données introuvables pour {0} : retirez-les ou choisissez d'autres données",
  "1ndv4bv": "aucun : chaque ticket de l'outil.",
  "1ne3a92": "+ comment le produire",
  "1negnzv": "La valeur par défaut de chaque paramètre que le rôle déclare pour cette commande : une étape du pipeline les définit avec `with:`, la commande les lit comme `{{ params.<name> }}`. Des modèles, rendus à l'exécution avec les clés de l'étape. Vide : pas de valeur par défaut, chaque étape qui l'exécute donne la valeur.",

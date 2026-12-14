@@ -1272,6 +1272,7 @@
  "1n93mwc": "+ Afegeix una ruta",
  "1naxktf": "Problemes {0}",
  "1nb7x4c": "Recarregar el laboratori ara des del seu darrer commit enviat (tsq lab reload --pull)?",
+ "1nbfkmo": "Dades no trobades per a {0}: traieu-les o trieu-ne d'altres",
  "1ndv4bv": "cap: totes les incidències de l'eina.",
  "1ne3a92": "+ com produir-lo",
  "1negnzv": "El valor per defecte de cada paràmetre que el rol declara per a aquesta ordre: un pas del pipeline els defineix amb `with:`, l'ordre els llegeix com a `{{ params.<name> }}`. Plantilles, renderitzades en l'execució amb les claus del pas. Buit: sense valor per defecte, cada pas que l'executa en dona el valor.",
