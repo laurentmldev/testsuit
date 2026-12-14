@@ -463,8 +463,17 @@ def test_run_succeeded(bench):
     assert "data/analysis/input/data/count.txt" in results_of(run)[0]
     assert "logs/test_run/start[dut].log" in results_of(run)[0]
     # each step's log is also next to the outputs of its slot
-    assert read_member(run, "data/dut/output/step_start.log") == read_member(run, "logs/test_run/start[dut].log")
-    assert "data/dut/output/step_collect.log" in results_of(run)[0]
+    # under steps/, numbered in execution order: sorted by name, they read as the steps ran
+    prefix = "data/dut/output/steps/"
+    logged = sorted(n[len(prefix):] for n in results_of(run)[0] if n.startswith(prefix) and n.endswith(".log"))
+    ids = [n.split("_", 1)[1][:-4] for n in logged]
+    assert [int(n.split("_", 1)[0]) for n in logged] == list(range(1, len(logged) + 1))
+    assert all(len(n.split("_", 1)[0]) == 3 for n in logged)
+    assert "start" in ids and "collect" in ids and ids.index("start") < ids.index("collect")
+    started = {s["id"]: s["started"] for s in record["steps"] if s.get("slot") == "dut" and s.get("log")}
+    assert [started[i] for i in ids] == sorted(started[i] for i in ids)
+    start_log = logged[ids.index("start")]
+    assert read_member(run, prefix + start_log) == read_member(run, "logs/test_run/start[dut].log")
     baseline = yaml.safe_load(read_member(run, "baseline.yml"))
     concrete = record["binding"]["slots"]["dut"]
     assert baseline["run"]["components"][concrete]["version"] == "counter-1.2.0"
@@ -2268,8 +2277,10 @@ def test_daemon_api_and_cli(daemon, capsys):
     assert run["verdict"] == "succeeded" and run["priority"] == 70
 
     files = requests.get(f"{url}/runs/{run['id']}/files/data/dut/output").json()
-    assert {f["name"] for f in files if not f["name"].startswith("step_")} == {"app.log", "count.txt"}
-    assert "step_start.log" in {f["name"] for f in files}          # the step logs of the slot
+    assert {f["name"] for f in files} == {"app.log", "count.txt", "steps"}
+    steps = [f["name"] for f in requests.get(f"{url}/runs/{run['id']}/files/data/dut/output/steps").json()]
+    assert steps and all(n[:3].isdigit() and n[3] == "_" for n in steps)    # the step logs of the slot, numbered
+    assert any(n.endswith("_start.log") for n in steps)
     log = requests.get(f"{url}/runs/{run['id']}/files/data/dut/output/app.log", headers={"Range": "bytes=0-4"})
     assert log.status_code == 206 and log.text == "READY"
     in_zip = requests.get(f"{url}/runs/{run['id']}/files/run.yml", params={"results": "true"})
@@ -2290,7 +2301,7 @@ def test_daemon_api_and_cli(daemon, capsys):
     run_dir = Path(shown["dir"])
     shutil.rmtree(run_dir.parent)
     listed = requests.get(f"{url}/runs/{run['id']}/files/data/dut/output").json()
-    assert {f["name"] for f in listed if not f["name"].startswith("step_")} == {"app.log", "count.txt"} and run_dir.is_dir()
+    assert {f["name"] for f in listed} == {"app.log", "count.txt", "steps"} and run_dir.is_dir()
     assert (run_dir.parent / RESTORED).is_file()
     assert requests.get(f"{url}/runs/{run['id']}/pipeline").status_code == 200
 
@@ -3617,20 +3628,43 @@ def test_step_command_before_binding(bench):
 def test_copy_step_logs_names(tmp_path):
     import os
     from testsuit.sequencer.results import copy_step_logs
-    for rel in ("logs/a/up[dut].log", "logs/b/up[dut].log", "logs/a/go[dut].log", "logs/a/x.log", "logs/a/up[aux].log"):
+    for rel in ("logs/a/up[dut].log", "logs/b/up[dut].log", "logs/a/go[dut].log", "logs/a/x.log", "logs/a/up[aux].log",
+                "logs/a/tie[dut].log"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(rel)
-    records = [{"phase": "a", "id": "up", "slot": "dut", "log": "logs/a/up[dut].log"},
-               {"phase": "b", "id": "up", "slot": "dut", "log": "logs/b/up[dut].log"},
-               {"phase": "a", "id": "go", "slot": "dut", "log": "logs/a/go[dut].log"},
-               {"phase": "a", "id": "x", "slot": "", "log": "logs/a/x.log"},           # no slot: logs/ only
-               {"phase": "a", "id": "up", "slot": "aux", "log": "logs/a/up[aux].log"},
-               {"phase": "a", "id": "gone", "slot": "dut", "log": "logs/a/gone[dut].log"}]
+    # records in the order they were reached; the execution order is that of their start
+    records = [{"phase": "a", "id": "up", "slot": "dut", "log": "logs/a/up[dut].log", "started": "2026-01-01T10:00:00+00:00"},
+               {"phase": "b", "id": "up", "slot": "dut", "log": "logs/b/up[dut].log", "started": "2026-01-01T10:05:00+00:00"},
+               {"phase": "a", "id": "go", "slot": "dut", "log": "logs/a/go[dut].log", "started": "2026-01-01T10:01:00+00:00"},
+               {"phase": "a", "id": "x", "slot": "", "log": "logs/a/x.log", "started": "2026-01-01T10:00:00+00:00"},  # no slot: logs/ only
+               {"phase": "a", "id": "up", "slot": "aux", "log": "logs/a/up[aux].log", "started": "2026-01-01T10:00:00+00:00"},
+               {"phase": "a", "id": "gone", "slot": "dut", "log": "logs/a/gone[dut].log", "started": "2026-01-01T10:00:00+00:00"},
+               # started in the same second as go: after it, in the order reached
+               {"phase": "a", "id": "tie", "slot": "dut", "log": "logs/a/tie[dut].log", "started": "2026-01-01T10:01:00+00:00"}]
     written = copy_step_logs(tmp_path, records)
-    assert sorted(written) == ["data/aux/output/step_up.log", "data/dut/output/step_a.up.log",
-                               "data/dut/output/step_b.up.log", "data/dut/output/step_go.log"]
-    assert (tmp_path / "data/dut/output/step_b.up.log").read_text() == "logs/b/up[dut].log"
+    assert written == ["data/aux/output/steps/001_up.log",
+                       "data/dut/output/steps/001_a.up.log", "data/dut/output/steps/002_go.log",
+                       "data/dut/output/steps/003_tie.log", "data/dut/output/steps/004_b.up.log"]
+    assert (tmp_path / "data/dut/output/steps/004_b.up.log").read_text() == "logs/b/up[dut].log"
     link = tmp_path / "logs/b/up[dut].log"
     assert link.is_symlink() and link.read_text() == "logs/b/up[dut].log"
-    assert os.readlink(link) == "../../data/dut/output/step_b.up.log"
+    assert os.readlink(link) == "../../data/dut/output/steps/004_b.up.log"
     assert not (tmp_path / "logs/a/x.log").is_symlink()
+    # called again (a run finished twice): nothing moved, the links stay
+    assert copy_step_logs(tmp_path, records) == [] and link.read_text() == "logs/b/up[dut].log"
+
+
+def test_copy_step_logs_index_width(tmp_path):
+    from testsuit.sequencer.results import copy_step_logs, step_log_name
+    assert step_log_name("loop.i2/run", None, 7) == "007_loop.i2_run.log"
+    assert step_log_name("s", "p", 12, 4) == "0012_p.s.log" and step_log_name("s") == "s.log"
+    records = []
+    for i in range(1000):                         # over 999 steps on a slot: wider, still sorting as they ran
+        rel = f"logs/p/s{i}[dut].log"
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(str(i))
+        records.append({"phase": "p", "id": f"s{i}", "slot": "dut", "log": rel, "started": f"2026-01-01T10:{i // 60:02d}:{i % 60:02d}+00:00"})
+    written = copy_step_logs(tmp_path, records)
+    assert written[0] == "data/dut/output/steps/0001_s0.log" and written[-1] == "data/dut/output/steps/1000_s999.log"
+    names = sorted(p.name for p in (tmp_path / "data/dut/output/steps").iterdir())
+    assert [int(n.split("_")[0]) for n in names] == list(range(1, 1001))
