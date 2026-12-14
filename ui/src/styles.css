@@ -1943,9 +1943,14 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .xr-config-text { white-space: pre-wrap; margin: 0; font-size: 12px; background: var(--panel-2); padding: 6px 8px; border-radius: 6px; max-height: 240px; overflow: auto; }
 /* the data of each session: the data of every session, or its own */
 .xr-session-data { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
-.xr-session-data-row { padding: 2px 0; }
+.xr-session-data > .muted { margin-bottom: 4px; }
+.xr-session-data-row { border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: var(--panel-2); }
+.xr-session-data-row.own { border-left-color: var(--accent); }
+.xr-session-data-row.missing { border-left-color: var(--bad); }
+.xr-session-data-row .xr-paths { margin-bottom: 0; }
+.xr-session-data-row .xr-paths li { background: var(--panel); }
 .xr-session-data-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.xr-session-data-row.missing .xr-session-data-head > .mono { color: var(--bad); }
+.xr-session-data-name { font-size: 14px; }
 .key-tree li > .key-value + .link { margin-left: 8px; }
 
 /* the description document of a test definition (description.tsx): a frame as high as its content */
