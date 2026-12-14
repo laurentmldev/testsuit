@@ -119,6 +119,9 @@ def test_exploit_overlay_and_reapply():
     page = rv.reviewed_exploit_html("<html><body><table></table></body></html>", out["steps"][1], out["review"])
     assert "tsq-review-banner" in page and "DRAFT" in page and '"status": "ACCEPTED"' in page
     assert "known <\\/script> noise" in page and page.endswith("</body></html>")
+    # the report's own review, made offline, is the sequencer's here: hidden, even with nothing reviewed yet
+    assert "window.TSQ_SERVED = true;" in page
+    assert "window.TSQ_SERVED = true;" in rv.reviewed_exploit_html("<html><body></body></html>", out["steps"][1], None)
     # an earlier attempt's reviews that fit a re-run: same target, same raw result, not reviewed there yet
     again = _run(id="r2")
     fits = rv.reapplicable(again, {"id": "r1"}, review, rv.empty({}))

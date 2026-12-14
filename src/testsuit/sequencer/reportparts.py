@@ -17,11 +17,11 @@
 output files with their checksums; and the style and script of the report."""
 from __future__ import annotations
 
-import hashlib
 import html
 import zipfile
 from pathlib import Path
 
+from testsuit.misc.reportkit import file_sha256
 from testsuit.sequencer.campaigns import a
 
 DIFF_SHOWN_MAX = 1_000_000            # a difference longer than this is cut in the report
@@ -269,14 +269,6 @@ def _manifest(text: bytes | None) -> dict[str, str]:
     return out
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def run_files(seq, run: dict, baseline: dict | None) -> list[dict]:
     """Every file of the run's slots (inputs, collected outputs, inputs found modified, HTTP answers): {slot, kind,
     path, size, sha256, expected (the input's checksum at generation), state (inputs: unchanged | modified |
@@ -306,7 +298,7 @@ def run_files(seq, run: dict, baseline: dict | None) -> list[dict]:
         slot, kind = parts[1], parts[2]
         sha = manifest.get(rel)
         if sha is None and path is not None and size <= HASH_MAX:
-            sha = _sha256(path)
+            sha = file_sha256(path)
         entry = {"slot": slot, "kind": kind, "path": rel, "size": size, "sha256": sha}
         if kind == "input":
             exp = expected.get(rel)
