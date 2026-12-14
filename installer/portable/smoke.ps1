@@ -38,9 +38,12 @@ $py = "$Dir\python.exe"
 $csv = Join-Path $PSScriptRoot "..\..\tests\etc\data\csv\National_Instruments.csv"
 
 Run "version" { & $ts --version }
-Run "the version is known (testsuit-app.dist-info)" {
-    if (-not (Test-Path "$Dir\app\testsuit-app.dist-info\METADATA")) { throw "app\testsuit-app.dist-info is missing" }
+Run "the version is known (testsuit.dist-info)" {
+    if (-not (Test-Path "$Dir\app\testsuit.dist-info\METADATA")) { throw "app\testsuit.dist-info is missing" }
     & $py -c "import testsuit, sys; print(testsuit.__version__); sys.exit(1 if testsuit.__version__.startswith('0+unknown') else 0)"
+}
+Run "pip reads the version of testsuit (plugins install beside it)" {
+    if (-not (& $py -m pip show testsuit | Select-String -Quiet "^Version: \d")) { throw "pip finds no valid version of testsuit" }
 }
 Run "help" { & $ts --help | Select-String "influxdbV3.yml", "clickhouse.yml" | Out-Null }
 Run "fields" { & $ts fields $csv }
