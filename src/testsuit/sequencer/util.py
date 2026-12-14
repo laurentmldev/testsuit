@@ -24,6 +24,8 @@ from typing import Any
 import jinja2
 import yaml
 
+from testsuit.misc.reportkit import file_sha256  # noqa: F401 - shared with the exploit report
+
 _DURATION = re.compile(r"^\s*(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>ms|s|m|min|h|d)?\s*$")
 _DURATION_UNITS = {None: 1.0, "ms": 0.001, "s": 1.0, "m": 60.0, "min": 60.0, "h": 3600.0, "d": 86400.0}
 _SIZE = re.compile(r"^\s*(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>[KMGTP]i?B|B)?\s*$", re.IGNORECASE)
@@ -79,15 +81,6 @@ def format_size(size: int) -> str:
             return f"{size:.0f}{unit}" if unit == "B" else f"{size:.1f}{unit}"
         size /= 1000
     return str(size)
-
-
-def file_sha256(path) -> str:
-    """The SHA-256 of a file, in hexadecimal (shown beside a report downloaded, to check it with sha256sum)."""
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def sha256_header(page: str) -> dict[str, str]:

@@ -519,10 +519,13 @@ def exploit_overlay(record: dict, review_summary: dict | None) -> str:
     return _OVERLAY.replace("__REVIEW__", payload)
 
 
+# the review an exploit report offers itself, to be made offline (exploit.runner.report_review), is the sequencer's
+# here: set before the report's scripts run (at DOMContentLoaded), it hides it
+_SERVED = "<script>window.TSQ_SERVED = true;</script>"
+
+
 def reviewed_exploit_html(page: str, record: dict, review_summary: dict | None) -> str:
     """An exploit report (exploit_synthesis.html) with the reviews of its checks shown in it."""
-    overlay = exploit_overlay(record, review_summary)
-    if not overlay:
-        return page
+    overlay = _SERVED + exploit_overlay(record, review_summary)
     at = page.rfind("</body>")
     return page[:at] + overlay + page[at:] if at >= 0 else page + overlay
