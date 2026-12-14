@@ -78,6 +78,8 @@ export function resolveTarget(target: string, ctx: HomeContext): { href: string;
   }
   if (!shown.has(first) && !(ctx.seqOn && first === "queue")) return null;
   if (first === "runs" && !rest.length) return { href: "#/runs-home", external: false, tab: "runs" };
+  // the Criteria tab of the exploit mode alone opens its Run subtab first (#/exploit)
+  if (first === "criteria" && !rest.length && !ctx.seqOn) return { href: "#/exploit", external: false, tab: "criteria" };
   return { href: `#/${[first, ...rest].join("/")}`, external: false, tab: toolAt >= 0 && rest[toolAt] ? rest[toolAt] : first };
 }
 

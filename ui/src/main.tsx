@@ -131,10 +131,10 @@ const EXPLOIT_SUBTABS: [string, string, string][] = [
   ["exploit/tools", tr("Tools"), tr("Extract, inspect the data of runs (or of the workspaces), delete data of databases")],
 ];
 
-// The subtabs of the Criteria tab of the exploit mode: edit the scenarios (#/criteria), run them (#/exploit).
+// The subtabs of the Criteria tab of the exploit mode: run the scenarios (#/exploit, opened first), edit them (#/criteria).
 const CRITERIA_SUBTABS: [string, string, string][] = [
-  ["criteria", tr("Edit"), tr("Edit the scenarios of the folder (completion and checks) and their unit tests")],
   ["exploit", tr("Run"), tr("Run exploit_runner on scenarios and data, open its reports")],
+  ["criteria", tr("Edit"), tr("Edit the scenarios of the folder (completion and checks) and their unit tests")],
 ];
 
 function CriteriaSubtabs({ page }: { page: string }) {
@@ -243,7 +243,7 @@ function App({ initial }: { initial: AppInfo }) {
   // the Home page (ui.home of testsuit.toml) at #/ (and #/home); without it nor the sequencer, #/ is the criteria editor
   const homeOn = !!info.home;
   const isHome = homeOn && (page === "" || page === "home");
-  useEffect(() => { if (page === "" && !seqOn && !homeOn) window.location.replace("#/criteria"); }, [page, seqOn, homeOn]);
+  useEffect(() => { if (page === "" && !seqOn && !homeOn) window.location.replace("#/exploit"); }, [page, seqOn, homeOn]);
   // the Extract tab of before is a tool of the Tools tab
   useEffect(() => {
     if (page === "extract") window.location.replace("#/tools/extract");
@@ -269,7 +269,7 @@ function App({ initial }: { initial: AppInfo }) {
     // the sequencer's Exploit tab (on the data of its runs) when the exploit mode is off; with it on, its tabs serve
     ...(editor && !xOn ? [["exploit", tr("Exploit"), tr("Check criteria, plot the data of the runs, and the tools on them")]] : []),
   ] : [];
-  // the exploit mode alone: a Criteria tab (its Edit and Run subtabs, #/criteria, #/exploit), Plot, then each tool as a
+  // the exploit mode alone: a Criteria tab (its Run and Edit subtabs, #/exploit opened first, #/criteria), Plot, then each tool as a
   // top-level tab (#/tools/<tool>); with the sequencer on, every page of the exploit mode is a subtab of one Tools tab:
   // Criteria (exploit_runner, #/exploit: the criteria are edited on the Datapacks tab), Plot, then the tools
   const xNav = xTools ? [["tools", tr("Tools"), tr("Check criteria (exploit_runner), plot the parameters of data files by hand, extract and inspect them, delete data of databases")]]
@@ -321,7 +321,7 @@ function App({ initial }: { initial: AppInfo }) {
         </a>
         <nav>
           {nav.map(([key, label, hint, icon], i) => (
-            <a key={key} href={key === "runs" ? (homeOn ? "#/runs-home" : "#/") : `#/${key}`} title={hint}
+            <a key={key} href={key === "runs" ? (homeOn ? "#/runs-home" : "#/") : key === "criteria" ? "#/exploit" : `#/${key}`} title={hint}
                className={classes(tabOf(page) === key && "active", seqNav.length > 0 && xNav.length > 0 && (i === seqNav.length || i === seqNav.length + xNav.length) && "group-start")}>
               <span className="nav-icon-wrap"><NavIcon name={icon || key} />{key === "lab" && seqUp && <InfraAlert />}</span>{label}</a>
           ))}

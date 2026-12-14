@@ -41,6 +41,9 @@ class _HelpParser(argparse.ArgumentParser):
 
     
 ## the main function
+from testsuit.misc.files import explain_path_error
+
+
 def main():
     # mxp describe | lint | utest | edit | vscode: tools helping to write scenarios (see mxp_tools.py)
     from testsuit.cli import mxp_tools
@@ -78,10 +81,18 @@ def main():
     if not args.title:
         args.title=os.path.basename(args.scenario_folder)
 
-    rst = mexploit(args.scenario_folder, args.data_folders,args.output_folder,force=args.force,debug=args.debug, pytestargs=unknownargs,
+    try:
+        rst = mexploit(args.scenario_folder, args.data_folders,args.output_folder,force=args.force,debug=args.debug, pytestargs=unknownargs,
                                                                                                 minDate=args.minDate,maxDate=args.maxDate,
                                                                                                 shiftDateSec=args.shiftDateSec,shiftDateRegex=args.shiftDateRegex,
                                                                                                 plot_backend=args.plot_backend,figure_format=args.figure_format)
+    except OSError as e:
+        # Windows: a path too long reads "path not found": tell what to do
+        hint = explain_path_error(e)
+        if hint:
+            print(f"\nERROR: {e}\n{hint}", file=sys.stderr)
+            sys.exit(1)
+        raise
 
     if rst!=0:
         print("\nERROR: M-Exploit analysis failed")

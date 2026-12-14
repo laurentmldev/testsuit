@@ -56,7 +56,11 @@ except the configuration below, so no administrator right is needed and there is
 (SmartScreen, Smart App Control, an antivirus or a company policy) to block; delete the folder to remove it. Get it from
 the `portable` workflow (the three artifacts of a run, the app zip and the two library zips; attach the library zips to a release only when their `<id>` differs from the previous one, on each `v*` tag or by hand from
 the Actions tab). Windows 10 or later, 64-bit. If Windows warns about the downloaded zip, right-click it, *Properties*,
-*Unblock*, before unzipping.
+*Unblock*, before unzipping. **Long paths:** Windows refuses a path of 260 characters or more unless long paths are enabled; exploit_runner copies
+the scenarios and writes its results deep under its results folder, so a run under a deep folder can fail ("path not
+found", WinError 3). exploit_runner and `mxp` then say so, with the length of the path: enable long paths once (in a
+terminal run as administrator: `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`,
+then restart testsuit), or use a shorter results folder (`results` of the `[exploit]` section of `testsuit.toml`, such as `C:/xr`).
 
 `testsuit.cmd` always reads the **`testsuit.toml` of its own folder** (the install folder), not the one of the user's
 configuration folder nor one of the folder it is started from; `--config` or `TESTSUIT_CONFIG` override that. The first run
@@ -151,7 +155,7 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 
 | Mode | Tabs | What runs |
 |---|---|---|
-| `exploit` (default) | **Criteria**, with its subtabs *Edit* (the criteria editor) and *Run* (exploit_runner), **Plot**, then each tool as a top-level tab of its own (**Extract**, **Inspect**, **Delete DB data**, **Grafana datasource**: no Tools tab); with the sequencer mode on too, every page of the exploit mode is a subtab of one **Tools** tab: **Criteria** (exploit_runner only: the criteria are edited in the datapack editor of the **Datapacks** tab), **Plot**, then the tools | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
+| `exploit` (default) | **Criteria**, with its subtabs *Run* (exploit_runner, opened first) and *Edit* (the criteria editor), **Plot**, then each tool as a top-level tab of its own (**Extract**, **Inspect**, **Delete DB data**, **Grafana datasource**: no Tools tab); with the sequencer mode on too, every page of the exploit mode is a subtab of one **Tools** tab: **Criteria** (exploit_runner only: the criteria are edited in the datapack editor of the **Datapacks** tab), **Plot**, then the tools | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
 **Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the

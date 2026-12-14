@@ -747,8 +747,10 @@ export function Section({ title, children, actions, help, collapsed }: {
 }
 
 /** Modal dialog. */
-export function Dialog({ title, children, onClose, footer, wide }: {
+export function Dialog({ title, children, onClose, footer, wide, className }: {
   title: string; children: ReactNode; onClose: () => void; footer?: ReactNode; wide?: boolean;
+  /** a class of its own, for a dialog sized by its content */
+  className?: string;
 }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -757,7 +759,7 @@ export function Dialog({ title, children, onClose, footer, wide }: {
   }, [onClose]);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={classes("dialog", wide && "wide")} role="dialog" aria-label={title}>
+      <div className={classes("dialog", wide && "wide", className)} role="dialog" aria-label={title}>
         <header>
           <h3>{title}</h3>
           <button type="button" className="icon" onClick={onClose} title={tr("Close")}>×</button>
