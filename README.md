@@ -511,7 +511,7 @@ configuration and dictionary (a folder folds; a chain of folders holding nothing
 - An exploit_runner configuration that does not read as one any more (not YAML, no session left) stays listed, with
   its error, to be fixed (its form offers its YAML view when it does not parse).
 
-- **⇥** next to *Quick search* makes the panel twice as wide, to explore a big tree (**⇤** back; remembered in this
+- **⇥** next to *Quick search* makes the panel twice as wide, its folder levels indented deeper, to explore a big tree (**⇤** back; remembered in this
   browser).
 - *Quick search* keeps the files whose name or text holds what is typed (case ignored), with the lines that do: a click
   opens the file at that line.

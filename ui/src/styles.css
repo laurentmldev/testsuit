@@ -951,6 +951,9 @@ table.grid tr.focused td { background: var(--accent-soft); transition: backgroun
 @media (min-width: 2000px) { .crit-main.wide-tree { grid-template-columns: 880px minmax(0, 1fr) 360px; } }
 @media (min-width: 2400px) { .crit-main.wide-tree { grid-template-columns: 1040px minmax(0, 1fr) 380px; } }
 @media (max-width: 1250px) { .crit-main.wide-tree { grid-template-columns: min(440px, 50vw) minmax(0, 1fr); } }
+.wide-tree .crit-folder-body { margin-left: 18px; padding-left: 18px; }
+.wide-tree .crit-folder-title { padding-left: 8px; font-size: 13px; }
+.wide-tree .crit-card { margin-left: 4px; }
 button.mini.crit-widen.selected { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 .crit-tree { overflow-x: hidden; scrollbar-width: thin; }
 .crit-tree .crit-empty { padding: 8px 10px; }
