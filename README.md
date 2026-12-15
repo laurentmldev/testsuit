@@ -476,7 +476,9 @@ Datapacks tab does for the tests repositories:
   an optional tag, and pushes them;
 - *Pull…* fetches and fast-forwards the branch (the local changes stay, unless upstream changed one of those files);
 - credentials are typed for one pull or push and never stored. With login off, *none* uses this machine's own git
-  configuration (credential helper, SSH agent); with login on, a push needs your own;
+  configuration (credential helper, SSH agent); with login on, a push needs your own. The method picked (user and
+  token by default, SSH key passphrase, or none) and the user name are remembered in this browser for the next pull
+  or push;
 - branches stay with your own git tools.
 
 **Git and certificates.** Pull, push and clone talk to the git server with the machine's own `git`. A company's git

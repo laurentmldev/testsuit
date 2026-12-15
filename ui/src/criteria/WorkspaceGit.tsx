@@ -86,13 +86,13 @@ export function WorkspaceGit({ name, onChanged }: { name: string; onChanged: () 
       {dialog === "changes" && <LocalChangesDialog name={name} base="git" onClose={() => setDialog(null)} onChanged={changed}
                                                    onPush={branch ? () => setDialog("push") : undefined} />}
       {dialog === "push" && <GitPushDialog login={!!status.login} onClose={() => { setDialog(null); refresh(); }} />}
-      {dialog === "pull" && <GitPullDialog login={!!status.login} onClose={() => setDialog(null)} onPulled={() => { setDialog(null); changed(); }} />}
+      {dialog === "pull" && <GitPullDialog onClose={() => setDialog(null)} onPulled={() => { setDialog(null); changed(); }} />}
     </>
   );
 }
 
-function GitPullDialog({ login, onClose, onPulled }: { login: boolean; onClose: () => void; onPulled: () => void }) {
-  const creds = useCredentials(true, login ? "token" : "none");
+function GitPullDialog({ onClose, onPulled }: { onClose: () => void; onPulled: () => void }) {
+  const creds = useCredentials(true);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any>(null);
   const pull = async () => {
@@ -145,7 +145,7 @@ function GitPushDialog({ login, onClose }: { login: boolean; onClose: () => void
   const [tag, setTag] = useState("");
   const [message, setMessage] = useState("");
   // with login on, the app may serve several users from one account: their own credentials, never the account's
-  const creds = useCredentials(!login, login ? "token" : "none");
+  const creds = useCredentials(!login);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any>(null);
   useEffect(() => {
