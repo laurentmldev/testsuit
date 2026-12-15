@@ -14,10 +14,11 @@
 // Review the changes of the session and push them (sequencer README, section 13.2): the diff, a commit message
 // and an optional tag, the author (kept in this browser), and credentials used for this push only.
 import { useEffect, useState } from "react";
-import { get, post } from "../api";
+import { get, post, url } from "../api";
 import { Choices, Dialog, Field, Text } from "../fields";
 import { DiffView } from "../monaco";
-import { attempt, classes, Markdown, notify } from "../util";
+import { attempt, classes, Markdown, notify, Spinner } from "../util";
+import { needs } from "../auth";
 import { SessionContext, useSession, useSessionData } from "./state";
 import { tr, trx } from "../i18n";
 
@@ -207,14 +208,14 @@ export function useCredentials(optional = false, initial: "token" | "ssh" | "non
   return { auth, setAuth, username, setUsername, secret, setSecret, value, complete, optional };
 }
 
-export function CredentialsFields({ creds, help }: { creds: Credentials; help: string }) {
+export function CredentialsFields({ creds, help, none, ssh }: { creds: Credentials; help: string; none?: string; ssh?: string }) {
   return (
     <>
       <Field label={tr("Credentials")} help={help}>
         <Choices value={creds.auth} onChange={(v) => v && creds.setAuth(v)} choices={[
-          ...(creds.optional ? [{ value: "none", label: "none", description: tr("a public repository, or one tsqd may read") }] : []),
+          ...(creds.optional ? [{ value: "none", label: "none", description: none || tr("a public repository, or one tsqd may read") }] : []),
           { value: "token", label: tr("user and token"), description: tr("HTTPS remote: a personal access token") },
-          { value: "ssh", label: tr("SSH key passphrase"), description: tr("SSH remote: the passphrase of tsqd's key") },
+          { value: "ssh", label: tr("SSH key passphrase"), description: ssh || tr("SSH remote: the passphrase of tsqd's key") },
         ]} />
       </Field>
       {creds.auth === "token" && (
@@ -297,4 +298,76 @@ function RepoPushSession({ sid, onClose }: { sid: string; onClose: () => void })
   if (!session)
     return <Dialog title={tr("Review and push")} onClose={onClose}><p className="muted">{tr("Reading the local changes…")}</p></Dialog>;
   return <SessionContext.Provider value={session}><PublishDialog onClose={onClose} /></SessionContext.Provider>;
+}
+
+/** The local changes of the workspace's folder, file by file (what is not committed, against its last commit): downloaded
+ * as a patch, reverted file by file or all at once. Commits are never touched here: no merge, no reset. */
+export function LocalChangesDialog({ name, base, onClose, onChanged, onPush }: {
+  /** the workspace, in the title */
+  name: string;
+  /** the routes of its changes: <base>/diff, <base>/revert */
+  base: string; onClose: () => void; onChanged: () => void; onPush?: () => void;
+}) {
+  const [diff, setDiff] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [file, setFile] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);   // what a second click reverts: a file, or "all"
+  const [busy, setBusy] = useState(false);
+  const load = () => get(`${base}/diff`).then((d) => {
+    setDiff(d);
+    setFile((f) => (d.files.some((x: any) => x.path === f) ? f : d.files[0]?.path || null));
+  }).catch((e) => setError(e.message));
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base]);
+  const files = diff ? splitPatch(diff.patch) : {};
+  // the files are given from the root of the repository; reverting takes them from the workspace's folder
+  const folderOf = (path: string) => (diff?.folder && path.startsWith(`${diff.folder}/`) ? path.slice(diff.folder.length + 1) : path);
+  const revert = async (what: string) => {
+    if (confirm !== what) {
+      setConfirm(what);
+      return;
+    }
+    setBusy(true);
+    setConfirm(null);
+    const r = await attempt(() => post(`${base}/revert`, what === "all" ? {} : { paths: [folderOf(what)] }));
+    setBusy(false);
+    if (r) {
+      notify(tr("reverted: {0} file{1}", r.reverted.length, r.reverted.length === 1 ? "" : "s"));
+      onChanged();
+      load();
+    }
+  };
+  return (
+    <Dialog title={tr("Local changes of {0}", name)} onClose={onClose} wide footer={
+      <>
+        {diff?.files.length > 0 && <a className="button" href={url(`${base}/diff?download=true`)} download title={tr("The changes as a patch file, to apply at the root of the repository with git apply")}>{tr("Download patch")}</a>}
+        {diff?.files.length > 0 && <button className="danger" disabled={busy} onClick={() => revert("all")} {...needs("editor")}>
+          {confirm === "all" ? tr("Click again: revert all {0} files", diff.files.length) : tr("Revert all…")}</button>}
+        {onPush && diff?.files.length > 0 && <button className="primary" onClick={onPush} {...needs("editor")}>{tr("Commit and push…")}</button>}
+      </>
+    }>
+      <p className="muted small">{trx("What is not committed in the workspace's folder, against its last commit{0}. Reverting puts a file back as committed, and deletes a new one: it cannot be undone.{1}", diff?.base ? <> (<code>{diff.base.slice(0, 10)}</code>{diff.branch ? <>{" "}{trx("on {0}", <code>{diff.branch}</code>)}</> : null})</> : null, diff?.ahead ? tr(" {0} commit{1} not pushed: not shown here, and never reverted.", diff.ahead, diff.ahead > 1 ? "s are" : " is") : "")}</p>
+      {error && <div className="error-box">{error}</div>}
+      {!diff && !error && <Spinner text={tr("Reading the local changes…")} />}
+      {diff && !diff.files.length && <p>{tr("No local change: the folder is as committed.")}</p>}
+      {diff && diff.files.length > 0 && (
+        <div className="publish">
+          <div className="diff-files">
+            {diff.files.map((f: any) => (
+              <div key={f.path} className={classes("tree-row", file === f.path && "selected")} onClick={() => { setFile(f.path); setConfirm(null); }}>
+                <span className={classes("status", `st-${f.status[0]}`)}>{f.status[0]}</span> {f.path}
+              </div>
+            ))}
+          </div>
+          <div className="diff-view">
+            {file && files[file] ? <DiffView key={file} original={files[file].before} modified={files[file].after} height={300} /> : <p className="muted">{file ? tr("binary file") : ""}</p>}
+            {file && <button className="small danger" disabled={busy} onClick={() => revert(file)} {...needs("editor")}>
+              {confirm === file ? tr("Click again: revert {0}", file.split("/").pop()) : tr("Revert this file…")}</button>}
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
 }

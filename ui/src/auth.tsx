@@ -66,6 +66,11 @@ export function needsWorkspace(owner: string | null | undefined, title?: string)
     : tr("A shared workspace: needs the admin role (you are {0})", auth.user?.role || "without a testsuit role") };
 }
 
+/** The user logged in (null with login off): what this browser remembers is kept per user. */
+export function currentUsername(): string | null {
+  return auth.enabled ? auth.user?.username || null : null;
+}
+
 /** Whether personal workspaces can be added: with login on, by editors. */
 export function personalWorkspaces(): boolean {
   return auth.enabled && can("editor");

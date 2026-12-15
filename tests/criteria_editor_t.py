@@ -72,6 +72,19 @@ def test_overview_links_scenarios_and_unit_tests(folder):
 
 
 
+def test_quick_search(folder):
+    """The files whose name or text holds the query (case ignored), with the first lines; never outside the folder."""
+    paths = [SCN, "limits/utests.yml", "limits/high/values.csv", "../outside.yml", "limits/nope.yml"]
+    found = {m["path"]: m for m in folder.search("VALUE_MAX", paths)["matches"]}
+    assert SCN in found and found[SCN]["count"] >= 1 and not found[SCN]["name"]
+    assert all("value_max" in line["text"].lower() for line in found[SCN]["lines"])
+    assert "../outside.yml" not in found and "limits/nope.yml" not in found
+    by_name = {m["path"]: m for m in folder.search("utests", paths)["matches"]}
+    assert by_name["limits/utests.yml"]["name"]
+    assert folder.search("  ", paths)["matches"] == []
+    assert len(folder.search("e", [SCN], max_lines=2)["matches"][0]["lines"]) == 2
+
+
 def test_overview_exploit_steps(folder):
     """The exploit steps of a test definition's pipeline name the scenarios it uses: each scenario says which
     steps check it, and a criteria path that does not exist is shown as such."""

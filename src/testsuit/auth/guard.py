@@ -57,6 +57,7 @@ PUT     /criteria/files/{path}                      editor  lab
 GET     /criteria/version/{path}                    guest
 GET     /criteria/raw/{path}                        guest   files
 POST    /criteria/lint                              guest
+POST    /criteria/search                            guest
 POST    /criteria/keys                              guest
 POST    /criteria/params                            guest
 POST    /criteria/utests/jobs                       guest
@@ -126,7 +127,16 @@ def _under(prefix: str, table: str, first: tuple[str, ...]) -> str:
 
 # the exploit mode: its workspaces (POST /workspaces: a shared one needs the admin role, a personal one the editor
 # role; DELETE: a shared one, admins; a personal one, its owner and admins; checked by the routes themselves)
-EXPLOIT_APP = CRITERIA + EXPLOIT + _under("/w/{ws}", CRITERIA + EXPLOIT, ("/criteria", "/exploit")) + """
+# git on a workspace's folder (gitfolder.py): pull and push with the user's own credentials
+GIT = """
+GET     /git/status                                 guest
+GET     /git/diff                                   guest   files
+POST    /git/revert                                 editor
+POST    /git/pull                                   editor
+POST    /git/push                                   editor
+"""
+
+EXPLOIT_APP = CRITERIA + EXPLOIT + GIT + _under("/w/{ws}", CRITERIA + EXPLOIT + GIT, ("/criteria", "/exploit", "/git")) + """
 GET     /mode                                       guest
 GET     /plugins                                    guest
 GET     /config                                     guest
