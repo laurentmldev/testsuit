@@ -2436,7 +2436,7 @@
  "c0v7b": "{0}Bericht",
  "c1f14j": "die Komponente",
  "c1o2qf": "Bericht…",
- "c1t2e0": "Von den Szenarien gelesen und von keinem Wörterbuch definiert: {0}. Geben Sie jedem unten einen Wert (oder fügen Sie ein Wörterbuch hinzu): ohne sie kann der Lauf nicht starten.",
+ "1iud63q": "Von den Szenarien gelesen und von keinem Wörterbuch mit einem Wert belegt: {0}. Geben Sie jedem unten einen Wert (oder fügen Sie ein Wörterbuch hinzu): ohne sie kann der Lauf nicht starten.",
  "c26gf1": "was diese testsuit-App ausführt",
  "c2zp58": "Dieses Ergebnis als erfüllt werten, mit Begründung",
  "c32odp": "die Antwort dieses Schritts (die Variablen der Schritte davor)",
@@ -2960,7 +2960,7 @@
  "l4zlbi": "Der Export wurde abgebrochen.",
  "l5nax": "Wann",
  "la02kz": "Die Werte der Variablen der Klasse '{0}' für diese Quelle. {1}",
- "la2od0": "Erforderlich: von den Szenarien gelesen, von keinem Wörterbuch definiert",
+ "14zi3vu": "Erforderlich: von den Szenarien gelesen, von keinem Wörterbuch mit einem Wert belegt",
  "la7wic": "Keine Testdefinition deckt sie ab.",
  "laoouz": "kein Fall lässt sie fehlschlagen: fügen Sie einen Fall hinzu, in dem sie fehlschlagen muss",
  "lei1g4": "Was dieser Schritt tut und was seine Parameter bedeuten",
@@ -3738,5 +3738,6 @@
  "zutmt0": "die Sonde der anderen Komponente oder einige ihrer Befehle laufen über diese (via)",
  "zwysz7": "Dynamische Tags",
  "zz4lgd": "Eintrag {0}",
- "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt"
+ "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt",
+ "36dlig": "Schlüssel werden geprüft…"
 }

@@ -2436,7 +2436,7 @@
  "c0v7b": "{0}Report",
  "c1f14j": "il componente",
  "c1o2qf": "Report…",
- "c1t2e0": "Lette dagli scenari e definite da nessun dizionario: {0}. Dai un valore a ciascuna qui sotto (o aggiungi un dizionario): il run non può partire senza.",
+ "1iud63q": "Lette dagli scenari e senza valore in nessun dizionario: {0}. Dai un valore a ciascuna qui sotto (o aggiungi un dizionario): il run non può partire senza.",
  "c26gf1": "cosa esegue questa app testsuit",
  "c2zp58": "Considera questo risultato soddisfatto, con il motivo",
  "c32odp": "la risposta di questo passo (le variabili dei passi precedenti)",
@@ -2960,7 +2960,7 @@
  "l4zlbi": "L'esportazione è stata annullata.",
  "l5nax": "Quando",
  "la02kz": "I valori delle variabili della classe '{0}' per questa sorgente. {1}",
- "la2od0": "Obbligatorie: lette dagli scenari, definite da nessun dizionario",
+ "14zi3vu": "Obbligatorie: lette dagli scenari, senza valore in nessun dizionario",
  "la7wic": "Nessuna definizione di test lo copre.",
  "laoouz": "nessun caso lo fa fallire: aggiungi un caso in cui deve fallire",
  "lei1g4": "Cosa fa questo passo e cosa significano i suoi parametri",
@@ -3738,5 +3738,6 @@
  "zutmt0": "la sonda dell'altro componente o alcuni suoi comandi passano da questo (via)",
  "zwysz7": "Tag dinamici",
  "zz4lgd": "voce {0}",
- "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo"
+ "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo",
+ "36dlig": "Verifica delle chiavi…"
 }
