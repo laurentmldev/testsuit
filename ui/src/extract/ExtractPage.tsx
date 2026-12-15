@@ -268,7 +268,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
     <div className={classes("plot-page", "extract-page", !sideOpen && "side-collapsed")}>
       <aside className="plot-side">
         <section className="card plot-section">
-          <div className="card-head"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
+          <div className="card-head"><span className="input-title"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span></span>
             <span className="input-buttons"><button className="small" disabled={running} onClick={() => setPicker(true)}>{tr("File…")}</button>
             {dbSources && <button className="small" disabled={running} onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button>}</span></div>
           <PathList paths={sources} roots={roots} labels={dbLabels} onEdit={(p) => setEditing(p)} onRemove={(p) => setSources((s) => s.filter((x) => x !== p))}
