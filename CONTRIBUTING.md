@@ -13,6 +13,9 @@ Both commands must pass before a pull request is merged; CI runs them on Python 
 `pytest -n auto --dist loadfile` runs the tests on every core, as CI does (pytest-xdist): `loadfile` keeps the tests of a
 file on one worker, so a test file may share its folder under `tests/tmp/` between its tests, but two files must not
 write to the same folder.
+CI also splits the test files between 2 jobs of each Python version: `TESTSUIT_SHARD=1/2 pytest ...` runs the first half,
+balanced by the rough time of each file in `FILE_SECONDS` of [tests/conftest.py](tests/conftest.py) (a file not listed
+counts 1 second; add a slow new file there so the halves stay even).
 
 ## Conventions
 

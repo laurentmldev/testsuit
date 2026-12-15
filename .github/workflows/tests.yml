@@ -27,6 +27,8 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.12"]
+        # the test files split between 2 jobs of each Python version, each on the 4 cores of its runner (tests/conftest.py)
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +45,9 @@ jobs:
       - name: Run tests
         # 4 workers on the 4 cores of a runner; loadfile keeps each test file on one worker, as the tests of a file
         # share their folder under tests/tmp/
-        run: python -m pytest -q -n auto --dist loadfile
+        env:
+          TESTSUIT_SHARD: ${{ matrix.shard }}/2
+        run: python -m pytest -q -n 4 --dist loadfile
 
   example:
     # examples/toytrain: a separate package extending testsuit through its plugin entry point
