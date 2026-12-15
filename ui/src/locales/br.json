@@ -437,7 +437,7 @@
  "181a2rb": "mirout an daou",
  "1821tug": "Stumm pep stroll roadennoù ma vez savet an datapack diwarnañ. Ur stumm dibabet amañ a vez implijet **evit ar c'henel-mañ hepken** (`datapack --dataset-version`): netra ne vez skrivet er restroù, hag ur stumm disheñvel diouzh an hini skrivet a vir an datapack klok pa vez un **dikedenn** eus e vammenn (un dikedenn git, un embann), hag a laka anezhañ **diglok** a-hend-all (ur skourr, ur commit). An daou a vez enrollet en e `datapack.yml` hag e `baseline.yml`. Evit cheñch ur stumm er restroù, kemmit anezho en Embanner.",
  "1827q8t": "Tikedenn",
- "18374qe": "Ouzhpennañ {0}",
+ "1flqqod": "Ouzhpennañ ({0})",
  "183fvqp": "an ostiz-mañ eus ar rollad",
  "183ga8l": "4. Roadennoù",
  "1843zhj": "An ezhommoù skrivet {0}: re ar vammenn {1}{2}.",

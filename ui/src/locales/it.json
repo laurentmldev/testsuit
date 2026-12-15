@@ -437,7 +437,7 @@
  "181a2rb": "tieni entrambi",
  "1821tug": "La versione di ogni dataset da cui è costruito il datapack. Una versione scelta qui viene usata **solo per questa generazione** (`datapack --dataset-version`): nulla viene scritto nei file, e una versione diversa da quella scritta mantiene il datapack conforme quando è un **tag** della sua sorgente (un tag git, una release), e lo rende **non conforme** altrimenti (un branch, un commit). Entrambi sono registrati nel suo `datapack.yml` e `baseline.yml`. Per cambiare una versione nei file, modificali nell'Editor.",
  "1827q8t": "Etichetta",
- "18374qe": "Aggiungi {0}",
+ "1flqqod": "Aggiungi ({0})",
  "183fvqp": "questo host dell'inventario",
  "183ga8l": "4. Dati",
  "1843zhj": "I requisiti scritti {0}: quelli della sorgente {1}{2}.",

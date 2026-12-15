@@ -437,7 +437,7 @@
  "181a2rb": "garder les deux",
  "1821tug": "La version de chaque jeu de données à partir de laquelle le datapack est construit. Une version choisie ici est utilisée **pour cette génération seulement** (`datapack --dataset-version`) : rien n'est écrit dans les fichiers, et une version autre que celle écrite garde le datapack conforme quand c'est un **tag** de sa source (un tag git, une release), et le rend **non conforme** sinon (une branche, un commit). Les deux sont consignés dans son `datapack.yml` et son `baseline.yml`. Pour changer une version dans les fichiers, modifiez-les dans l'Éditeur.",
  "1827q8t": "Libellé",
- "18374qe": "Ajouter {0}",
+ "1flqqod": "Ajouter ({0})",
  "183fvqp": "cet hôte de l'inventaire",
  "183ga8l": "4. Données",
  "1843zhj": "Les exigences écrites {0} : celles de la source {1}{2}.",
