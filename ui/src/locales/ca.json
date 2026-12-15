@@ -3804,5 +3804,12 @@
  "twz47s": "ja existeix",
  "1e222cg": "Una sessió necessita un nom propi",
  "1rnxh4m": "El nom de la sessió: canvieu-lo aquí",
- "1am4t4a": "Dades per defecte"
+ "1am4t4a": "Dades per defecte",
+ "px957h": "5. Finestra de temps",
+ "hv520x": "opcional: només les dades des de, o fins a, aquestes dates, a cada sessió",
+ "cdczqh": "Data mín.",
+ "712s27": "Data màx.",
+ "3qrg3o": "2027/06/11 12:32:45.012 o segons",
+ "1unwb87": "Substitueix el {0} de les configuracions i de les seves sessions per a aquesta execució (buit: el seu)",
+ "2zr0bn": "definit per la configuració: {0}"
 }

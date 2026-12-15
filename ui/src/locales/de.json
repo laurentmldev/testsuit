@@ -3804,5 +3804,12 @@
  "twz47s": "bereits vergeben",
  "1e222cg": "Eine Sitzung braucht einen eigenen Namen",
  "1rnxh4m": "Der Name der Sitzung: hier umbenennen",
- "1am4t4a": "Standarddaten"
+ "1am4t4a": "Standarddaten",
+ "px957h": "5. Zeitfenster",
+ "hv520x": "optional: nur die Daten ab bzw. bis zu diesen Zeitpunkten, in jeder Session",
+ "cdczqh": "Min. Datum",
+ "712s27": "Max. Datum",
+ "3qrg3o": "2027/06/11 12:32:45.012 oder Sekunden",
+ "1unwb87": "Ersetzt {0} der Konfigurationen und ihrer Sessions für diesen Lauf (leer: deren Wert)",
+ "2zr0bn": "von der Konfiguration gesetzt: {0}"
 }
