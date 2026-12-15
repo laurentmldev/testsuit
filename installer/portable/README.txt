@@ -64,6 +64,9 @@ CONFIGURATION
     machine only), or a copy of the one an earlier version had in %APPDATA%\testsuit.
   - One already here is kept, and an update (the app zip) never replaces it.
   - testsuit-local.toml here is the same file as the first one.
+  - Git pull or push failing with "SSL certificate problem: unable to get local issuer certificate" (a company's git
+    server): set [git] ssl_backend = "schannel" in testsuit.toml (git then trusts the Windows certificate store, as the
+    browsers do), or [git] ssl_ca_info = "<the company's CA>.pem".
 
 
 SHORTCUT

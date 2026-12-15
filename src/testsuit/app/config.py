@@ -82,6 +82,10 @@ One file names the modes to turn on and has one section per mode::
     live_window = "10m"                # the time frame the page starts with (the user changes it)
     live_max_window = "24h"            # the longest time frame the user may follow
 
+    [git]                              # the certificates git checks on an https git server (testsuit.gittls)
+    ssl_ca_info = "company-ca.pem"     # a CA bundle (PEM) that holds the server's certificate authority (default: git's own)
+    ssl_backend = "schannel"           # Windows only: the Windows certificate store, as the browsers (default: Git for Windows')
+
     [grafana]                          # optional: the Grafana of the Grafana datasource tool (testsuit.datatools.grafana)
     url = "https://grafana.lab"
     user = "testsuit"                  # a Grafana server admin (any org), or token_file: a service account (one org)
@@ -447,6 +451,13 @@ class CacheSettings(_Model):
         return v
 
 
+class GitSettings(_Model):
+    # the certificates git checks on an https git server (testsuit.gittls): a CA bundle (PEM, relative to this file),
+    # and on Windows the TLS library of Git for Windows (schannel: the Windows certificate store)
+    ssl_ca_info: str | None = None
+    ssl_backend: Literal["openssl", "schannel"] | None = None
+
+
 # the tools (top-level tabs of the exploit mode alone, subtabs of the Tools tab with both modes, of the Exploit tab of
 # the sequencer alone), in their order: name -> label
 TOOLS = {"extract": "Extract", "inspect": "Inspect", "delete": "Delete DB data", "grafana": "Grafana datasource"}
@@ -566,6 +577,7 @@ class AppConfig(_Model):
     log: LogSettings = Field(default_factory=LogSettings)
     tools: ToolsSettings = Field(default_factory=ToolsSettings)
     plot: PlotSettings = Field(default_factory=PlotSettings)
+    git: GitSettings = Field(default_factory=GitSettings)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     destinations: dict[str, dict[str, Any]] = Field(default_factory=dict)
     # the Grafana the Grafana datasource tool creates datasources in; None: no Grafana, the tool is not offered
@@ -788,4 +800,15 @@ def load_config(path: str | os.PathLike | None = None) -> AppConfig:
         raise ConfigError(f"invalid configuration '{file}':\n{e}") from e
     config.file = file.resolve()
     config.given = data
+    apply_git_settings(config)
     return config
+
+
+def apply_git_settings(config: AppConfig) -> None:
+    """The [git] settings put in the environment of the git commands of testsuit and of its child processes
+    (testsuit.gittls). A CA bundle that is not a file is an error, reported at the start."""
+    from testsuit import gittls
+    ca_info = config.path(config.git.ssl_ca_info)
+    if ca_info is not None and not ca_info.is_file():
+        raise ConfigError(f"'{config.file}': git.ssl_ca_info: no file '{ca_info}'")
+    gittls.apply(ca_info, config.git.ssl_backend)

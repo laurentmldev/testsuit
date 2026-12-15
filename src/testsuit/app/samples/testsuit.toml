@@ -187,6 +187,22 @@ modes = ["exploit"]
 # this available (the machine's, or its container's cgroup limit), and fails after 5 minutes. Default: 1GB.
 #memory_reserve = "1GB"
 
+# ── [git]: the certificates git checks ───────────────────────────────────────────────────────────────────────
+# For the pull, push and clone of the workspaces and tests repositories on an https git server. A company's server
+# often has a certificate signed by the company's own certificate authority, which the browsers trust and git may not:
+# git then fails with "SSL certificate problem: unable to get local issuer certificate". The certificate is always
+# checked (nothing here turns that off). These settings apply to the git commands of testsuit only (as git -c, so they
+# win over git's own configuration for them), and need git 2.31 or later.
+#[git]
+# A CA bundle (PEM file) holding the certificate of that authority (and of any intermediate one): it replaces git's
+# own bundle, so put in it the public authorities too when git also talks to public servers (default: git's own).
+#ssl_ca_info = "company-ca.pem"
+# Windows only (ignored elsewhere): the TLS library of Git for Windows. "schannel" checks against the Windows
+# certificate store, as the browsers do, which usually holds the company's authority already; "openssl" uses its own
+# bundle (default: what Git for Windows was installed with, usually openssl). With ssl_ca_info too, Secure Channel
+# checks against that bundle instead.
+#ssl_backend = "schannel"
+
 # ── [plot]: the Live mode of the Plot page ───────────────────────────────────────────────────────────────────
 # Live follows the newest data of a database source, or of a CSV file being written (rows appended in time order):
 # refreshed a few times a second, each line read as the min and max of what one pixel of the plot shows (the

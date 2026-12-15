@@ -694,7 +694,7 @@ function PullDialog({ repo, onClose, onPulled }: { repo: string; onClose: () => 
       <button className="primary" disabled={busy || !creds.complete} onClick={pull}>{busy ? tr("Pulling…") : tr("Pull")}</button>
     }>
       <p>{tr("Fetches the branch of the repository and brings its folder to its latest commit. Refused while it has changes not committed or not pushed.")}</p>
-      {result && !result.ok && <div className="banner error"><strong>{tr("Not pulled:")}</strong> {result.error}{result.hint && <div>{result.hint}.</div>}</div>}
+      {result && !result.ok && <div className="banner error"><strong>{tr("Not pulled:")}</strong> {result.error}{result.hint && <div>{tr(result.hint)}.</div>}</div>}
       <CredentialsFields creds={creds} help={tr("Your own, if the repository needs them to be read: used for this pull only, never stored.")} />
     </Dialog>
   );

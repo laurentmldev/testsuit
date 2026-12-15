@@ -3739,5 +3739,12 @@
  "zwysz7": "Dynamische Tags",
  "zz4lgd": "Eintrag {0}",
  "zzgpm1": "dieser Schritt und die folgenden laufen erneut, dann wird dieser Vorgang erneut abgefragt",
- "36dlig": "Schlüssel werden geprüft…"
+ "36dlig": "Schlüssel werden geprüft…",
+ "dirdug": "prüfen Sie die Zugangsdaten und ihre Rechte auf dem Repository",
+ "6jod75": "git vertraut dem Zertifikat des git-Servers nicht (oft eine firmeneigene Zertifizierungsstelle): geben Sie git das Zertifikat dieser Stelle mit [git] ssl_ca_info in testsuit.toml, oder verwenden Sie unter Windows den Windows-Zertifikatspeicher mit [git] ssl_backend = \"schannel\"",
+ "dmg2cd": "der Branch hat sich inzwischen bewegt: pullen, dann erneut pushen",
+ "1b952vb": "upstream hat Dateien geändert, die hier lokale Änderungen haben: diese zuerst committen und pushen oder verwerfen",
+ "qr87ut": "der Branch hat nicht gepushte Commits: zuerst pushen",
+ "kjc295": "der Ordner hat nicht gepushte Commits: zuerst pushen",
+ "1jwibx1": "der Branch hat sich inzwischen bewegt: die Sitzung auf die neueste Revision rebasen und erneut pushen"
 }

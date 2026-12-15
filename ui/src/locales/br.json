@@ -3739,5 +3739,12 @@
  "zwysz7": "Tikedennoù dinamek",
  "zz4lgd": "enmont {0}",
  "zzgpm1": "ar bazenn-se hag ar re war he lerc'h a dro en-dro, ha goude e vez goulennet an oberadenn-mañ en-dro",
- "36dlig": "O wiriañ an alc'hwezioù…"
+ "36dlig": "O wiriañ an alc'hwezioù…",
+ "dirdug": "gwiriit an titouroù anaout hag o gwirioù war ar c'havlec'h",
+ "6jod75": "ne fiz ket git e testeni ar servijer git (alies un aotrouniezh testeniañ dezhi an embregerezh): roit da git testeni an aotrouniezh-se gant [git] ssl_ca_info e testsuit.toml, pe war Windows implijit stal testenioù Windows gant [git] ssl_backend = \"schannel\"",
+ "dmg2cd": "fiñvet eo ar skourr en amzer-se: graet ur pull, ha goude ur push en-dro",
+ "1b952vb": "kemmet en deus an uskor restroù o deus kemmoù lec'hel amañ: kentoc'h, commitit ha pushit anezho, pe nullit anezho",
+ "qr87ut": "commitoù n'int ket bet pushet en deus ar skourr: pushit anezho da gentañ",
+ "kjc295": "commitoù n'int ket bet pushet en deus an teuliad: pushit anezho da gentañ",
+ "1jwibx1": "fiñvet eo ar skourr en amzer-se: rebasit an dalc'h war an adweladenn ziwezhañ ha pushit en-dro"
 }

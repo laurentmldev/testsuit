@@ -355,6 +355,10 @@ reserve = "1GB"                    # free space a sync must leave
 [log]                              # tsqd.log rolls at midnight (tsqd.log.<date>); older than this are deleted
 keep = "30d"                       # a duration, or "forever"; default 30d
 
+[git]                              # the certificates git checks on an https git server: see "Git and certificates" below
+ssl_ca_info = "company-ca.pem"     # a CA bundle (PEM) holding the server's certificate authority (default: git's own)
+ssl_backend = "schannel"           # Windows only: check against the Windows certificate store (default: Git for Windows')
+
 [sequencer]
 listen = "127.0.0.1:8640"          # where the tsqd testsuit starts listens (keep it on 127.0.0.1)
 restart = true                     # start tsqd again when it ends by itself
@@ -474,6 +478,21 @@ Datapacks tab does for the tests repositories:
 - credentials are typed for one pull or push and never stored. With login off, *none* uses this machine's own git
   configuration (credential helper, SSH agent); with login on, a push needs your own;
 - branches stay with your own git tools.
+
+**Git and certificates.** Pull, push and clone talk to the git server with the machine's own `git`. A company's git
+server often has a certificate signed by the company's own certificate authority: the browsers trust it, git may not,
+and fails with `SSL certificate problem: unable to get local issuer certificate`. The UI then says so, instead of
+pointing at the credentials. Two fixes in `testsuit.toml`, applied to the git commands of testsuit only (git 2.31 or
+later), the certificate always checked:
+
+- `[git] ssl_backend = "schannel"` (Windows): Git for Windows checks against the Windows certificate store, as the
+  browsers do; it usually holds the company's authority already. Git for Windows otherwise uses its own bundle of
+  public authorities (OpenSSL), unless it was installed with "Use the native Windows Secure Channel library".
+- `[git] ssl_ca_info = "<file>.pem"`: a CA bundle that holds the company's authority (and its intermediate ones),
+  relative to `testsuit.toml`; it replaces git's own bundle. A missing file is an error at the start.
+
+The same can be done once for every git tool of the machine: `git config --global http.sslBackend schannel`, or
+`git config --global http.sslCAInfo <file>`.
 
 **The left panel of the criteria editor** (*Edit*) lists the scenarios as cards grouped by their folder tree (a folder
 folds; a chain of folders holding nothing else is one line).

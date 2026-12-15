@@ -49,6 +49,7 @@ from typing import Any, Callable
 import yaml
 from pydantic import ValidationError
 
+from testsuit import gittls
 from testsuit.exploit.editor.service import (CriteriaFolder, KeySource, criteria_folder, forget_criteria_folder,
                                              is_scenario, is_utests)
 from testsuit.reqs.backend import describe_req_backends
@@ -743,7 +744,9 @@ class Editor:
                                     env=self._git_env(credentials))
             if result.returncode:
                 shutil.rmtree(dest, ignore_errors=True)
-                raise SequencerError("cannot clone the repository: " + self._scrub((result.stderr or result.stdout).strip(), credentials))
+                error = self._scrub((result.stderr or result.stdout).strip(), credentials)
+                raise SequencerError("cannot clone the repository: " + error
+                                     + (f" ({gittls.CERTIFICATE_HINT})" if gittls.is_certificate_error(error) else ""))
             if path and not (dest / path).is_dir():
                 shutil.rmtree(dest, ignore_errors=True)
                 raise SequencerError(f"the repository has no folder '{path}'")
@@ -912,8 +915,9 @@ class Editor:
                                 cwd=root, capture_output=True, text=True, timeout=300,
                                 env=self._git_env(credentials))
         if result.returncode:
-            return {"ok": False, "error": self._scrub((result.stderr or result.stdout).strip(), credentials),
-                    "hint": "check the credentials and their rights on the repository"}
+            error = self._scrub((result.stderr or result.stdout).strip(), credentials)
+            return {"ok": False, "error": error,
+                    "hint": gittls.hint(error, "check the credentials and their rights on the repository")}
         merged = subprocess.run(["git", "merge", "--quiet", "--ff-only", f"origin/{branch}"], cwd=root,
                                 capture_output=True, text=True)
         if merged.returncode:
@@ -3776,7 +3780,7 @@ class Editor:
             why = self._scrub((result.stderr or result.stdout).strip(), credentials)
             hint = ("the branch moved meanwhile: rebase the session on the latest revision and push again"
                     if re.search(r"rejected|non-fast-forward|fetch first", why) else
-                    "check the credentials and their rights on the repository")
+                    gittls.hint(why, "check the credentials and their rights on the repository"))
             return {"ok": False, "error": why, "hint": hint}
         record = {"commit": commit, "tag": tag, "author": f"{author_name} <{author_email}>", "message": message,
                   "branch": session.branch, "at": now(), "session": session.id}
@@ -3796,7 +3800,8 @@ class Editor:
                                  "--tags", "origin"], cwd=session.root, capture_output=True, text=True, timeout=300,
                                 env=self._git_env(credentials))
         if result.returncode:
-            return {"ok": False, "error": self._scrub(result.stderr.strip(), credentials)}
+            error = self._scrub((result.stderr or result.stdout).strip(), credentials)
+            return {"ok": False, "error": error, **({"hint": gittls.CERTIFICATE_HINT} if gittls.is_certificate_error(error) else {})}
         _git(session.root, "add", "-A")
         before = len(_git(session.root, "stash", "list").splitlines())
         stashed = _git(session.root, "stash", "push", "--quiet", "--include-untracked", "-m", "editor", check=False)
