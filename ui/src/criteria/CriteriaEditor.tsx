@@ -778,7 +778,7 @@ function runnerSkeleton(scenarios: ScenarioInfo[], path: string): string {
 # scenario (or each scenario of a folder) on its data. Run it with: exploit_runner ${path.split("/").pop()}
 name: ${first ? `${first.name} campaign` : "My campaign"}
 ${dicts.length ? `dictionaries: [${dicts.join(", ")}]` : "# dictionaries: [values.yml]      # keys rendering the scenarios"}
-data_path: data                       # the data of every session that has none of its own
+defaultDataPath: data                 # the data of every session without a data_path of its own
 
 ${session}:
   testruns_path: ${first ? relTo(path, first.path) : "criteria/my_scenario"}

@@ -393,7 +393,7 @@ after_loop:
 RUNNER = """# Exploitation of the limits
 name: Limits campaign
 dictionaries: [values.yml]
-data_path: limits/high
+defaultDataPath: limits/high
 minDate: 3
 nominal:
   testruns_path: limits/scenario
@@ -420,7 +420,7 @@ def test_runner_lint(folder):
     assert ok["problems"] == []
     assert ok["sessions"] == [{"name": "nominal", "testruns_path": "limits/scenario", "testruns": ["limits/scenario"],
                                "exists": True}]
-    text = RUNNER.replace("values.yml", "gone.yml").replace("data_path: limits/high\n", "").replace("maxDate", "maxdate") \
+    text = RUNNER.replace("values.yml", "gone.yml").replace("defaultDataPath: limits/high\n", "").replace("maxDate", "maxdate") \
         + "speling: 1\nsecond:\n  testruns_path: limits/nope\n  data_path: testrun_path(nominal)/x.h5\nthird: {}\n"
     lint = folder.runner_lint("campaign.yml", text)
     found = {(p["entry"], p["field"]): p for p in lint["problems"]}
@@ -433,11 +433,13 @@ def test_runner_lint(folder):
     assert found[("third", "testruns_path")]["message"].startswith("session 'third' has no testruns_path")
     assert folder.runner_lint("campaign.yml", "a: [")["problems"][0]["message"].startswith("not YAML")
     assert folder.runner_lint("campaign.yml", "name: x\n")["problems"][0]["message"].startswith("no session")
+    renamed = folder.runner_lint("campaign.yml", RUNNER.replace("defaultDataPath", "data_path"))["problems"]
+    assert [p["message"] for p in renamed if p["field"] == "data_path" and not p["entry"]][0].startswith("'data_path' at the top is now 'defaultDataPath'")
 
 
 def test_runner_lint_outside_the_folder(folder, tmp_path):
     """A path outside the folder is checked only when the folder says so (the exploit mode, on the user's machine)."""
-    text = f"data_path: {tmp_path / 'nope'}\ns:\n  testruns_path: limits/scenario\n"
+    text = f"defaultDataPath: {tmp_path / 'nope'}\ns:\n  testruns_path: limits/scenario\n"
     assert folder.runner_lint("campaign.yml", text)["problems"] == []
     folder.outside = True
     assert folder.runner_lint("campaign.yml", text)["problems"][0]["message"].startswith("data not found")

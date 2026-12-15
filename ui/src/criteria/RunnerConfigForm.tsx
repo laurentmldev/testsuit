@@ -23,7 +23,7 @@ import type { Overview, Problem, RunnerLint } from "./adapter";
 import { tr, trx } from "../i18n";
 
 /** What a configuration holds besides its sessions (service.py RUNNER_GLOBALS), and the dates (also of a session). */
-export const RUNNER_GLOBALS = ["name", "description", "results_path", "data_path", "dictionaries", "dico_files", "keys"];
+export const RUNNER_GLOBALS = ["name", "description", "results_path", "defaultDataPath", "dictionaries", "dico_files", "keys"];
 const DATES = ["minDate", "maxDate", "shiftDateSec", "shiftDateRegex"];
 
 /** The help of a field (as the sample of the exploit README says it). */
@@ -31,7 +31,7 @@ const help = (field: string): string => ({
   name: tr("The name of the run, in the report."),
   description: tr("What the run is for, in Markdown: shown in the report."),
   results_path: tr("Where the results and the report are written, relative to this file (default: its folder)."),
-  data_path: tr("The data (folders of test runs) of every session that has none of its own. `testrun_path(<session>)/<path>` points into the results of an earlier session."),
+  defaultDataPath: tr("The data (folders of test runs) of every session that has none of its own. `testrun_path(<session>)/<path>` points into the results of an earlier session."),
   dictionaries: tr("YAML files of keys that render the scenarios (`{{ my.key }}`), each one over the ones before it."),
   dico_files: tr("Another name of `dictionaries`, read after them."),
   keys: tr("Keys set for this run over the dictionaries (dotted names allowed): written in `custom_keys.yml`, listed in the report."),
@@ -56,7 +56,7 @@ export function runnerSchema() {
       name: { type: "string", description: help("name") },
       description: { type: "string", description: help("description") },
       results_path: { type: "string", description: help("results_path") },
-      data_path: { ...PATHS, description: help("data_path") },
+      defaultDataPath: { ...PATHS, description: help("defaultDataPath") },
       dictionaries: { ...PATHS, description: help("dictionaries") },
       dico_files: { ...PATHS, description: help("dico_files") },
       keys: { type: "object", description: help("keys") },
@@ -271,9 +271,9 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
         {optional(["description", "results_path", "keys"], data, (k) => setTop(k, k === "keys" ? { "my.key": "" } : k === "results_path" ? "results" : tr("What this run is for.")))}
       </Section>
       <Section title={tr("Data and dates")} help={tr("The data of every session that has none of its own, and the part of it the checks look at.")}>
-        <Field label={tr("Default data")} help={help("data_path")} error={problemOf(null, "data_path")}
-          hint={!asList(data.data_path).length && sessions.some(([, s]) => s.data_path === undefined) ? tr("A session without data of its own needs this.") : undefined}>
-          <Tags value={asList(data.data_path)} onChange={(v) => setTop("data_path", v)} choices={dataChoices()} placeholder={tr("a folder of test runs…")} />
+        <Field label={tr("Default Data")} help={help("defaultDataPath")} error={problemOf(null, "defaultDataPath") || problemOf(null, "data_path")}
+          hint={!asList(data.defaultDataPath).length && sessions.some(([, s]) => s.data_path === undefined) ? tr("A session without data of its own needs this.") : undefined}>
+          <Tags value={asList(data.defaultDataPath)} onChange={(v) => setTop("defaultDataPath", v)} choices={dataChoices()} placeholder={tr("a folder of test runs…")} />
         </Field>
         {dateFields(data, setTop, null)}
         {optional(DATES, data, (k) => setTop(k, k === "shiftDateRegex" ? ".*" : 0))}
@@ -308,7 +308,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
                 </Field>
               ) : problemOf(name, "data_path") && <div className="error-text">{problemOf(name, "data_path")}</div>}
               {dateFields(s, (k, v) => setSession(name, k, v), name)}
-              {optional(["data_path", ...DATES], s, (k) => setSession(name, k, k === "data_path" ? (asList(data.data_path).length ? asList(data.data_path) : ["data"]) : k === "shiftDateRegex" ? ".*" : 0))}
+              {optional(["data_path", ...DATES], s, (k) => setSession(name, k, k === "data_path" ? (asList(data.defaultDataPath).length ? asList(data.defaultDataPath) : ["data"]) : k === "shiftDateRegex" ? ".*" : 0))}
               {Object.keys(s).filter((k) => !["testruns_path", "data_path", ...DATES].includes(k)).map((k) => (
                 <div key={k} className="banner warn small">{trx("{0} is not a setting of a session: ignored by exploit_runner.", <code>{k}</code>)}</div>
               ))}
