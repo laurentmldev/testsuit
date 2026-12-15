@@ -500,15 +500,17 @@ The same can be done once for every git tool of the machine: `git config --globa
 configuration and dictionary (a folder folds; a chain of folders holding nothing else is one line).
 
 - A folder is a row with a folder icon, its content indented along a guide line; a card is a box with a stripe of the
-  color of its kind (*scenario*, *config*, *dictionary*). In a folder come its configurations first, then its
-  scenarios and dictionaries, then its subfolders.
+  color of its kind (*scenario*, *config*, *dictionary*). In a folder come its files first (configurations, then
+  dictionaries), then its scenarios, then its subfolders. A scenario whose folder holds other things too (a
+  configuration, a dictionary, subfolders) has its card in that folder, so that the folder is listed once.
 - A card is two lines (its name, then a summary: testcases, configuration name, who names the dictionary), expanded
   when one of its files is open (the files of a scenario, the sessions of a configuration, the keys of a dictionary);
   hovering it lists its details.
 - The dictionaries are the YAML files of keys a test definition, a unit tests file or an exploit_runner configuration
   names (with who names it); in the exploit mode, also the other YAML mappings of the workspace outside the test
   definitions' folders (named by nothing yet: *unused*).
-- An exploit_runner configuration that does not read as one any more (not YAML, no session left) stays listed, with
+- An exploit_runner configuration is a YAML file with sessions, or any `*.runner.yml` file (the name new ones get):
+  such a file stays one even with no session left. One that does not read as one any more stays listed, with
   its error, to be fixed (its form offers its YAML view when it does not parse).
 
 - **⇥** next to *Quick search* makes the panel twice as wide, its folder levels indented deeper, to explore a big tree (**⇤** back; remembered in this

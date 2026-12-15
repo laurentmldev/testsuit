@@ -3748,7 +3748,6 @@
  "kjc295": "la carpeta tiene commits sin enviar: haz push de ellos primero",
  "1jwibx1": "la rama ha avanzado mientras tanto: haz rebase de la sesión sobre la última revisión y push de nuevo",
  "q3wi8f": "Nueva configuración de exploit_runner",
- "uv0756": "Un archivo YAML de sesiones, cada una ejecuta un escenario sobre sus datos: ejecutado por exploit_runner, o elegido en la página Ejecutar.",
  "1yuf10x": "Configuración de exploit_runner",
  "1y61xwn": "Sus sesiones se ejecutan una tras otra, cada una un escenario (o cada escenario de una carpeta) sobre sus datos. El formulario ofrece los escenarios del espacio de trabajo y los ajustes aún no escritos; la vista YAML también los completa. Ejecútela con {0}, o elíjala en la página Ejecutar.",
  "1hpfg0v": "{0} sesión(es)",
@@ -3850,5 +3849,6 @@
  "1mfqkj9": "nombrado por {0}",
  "1nzwaa6": "Abrir la vista YAML",
  "1wpiiez": "El doble de ancho: más fácil de explorar (recordado en este navegador)",
- "3sjiz3": "Volver al ancho habitual de este panel"
+ "3sjiz3": "Volver al ancho habitual de este panel",
+ "tnsrne": "Un archivo YAML de sesiones, cada una ejecutando un escenario sobre sus datos: ejecutado por exploit_runner, o elegido en la página Ejecutar. Llamado *.runner.yml, sigue siendo una configuración incluso sin sesión."
 }

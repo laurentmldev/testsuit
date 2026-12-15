@@ -3748,7 +3748,6 @@
  "kjc295": "la carpeta té commits no enviats: feu-ne push primer",
  "1jwibx1": "la branca ha avançat mentrestant: feu rebase de la sessió sobre l'última revisió i push de nou",
  "q3wi8f": "Nova configuració d'exploit_runner",
- "uv0756": "Un fitxer YAML de sessions, cadascuna executa un escenari sobre les seves dades: executat per exploit_runner, o triat a la pàgina Executa.",
  "1yuf10x": "Configuració d'exploit_runner",
  "1y61xwn": "Les seves sessions s'executen una darrere l'altra, cadascuna un escenari (o cada escenari d'una carpeta) sobre les seves dades. El formulari ofereix els escenaris de l'espai de treball i els paràmetres encara no escrits; la vista YAML també els completa. Executeu-la amb {0}, o trieu-la a la pàgina Executa.",
  "1hpfg0v": "{0} sessió(ns)",
@@ -3850,5 +3849,6 @@
  "1mfqkj9": "anomenat per {0}",
  "1nzwaa6": "Obre la vista YAML",
  "1wpiiez": "El doble d’ample: més fàcil d’explorar (recordat en aquest navegador)",
- "3sjiz3": "Torna a l’amplada habitual d’aquest tauler"
+ "3sjiz3": "Torna a l’amplada habitual d’aquest tauler",
+ "tnsrne": "Un fitxer YAML de sessions, cadascuna executant un escenari sobre les seves dades: executat per exploit_runner, o triat a la pàgina Executa. Anomenat *.runner.yml, continua sent una configuració fins i tot sense sessió."
 }

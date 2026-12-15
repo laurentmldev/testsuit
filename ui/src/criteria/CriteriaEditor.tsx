@@ -84,6 +84,17 @@ function folderTree(scenarios: ScenarioInfo[], runners: RunnerConfigInfo[], dict
   for (const s of scenarios) nodeOf(dirOf(s.path)).scenarios.push(s);
   for (const r of runners) nodeOf(dirOf(r.path)).runners.push(r);
   for (const d of dicts) nodeOf(dirOf(d.path)).dicts.push(d);
+  // a scenario whose own folder holds other things too (a configuration, a dictionary, subfolders): its card goes in
+  // that folder, so that the folder is listed once
+  const adopt = (n: FolderNode) => {
+    n.folders.forEach(adopt);
+    n.scenarios = n.scenarios.filter((s) => {
+      const own = n.folders.find((f) => f.path === s.path);
+      if (own) own.scenarios.unshift(s);
+      return !own;
+    });
+  };
+  adopt(root);
   const compress = (n: FolderNode): FolderNode => {
     n.folders = n.folders.map(compress).sort((a, b) => a.label.localeCompare(b.label));
     while (n.path && n.folders.length === 1 && !holdsItems(n)) {
@@ -430,7 +441,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
           content: `# Checks of the ${label} scenario (mexploit).\n` }) },
       { label: tr("exploit_runner configuration…"), title: tr("A new exploit_runner configuration, with a first session"),
         onClick: () => { const path = newRunnerPath(dir, runners); setCreating({ title: tr("New exploit_runner configuration"), path, content: runnerSkeleton(scenarios, path),
-          help: tr("A YAML file of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page."), relative: true }); } },
+          help: tr("A YAML file of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page. Named *.runner.yml, it stays a configuration even with no session."), relative: true }); } },
       { label: tr("Dictionary…"), title: tr("A YAML file of keys rendering the scenarios ({{ my.key }})"),
         onClick: () => setCreating({ title: tr("New dictionary"), path: newDictPath(dir, dicts), content: DICT_SKELETON,
           help: onDisk ? tr("Keys rendering the scenarios ({{ my.key }}): name it in a test definition, a unit tests file or an exploit_runner configuration (dictionaries).")
@@ -457,8 +468,8 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
     ));
     const dictCards = n.dicts.filter((d) => matchesFile(d.path)).map((d) => <DictCard key={d.path} d={d} current={file} open={open} hits={hits} />);
     const folders = n.folders.filter(hasCards).map((f) => renderFolder(f, depth + 1));
-    // in a folder: its configurations first, then its scenarios and dictionaries, then its subfolders
-    if (!n.path) return <>{configs}{cards}{dictCards}{folders}</>;
+    // in a folder: its files first (configurations, dictionaries), then its scenarios, then its subfolders
+    if (!n.path) return <>{configs}{dictCards}{cards}{folders}</>;
     const isFolded = folded.has(n.path) && !hits;
     return (
       <div key={n.path} className="crit-folder">
@@ -470,7 +481,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
             <MenuButton label="+" caret={false} className="mini" title={tr("Create in {0}: a subfolder, a testcase, an exploit_runner configuration or a dictionary", n.path)} items={newIn(n.path)} />
           </span>
         </div>
-        {!isFolded && <div className="crit-folder-body">{configs}{cards}{dictCards}{folders}</div>}
+        {!isFolded && <div className="crit-folder-body">{configs}{dictCards}{cards}{folders}</div>}
       </div>
     );
   };
@@ -824,7 +835,7 @@ function NewFolderDialog({ parent, onClose, onCreate }: { parent: string; onClos
 function newRunnerPath(dir: string, runners: RunnerConfigInfo[]): string {
   const taken = new Set(runners.map((r) => r.path));
   for (let n = 1; ; n++) {
-    const path = `${dir ? dir + "/" : ""}exploit_config${n > 1 ? `_${n}` : ""}.yml`;
+    const path = `${dir ? dir + "/" : ""}exploit${n > 1 ? `_${n}` : ""}.runner.yml`;
     if (!taken.has(path)) return path;
   }
 }
