@@ -271,7 +271,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
         {optional(["description", "results_path", "keys"], data, (k) => setTop(k, k === "keys" ? { "my.key": "" } : k === "results_path" ? "results" : tr("What this run is for.")))}
       </Section>
       <Section title={tr("Data and dates")} help={tr("The data of every session that has none of its own, and the part of it the checks look at.")}>
-        <Field label={tr("Data")} help={help("data_path")} error={problemOf(null, "data_path")}
+        <Field label={tr("Default data")} help={help("data_path")} error={problemOf(null, "data_path")}
           hint={!asList(data.data_path).length && sessions.some(([, s]) => s.data_path === undefined) ? tr("A session without data of its own needs this.") : undefined}>
           <Tags value={asList(data.data_path)} onChange={(v) => setTop("data_path", v)} choices={dataChoices()} placeholder={tr("a folder of test runs…")} />
         </Field>
