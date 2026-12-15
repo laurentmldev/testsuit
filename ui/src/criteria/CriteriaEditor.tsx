@@ -20,8 +20,8 @@ import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRe
 import { ApiError } from "../api";
 import { Dialog } from "../fields";
 import { CodeEditor, type Marker } from "../monaco";
-import { attempt, classes, Markdown, notify, relPath, Spinner } from "../util";
-import type { CriteriaAdapter, CriterionInfo, Description, FileDoc, Overview, Problem, RequirementsList, RunEntry, RunnerConfigInfo, RunnerLint, ScenarioInfo, SearchMatch, UtestsInfo } from "./adapter";
+import { attempt, classes, Markdown, MenuButton, notify, relPath, Spinner } from "../util";
+import type { CriteriaAdapter, CriterionInfo, Description, DictionaryInfo, FileDoc, Overview, Problem, RequirementsList, RunEntry, RunnerConfigInfo, RunnerLint, ScenarioInfo, SearchMatch, UtestsInfo } from "./adapter";
 import { currentUsername, needs } from "../auth";
 import { lastPath, rememberPath } from "../secrets";
 import { DataView } from "./DataView";
@@ -47,6 +47,8 @@ function cardFiles(s: ScenarioInfo, utests: UtestsInfo[]): string[] {
   return [...s.files, ...s.critlibs, ...(s.included || []), ...utests.flatMap((u) => [u.path, ...(u.cases || []).flatMap((c) => c.data_files)])];
 }
 
+const WIDE_KEY = "testsuit.criteria.wideTree";
+
 // the file last opened in each card, per user and workspace, in this browser
 const lastKey = (label: string) => `testsuit.criteria.last:${currentUsername() || ""}:${label}`;
 function lastFiles(label: string): Record<string, string> {
@@ -62,23 +64,29 @@ function rememberLast(label: string, scenario: string, file: string) {
   } catch { /* private window: not remembered */ }
 }
 
-/** A folder of the left panel: its scenario cards and subfolders (a chain of folders with nothing else is one). */
-interface FolderNode { path: string; label: string; folders: FolderNode[]; scenarios: ScenarioInfo[] }
-function folderTree(scenarios: ScenarioInfo[]): FolderNode {
-  const root: FolderNode = { path: "", label: "", folders: [], scenarios: [] };
-  for (const s of scenarios) {
+/** A folder of the left panel: its exploit_runner configurations, scenario cards, dictionaries and subfolders (a
+ *  chain of folders with nothing else is one). */
+interface FolderNode { path: string; label: string; folders: FolderNode[]; scenarios: ScenarioInfo[]; runners: RunnerConfigInfo[]; dicts: DictionaryInfo[] }
+const emptyNode = (path: string, label: string): FolderNode => ({ path, label, folders: [], scenarios: [], runners: [], dicts: [] });
+const holdsItems = (n: FolderNode) => n.scenarios.length + n.runners.length + n.dicts.length > 0;
+function folderTree(scenarios: ScenarioInfo[], runners: RunnerConfigInfo[], dicts: DictionaryInfo[]): FolderNode {
+  const root = emptyNode("", "");
+  const nodeOf = (dir: string): FolderNode => {
     let node = root;
-    for (const part of dirOf(s.path).split("/").filter(Boolean)) {
+    for (const part of dir.split("/").filter(Boolean)) {
       const path = node.path ? `${node.path}/${part}` : part;
       let next = node.folders.find((f) => f.path === path);
-      if (!next) node.folders.push(next = { path, label: part, folders: [], scenarios: [] });
+      if (!next) node.folders.push(next = emptyNode(path, part));
       node = next;
     }
-    node.scenarios.push(s);
-  }
+    return node;
+  };
+  for (const s of scenarios) nodeOf(dirOf(s.path)).scenarios.push(s);
+  for (const r of runners) nodeOf(dirOf(r.path)).runners.push(r);
+  for (const d of dicts) nodeOf(dirOf(d.path)).dicts.push(d);
   const compress = (n: FolderNode): FolderNode => {
     n.folders = n.folders.map(compress).sort((a, b) => a.label.localeCompare(b.label));
-    while (n.path && n.folders.length === 1 && !n.scenarios.length) {
+    while (n.path && n.folders.length === 1 && !holdsItems(n)) {
       const only = n.folders[0];
       n = { ...only, label: `${n.label}/${only.label}` };
     }
@@ -86,7 +94,7 @@ function folderTree(scenarios: ScenarioInfo[]): FolderNode {
   };
   const top = compress(root);
   // one folder holding everything: shown as it is, not as a folder of the root
-  return top.scenarios.length || top.folders.length !== 1 ? top : { ...top, folders: [compress(top.folders[0])] };
+  return holdsItems(top) || top.folders.length !== 1 ? top : { ...top, folders: [compress(top.folders[0])] };
 }
 
 function scenarioOf(ov: Overview | null, path: string | null): ScenarioInfo | null {
@@ -397,17 +405,46 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
     const target = last && cardFiles(s, utestsOf(s)).includes(last) ? last : s.files[0];
     if (target) open(target);
   };
-  const tree = useMemo(() => folderTree(scenarios), [scenarios]);
+  const dicts = useMemo(() => (ov?.dictionaries || []).filter((d) => !scope || d.path.startsWith(scope.replace(/\/?$/, "/"))), [ov, scope]);
+  const tree = useMemo(() => folderTree(scenarios, runners, dicts), [scenarios, runners, dicts]);
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const toggleFolder = (path: string) => setFolded((f) => { const n = new Set(f); if (n.has(path)) n.delete(path); else n.add(path); return n; });
-  const [newFolder, setNewFolder] = useState<string | null>(null);     // the folder the new one goes in
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  // the left panel twice as wide, to explore a big tree (remembered in this browser)
+  const [wideTree, setWideTree] = useState(() => { try { return localStorage.getItem(WIDE_KEY) === "1"; } catch { return false; } });
+  const toggleWide = () => setWideTree((w) => { try { localStorage.setItem(WIDE_KEY, w ? "0" : "1"); } catch { /* not remembered */ } return !w; });     // the folder the new one goes in
   const matchesCard = (s: ScenarioInfo) => !hits || s.name.toLowerCase().includes(query.trim().toLowerCase())
     || cardFiles(s, utestsOf(s)).some((f) => hits.has(f));
-  const hasCards = (n: FolderNode): boolean => n.scenarios.some(matchesCard) || n.folders.some(hasCards);
+  const q = query.trim().toLowerCase();
+  const matchesFile = (path: string) => !hits || base(path).toLowerCase().includes(q) || hits.has(path);
+  const hasCards = (n: FolderNode): boolean => n.scenarios.some(matchesCard) || n.runners.some((r) => matchesFile(r.path))
+    || n.dicts.some((d) => matchesFile(d.path)) || n.folders.some(hasCards);
+  // what the + of a folder (or New… for the root) creates in it
+  const newIn = (dir: string) => {
+    const at = (name: string) => (dir ? `${dir}/${name}` : name);
+    const label = base(dir) || "scenario";
+    return [
+      { label: tr("Subfolder of scenarios…"), title: tr("A new folder of scenarios, with its first scenario file"), onClick: () => setNewFolder(dir) },
+      { label: tr("Testcase…"), title: tr("A scenario file in this folder: the folder becomes a scenario (its files run in the order of their names)"),
+        onClick: () => setCreating({ title: tr("New testcase"), path: at(`${label}.mexploit.yml`), help: tr("A scenario file: the scenario files of a folder run in the order of their names."),
+          content: `# Checks of the ${label} scenario (mexploit).\n` }) },
+      { label: tr("exploit_runner configuration…"), title: tr("A new exploit_runner configuration, with a first session"),
+        onClick: () => { const path = newRunnerPath(dir, runners); setCreating({ title: tr("New exploit_runner configuration"), path, content: runnerSkeleton(scenarios, path),
+          help: tr("A YAML file of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page."), relative: true }); } },
+      { label: tr("Dictionary…"), title: tr("A YAML file of keys rendering the scenarios ({{ my.key }})"),
+        onClick: () => setCreating({ title: tr("New dictionary"), path: newDictPath(dir, dicts), content: DICT_SKELETON,
+          help: onDisk ? tr("Keys rendering the scenarios ({{ my.key }}): name it in a test definition, a unit tests file or an exploit_runner configuration (dictionaries).")
+            : tr("Keys rendering the scenarios ({{ my.key }}): listed here once a test definition, a unit tests file or an exploit_runner configuration names it (dictionaries).") }) },
+    ];
+  };
   const renderFolder = (n: FolderNode, depth: number): ReactNode => {
+    const configs = n.runners.filter((r) => matchesFile(r.path)).map((r) => (
+      <RunnerCard key={r.path} r={r} current={file} open={open} hits={hits}
+        problems={runnerOpen && file === r.path ? runnerLint?.problems || [] : []} />
+    ));
     const cards = n.scenarios.filter(matchesCard).map((s) => (
       <ScenarioTree key={s.path} s={s} utests={utestsOf(s)} current={file} problems={s.path === scenarioPath ? problems : []} open={open}
-        hits={hits && !s.name.toLowerCase().includes(query.trim().toLowerCase()) ? hits : null} onPick={() => pickCard(s)}
+        hits={hits && !s.name.toLowerCase().includes(q) ? hits : null} onPick={() => pickCard(s)}
         onNewFile={() => setCreating({ title: tr("New testcase"), path: `${s.path}/${s.name}_more.mexploit.yml`, help: tr("A scenario file: the scenario files of a folder run in the order of their names."),
           content: `# More checks of the ${s.name} scenario (mexploit).\n` })}
         onNewUtests={() => {
@@ -418,17 +455,22 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
         onNewData={(dataDir) => setCreating({ title: tr("New data file of the case"), path: `${dataDir.replace(/\/$/, "")}/data.csv`, help: tr("A table made by hand: a header line, then a value per column, separated by ; (a first column of times)."),
           content: "Time;value\n0;0\n1;0\n" })} />
     ));
+    const dictCards = n.dicts.filter((d) => matchesFile(d.path)).map((d) => <DictCard key={d.path} d={d} current={file} open={open} hits={hits} />);
     const folders = n.folders.filter(hasCards).map((f) => renderFolder(f, depth + 1));
-    if (!n.path) return <>{folders}{cards}</>;
+    // in a folder: its configurations first, then its scenarios and dictionaries, then its subfolders
+    if (!n.path) return <>{configs}{cards}{dictCards}{folders}</>;
     const isFolded = folded.has(n.path) && !hits;
     return (
       <div key={n.path} className="crit-folder">
-        <div className="crit-folder-title" style={{ paddingLeft: 6 + depth * 10 }} onClick={() => toggleFolder(n.path)} title={n.path}>
+        <div className="crit-folder-title" onClick={() => toggleFolder(n.path)} title={n.path}>
           <span className="crit-fold">{isFolded ? "▸" : "▾"}</span>
-          <span className="crit-folder-name">{n.label}/</span>
-          <button className="mini crit-folder-add" onClick={(e) => { e.stopPropagation(); setNewFolder(n.path); }} title={tr("New folder in {0}", n.path)} {...needs("editor")}>+</button>
+          <FolderIcon />
+          <span className="crit-folder-name">{n.label}</span>
+          <span className="crit-folder-add" onClick={(e) => e.stopPropagation()}>
+            <MenuButton label="+" caret={false} className="mini" title={tr("Create in {0}: a subfolder, a testcase, an exploit_runner configuration or a dictionary", n.path)} items={newIn(n.path)} />
+          </span>
         </div>
-        {!isFolded && <div className="crit-folder-body" style={{ marginLeft: 6 + depth * 10 }}>{folders}{cards}</div>}
+        {!isFolded && <div className="crit-folder-body">{configs}{cards}{dictCards}{folders}</div>}
       </div>
     );
   };
@@ -443,7 +485,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
   return (
     <div className="crit-editor">
       {bar?.(ov)}
-      <div className="crit-main">
+      <div className={classes("crit-main", wideTree && "wide-tree")}>
         <aside className="file-tree crit-tree">
           {ovError && <div className="error-box">{ovError}</div>}
           {ov && (
@@ -451,18 +493,18 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
               <input type="search" className="crit-search" value={query} onChange={(e) => setQuery(e.target.value)}
                      placeholder={tr("Quick search")} title={tr("Quick search: the files whose name or text holds it (case ignored)")} />
               {searching && <Spinner />}
-              <button className="mini" onClick={() => setNewFolder(scenario ? dirOf(scenario.path) : tree.folders.length === 1 && !tree.scenarios.length ? tree.folders[0].path : "")}
-                      title={tr("A new folder of scenarios, with its first scenario file")} {...needs("editor")}>{tr("New folder")}</button>
+              <button className={classes("mini crit-widen", wideTree && "selected")} onClick={toggleWide} aria-pressed={wideTree}
+                title={wideTree ? tr("Back to the usual width of this panel") : tr("Twice as wide: easier to explore (remembered in this browser)")}>{wideTree ? "⇤" : "⇥"}</button>
+              <span {...needs("editor")}>
+                <MenuButton label={tr("New")} className="mini" title={tr("Create at the root: a subfolder, a testcase, an exploit_runner configuration or a dictionary (the + of a folder creates in it)")}
+                  items={newIn(tree.folders.length === 1 && !holdsItems(tree) ? tree.folders[0].path : "")} />
+              </span>
             </div>
           )}
           {!ov && !ovError && <Spinner text={tr("Reading the folder…")} />}
-          {ov && !scenarios.length && <p className="muted crit-empty">{trx("No scenario here: a scenario is a folder of {0} files (usually {1} in a test definition).", <code>*.mexploit.yml</code>, <code>criteria/&lt;name&gt;/</code>)}</p>}
-          {ov && !!scenarios.length && renderFolder(tree, -1)}
-          {ov && <RunnerList runners={runners.filter((r) => !hits || hits.has(r.path))} current={file} open={open} hits={hits}
-            problems={runnerOpen ? runnerLint?.problems || [] : []}
-            onNew={() => setCreating({ title: tr("New exploit_runner configuration"), path: newRunnerPath(scenario, runners), content: runnerSkeleton(scenarios, newRunnerPath(scenario, runners)),
-              help: tr("A YAML file of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page."), relative: true })} />}
-          {hits && !hasCards(tree) && !runners.some((r) => hits.has(r.path)) && <p className="muted small crit-empty">{tr("Nothing matches “{0}”.", query.trim())}</p>}
+          {ov && !scenarios.length && !runners.length && !dicts.length && <p className="muted crit-empty">{trx("No scenario here: a scenario is a folder of {0} files (usually {1} in a test definition).", <code>*.mexploit.yml</code>, <code>criteria/&lt;name&gt;/</code>)}</p>}
+          {ov && (!!scenarios.length || !!runners.length || !!dicts.length) && renderFolder(tree, -1)}
+          {hits && !hasCards(tree) && <p className="muted small crit-empty">{tr("Nothing matches “{0}”.", query.trim())}</p>}
         </aside>
 
         <section className="crit-center">
@@ -492,7 +534,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
           )}
           <div className="crit-doc">
             {doc && file && (tableView ? <DataView text={text} /> : isRunner(file) && runnerView === "form" ? (
-              <RunnerConfigForm path={file} text={text} onText={setText} ov={ov} lint={runnerLint} open={open} root={onDisk ? ov?.root : undefined} />
+              <RunnerConfigForm path={file} text={text} onText={setText} ov={ov} lint={runnerLint} open={open} root={onDisk ? ov?.root : undefined} onYaml={() => setRunnerView("yaml")} />
             ) : (
               <CodeEditor uri={uri} value={text} onChange={setText} schema={schema} keys={keys} markers={markers}
                 onSave={() => save()} reveal={reveal} onCursor={setCursor} sections={isScenarioDoc(file)} />
@@ -589,6 +631,12 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
   const last = utests.find((u) => u.last)?.last;
   const inside = (f: string) => (f.startsWith(`${s.path}/`) ? f.slice(s.path.length + 1) : f);
   const mine = current !== null && cardFiles(s, utests).includes(current);
+  const errorCount = problems.filter((p) => p.severity === "error").length;
+  // on hover: where it is, its files, what checks it, its unit tests
+  const tip = [s.path, tr("click: open the file you opened last in it"),
+    ...s.files.map((f) => `• ${base(f)}`), ...s.critlibs.map((f) => `• ${base(f)} (${tr("library")})`),
+    s.used_by?.length ? tr("checked by: {0}", s.used_by.map((u) => `${u.testdef} (${u.id})`).join(", ")) : "",
+    ...utests.map((u) => tr("unit tests: {0}, {1} case(s)", base(u.path), (u.cases || []).length))].filter(Boolean).join("\n");
   // a click anywhere on the card picks it, except on its file rows and buttons (they do their own), or to end a text selection
   const pickOnCard = (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest("button, a, input, select, textarea")) return;
@@ -596,9 +644,11 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
     onPick();
   };
   return (
-    <div className={classes("tree-group crit-scenario crit-card", mine && "has-current")} title={tr("{0}: open the file you opened last in it", s.path)} onClick={pickOnCard}>
-      <div className="tree-group-title crit-card-title">
+    <div className={classes("crit-card crit-kind-scenario", mine && "has-current")} title={tip} onClick={pickOnCard}>
+      <div className="crit-card-title">
+        <span className="crit-card-kind">{tr("scenario")}</span>
         <span className="crit-card-name">{s.name}</span>
+        {errorCount > 0 && <span className="count bad">{errorCount}</span>}
         {last && <span className={classes("badge", last.ok && last.fully_covered ? "ok" : last.ok ? "warn" : "bad")}
           title={tr("{0}/{1} case(s) as expected; {2}", last.cases_ok, last.cases, last.fully_covered ? "every check covered" : "some checks not covered")}>
           {last.ok ? (last.fully_covered ? "covered" : tr("partly covered")) : "failing"}</span>}
@@ -607,7 +657,8 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
             {trx("used by {0} step{1}", s.used_by.length, s.used_by.length > 1 ? "s" : "")}</span>
           : s.testdef && <span className="badge" title={tr("No exploit step of {0} (nor of another test definition here) names it: no datapack holds it", s.testdef)}>{tr("unused")}</span>)}
       </div>
-      <div className="tree-sub muted small">{s.testdef ? tr("test {0}", s.testdef.split("/").slice(-2, -1)[0] || s.testdef) : s.path}</div>
+      <div className="crit-card-sub muted small">{[tr("{0} testcase(s)", s.files.length), s.testdef && tr("test {0}", s.testdef.split("/").slice(-2, -1)[0] || s.testdef),
+        utests.length > 0 && tr("unit tests")].filter(Boolean).join(" · ")}</div>
       {hits ? (
         // the quick search: the files of the card that match, each with the lines that hold the text
         cardFiles(s, utests).filter((f) => hits.has(f)).map((f) => (
@@ -620,8 +671,9 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
             ))}
           </div>
         ))
-      ) : (
-        <>
+      ) : mine && (
+        // expanded when one of its files is open
+        <div className="crit-card-more">
           {s.files.map((f) => row(f, base(f), count(f)))}
           {s.critlibs.map((f) => row(f, base(f), <span className="badge">{tr("library")}</span>))}
           {(s.included || []).map((f) => row(f, inside(f),
@@ -645,7 +697,7 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
             <button className="mini" onClick={onNewFile} title={tr("A new scenario file in this scenario's folder")} {...needs("editor")}>{tr("add testcase")}</button>
             {!utests.length && <button className="mini" onClick={onNewUtests} title={tr("The unit tests of this scenario: small data cases, each with the status expected of each check")} {...needs("editor")}>{tr("add unit test")}</button>}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
@@ -768,15 +820,29 @@ function NewFolderDialog({ parent, onClose, onCreate }: { parent: string; onClos
   );
 }
 
-/** Where a new exploit_runner configuration goes: next to the folder of the scenario open (else at the root). */
-function newRunnerPath(scenario: ScenarioInfo | null, runners: RunnerConfigInfo[]): string {
-  const dir = scenario ? dirOf(scenario.path) : "";
+/** A new exploit_runner configuration in a folder: a name not taken there. */
+function newRunnerPath(dir: string, runners: RunnerConfigInfo[]): string {
   const taken = new Set(runners.map((r) => r.path));
   for (let n = 1; ; n++) {
     const path = `${dir ? dir + "/" : ""}exploit_config${n > 1 ? `_${n}` : ""}.yml`;
     if (!taken.has(path)) return path;
   }
 }
+
+/** A new dictionary in a folder: a name not taken there. */
+function newDictPath(dir: string, dicts: DictionaryInfo[]): string {
+  const taken = new Set(dicts.map((d) => d.path));
+  for (let n = 1; ; n++) {
+    const path = `${dir ? dir + "/" : ""}keys${n > 1 ? `_${n}` : ""}.yml`;
+    if (!taken.has(path)) return path;
+  }
+}
+
+const DICT_SKELETON = `# Dictionary: keys rendering the scenarios, written {{ limits.max }} in them. Named in the dictionaries of a
+# test definition, a unit tests file or an exploit_runner configuration (each one over the ones before it).
+limits:
+  max: 10
+`;
 
 function runnerSkeleton(scenarios: ScenarioInfo[], path: string): string {
   const first = scenarios[0];
@@ -793,39 +859,69 @@ ${session}:
 `;
 }
 
-/** The exploit_runner configurations of the folder, in the left panel. */
-function RunnerList({ runners, current, open, hits, problems, onNew }: {
-  runners: RunnerConfigInfo[]; current: string | null; open: (p: string, line?: number) => void;
-  hits: Map<string, SearchMatch> | null; problems: Problem[]; onNew: () => void;
-}) {
-  const errors = problems.filter((p) => p.severity === "error").length;
-  if (hits && !runners.length) return null;
+function FolderIcon() {
   return (
-    <div className="tree-group crit-scenario crit-runners">
-      <div className="tree-group-title crit-card-title" title={tr("YAML files of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page")}>
-        <span className="crit-card-name">{tr("exploit_runner configurations")}</span>
-        <span className="muted small">({runners.length})</span>
+    <svg className="crit-folder-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M1.5 3.5a1 1 0 0 1 1-1h3.6l1.5 1.6h5.9a1 1 0 0 1 1 1v7.4a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="currentColor" opacity="0.85" />
+    </svg>
+  );
+}
+
+/** The matches of the quick search in a file of a card, with their lines. */
+function HitLines({ path, hits, open }: { path: string; hits: Map<string, SearchMatch> | null; open: (p: string, line?: number) => void }) {
+  return <>{hits?.get(path)?.lines.map((l) => (
+    <div key={l.line} className="tree-row crit-hit" onClick={(e) => { e.stopPropagation(); open(path, l.line); }} title={l.text}>
+      <span className="crit-hit-line">{l.line}</span><span className="crit-hit-text">{l.text.trim()}</span>
+    </div>
+  ))}</>;
+}
+
+/** An exploit_runner configuration in its folder: two lines (its file and name), its sessions when it is open; one
+ *  that does not read as one stays, with its error, to be fixed. */
+function RunnerCard({ r, current, open, hits, problems }: {
+  r: RunnerConfigInfo; current: string | null; open: (p: string, line?: number) => void;
+  hits: Map<string, SearchMatch> | null; problems: Problem[];
+}) {
+  const mine = current === r.path;
+  const errors = problems.filter((p) => p.severity === "error").length;
+  const tip = [r.path, r.name || "", r.error ? `⚠ ${r.error}` : "",
+    ...r.sessions.map((s) => `• ${s}: ${r.scenarios?.[s] ?? "?"}`), ...(r.dictionaries?.length ? [tr("dictionaries: {0}", r.dictionaries.join(", "))] : [])]
+    .filter(Boolean).join("\n");
+  return (
+    <div className={classes("crit-card crit-kind-runner", mine && "has-current")} title={tip} onClick={() => open(r.path)}>
+      <div className="crit-card-title">
+        <span className="crit-card-kind" title={tr("exploit_runner configuration")}>{tr("config")}</span>
+        <span className="crit-card-name">{base(r.path)}</span>
+        {r.error ? <span className="count bad" title={r.error}>!</span>
+          : mine && problems.length > 0 && <span className={classes("count", errors ? "bad" : "warn")}>{errors || problems.length}</span>}
+        {!r.error && <span className="badge">{tr("{0} session(s)", r.sessions.length)}</span>}
       </div>
-      {runners.map((r) => (
-        <div key={r.path}>
-          <div className={classes("tree-row", current === r.path && "selected")} style={{ paddingLeft: 8 }} onClick={() => open(r.path)} title={r.path}>
-            <span className="tree-name">{base(r.path)}
-              <span className="muted small crit-runner-sub">{[dirOf(r.path), r.name].filter(Boolean).join(" · ")}</span></span>
-            {current === r.path && problems.length > 0 && <span className={classes("count", errors ? "bad" : "warn")}>{errors || problems.length}</span>}
-            <span className="badge" title={r.sessions.join(", ")}>{tr("{0} session(s)", r.sessions.length)}</span>
-          </div>
-          {hits?.get(r.path)?.lines.map((l) => (
-            <div key={l.line} className="tree-row crit-hit" onClick={() => open(r.path, l.line)} title={l.text}>
-              <span className="crit-hit-line">{l.line}</span><span className="crit-hit-text">{l.text.trim()}</span>
-            </div>
-          ))}
-        </div>
-      ))}
-      {!hits && (
-        <div className="crit-card-actions">
-          <button className="mini" onClick={onNew} title={tr("A new exploit_runner configuration, with a first session")} {...needs("editor")}>{tr("add configuration")}</button>
+      <div className="crit-card-sub muted small">{r.error ? <span className="error-text">{r.error}</span> : r.name || "\u00a0"}</div>
+      {mine && !hits && r.sessions.length > 0 && (
+        <div className="crit-card-more">
+          {r.sessions.map((s) => <div key={s} className="tree-row"><span className="tree-name"><code>{s}</code> <span className="muted small">{r.scenarios?.[s]}</span></span></div>)}
         </div>
       )}
+      <HitLines path={r.path} hits={hits} open={open} />
+    </div>
+  );
+}
+
+/** A dictionary in its folder: two lines (its file, who names it), its keys when it is open. */
+function DictCard({ d, current, open, hits }: { d: DictionaryInfo; current: string | null; open: (p: string, line?: number) => void; hits: Map<string, SearchMatch> | null }) {
+  const mine = current === d.path;
+  const tip = [d.path, d.used_by.length ? tr("named by: {0}", d.used_by.join(", ")) : tr("named by nothing yet"),
+    d.keys.length ? tr("keys: {0}", d.keys.join(", ")) : ""].filter(Boolean).join("\n");
+  return (
+    <div className={classes("crit-card crit-kind-dict", mine && "has-current")} title={tip} onClick={() => open(d.path)}>
+      <div className="crit-card-title">
+        <span className="crit-card-kind">{tr("dictionary")}</span>
+        <span className="crit-card-name">{base(d.path)}</span>
+        {!d.used_by.length && <span className="badge" title={tr("No test definition, unit tests file nor exploit_runner configuration names it")}>{tr("unused")}</span>}
+      </div>
+      <div className="crit-card-sub muted small">{d.used_by.length ? tr("named by {0}", d.used_by.map(base).join(", ")) : tr("named by nothing yet")}</div>
+      {mine && !hits && d.keys.length > 0 && <div className="crit-card-more muted small">{tr("keys: {0}", d.keys.join(", "))}</div>}
+      <HitLines path={d.path} hits={hits} open={open} />
     </div>
   );
 }

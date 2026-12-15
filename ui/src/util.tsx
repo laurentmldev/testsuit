@@ -582,8 +582,10 @@ export function LiveConsole({ text, empty }: { text: string; empty?: ReactNode }
 }
 
 /** A button opening a short list of actions under it (a menu); a click outside, or Escape, closes it. */
-export function MenuButton({ label, items, disabled, title }: {
+export function MenuButton({ label, items, disabled, title, className, caret = true }: {
   label: ReactNode; disabled?: boolean; title?: string;
+  className?: string;     // of the button
+  caret?: boolean;        // the ▾ after the label
   items: { label: ReactNode; title?: string; onClick: () => void }[];
 }) {
   const [open, setOpen] = useState(false);
@@ -601,13 +603,14 @@ export function MenuButton({ label, items, disabled, title }: {
   }, [open]);
   return (
     <span className="menu-button" ref={box}>
-      <button disabled={disabled} title={title} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {label} <span className="menu-caret" aria-hidden="true">▾</span>
+      <button className={className} disabled={disabled} title={title} aria-haspopup="menu" aria-expanded={open}
+        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
+        {label}{caret && <> <span className="menu-caret" aria-hidden="true">▾</span></>}
       </button>
       {open && (
         <div className="menu" role="menu">
           {items.map((item, i) => (
-            <button key={i} role="menuitem" title={item.title} onClick={() => { setOpen(false); item.onClick(); }}>{item.label}</button>
+            <button key={i} role="menuitem" title={item.title} onClick={(e) => { e.stopPropagation(); setOpen(false); item.onClick(); }}>{item.label}</button>
           ))}
         </div>
       )}
