@@ -437,7 +437,7 @@
  "181a2rb": "conserva tots dos",
  "1821tug": "La versió de cada conjunt de dades a partir de la qual es construeix el datapack. Una versió triada aquí s'usa **només per a aquesta generació** (`datapack --dataset-version`): no s'escriu res als fitxers, i una versió diferent de l'escrita manté el datapack conforme quan és una **etiqueta** de la seva font (una etiqueta git, una release), i el fa **no conforme** altrament (una branca, un commit). Tots dos es registren al seu `datapack.yml` i `baseline.yml`. Per canviar una versió als fitxers, edita'ls a l'Editor.",
  "1827q8t": "Etiqueta",
- "18374qe": "Afegeix {0}",
+ "1flqqod": "Afegeix ({0})",
  "183fvqp": "aquest amfitrió de l'inventari",
  "183ga8l": "4. Dades",
  "1843zhj": "Els requisits escrits {0}: els de la font {1}{2}.",
