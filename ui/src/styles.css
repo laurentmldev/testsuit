@@ -1037,8 +1037,6 @@ table.grid tr.focused td { background: var(--accent-soft); transition: backgroun
 @media (max-width: 1000px) { .page.xr-page { grid-template-columns: 1fr; } }
 .xr-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .xr-section .card-head { flex-wrap: wrap; }
-.xr-found { margin: 4px 0 8px; }
-.xr-check { display: flex; gap: 6px; align-items: center; padding: 2px 0; cursor: pointer; }
 .xr-paths { list-style: none; margin: 4px 0; padding: 0; }
 .xr-paths li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 4px 0; overflow-wrap: anywhere;
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; }
