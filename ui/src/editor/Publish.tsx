@@ -113,7 +113,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
     if (r?.ok) {
       setResult(null);
       load();
-    } else if (r) setResult({ ok: false, error: r.error + (r.conflicts?.length ? `: ${r.conflicts.join(", ")}` : "") });
+    } else if (r) setResult({ ok: false, error: r.error + (r.conflicts?.length ? `: ${r.conflicts.join(", ")}` : ""), hint: r.hint });
   };
 
   const files = diff ? splitPatch(diff.patch) : {};
@@ -160,7 +160,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
       {result && !result.ok && (
         <div className="banner error">
           <strong>{tr("Not pushed:")}</strong> {result.error}
-          {result.hint && <div>{trx("{0}. Your changes are still in the session.", result.hint)}</div>}
+          {result.hint && <div>{trx("{0}. Your changes are still in the session.", tr(result.hint))}</div>}
         </div>
       )}
       <Field label={tr("Message")} help={tr("The commit message: what changed and why, for whoever reads the history of the lab or the tests.")} wide>
@@ -245,7 +245,7 @@ export function PullSessionDialog({ onClose, onPulled }: { onClose: () => void; 
       if (r.ok) {
         notify(r.updated ? tr("pulled: now on {0}", r.base.slice(0, 10)) : tr("already on the latest commit"));
         onPulled();
-      } else setError(r.error + (r.conflicts?.length ? `: ${r.conflicts.join(", ")}` : ""));
+      } else setError(r.error + (r.conflicts?.length ? `: ${r.conflicts.join(", ")}` : "") + (r.hint ? `. ${tr(r.hint)}.` : ""));
     } catch (e: any) {
       setError(e.message);
     } finally {

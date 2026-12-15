@@ -21,7 +21,10 @@ import { Dialog, Field, Text } from "../fields";
 import { DiffView } from "../monaco";
 import { CredentialsFields, LocalChangesDialog, splitPatch, useCredentials } from "../editor/Publish";
 import { classes, notify, Spinner } from "../util";
-import { tr, trx } from "../i18n";
+import { i18nTexts, tr, trx } from "../i18n";
+
+// the hints the server gives with a refused pull or push (testsuit.gittls, gitfolder, sequencer editor), translated here
+i18nTexts(["check the credentials and their rights on the repository", "git does not trust the certificate of the git server (often a company's own certificate authority): give git that authority's certificate with [git] ssl_ca_info in testsuit.toml, or on Windows use the Windows certificate store with [git] ssl_backend = \"schannel\"", "the branch moved meanwhile: pull, then push again", "upstream changed files that have local changes here: commit and push them, or revert them, first", "the branch has commits that are not pushed: push them first", "the folder has commits that are not pushed: push them first", "the branch moved meanwhile: rebase the session on the latest revision and push again"]);
 
 /** Dispatched on window when a pull or a revert changed the files of the workspace: the criteria editor reads
  *  them again. */
@@ -111,7 +114,7 @@ function GitPullDialog({ login, onClose, onPulled }: { login: boolean; onClose: 
       <button className="primary" disabled={busy || !creds.complete} onClick={pull}>{busy ? tr("Pulling…") : tr("Pull")}</button>
     }>
       <p>{tr("Fetches the branch of the workspace's repository and brings its folder to its latest commit (fast-forward only). The local changes stay, unless upstream changed one of those files; refused while there are commits not pushed.")}</p>
-      {result && !result.ok && <div className="banner error"><strong>{tr("Not pulled:")}</strong> {result.error}{result.hint && <div>{result.hint}.</div>}</div>}
+      {result && !result.ok && <div className="banner error"><strong>{tr("Not pulled:")}</strong> {result.error}{result.hint && <div>{tr(result.hint)}.</div>}</div>}
       <CredentialsFields creds={creds} none={NONE} ssh={SSH} help={tr("Your own, if the repository needs them to be read: used for this pull only, never stored.")} />
     </Dialog>
   );
@@ -203,7 +206,7 @@ function GitPushDialog({ login, onClose }: { login: boolean; onClose: () => void
       {result && !result.ok && (
         <div className="banner error">
           <strong>{tr("Not pushed:")}</strong> {result.error}
-          {result.hint && <div>{trx("{0}. Your changes are still in the folder.", result.hint)}</div>}
+          {result.hint && <div>{trx("{0}. Your changes are still in the folder.", tr(result.hint))}</div>}
         </div>
       )}
       {diff && diff.files.length > 0 && (

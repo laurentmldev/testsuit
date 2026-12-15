@@ -3739,5 +3739,12 @@
  "zwysz7": "Tags dynamiques",
  "zz4lgd": "entrée {0}",
  "zzgpm1": "cette étape et les suivantes s'exécutent à nouveau, puis cette opération est redemandée",
- "36dlig": "Vérification des clés…"
+ "36dlig": "Vérification des clés…",
+ "dirdug": "vérifiez les identifiants et leurs droits sur le dépôt",
+ "6jod75": "git ne fait pas confiance au certificat du serveur git (souvent une autorité de certification propre à l'entreprise) : donnez à git le certificat de cette autorité avec [git] ssl_ca_info dans testsuit.toml, ou sous Windows utilisez le magasin de certificats de Windows avec [git] ssl_backend = \"schannel\"",
+ "dmg2cd": "la branche a avancé entre-temps : faites un pull, puis poussez à nouveau",
+ "1b952vb": "l'amont a modifié des fichiers qui ont des modifications locales ici : commitez-les et poussez-les, ou annulez-les, d'abord",
+ "qr87ut": "la branche a des commits non poussés : poussez-les d'abord",
+ "kjc295": "le dossier a des commits non poussés : poussez-les d'abord",
+ "1jwibx1": "la branche a avancé entre-temps : rebasez la session sur la dernière révision et poussez à nouveau"
 }

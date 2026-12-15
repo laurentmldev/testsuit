@@ -3739,5 +3739,12 @@
  "zwysz7": "Etiquetes dinàmiques",
  "zz4lgd": "entrada {0}",
  "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació",
- "36dlig": "Comprovant les claus…"
+ "36dlig": "Comprovant les claus…",
+ "dirdug": "comproveu les credencials i els seus permisos sobre el repositori",
+ "6jod75": "git no confia en el certificat del servidor git (sovint una autoritat de certificació pròpia de l'empresa): doneu a git el certificat d'aquesta autoritat amb [git] ssl_ca_info a testsuit.toml, o a Windows feu servir el magatzem de certificats de Windows amb [git] ssl_backend = \"schannel\"",
+ "dmg2cd": "la branca ha avançat mentrestant: feu pull i després push de nou",
+ "1b952vb": "upstream ha canviat fitxers que tenen canvis locals aquí: feu-ne commit i push, o desfeu-los, primer",
+ "qr87ut": "la branca té commits no enviats: feu-ne push primer",
+ "kjc295": "la carpeta té commits no enviats: feu-ne push primer",
+ "1jwibx1": "la branca ha avançat mentrestant: feu rebase de la sessió sobre l'última revisió i push de nou"
 }

@@ -3739,5 +3739,12 @@
  "zwysz7": "Etiquetas dinámicas",
  "zz4lgd": "entrada {0}",
  "zzgpm1": "ese paso y los siguientes se ejecutan de nuevo, y luego se vuelve a pedir esta operación",
- "36dlig": "Comprobando las claves…"
+ "36dlig": "Comprobando las claves…",
+ "dirdug": "comprueba las credenciales y sus permisos sobre el repositorio",
+ "6jod75": "git no confía en el certificado del servidor git (a menudo una autoridad de certificación propia de la empresa): da a git el certificado de esa autoridad con [git] ssl_ca_info en testsuit.toml, o en Windows usa el almacén de certificados de Windows con [git] ssl_backend = \"schannel\"",
+ "dmg2cd": "la rama ha avanzado mientras tanto: haz pull y luego push de nuevo",
+ "1b952vb": "upstream cambió archivos que tienen cambios locales aquí: haz commit y push de ellos, o reviértelos, primero",
+ "qr87ut": "la rama tiene commits sin enviar: haz push de ellos primero",
+ "kjc295": "la carpeta tiene commits sin enviar: haz push de ellos primero",
+ "1jwibx1": "la rama ha avanzado mientras tanto: haz rebase de la sesión sobre la última revisión y push de nuevo"
 }

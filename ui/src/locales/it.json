@@ -3739,5 +3739,12 @@
  "zwysz7": "Tag dinamici",
  "zz4lgd": "voce {0}",
  "zzgpm1": "quel passo e i successivi vengono rieseguiti, poi questa operazione viene richiesta di nuovo",
- "36dlig": "Verifica delle chiavi…"
+ "36dlig": "Verifica delle chiavi…",
+ "dirdug": "controlla le credenziali e i loro diritti sul repository",
+ "6jod75": "git non si fida del certificato del server git (spesso un'autorità di certificazione propria dell'azienda): fornisci a git il certificato di questa autorità con [git] ssl_ca_info in testsuit.toml, oppure su Windows usa l'archivio certificati di Windows con [git] ssl_backend = \"schannel\"",
+ "dmg2cd": "il branch è avanzato nel frattempo: fai pull, poi push di nuovo",
+ "1b952vb": "l'upstream ha modificato file con modifiche locali qui: prima fai commit e push, oppure annullale",
+ "qr87ut": "il branch ha commit non inviati: prima fai push",
+ "kjc295": "la cartella ha commit non inviati: prima fai push",
+ "1jwibx1": "il branch è avanzato nel frattempo: fai rebase della sessione sull'ultima revisione e push di nuovo"
 }
