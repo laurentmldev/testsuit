@@ -703,6 +703,7 @@ button.state-button:hover .badge { outline: 2px solid var(--accent-soft); }
 .kind-yaml, .kind-other { --kind: var(--muted); }
 .kind-criteria, .kind-utests { --kind: var(--run); }
 .kind-requirements { --kind: var(--wait); }
+.kind-runner { --kind: var(--datapack); }
 .file-tree { padding: 0 0 8px; }
 .file-tree-new { padding: 8px 10px; position: sticky; top: 0; background: var(--panel); z-index: 1; border-bottom: 1px solid var(--border); }
 .tree-group { border-top: 1px solid var(--border); padding-bottom: 4px; }
@@ -964,9 +965,9 @@ button.mini.crit-widen.selected { background: var(--accent-soft); color: var(--a
 .crit-tree .tree-sub { overflow-wrap: anywhere; }
 /* the cards of the left panel (scenarios, exploit_runner configurations, dictionaries): boxed, a stripe of the color
    of their kind, two lines (expanded when one of their files is open); a click anywhere on one opens it */
-.crit-card { --card: var(--accent); cursor: pointer; margin: 4px 8px 4px 6px; padding: 5px 8px 5px 9px; border: 1px solid var(--border);
+.crit-card { --card: var(--run); cursor: pointer; margin: 4px 8px 4px 6px; padding: 5px 8px 5px 9px; border: 1px solid var(--border);
   border-left: 3px solid var(--card); border-radius: 6px; background: var(--panel); }
-.crit-kind-runner { --card: var(--wait); }
+.crit-kind-runner { --card: var(--datapack); }
 .crit-kind-dict { --card: var(--warn); }
 .crit-card:hover { background: color-mix(in srgb, var(--card) 6%, var(--panel)); }
 .crit-card:hover .crit-card-name { text-decoration: underline; }
@@ -2114,3 +2115,14 @@ code.serial { font-size: 0.95em; }
 .input-change-sums { background: var(--panel); }
 .input-change-sums tr.differs td { font-weight: 600; }
 .input-change .code-editor { background: var(--panel); }
+
+/* the test runs of an exploit_runner session and their testcases, to pick one to edit */
+button.badge.runner-testruns { cursor: pointer; border: none; font: inherit; font-size: 11px; }
+button.badge.runner-testruns:hover { text-decoration: underline; }
+.testruns-dialog { min-width: 420px; max-width: 760px; }
+.testruns-list { list-style: none; margin: 0; padding: 0; }
+.testruns-list > li { padding: 6px 0; border-top: 1px solid var(--border); }
+.testruns-list > li:first-child { border-top: none; }
+.testruns-run { font-weight: 600; font-size: 12.5px; }
+.testruns-list ul { list-style: none; margin: 2px 0 0; padding-left: 14px; }
+.testruns-list ul li { padding: 1px 0; }

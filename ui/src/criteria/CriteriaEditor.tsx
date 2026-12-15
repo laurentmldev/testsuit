@@ -418,6 +418,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
   };
   const dicts = useMemo(() => (ov?.dictionaries || []).filter((d) => !scope || d.path.startsWith(scope.replace(/\/?$/, "/"))), [ov, scope]);
   const tree = useMemo(() => folderTree(scenarios, runners, dicts), [scenarios, runners, dicts]);
+  const isDict = (p: string) => (ov?.dictionaries || []).some((d) => d.path === p);
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const toggleFolder = (path: string) => setFolded((f) => { const n = new Set(f); if (n.has(path)) n.delete(path); else n.add(path); return n; });
   const [newFolder, setNewFolder] = useState<string | null>(null);
@@ -435,17 +436,17 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
     const at = (name: string) => (dir ? `${dir}/${name}` : name);
     const label = base(dir) || "scenario";
     return [
-      { label: tr("Subfolder of scenarios…"), title: tr("A new folder of scenarios, with its first scenario file"), onClick: () => setNewFolder(dir) },
-      { label: tr("Testcase…"), title: tr("A scenario file in this folder: the folder becomes a scenario (its files run in the order of their names)"),
-        onClick: () => setCreating({ title: tr("New testcase"), path: at(`${label}.mexploit.yml`), help: tr("A scenario file: the scenario files of a folder run in the order of their names."),
+      { label: tr("Subfolder of test runs…"), title: tr("A new folder of test runs, with its first test suite file"), onClick: () => setNewFolder(dir) },
+      { label: tr("Testcase…"), title: tr("A test suite file in this folder: the folder becomes a test run (its test suites run in the order of their names)"),
+        onClick: () => setCreating({ title: tr("New testcase"), path: at(`${label}.mexploit.yml`), help: tr("A test suite file: the test suites of a folder run in the order of their names."),
           content: `# Checks of the ${label} scenario (mexploit).\n` }) },
       { label: tr("exploit_runner configuration…"), title: tr("A new exploit_runner configuration, with a first session"),
         onClick: () => { const path = newRunnerPath(dir, runners); setCreating({ title: tr("New exploit_runner configuration"), path, content: runnerSkeleton(scenarios, path),
-          help: tr("A YAML file of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page. Named *.runner.yml, it stays a configuration even with no session."), relative: true }); } },
-      { label: tr("Dictionary…"), title: tr("A YAML file of keys rendering the scenarios ({{ my.key }})"),
+          help: tr("A YAML file of sessions, each one a test run on its data: run by exploit_runner, or picked on the Run page. Named *.runner.yml, it stays a configuration even with no session."), relative: true }); } },
+      { label: tr("Dictionary…"), title: tr("A YAML file of keys rendering the test runs ({{ my.key }})"),
         onClick: () => setCreating({ title: tr("New dictionary"), path: newDictPath(dir, dicts), content: DICT_SKELETON,
-          help: onDisk ? tr("Keys rendering the scenarios ({{ my.key }}): name it in a test definition, a unit tests file or an exploit_runner configuration (dictionaries).")
-            : tr("Keys rendering the scenarios ({{ my.key }}): listed here once a test definition, a unit tests file or an exploit_runner configuration names it (dictionaries).") }) },
+          help: onDisk ? tr("Keys rendering the test runs ({{ my.key }}): name it in a test definition, a unit tests file or an exploit_runner configuration (dictionaries).")
+            : tr("Keys rendering the test runs ({{ my.key }}): listed here once a test definition, a unit tests file or an exploit_runner configuration names it (dictionaries).") }) },
     ];
   };
   const renderFolder = (n: FolderNode, depth: number): ReactNode => {
@@ -456,12 +457,12 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
     const cards = n.scenarios.filter(matchesCard).map((s) => (
       <ScenarioTree key={s.path} s={s} utests={utestsOf(s)} current={file} problems={s.path === scenarioPath ? problems : []} open={open}
         hits={hits && !s.name.toLowerCase().includes(q) ? hits : null} onPick={() => pickCard(s)}
-        onNewFile={() => setCreating({ title: tr("New testcase"), path: `${s.path}/${s.name}_more.mexploit.yml`, help: tr("A scenario file: the scenario files of a folder run in the order of their names."),
+        onNewFile={() => setCreating({ title: tr("New testcase"), path: `${s.path}/${s.name}_more.mexploit.yml`, help: tr("A test suite file: the test suites of a folder run in the order of their names."),
           content: `# More checks of the ${s.name} scenario (mexploit).\n` })}
         onNewUtests={() => {
           const dir = /(^|\/)criteria\/[^/]+$/.test(s.path) ? s.path.replace(/(^|\/)criteria\/([^/]+)$/, "$1criteria_utests/$2") : `${dirOf(s.path) ? dirOf(s.path) + "/" : ""}criteria_utests/${s.name}`;
           const path = `${dir}/utests.yml`;
-          setCreating({ title: tr("Unit tests of the scenario"), path, help: tr("Next to criteria/, in criteria_utests/: never copied into a datapack."), content: utestsSkeleton(s, path) });
+          setCreating({ title: tr("Unit tests of the test run"), path, help: tr("Next to criteria/, in criteria_utests/: never copied into a datapack."), content: utestsSkeleton(s, path) });
         }}
         onNewData={(dataDir) => setCreating({ title: tr("New data file of the case"), path: `${dataDir.replace(/\/$/, "")}/data.csv`, help: tr("A table made by hand: a header line, then a value per column, separated by ; (a first column of times)."),
           content: "Time;value\n0;0\n1;0\n" })} />
@@ -513,15 +514,15 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
             </div>
           )}
           {!ov && !ovError && <Spinner text={tr("Reading the folder…")} />}
-          {ov && !scenarios.length && !runners.length && !dicts.length && <p className="muted crit-empty">{trx("No scenario here: a scenario is a folder of {0} files (usually {1} in a test definition).", <code>*.mexploit.yml</code>, <code>criteria/&lt;name&gt;/</code>)}</p>}
+          {ov && !scenarios.length && !runners.length && !dicts.length && <p className="muted crit-empty">{trx("No test run here: a test run is a folder of {0} files (usually {1} in a test definition).", <code>*.mexploit.yml</code>, <code>criteria/&lt;name&gt;/</code>)}</p>}
           {ov && (!!scenarios.length || !!runners.length || !!dicts.length) && renderFolder(tree, -1)}
           {hits && !hasCards(tree) && <p className="muted small crit-empty">{tr("Nothing matches “{0}”.", query.trim())}</p>}
         </aside>
 
         <section className="crit-center">
           {file ? (
-            <div className={classes("doc-head", isScenarioDoc(file) || isUtestsFile(file) || isRunner(file) ? "kind-criteria" : "kind-other")}>
-              <span className="kind-chip">{isRunner(file) ? "exploit_runner" : isScenarioFile(file) ? tr("Test suite") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
+            <div className={classes("doc-head", isRunner(file) ? "kind-runner" : isDict(file) ? "kind-dictionary" : isScenarioDoc(file) || isUtestsFile(file) ? "kind-criteria" : "kind-other")}>
+              <span className="kind-chip">{isRunner(file) ? "exploit_runner" : isDict(file) ? tr("dictionary") : isScenarioFile(file) ? tr("Test suite") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
               <span className="doc-path" title={file}>{dirOf(file) && <span className="doc-dir">{dirOf(file)}/</span>}<span className="doc-base">{base(file)}</span></span>
               {isTable(file) && <div className="segmented">
                 <button className={view === "data" ? "selected" : ""} onClick={() => setView("data")}>{tr("Table and plot")}</button>
@@ -564,7 +565,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
                 <UnitTests adapter={adapter} utests={shownUtests} onOpen={open} locate={locate} scenarioChecks={scenarioChecks} onRan={reload} />
               ) : (
                 <div className="utests"><div className="utests-bar"><strong>{tr("Unit tests")}</strong>
-                  <span className="muted small">{tr("None for this scenario yet: small data cases, each with the status expected of each check.")}</span></div></div>
+                  <span className="muted small">{tr("None for this test run yet: small data cases, each with the status expected of each check.")}</span></div></div>
               ))}
             </div>
           )}
@@ -574,7 +575,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
           {runnerOpen ? (
             <div className="help-panel">
               <h4>{tr("exploit_runner configuration")}</h4>
-              <p className="muted">{trx("Its sessions run one after the other, each one a scenario (or each scenario of a folder) on its data. The form offers the scenarios of the workspace and the settings not written yet; the YAML view completes them too. Run it with {0}, or pick it on the Run page.", <code>exploit_runner {base(file!)}</code>)}</p>
+              <p className="muted">{trx("Its sessions run one after the other, each one a test run (or each test run of a folder) on its data. The form offers the test runs of the workspace and the settings not written yet; the YAML view completes them too. Run it with {0}, or pick it on the Run page.", <code>exploit_runner {base(file!)}</code>)}</p>
             </div>
           ) : <>
             <EntryHelp entry={entry} desc={desc} open={open} />
@@ -590,7 +591,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
                 </div>
               ))}
             </div>
-          ) : <div className="problems ok">{tr("No problem found.")}</div>) : <p className="muted small">{tr("Open a scenario file.")}</p>}
+          ) : <div className="problems ok">{tr("No problem found.")}</div>) : <p className="muted small">{tr("Open a test suite file.")}</p>}
           {keysInfo && (
             <details className="crit-keys">
               <summary>{tr("Keys (")}{keysInfo.count}) <span className="muted small">{keysInfo.origin}</span></summary>
@@ -688,7 +689,7 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
           {s.files.map((f) => row(f, base(f), count(f)))}
           {s.critlibs.map((f) => row(f, base(f), <span className="badge">{tr("library")}</span>))}
           {(s.included || []).map((f) => row(f, inside(f),
-            <>{count(f)}<span className="badge" title={tr("Included by a scenario file ({% include %}): its entries run where it is included")}>{tr("included")}</span></>))}
+            <>{count(f)}<span className="badge" title={tr("Included by a test suite file ({% include %}): its entries run where it is included")}>{tr("included")}</span></>))}
           {utests.map((u) => (
             <div key={u.path}>
               {row(u.path, tr("unit tests · {0}", base(u.path)), u.error ? <span className="count bad">!</span> : null)}
@@ -705,8 +706,8 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
             </div>
           ))}
           <div className="crit-card-actions">
-            <button className="mini" onClick={onNewFile} title={tr("A new scenario file in this scenario's folder")} {...needs("editor")}>{tr("add testcase")}</button>
-            {!utests.length && <button className="mini" onClick={onNewUtests} title={tr("The unit tests of this scenario: small data cases, each with the status expected of each check")} {...needs("editor")}>{tr("add unit test")}</button>}
+            <button className="mini" onClick={onNewFile} title={tr("A new test suite file in this test run's folder")} {...needs("editor")}>{tr("add testcase")}</button>
+            {!utests.length && <button className="mini" onClick={onNewUtests} title={tr("The unit tests of this test run: small data cases, each with the status expected of each check")} {...needs("editor")}>{tr("add unit test")}</button>}
           </div>
         </div>
       )}
@@ -774,7 +775,7 @@ function Palette({ desc, error, canAdd, onAdd, onRefresh }: {
       <h4>{tr("Add a check")}{" "}<button className="link small" onClick={onRefresh} title={tr("Read the criteria again (a library of criteria changed)")}>↻</button></h4>
       {error && <div className="error-box">{error}</div>}
       <input type="search" placeholder={tr("Filter the criteria")} value={filter} onChange={(e) => setFilter(e.target.value)} />
-      {!canAdd && <p className="muted small">{tr("Open a scenario file to add a check to it.")}</p>}
+      {!canAdd && <p className="muted small">{tr("Open a test suite file to add a check to it.")}</p>}
       {groups.map(([source, list]) => (
         <div key={source} className="crit-pal-group">
           <div className="crit-pal-title">{source === "builtin" ? "testsuit" : source}</div>
@@ -826,7 +827,7 @@ function NewFolderDialog({ parent, onClose, onCreate }: { parent: string; onClos
     </>}>
       <label className="field-label">{tr("Folder")}</label>
       <input className="wide mono" value={folder} onChange={(e) => setFolder(e.target.value)} autoFocus placeholder="criteria/my_scenario" />
-      <p className="muted small">{file ? trx("Created with its first scenario file, {0}: a folder shows here once it holds one.", <code>{file}</code>) : tr("The path of the folder, in the workspace: its last part names the scenario.")}</p>
+      <p className="muted small">{file ? trx("Created with its first test suite file, {0}: a folder shows here once it holds one.", <code>{file}</code>) : tr("The path of the folder, in the workspace: its last part names the scenario.")}</p>
     </Dialog>
   );
 }
