@@ -948,8 +948,10 @@ table.grid tr.focused td { background: var(--accent-soft); transition: backgroun
 .crit-tree .tree-name { overflow-wrap: anywhere; word-break: break-word; display: block; }
 .crit-tree .tree-group-title { flex-wrap: wrap; row-gap: 3px; }
 .crit-tree .tree-sub { overflow-wrap: anywhere; }
-.crit-card-title { cursor: pointer; }
-.crit-card-title:hover .crit-card-name { text-decoration: underline; }
+/* a click anywhere on a card opens it (its file rows and buttons do their own) */
+.crit-card { cursor: pointer; }
+.crit-card:hover { background: color-mix(in srgb, var(--panel-2) 45%, transparent); }
+.crit-card:hover .crit-card-name { text-decoration: underline; }
 .crit-card-name { overflow-wrap: anywhere; min-width: 0; }
 .crit-scenario.has-current .crit-card-name { color: var(--accent); }
 .crit-card-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px 2px 13px; }
