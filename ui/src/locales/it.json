@@ -3820,7 +3820,6 @@
  "1t0errq": "Cos'è l'esecuzione, dove scrive i risultati e le chiavi che rendono i suoi test run.",
  "kes658": "Ogni altra mappa di primo livello è una sessione: un test run, o ogni test run di una cartella, sui suoi dati. Le sessioni vengono eseguite una dopo l'altra.",
  "mj7pxf": "Ancora nessuna sessione: aggiungine una scegliendo il suo test run.",
- "vb1hef": "apri il test run",
  "16y6dam": "un test run dello spazio di lavoro…",
  "sp14wj": "I test run delle nuove sessioni, una sessione ciascuno: sceglietene quanti servono.",
  "1rhhoc2": "Sessioni {0}: ognuna chiamata come il suo test run, rinominata nella sua scheda.",
@@ -3850,5 +3849,9 @@
  "1nhly3q": "Le sue sessioni vengono eseguite una dopo l'altra, ognuna un test run (o ogni test run di una cartella) sui suoi dati. Il modulo propone i test run dello spazio di lavoro e le impostazioni non ancora scritte; anche la vista YAML li completa. Eseguila con {0}, o sceglila nella pagina Esegui.",
  "q7mfkz": "I suoi percorsi (test run, dati, dizionari, risultati) sono relativi alla sua cartella, {0}.",
  "4kd4cr": "Uno spazio di lavoro della modalità exploit: un repository di test, una definizione di test, una cartella di test run… Viene riproposto al prossimo avvio, e puoi aggiungerne altri e passare dall'uno all'altro dalla barra in alto ({0} e {1} in {2} ne elencano alcuni per tutti).",
- "crsci5": "Lette dai test run e senza valore in nessun dizionario: {0}. Dai un valore a ciascuna qui sotto (o aggiungi un dizionario): il run non può partire senza."
+ "crsci5": "Lette dai test run e senza valore in nessun dizionario: {0}. Dai un valore a ciascuna qui sotto (o aggiungi un dizionario): il run non può partire senza.",
+ "w3ro9c": "I test run della sessione e i loro testcase: scegline uno da modificare",
+ "f8pf6b": "Test run della sessione {0}",
+ "1pqbc47": "Scegli un testcase per modificarlo.",
+ "rfsbcn": "Nessun testcase trovato nello spazio di lavoro."
 }

@@ -3820,7 +3820,6 @@
  "1t0errq": "Petra eo al lañsadenn, e-lec'h ma skriv e zisoc'hoù, hag an alc'hwezioù a rent e test runs.",
  "kes658": "Pep kartenn all eus al live uhelañ a zo un emvod: un test run, pe pep test run eus un teuliad, war e roadennoù. An emvodoù a vez lañset an eil goude egile.",
  "mj7pxf": "Emvod ebet c'hoazh: ouzhpennit unan en ur zibab e test run.",
- "vb1hef": "digeriñ ar test run",
  "16y6dam": "ur test run eus an takad-labour…",
  "sp14wj": "Test runs an dalc'hoù nevez, un dalc'h pep hini: dibabit kement ha ma vez ezhomm.",
  "1rhhoc2": "Dalc'hoù {0}: pep hini anvet diwar e test run, adanvet en e gartenn.",
@@ -3850,5 +3849,9 @@
  "1nhly3q": "E emvodoù a vez lañset an eil goude egile, pep hini ur test run (pe pep test run eus un teuliad) war e roadennoù. Ar furmskrid a ginnig test runs an takad-labour hag an arventennoù n'int ket skrivet c'hoazh; ar gwel YAML a glok anezho ivez. Lañsit anezhañ gant {0}, pe dibabit anezhañ war ar bajenn Lañsañ.",
  "q7mfkz": "E hentoù (test runs, roadennoù, geriadurioù, disoc'hoù) a zo e-keñver e deuliad, {0}.",
  "4kd4cr": "Un takad labour eus ar mod exploit: ur c'havlec'h testoù, un termenadur test, un teuliad test runs… Rollet e vez en-dro d'al loc'hadenn da-heul, ha gallout a rit ouzhpennañ re all, ha tremen eus unan d'egile, adalek ar varrenn a-us ({0} ha {1} e {2} a rolla lod evit an holl).",
- "crsci5": "Lennet gant ar test runs ha talvoud ebet dezho en ur geriadur: {0}. Roit un talvoud da bep hini amañ dindan (pe ouzhpennit ur geriadur): ne c'hall ket an erounit kregiñ hepto."
+ "crsci5": "Lennet gant ar test runs ha talvoud ebet dezho en ur geriadur: {0}. Roit un talvoud da bep hini amañ dindan (pe ouzhpennit ur geriadur): ne c'hall ket an erounit kregiñ hepto.",
+ "w3ro9c": "Test runs an emvod hag o testcases: dibabit unan da gemmañ",
+ "f8pf6b": "Test runs an emvod {0}",
+ "1pqbc47": "Dibabit un testcase evit e gemmañ.",
+ "rfsbcn": "Testcase ebet kavet en takad-labour."
 }

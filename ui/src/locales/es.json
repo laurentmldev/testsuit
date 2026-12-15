@@ -3820,7 +3820,6 @@
  "1t0errq": "Qué es la ejecución, dónde escribe sus resultados y las claves que renderizan sus test runs.",
  "kes658": "Cualquier otro mapa de primer nivel es una sesión: un test run, o cada test run de una carpeta, sobre sus datos. Las sesiones se ejecutan una tras otra.",
  "mj7pxf": "Aún no hay sesiones: añada una eligiendo su test run.",
- "vb1hef": "abrir el test run",
  "16y6dam": "un test run del espacio de trabajo…",
  "sp14wj": "Los test runs de las nuevas sesiones, una sesión cada uno: elija tantos como necesite.",
  "1rhhoc2": "Sesiones {0}: cada una nombrada según su test run, renombrada en su tarjeta.",
@@ -3850,5 +3849,9 @@
  "1nhly3q": "Sus sesiones se ejecutan una tras otra, cada una un test run (o cada test run de una carpeta) sobre sus datos. El formulario ofrece los test runs del espacio de trabajo y los ajustes aún no escritos; la vista YAML también los completa. Ejecútela con {0}, o elíjala en la página Ejecutar.",
  "q7mfkz": "Sus rutas (test runs, datos, diccionarios, resultados) son relativas a su carpeta, {0}.",
  "4kd4cr": "Un espacio de trabajo del modo exploit: un repositorio de pruebas, una definición de prueba, una carpeta de test runs… Vuelve a aparecer en el siguiente arranque, y puedes añadir otros y cambiar entre ellos desde la barra superior ({0} y {1} en {2} listan algunos para todos).",
- "crsci5": "Leídas por los test runs y sin valor en ningún diccionario: {0}. Dé un valor a cada una abajo (o añada un diccionario): el run no puede empezar sin ellas."
+ "crsci5": "Leídas por los test runs y sin valor en ningún diccionario: {0}. Dé un valor a cada una abajo (o añada un diccionario): el run no puede empezar sin ellas.",
+ "w3ro9c": "Los test runs de la sesión y sus testcases: elija uno para editarlo",
+ "f8pf6b": "Test runs de la sesión {0}",
+ "1pqbc47": "Elija un testcase para editarlo.",
+ "rfsbcn": "Ningún testcase encontrado en el espacio de trabajo."
 }

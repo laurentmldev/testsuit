@@ -3820,7 +3820,6 @@
  "1t0errq": "Was der Lauf ist, wohin er seine Ergebnisse schreibt, und die Schlüssel, die seine Testläufe rendern.",
  "kes658": "Jede andere Zuordnung der obersten Ebene ist eine Sitzung: ein Testlauf oder jeder Testlauf eines Ordners auf ihren Daten. Die Sitzungen laufen nacheinander.",
  "mj7pxf": "Noch keine Sitzung: eine hinzufügen und ihren Testlauf wählen.",
- "vb1hef": "Testlauf öffnen",
  "16y6dam": "ein Testlauf des Arbeitsbereichs…",
  "sp14wj": "Die Testläufe der neuen Sitzungen, je eine Sitzung: so viele wählen wie nötig.",
  "1rhhoc2": "Sitzungen {0}: jede nach ihrem Testlauf benannt, in ihrer Karte umbenannt.",
@@ -3850,5 +3849,9 @@
  "1nhly3q": "Ihre Sitzungen laufen nacheinander, jede ein Testlauf (oder jeder Testlauf eines Ordners) auf ihren Daten. Das Formular bietet die Testläufe des Arbeitsbereichs und die noch nicht geschriebenen Einstellungen an; die YAML-Ansicht vervollständigt sie ebenfalls. Mit {0} ausführen oder auf der Seite Ausführen wählen.",
  "q7mfkz": "Ihre Pfade (Testläufe, Daten, Wörterbücher, Ergebnisse) sind relativ zu ihrem Ordner, {0}.",
  "4kd4cr": "Ein Arbeitsbereich des Exploit-Modus: ein Test-Repository, eine Testdefinition, ein Ordner mit Testläufen… Er wird beim nächsten Start wieder angeboten, und Sie können weitere hinzufügen und in der oberen Leiste zwischen ihnen wechseln ({0} und {1} in {2} listen einige für alle).",
- "crsci5": "Von den Testläufen gelesen und von keinem Wörterbuch mit einem Wert belegt: {0}. Geben Sie jedem unten einen Wert (oder fügen Sie ein Wörterbuch hinzu): ohne sie kann der Lauf nicht starten."
+ "crsci5": "Von den Testläufen gelesen und von keinem Wörterbuch mit einem Wert belegt: {0}. Geben Sie jedem unten einen Wert (oder fügen Sie ein Wörterbuch hinzu): ohne sie kann der Lauf nicht starten.",
+ "w3ro9c": "Die Testläufe der Sitzung und ihre Testfälle: einen zum Bearbeiten wählen",
+ "f8pf6b": "Testläufe der Sitzung {0}",
+ "1pqbc47": "Einen Testfall zum Bearbeiten wählen.",
+ "rfsbcn": "Kein Testfall im Arbeitsbereich gefunden."
 }

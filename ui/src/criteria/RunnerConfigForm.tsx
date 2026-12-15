@@ -17,7 +17,7 @@
 // YAML library's document, so that its comments and the order of its keys stay as they are).
 import { useMemo, useState } from "react";
 import { isCollection, isMap, isScalar, parseDocument, type Document, type Pair } from "yaml";
-import { Combo, Field, KeyValues, Section, Tags, Text, type Choice } from "../fields";
+import { Combo, Dialog, Field, KeyValues, Section, Tags, Text, type Choice } from "../fields";
 import { classes } from "../util";
 import type { Overview, Problem, RunnerLint } from "./adapter";
 import { tr, trx } from "../i18n";
@@ -216,6 +216,8 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
 
   // sessions being added: the scenarios picked (one session each), and the name of the session when there is one
   const [adding, setAdding] = useState<{ name: string; picked: string[] } | null>(null);
+  // the session whose test runs (and their testcases) are listed in a dialog, to pick one to edit
+  const [runsOf, setRunsOf] = useState<string | null>(null);
   const reserved = (n: string) => sessionNames.includes(n) || RUNNER_GLOBALS.includes(n) || DATES.includes(n);
   const newSessions = (a: { name: string; picked: string[] }): [string, string][] => {
     if (a.picked.length === 1) return [[a.name || sessionName(a.picked[0], sessionNames), a.picked[0]]];
@@ -305,19 +307,19 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
         {!sessions.length && <p className="muted">{tr("No session yet: add one, picking its test run.")}</p>}
         {sessions.map(([name, s]) => {
           const found = lint?.sessions.find((x) => x.name === name);
-          const target = ov?.scenarios.find((x) => found?.testruns.some((t) => t === x.path || x.files.includes(t)));
           return (
             <div key={name} className="runner-session">
               <div className="runner-session-head">
                 <SessionName name={name} taken={sessionNames.filter((n) => n !== name)} onRename={(to) => renameSession(name, to)} />
-                {found && <span className={classes("badge", found.testruns.length ? "info" : "warn")}
-                  title={found.testruns.join("\n") || undefined}>{tr("{0} test run(s)", found.testruns.length)}</span>}
-                {target && <button className="link small" onClick={() => open(target.files[0])} title={target.path}>{tr("open the test run")}</button>}
+                {found && (found.testruns.length
+                  ? <button type="button" className="badge info runner-testruns" onClick={() => setRunsOf(name)}
+                      title={tr("The test runs of the session and their testcases: pick one to edit")}>{tr("{0} test run(s)", found.testruns.length)}</button>
+                  : <span className="badge warn">{tr("{0} test run(s)", 0)}</span>)}
                 <span style={{ flex: 1 }} />
                 <button className="icon" onClick={() => window.confirm(tr("Remove the session {0}?", name)) && removeSession(name)} title={tr("Remove this session")}>×</button>
               </div>
               <Field label={tr("Folder")} help={help("testruns_path")} error={problemOf(name, "testruns_path")}>
-                <Combo mono value={s.testruns_path == null ? "" : String(s.testruns_path)} onChange={(v) => setSession(name, "testruns_path", v)} choices={scenarioChoices}
+                <Combo mono quiet value={s.testruns_path == null ? "" : String(s.testruns_path)} onChange={(v) => setSession(name, "testruns_path", v)} choices={scenarioChoices}
                   placeholder={tr("a test run of the workspace…")} />
               </Field>
               {s.defaultDataPath !== undefined && (
@@ -358,6 +360,10 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
           </div>
         )}
       </Section>
+      {runsOf && (
+        <TestRunsDialog session={runsOf} testruns={lint?.sessions.find((x) => x.name === runsOf)?.testruns || []} ov={ov}
+          onPick={(file) => { setRunsOf(null); open(file); }} onClose={() => setRunsOf(null)} />
+      )}
     </div>
   );
 }
@@ -381,6 +387,34 @@ function sessionName(testruns: string, taken: string[]): string {
   const bad = new Set([...taken, ...RUNNER_GLOBALS, ...DATES]);
   if (!bad.has(base)) return base;
   for (let n = 2; ; n++) if (!bad.has(`${base}_${n}`)) return `${base}_${n}`;
+}
+
+/** The test runs of a session, each with its testcases (its *.mexploit.yml test suites): a click on one opens it. */
+function TestRunsDialog({ session, testruns, ov, onPick, onClose }: {
+  session: string; testruns: string[]; ov: Overview | null; onPick: (file: string) => void; onClose: () => void;
+}) {
+  const runs = testruns.map((t) => {
+    const s = ov?.scenarios.find((x) => x.path === t || x.files.includes(t));
+    // a single *.mexploit.yml file: its folder run with that file alone
+    return { path: t, files: s ? (s.path === t ? s.files : [t]) : /\.mexploit\.ya?ml$/.test(t) ? [t] : [] };
+  });
+  return (
+    <Dialog title={tr("Test runs of the session {0}", session)} onClose={onClose} className="testruns-dialog">
+      <p className="muted small">{tr("Pick a testcase to edit it.")}</p>
+      <ul className="testruns-list">
+        {runs.map((r) => (
+          <li key={r.path}>
+            <div className="mono testruns-run" title={r.path}>{r.path}</div>
+            {r.files.length ? (
+              <ul>{r.files.map((f) => (
+                <li key={f}><button type="button" className="link mono" onClick={() => onPick(f)} title={f}>{f.split("/").pop()}</button></li>
+              ))}</ul>
+            ) : <div className="muted small">{tr("No testcase found in the workspace.")}</div>}
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  );
 }
 
 /** The name of a session, renamed when the field is left (not at each letter: the form is keyed by it). */

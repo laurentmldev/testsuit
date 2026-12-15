@@ -3820,7 +3820,6 @@
  "1t0errq": "Què és l'execució, on escriu els seus resultats i les claus que renderitzen els seus test runs.",
  "kes658": "Qualsevol altre mapa de primer nivell és una sessió: un test run, o cada test run d'una carpeta, sobre les seves dades. Les sessions s'executen una darrere l'altra.",
  "mj7pxf": "Encara no hi ha cap sessió: afegiu-ne una triant el seu test run.",
- "vb1hef": "obre el test run",
  "16y6dam": "un test run de l'espai de treball…",
  "sp14wj": "Els test runs de les noves sessions, una sessió cadascun: trieu-ne tants com calgui.",
  "1rhhoc2": "Sessions {0}: cadascuna anomenada segons el seu test run, reanomenada a la seva targeta.",
@@ -3850,5 +3849,9 @@
  "1nhly3q": "Les seves sessions s'executen una darrere l'altra, cadascuna un test run (o cada test run d'una carpeta) sobre les seves dades. El formulari ofereix els test runs de l'espai de treball i els paràmetres encara no escrits; la vista YAML també els completa. Executeu-la amb {0}, o trieu-la a la pàgina Executa.",
  "q7mfkz": "Els seus camins (test runs, dades, diccionaris, resultats) són relatius a la seva carpeta, {0}.",
  "4kd4cr": "Un espai de treball del mode exploit: un repositori de proves, una definició de prova, una carpeta de test runs… Torna a aparèixer a la propera execució, i en pots afegir d'altres i canviar entre ells des de la barra superior ({0} i {1} a {2} en llisten alguns per a tothom).",
- "crsci5": "Llegides pels test runs i sense valor en cap diccionari: {0}. Doneu un valor a cadascuna a sota (o afegiu un diccionari): el run no pot començar sense elles."
+ "crsci5": "Llegides pels test runs i sense valor en cap diccionari: {0}. Doneu un valor a cadascuna a sota (o afegiu un diccionari): el run no pot començar sense elles.",
+ "w3ro9c": "Els test runs de la sessió i els seus testcases: trieu-ne un per editar-lo",
+ "f8pf6b": "Test runs de la sessió {0}",
+ "1pqbc47": "Trieu un testcase per editar-lo.",
+ "rfsbcn": "Cap testcase trobat a l'espai de treball."
 }

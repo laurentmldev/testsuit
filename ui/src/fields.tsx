@@ -444,12 +444,13 @@ export function useDropPlacement(anchor: RefObject<HTMLElement | null>, open: bo
 /** A text input with suggestions: each suggestion shows its description, free text stays possible
  * (strict: only the choices). */
 export function Combo({
-  value, onChange, choices, placeholder, strict, mono, onPick, autoFocus, keys, kind,
+  value, onChange, choices, placeholder, strict, mono, onPick, autoFocus, keys, kind, quiet,
 }: {
   value?: string | null; onChange: (v: string) => void; choices: Choice[]; placeholder?: string; strict?: boolean;
   mono?: boolean; onPick?: (v: string) => void; autoFocus?: boolean;
   keys?: boolean;      // the value is rendered with keys: typing {{ proposes them
   kind?: Kind;         // what the value names (role, slot class...): its glyph in the field (else that of the picked choice)
+  quiet?: boolean;     // no description of the picked choice under the field (the descriptions stay in the list)
 }) {
   const picker = useKeyPicker(keys, onChange);
   const [open, setOpen] = useState(false);
@@ -501,7 +502,7 @@ export function Combo({
           else if (e.key === "Enter" && open && shown[active]) pick(shown[active]), e.preventDefault();
           else if (e.key === "Escape") setOpen(false);
         }} />
-      {known?.description && !open && <div className="combo-desc"><Markdown text={known.description} /></div>}
+      {known?.description && !open && !quiet && <div className="combo-desc"><Markdown text={known.description} /></div>}
       {picker.picker}
       {listOpen && (
         <div className="combo-list" style={placement}>

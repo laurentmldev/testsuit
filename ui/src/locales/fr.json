@@ -3820,7 +3820,6 @@
  "1t0errq": "Ce qu'est l'exécution, où elle écrit ses résultats, et les clés qui rendent ses test runs.",
  "kes658": "Chaque autre élément de premier niveau est une session : un test run, ou chaque test run d'un dossier, sur ses données. Les sessions s'exécutent l'une après l'autre.",
  "mj7pxf": "Pas encore de session : ajoutez-en une en choisissant son test run.",
- "vb1hef": "ouvrir le test run",
  "16y6dam": "un test run de l'espace de travail…",
  "sp14wj": "Les test runs des nouvelles sessions, une session chacun : choisissez-en autant que nécessaire.",
  "1rhhoc2": "Sessions {0} : chacune nommée d'après son test run, renommée dans sa carte.",
@@ -3850,5 +3849,9 @@
  "1nhly3q": "Ses sessions s'exécutent l'une après l'autre, chacune un test run (ou chaque test run d'un dossier) sur ses données. Le formulaire propose les test runs de l'espace de travail et les réglages pas encore écrits ; la vue YAML les complète aussi. Exécutez-la avec {0}, ou choisissez-la sur la page Exécuter.",
  "q7mfkz": "Ses chemins (test runs, données, dictionnaires, résultats) sont relatifs à son dossier, {0}.",
  "4kd4cr": "Un espace de travail du mode exploit : un dépôt de tests, une définition de test, un dossier de test runs… Il est proposé à nouveau au prochain lancement, et vous pouvez en ajouter d'autres et passer de l'un à l'autre depuis la barre du haut ({0} et {1} dans {2} en listent pour tout le monde).",
- "crsci5": "Lues par les test runs et valorisées par aucun dictionnaire : {0}. Donnez une valeur à chacune ci-dessous (ou ajoutez un dictionnaire) : le run ne peut pas démarrer sans elles."
+ "crsci5": "Lues par les test runs et valorisées par aucun dictionnaire : {0}. Donnez une valeur à chacune ci-dessous (ou ajoutez un dictionnaire) : le run ne peut pas démarrer sans elles.",
+ "w3ro9c": "Les test runs de la session et leurs testcases : choisissez-en un à modifier",
+ "f8pf6b": "Test runs de la session {0}",
+ "1pqbc47": "Choisissez un testcase pour le modifier.",
+ "rfsbcn": "Aucun testcase trouvé dans l'espace de travail."
 }
