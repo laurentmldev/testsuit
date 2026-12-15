@@ -3804,5 +3804,12 @@
  "twz47s": "ya existe",
  "1e222cg": "Una sesión necesita un nombre propio",
  "1rnxh4m": "El nombre de la sesión: renómbrela aquí",
- "1am4t4a": "Datos por defecto"
+ "1am4t4a": "Datos por defecto",
+ "px957h": "5. Ventana de tiempo",
+ "hv520x": "opcional: solo los datos desde, o hasta, estas fechas, en cada sesión",
+ "cdczqh": "Fecha mín.",
+ "712s27": "Fecha máx.",
+ "3qrg3o": "2027/06/11 12:32:45.012 o segundos",
+ "1unwb87": "Sustituye el {0} de las configuraciones y de sus sesiones para esta ejecución (vacío: el suyo)",
+ "2zr0bn": "definido por la configuración: {0}"
 }

@@ -3804,5 +3804,12 @@
  "twz47s": "déjà pris",
  "1e222cg": "Une session a besoin d'un nom bien à elle",
  "1rnxh4m": "Le nom de la session : renommez-la ici",
- "1am4t4a": "Données par défaut"
+ "1am4t4a": "Données par défaut",
+ "px957h": "5. Plage de temps",
+ "hv520x": "facultatif : seulement les données à partir de, ou jusqu'à, ces dates, dans chaque session",
+ "cdczqh": "Date min",
+ "712s27": "Date max",
+ "3qrg3o": "2027/06/11 12:32:45.012 ou des secondes",
+ "1unwb87": "Remplace le {0} des configurations et de leurs sessions pour ce run (vide : le leur)",
+ "2zr0bn": "défini par la configuration : {0}"
 }
