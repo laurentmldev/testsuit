@@ -10,6 +10,9 @@ ruff check .
 ```
 
 Both commands must pass before a pull request is merged; CI runs them on Python 3.10 and 3.12 and also builds the package.
+`pytest -n auto --dist loadfile` runs the tests on every core, as CI does (pytest-xdist): `loadfile` keeps the tests of a
+file on one worker, so a test file may share its folder under `tests/tmp/` between its tests, but two files must not
+write to the same folder.
 
 ## Conventions
 
