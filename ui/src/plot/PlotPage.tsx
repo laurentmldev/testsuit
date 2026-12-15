@@ -548,8 +548,8 @@ export function PlotPage() {
       <aside className="plot-side">
         <section className="card plot-section">
           <div className="card-head"><strong>{tr("1. Input")}</strong><span className="muted small">{tr("files or folders, any format")}</span>
-            <span style={{ flex: 1 }} /><button className="small" onClick={() => setPicker(true)}>{tr("File…")}</button>
-            {dbSources && <button className="small" onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button>}</div>
+            <span className="input-buttons"><button className="small" onClick={() => setPicker(true)}>{tr("File…")}</button>
+            {dbSources && <button className="small" onClick={() => setDatabase(true)} title={tr("Read a database: its connection is written to a temporary file the data loaders read")} {...needs("editor")}>{tr("Database…")}</button>}</span></div>
           <PathList paths={sources} roots={roots} labels={dbLabels} onEdit={(p) => setEditing(p)} onRemove={removeSource} empty={tr("Pick recordings: TDMS, MDF, CSV, HDF5, DXD… or a folder of them, read as one source (a recording split in several files is merged in time).")} />
           {opening && <p className="muted small">{tr("Opening…")}</p>}
           {sourceError && <div className="banner error">{sourceError}</div>}
