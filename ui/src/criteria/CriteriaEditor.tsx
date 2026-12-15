@@ -29,7 +29,7 @@ import { setCriteriaContext } from "./expressions";
 import { entries, entryAt, fieldsOf, freeEntryName, templateEntryName, templateNamed, type Entry } from "./scenario";
 import { UnitTests } from "./UnitTests";
 import { UTESTS_SCHEMA } from "./utestsSchema";
-import { relTo, RunnerConfigForm, runnerSchema } from "./RunnerConfigForm";
+import { FileLocation, relTo, RunnerConfigForm, runnerSchema } from "./RunnerConfigForm";
 import { WORKSPACE_FILES_CHANGED } from "./WorkspaceGit";
 import { tr, trx } from "../i18n";
 
@@ -98,7 +98,7 @@ function scenarioOf(ov: Overview | null, path: string | null): ScenarioInfo | nu
   return null;
 }
 
-export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
+export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDisk }: {
   adapter: CriteriaAdapter;
   /** shown above the editor: what it edits, and the host's own actions */
   bar?: (ov: Overview | null) => ReactNode;
@@ -109,6 +109,8 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
   /** the "last browsed location" this editor shares with a file picker (secrets.ts lastPath): the folder of the
    *  scenario open here is remembered under it, and the editor opens on the scenario there */
   memory?: string;
+  /** the folder is on the user's own disk (the exploit mode): where a file is shows its full path there */
+  onDisk?: boolean;
 }) {
   const [ov, setOv] = useState<Overview | null>(null);
   const [ovError, setOvError] = useState<string | null>(null);
@@ -378,7 +380,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
     setText(next.join("\n").replace(/^\n+/, "") + "\n");
     window.setTimeout(() => setReveal({ line: insertAt + 2 }), 50);
   };
-  const [creating, setCreating] = useState<null | { title: string; path: string; content: string; help: string }>(null);
+  const [creating, setCreating] = useState<null | { title: string; path: string; content: string; help: string; relative?: boolean }>(null);
   const create = async (path: string, content: string) => {
     const done = await attempt(() => adapter.write(path, content, null, true), tr("{0} created", path));
     if (done) {
@@ -459,7 +461,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
           {ov && <RunnerList runners={runners.filter((r) => !hits || hits.has(r.path))} current={file} open={open} hits={hits}
             problems={runnerOpen ? runnerLint?.problems || [] : []}
             onNew={() => setCreating({ title: tr("New exploit_runner configuration"), path: newRunnerPath(scenario, runners), content: runnerSkeleton(scenarios, newRunnerPath(scenario, runners)),
-              help: tr("A YAML file of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page.") })} />}
+              help: tr("A YAML file of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page."), relative: true })} />}
           {hits && !hasCards(tree) && !runners.some((r) => hits.has(r.path)) && <p className="muted small crit-empty">{tr("Nothing matches “{0}”.", query.trim())}</p>}
         </aside>
 
@@ -490,7 +492,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
           )}
           <div className="crit-doc">
             {doc && file && (tableView ? <DataView text={text} /> : isRunner(file) && runnerView === "form" ? (
-              <RunnerConfigForm path={file} text={text} onText={setText} ov={ov} lint={runnerLint} open={open} />
+              <RunnerConfigForm path={file} text={text} onText={setText} ov={ov} lint={runnerLint} open={open} root={onDisk ? ov?.root : undefined} />
             ) : (
               <CodeEditor uri={uri} value={text} onChange={setText} schema={schema} keys={keys} markers={markers}
                 onSave={() => save()} reveal={reveal} onCursor={setCursor} sections={isScenarioDoc(file)} />
@@ -546,7 +548,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
           )}
         </aside>
       </div>
-      {creating && <CreateDialog {...creating} onClose={() => setCreating(null)} onCreate={create} />}
+      {creating && <CreateDialog {...creating} root={onDisk ? ov?.root : undefined} onClose={() => setCreating(null)} onCreate={create} />}
       {newFolder !== null && <NewFolderDialog parent={newFolder} onClose={() => setNewFolder(null)}
         onCreate={(path, content) => { setNewFolder(null); create(path, content); }} />}
     </div>
@@ -724,10 +726,15 @@ function Palette({ desc, error, canAdd, onAdd, onRefresh }: {
   );
 }
 
-function CreateDialog({ title, path, content, help, onClose, onCreate }: {
+function CreateDialog({ title, path, content, help, relative, root, onClose, onCreate }: {
   title: string; path: string; content: string; help: string; onClose: () => void; onCreate: (path: string, content: string) => void;
+  /** its paths are relative to its folder (an exploit_runner configuration) */
+  relative?: boolean;
+  /** the folder of the workspace on the disk (the exploit mode) */
+  root?: string;
 }) {
   const [value, setValue] = useState(path);
+  const clean = value.trim().replace(/^\/+/, "");
   return (
     <Dialog title={title} onClose={onClose} footer={<>
       <button onClick={onClose}>{tr("Cancel")}</button>
@@ -736,6 +743,7 @@ function CreateDialog({ title, path, content, help, onClose, onCreate }: {
       <label className="field-label">{tr("File")}</label>
       <input className="wide" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
       <p className="muted small">{help}</p>
+      {clean && <FileLocation path={clean} root={root} relative={relative} />}
     </Dialog>
   );
 }
@@ -778,7 +786,7 @@ function runnerSkeleton(scenarios: ScenarioInfo[], path: string): string {
 # scenario (or each scenario of a folder) on its data. Run it with: exploit_runner ${path.split("/").pop()}
 name: ${first ? `${first.name} campaign` : "My campaign"}
 ${dicts.length ? `dictionaries: [${dicts.join(", ")}]` : "# dictionaries: [values.yml]      # keys rendering the scenarios"}
-defaultDataPath: data                 # the data of every session without a data_path of its own
+# defaultDataPath: data               # optional: the data of every session without its own (replaced by the data given when running it)
 
 ${session}:
   testruns_path: ${first ? relTo(path, first.path) : "criteria/my_scenario"}

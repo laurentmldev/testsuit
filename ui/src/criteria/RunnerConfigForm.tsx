@@ -31,7 +31,7 @@ const help = (field: string): string => ({
   name: tr("The name of the run, in the report."),
   description: tr("What the run is for, in Markdown: shown in the report."),
   results_path: tr("Where the results and the report are written, relative to this file (default: its folder)."),
-  defaultDataPath: tr("The data (folders of test runs) of every session that has none of its own. `testrun_path(<session>)/<path>` points into the results of an earlier session."),
+  defaultDataPath: tr("The data (folders of test runs) of every session that has no default data of its own. Optional, and a default: the data picked when running it (the Run page) replaces it. `testrun_path(<session>)/<path>` points into the results of an earlier session."),
   dictionaries: tr("YAML files of keys that render the scenarios (`{{ my.key }}`), each one over the ones before it."),
   dico_files: tr("Another name of `dictionaries`, read after them."),
   keys: tr("Keys set for this run over the dictionaries (dotted names allowed): written in `custom_keys.yml`, listed in the report."),
@@ -40,7 +40,7 @@ const help = (field: string): string => ({
   shiftDateSec: tr("A shift of the times of the data: seconds, or a parameter (`/clock_drift`) that holds it."),
   shiftDateRegex: tr("The parameters whose times are shifted (a regular expression)."),
   testruns_path: tr("The scenario the session runs: a folder of `*.mexploit.yml` files, one such file, or a folder of scenarios (each one a test run, run in parallel)."),
-  session_data_path: tr("The data of this session, instead of the data of the configuration."),
+  session_data_path: tr("The data of this session, instead of the default data of the configuration. A default too: the data given when running it replaces it."),
 } as Record<string, string>)[field] || "";
 
 const PATHS = { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] };
@@ -65,7 +65,7 @@ export function runnerSchema() {
     additionalProperties: {
       type: "object", additionalProperties: false, required: ["testruns_path"],
       description: tr("A session: it runs a scenario, or each scenario of a folder, on its data."),
-      properties: { testruns_path: { type: "string", description: help("testruns_path") }, data_path: { ...PATHS, description: help("session_data_path") }, ...dates },
+      properties: { testruns_path: { type: "string", description: help("testruns_path") }, defaultDataPath: { ...PATHS, description: help("session_data_path") }, ...dates },
     },
   };
 }
@@ -107,9 +107,11 @@ function nodeFor(doc: Document, value: any, previous: any) {
   return node;
 }
 
-export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
+export function RunnerConfigForm({ path, text, onText, ov, lint, open, root }: {
   /** the configuration, relative to the root of the folder */
   path: string;
+  /** the folder on the user's disk (the exploit mode), to show the full path of the file */
+  root?: string;
   text: string;
   onText: (text: string) => void;
   ov: Overview | null;
@@ -164,10 +166,13 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
     else pair.key = doc.createNode(to) as any;
   });
   const removeSession = (name: string) => edit((doc) => { doc.delete(name); });
-  const addSession = (name: string, testruns: string) => edit((doc) => {
-    const pair: any = doc.createPair(name, { testruns_path: testruns });
-    pair.key.spaceBefore = true;      // a blank line before it, as between the sessions of the sample
-    (doc.contents as any).items.push(pair);
+  // new sessions, [name, testruns_path] each, at the end
+  const addSessions = (added: [string, string][]) => edit((doc) => {
+    for (const [name, testruns] of added) {
+      const pair: any = doc.createPair(name, { testruns_path: testruns });
+      pair.key.spaceBefore = true;      // a blank line before it, as between the sessions of the sample
+      (doc.contents as any).items.push(pair);
+    }
   });
 
   const sessions = Object.entries(data).filter(([k, v]) => !RUNNER_GLOBALS.includes(k) && !DATES.includes(k) && v && typeof v === "object" && !Array.isArray(v));
@@ -207,7 +212,14 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
   const dataChoices = (except?: string): Choice[] => sessionNames.filter((s) => s !== except)
     .map((s) => ({ value: `testrun_path(${s})/`, description: tr("the results of session {0}, run before", s) }));
 
-  const [adding, setAdding] = useState<{ name: string; testruns: string } | null>(null);
+  // sessions being added: the scenarios picked (one session each), and the name of the session when there is one
+  const [adding, setAdding] = useState<{ name: string; picked: string[] } | null>(null);
+  const reserved = (n: string) => sessionNames.includes(n) || RUNNER_GLOBALS.includes(n) || DATES.includes(n);
+  const newSessions = (a: { name: string; picked: string[] }): [string, string][] => {
+    if (a.picked.length === 1) return [[a.name || sessionName(a.picked[0], sessionNames), a.picked[0]]];
+    const taken = [...sessionNames];
+    return a.picked.map((t) => { const n = sessionName(t, taken); taken.push(n); return [n, t]; });
+  };
 
   if (!parsed) return <div className="banner warn">{tr("The file does not parse as YAML: fix it in the YAML view first.")}</div>;
 
@@ -234,6 +246,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
 
   return (
     <div className="form pad runner-form">
+      <FileLocation path={path} root={root} relative />
       {otherProblems.length > 0 && (
         <div className="problems">
           {otherProblems.map((p: Problem, i) => (
@@ -270,9 +283,9 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
         )}
         {optional(["description", "results_path", "keys"], data, (k) => setTop(k, k === "keys" ? { "my.key": "" } : k === "results_path" ? "results" : tr("What this run is for.")))}
       </Section>
-      <Section title={tr("Data and dates")} help={tr("The data of every session that has none of its own, and the part of it the checks look at.")}>
+      <Section title={tr("Data and dates")} help={tr("The data the sessions run on by default (optional: the data given when running it replaces it), and the part of it the checks look at.")}>
         <Field label={tr("Default Data")} help={help("defaultDataPath")} error={problemOf(null, "defaultDataPath") || problemOf(null, "data_path")}
-          hint={!asList(data.defaultDataPath).length && sessions.some(([, s]) => s.data_path === undefined) ? tr("A session without data of its own needs this.") : undefined}>
+>
           <Tags value={asList(data.defaultDataPath)} onChange={(v) => setTop("defaultDataPath", v)} choices={dataChoices()} placeholder={tr("a folder of test runs…")} />
         </Field>
         {dateFields(data, setTop, null)}
@@ -280,7 +293,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
       </Section>
       <Section title={trx("Sessions {0}", <span className="muted small">({sessions.length})</span>)}
         help={tr("Every other top-level mapping is a session: it runs a scenario, or each scenario of a folder, on its data. The sessions run one after the other.")}
-        actions={<button className="small" onClick={(e) => { e.stopPropagation(); setAdding({ name: "", testruns: "" }); }}>{tr("Add a session")}</button>}>
+        actions={<button className="small" onClick={(e) => { e.stopPropagation(); setAdding({ name: "", picked: [] }); }}>{tr("Add a session")}</button>}>
         {!sessions.length && <p className="muted">{tr("No session yet: add one, picking the scenario it runs.")}</p>}
         {sessions.map(([name, s]) => {
           const found = lint?.sessions.find((x) => x.name === name);
@@ -299,17 +312,18 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
                 <Combo mono value={s.testruns_path == null ? "" : String(s.testruns_path)} onChange={(v) => setSession(name, "testruns_path", v)} choices={scenarioChoices}
                   placeholder={tr("a scenario of the workspace…")} />
               </Field>
-              {s.data_path !== undefined ? (
-                <Field label={tr("Its own data")} help={help("session_data_path")} error={problemOf(name, "data_path")}>
+              {s.defaultDataPath !== undefined && (
+                <Field label={tr("Its default data")} help={help("session_data_path")} error={problemOf(name, "defaultDataPath")}>
                   <span className="runner-optional">
-                    <Tags value={asList(s.data_path)} onChange={(v) => setSession(name, "data_path", v)} choices={dataChoices(name)} />
-                    <button type="button" className="icon" onClick={() => setSession(name, "data_path", undefined)} title={tr("Use the data of the configuration")}>×</button>
+                    <Tags value={asList(s.defaultDataPath)} onChange={(v) => setSession(name, "defaultDataPath", v)} choices={dataChoices(name)} />
+                    <button type="button" className="icon" onClick={() => setSession(name, "defaultDataPath", undefined)} title={tr("Use the default data of the configuration")}>×</button>
                   </span>
                 </Field>
-              ) : problemOf(name, "data_path") && <div className="error-text">{problemOf(name, "data_path")}</div>}
+              )}
+              {problemOf(name, "data_path") && <div className="error-text">{problemOf(name, "data_path")}</div>}
               {dateFields(s, (k, v) => setSession(name, k, v), name)}
-              {optional(["data_path", ...DATES], s, (k) => setSession(name, k, k === "data_path" ? (asList(data.defaultDataPath).length ? asList(data.defaultDataPath) : ["data"]) : k === "shiftDateRegex" ? ".*" : 0))}
-              {Object.keys(s).filter((k) => !["testruns_path", "data_path", ...DATES].includes(k)).map((k) => (
+              {optional(["defaultDataPath", ...DATES], s, (k) => setSession(name, k, k === "defaultDataPath" ? (asList(data.defaultDataPath).length ? asList(data.defaultDataPath) : ["data"]) : k === "shiftDateRegex" ? ".*" : 0))}
+              {Object.keys(s).filter((k) => !["testruns_path", "defaultDataPath", "data_path", ...DATES].includes(k)).map((k) => (
                 <div key={k} className="banner warn small">{trx("{0} is not a setting of a session: ignored by exploit_runner.", <code>{k}</code>)}</div>
               ))}
             </div>
@@ -317,17 +331,20 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open }: {
         })}
         {adding && (
           <div className="runner-session runner-new">
-            <Field label={tr("Scenario")} help={help("testruns_path")}>
-              <Combo mono autoFocus value={adding.testruns} choices={scenarioChoices} placeholder={tr("a scenario of the workspace…")}
-                onChange={(v) => setAdding({ ...adding, testruns: v })}
-                onPick={(v) => setAdding((a) => ({ testruns: v, name: a?.name || sessionName(v, sessionNames) }))} />
+            <Field label={tr("Scenarios")} help={tr("The scenarios the new sessions run, one session each: pick as many as needed.")}>
+              <MultiPick value={adding.picked} choices={scenarioChoices}
+                onChange={(v) => setAdding({ ...adding, picked: v, name: v.length === 1 ? adding.name : "" })} />
             </Field>
-            <Field label={tr("Session name")} error={adding.name && (sessionNames.includes(adding.name) || RUNNER_GLOBALS.includes(adding.name) || DATES.includes(adding.name)) ? tr("already taken") : null}>
-              <Text mono value={adding.name} onChange={(v) => setAdding({ ...adding, name: v.trim() })} />
-            </Field>
+            {adding.picked.length === 1 ? (
+              <Field label={tr("Session name")} error={adding.name && reserved(adding.name) ? tr("already taken") : null}>
+                <Text mono value={adding.name} placeholder={sessionName(adding.picked[0], sessionNames)} onChange={(v) => setAdding({ ...adding, name: v.trim() })} />
+              </Field>
+            ) : adding.picked.length > 1 && (
+              <p className="muted small">{tr("Sessions {0}: each named after its scenario, renamed in its card.", newSessions(adding).map(([n]) => n).join(", "))}</p>
+            )}
             <div className="runner-add">
-              <button className="small primary" disabled={!adding.name || !adding.testruns || sessionNames.includes(adding.name) || RUNNER_GLOBALS.includes(adding.name) || DATES.includes(adding.name)}
-                onClick={() => { addSession(adding.name, adding.testruns); setAdding(null); }}>{tr("Add")}</button>
+              <button className="small primary" disabled={!adding.picked.length || (adding.picked.length === 1 && !!adding.name && reserved(adding.name))}
+                onClick={() => { addSessions(newSessions(adding)); setAdding(null); }}>{adding.picked.length > 1 ? tr("Add {0} sessions", adding.picked.length) : tr("Add")}</button>
               <button className="small" onClick={() => setAdding(null)}>{tr("Cancel")}</button>
             </div>
           </div>
@@ -368,5 +385,58 @@ function SessionName({ name, taken, onRename }: { name: string; taken: string[];
     <input className={classes("mono runner-session-name", bad && "invalid")} value={draft} title={bad ? tr("A session needs a name of its own") : tr("The name of the session: rename it here")}
       onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       onBlur={() => { if (!bad && draft.trim() !== name) onRename(draft.trim()); else setDraft(name); }} />
+  );
+}
+
+/** Where a file is: its path in the workspace (or repository), its full path on the disk when it is on the user's own
+ *  (root), and, for an exploit_runner configuration (relative), the folder its paths are relative to. */
+export function FileLocation({ path, root, relative }: { path: string; root?: string; relative?: boolean }) {
+  const dir = path.split("/").slice(0, -1).join("/");
+  const top = (root || "").replace(/[\\/]+$/, "");
+  const sep = top.includes("\\") && !top.includes("/") ? "\\" : "/";
+  const full = top ? `${top}${sep}${path.split("/").join(sep)}` : null;
+  return (
+    <div className="banner info small file-location">
+      <div>{full ? trx("File: {0}", <code>{full}</code>) : trx("File: {0}, in the repository of this session", <code>{path}</code>)}</div>
+      {relative && <div className="muted">{trx("Its paths (scenarios, data, dictionaries, results) are relative to its folder, {0}.",
+        dir ? <code>{dir}/</code> : tr("the root of the workspace"))}</div>}
+    </div>
+  );
+}
+
+/** Several choices picked at once: a filter, then the choices with a checkbox each (and the ones shown all at once);
+ *  a path typed that no choice has can be added too. */
+function MultiPick({ value, choices, onChange }: { value: string[]; choices: Choice[]; onChange: (v: string[]) => void }) {
+  const [filter, setFilter] = useState("");
+  const f = filter.trim().toLowerCase();
+  const shown = choices.filter((c) => !f || c.value.toLowerCase().includes(f) || (c.description || "").toLowerCase().includes(f));
+  const extra = value.filter((v) => !choices.some((c) => c.value === v));
+  const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  const allShown = shown.length > 0 && shown.every((c) => value.includes(c.value));
+  return (
+    <div className="multi-pick">
+      <div className="multi-pick-bar">
+        <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus
+          placeholder={tr("filter the scenarios of the workspace, or type a path…")} />
+        <button type="button" className="small" disabled={!shown.length}
+          onClick={() => onChange(allShown ? value.filter((v) => !shown.some((c) => c.value === v)) : [...value, ...shown.map((c) => c.value).filter((v) => !value.includes(v))])}>
+          {allShown ? tr("Unpick the {0} shown", shown.length) : tr("Pick the {0} shown", shown.length)}</button>
+        {filter.trim() && !choices.some((c) => c.value === filter.trim()) && !value.includes(filter.trim()) && (
+          <button type="button" className="small" onClick={() => { onChange([...value, filter.trim()]); setFilter(""); }}>{tr("add this path")}</button>
+        )}
+      </div>
+      <div className="multi-pick-list">
+        {[...extra.map((v) => ({ value: v, group: tr("typed"), description: "" } as Choice)), ...shown].map((c) => (
+          <label key={c.value} className={classes("multi-pick-row", value.includes(c.value) && "picked")}>
+            <input type="checkbox" checked={value.includes(c.value)} onChange={() => toggle(c.value)} />
+            <code>{c.value}</code>
+            {c.group && <span className="muted small">{c.group}</span>}
+            {c.description && <span className="muted small">{c.description}</span>}
+          </label>
+        ))}
+        {!shown.length && !extra.length && <div className="muted small">{tr("No scenario matches.")}</div>}
+      </div>
+      <div className="muted small">{tr("{0} picked", value.length)}</div>
+    </div>
   );
 }
