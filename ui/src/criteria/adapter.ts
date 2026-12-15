@@ -159,8 +159,19 @@ export interface CriteriaAdapter {
   jobFileUrl(job: string, path: string): string;
   /** URL of a file of the folder as it is */
   rawUrl(path: string): string;
+  /** the quick search: which of paths hold query (case ignored) in their name or text, with the first lines that do */
+  search(query: string, paths: string[]): Promise<{ query: string; matches: SearchMatch[] }>;
   /** every requirement a check can list in `reqs` (the sources of the tests repository), when the host has them */
   requirements?(path: string): Promise<RequirementsList>;
+}
+
+export interface SearchMatch {
+  path: string;
+  /** the query is in its name */
+  name: boolean;
+  /** lines holding it, and the first of them */
+  count: number;
+  lines: { line: number; text: string }[];
 }
 
 export interface RequirementsList {
@@ -189,6 +200,7 @@ export function restAdapter(base: string, label: string, session?: string): Crit
     lastReport: async (utests) => (await post(`${base}/utests/last`, { utests })).report,
     jobFileUrl: (job, path) => url(`${base}/utests/jobs/${job}/files/${enc(path)}`),
     rawUrl: (path) => url(`${base}/raw/${enc(path)}`),
+    search: (query, paths) => post(`${base}/search`, { query, paths }),
     // on an editing session of tsqd: the quick search of the test definition form
     ...(session ? { requirements: (path: string) => get(`edit/sessions/${session}/requirements/search?path=${encodeURIComponent(path)}`) } : {}),
   };
