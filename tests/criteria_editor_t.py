@@ -408,7 +408,30 @@ def test_overview_lists_exploit_runner_configurations(folder):
     (folder.root / "campaign.yml").write_text(RUNNER)
     (folder.root / "other.yml").write_text("a: {b: 1}\nnote: testruns_path is a word here\n")
     ov = folder.overview()
-    assert ov["runner_configs"] == [{"path": "campaign.yml", "name": "Limits campaign", "sessions": ["nominal"]}]
+    assert ov["runner_configs"] == [{"path": "campaign.yml", "name": "Limits campaign", "sessions": ["nominal"],
+                                     "dictionaries": ["values.yml"], "scenarios": {"nominal": "limits/scenario"}}]
+    # one that does not read as a configuration any more stays listed, with its error, to be fixed
+    (folder.root / "broken.yml").write_text("name: Broken\ns:\n  testruns_path: limits/scenario\n  minDate: [\n")
+    (folder.root / "emptied.yml").write_text("name: Emptied\ntestruns_path: limits/scenario\n")      # not in a session
+    found = {r["path"]: r for r in folder.overview()["runner_configs"]}
+    assert found["broken.yml"]["error"].startswith("not YAML") and found["broken.yml"]["sessions"] == []
+    assert found["emptied.yml"]["error"] == "no session with a testruns_path" and found["emptied.yml"]["name"] == "Emptied"
+    assert "other.yml" not in found
+
+
+def test_overview_lists_dictionaries(folder):
+    """The dictionaries of the folder, each with who names it (here an exploit_runner configuration); in the exploit
+    mode (outside), also the YAML mappings named by nothing yet, outside the test definitions' folders."""
+    (folder.root / "values.yml").write_text("limits: {max: 7}\nother: 1\n")
+    (folder.root / "campaign.yml").write_text(RUNNER)
+    (folder.root / "loose.yml").write_text("a: 1\n")
+    (folder.root / "list.yml").write_text("- 1\n")
+    dicts = folder.overview()["dictionaries"]
+    assert {"path": "values.yml", "used_by": ["campaign.yml"], "keys": ["limits", "other"]} in dicts
+    assert not any(d["path"] == "loose.yml" for d in dicts)
+    folder.outside = True
+    paths = [d["path"] for d in folder.overview()["dictionaries"]]
+    assert "loose.yml" in paths and "list.yml" not in paths and "campaign.yml" not in paths
 
 
 def test_runner_lint(folder):

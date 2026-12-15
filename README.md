@@ -496,18 +496,30 @@ later), the certificate always checked:
 The same can be done once for every git tool of the machine: `git config --global http.sslBackend schannel`, or
 `git config --global http.sslCAInfo <file>`.
 
-**The left panel of the criteria editor** (*Edit*) lists the scenarios as cards grouped by their folder tree (a folder
-folds; a chain of folders holding nothing else is one line).
+**The left panel of the criteria editor** (*Edit*) lists, in their folder tree, a card for each scenario, exploit_runner
+configuration and dictionary (a folder folds; a chain of folders holding nothing else is one line).
+
+- A folder is a row with a folder icon, its content indented along a guide line; a card is a box with a stripe of the
+  color of its kind (*scenario*, *config*, *dictionary*). In a folder come its configurations first, then its
+  scenarios and dictionaries, then its subfolders.
+- A card is two lines (its name, then a summary: testcases, configuration name, who names the dictionary), expanded
+  when one of its files is open (the files of a scenario, the sessions of a configuration, the keys of a dictionary);
+  hovering it lists its details.
+- The dictionaries are the YAML files of keys a test definition, a unit tests file or an exploit_runner configuration
+  names (with who names it); in the exploit mode, also the other YAML mappings of the workspace outside the test
+  definitions' folders (named by nothing yet: *unused*).
+- An exploit_runner configuration that does not read as one any more (not YAML, no session left) stays listed, with
+  its error, to be fixed (its form offers its YAML view when it does not parse).
 
 - *Quick search* keeps the files whose name or text holds what is typed (case ignored), with the lines that do: a click
   opens the file at that line.
 - Clicking a card (anywhere but on its file rows and buttons) opens the file you opened last in it (the first scenario file the first time), remembered in
   this browser per user and workspace.
-- *add testcase* adds a scenario file to it, *add unit test* its unit tests file, and *New folder* (also the **+** of a
-  folder) a folder of scenarios with its first scenario file.
-- Under the scenarios, *exploit_runner configurations* lists the YAML files of sessions of the workspace (see
-  [exploit_runner configuration](src/testsuit/exploit/README.md#exploit_runner-configuration)); *add configuration*
-  writes a new one with a first session (where the file goes is shown, and the folder its paths are relative to).
+- *add testcase* adds a scenario file to a scenario, *add unit test* its unit tests file.
+- The **+** of a folder (*New* for the root) creates in it: a subfolder of scenarios with its first scenario file, a
+  testcase (a scenario file in that folder), an exploit_runner configuration with a first session (see
+  [exploit_runner configuration](src/testsuit/exploit/README.md#exploit_runner-configuration)), or a dictionary. The
+  dialog shows where the file goes (and, for a configuration, the folder its paths are relative to).
 - *Edit* and *Run* share the last browsed location: *Edit* opens on the scenario the *Run* scenario picker browsed last,
   and that picker opens on the scenario last opened in *Edit*.
 

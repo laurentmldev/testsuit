@@ -107,7 +107,9 @@ function nodeFor(doc: Document, value: any, previous: any) {
   return node;
 }
 
-export function RunnerConfigForm({ path, text, onText, ov, lint, open, root }: {
+export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onYaml }: {
+  /** switches to the YAML view (to fix a file that does not parse) */
+  onYaml?: () => void;
   /** the configuration, relative to the root of the folder */
   path: string;
   /** the folder on the user's disk (the exploit mode), to show the full path of the file */
@@ -221,7 +223,13 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root }: {
     return a.picked.map((t) => { const n = sessionName(t, taken); taken.push(n); return [n, t]; });
   };
 
-  if (!parsed) return <div className="banner warn">{tr("The file does not parse as YAML: fix it in the YAML view first.")}</div>;
+  if (!parsed) return (
+    <div className="form pad runner-form">
+      <FileLocation path={path} root={root} relative />
+      <div className="banner warn">{tr("The file does not parse as YAML: fix it in the YAML view first.")}{" "}
+        {onYaml && <button className="small" onClick={onYaml}>{tr("Open the YAML view")}</button>}</div>
+    </div>
+  );
 
   const otherProblems = problems.filter((p) => !p.field);
   const dateFields = (values: Record<string, any>, set: (k: string, v: any) => void, entry: string | null) => (

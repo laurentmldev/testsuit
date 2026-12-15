@@ -72,6 +72,20 @@ export interface RunnerConfigInfo {
   path: string;
   name: string | null;
   sessions: string[];
+  /** why it does not read as a configuration (not YAML, no session left): listed still, to be fixed */
+  error?: string;
+  /** the dictionaries it names, relative to the root of the folder */
+  dictionaries?: string[];
+  /** the testruns_path of each session, as written */
+  scenarios?: Record<string, string>;
+}
+
+/** A dictionary (YAML file of keys) of the folder: who names it (test definitions, unit tests, configurations) and
+ *  its top-level keys. */
+export interface DictionaryInfo {
+  path: string;
+  used_by: string[];
+  keys: string[];
 }
 
 /** The problems of an exploit_runner configuration, and the test runs each of its sessions finds. */
@@ -86,6 +100,8 @@ export interface Overview {
   utests: UtestsInfo[];
   /** its exploit_runner configurations (none from an older server) */
   runner_configs?: RunnerConfigInfo[];
+  /** its dictionaries (none from an older server) */
+  dictionaries?: DictionaryInfo[];
   git: { branch: string; changed: number } | null;
 }
 
