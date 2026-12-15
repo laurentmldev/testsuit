@@ -170,7 +170,6 @@
  "131m1ko": "Fes clic per veure-la",
  "131rwrx": "+ Component",
  "131xnm0": "Requisit",
- "132mwmu": "Afegeix…",
  "132zmf1": "Aturant…",
  "13357yc": "Un rol del laboratori: els rols que ja tenen els stages {0} van primer. Únic a l'stage.",
  "13380uw": "Genera un datapack a partir de {0}",
@@ -1700,7 +1699,7 @@
  "1vywibk": "Registre del seqüenciador",
  "1vzi9y4": "{0} slots",
  "1w0libg": "Comprovacions",
- "1w1a304": "Cercant escenaris…",
+ "1bpxq3w": "Cap triat: Navega… per a una carpeta d'escenaris, un fitxer *.mexploit.yml o una configuració d'exploit_runner.",
  "1w1aok1": "{0} correctes, {1} fallides, {2} amb error, {3} en curs, {4} en espera",
  "1w20yq9": "una imatge integrada, o un fitxer d'imatge relatiu a l'inventari",
  "1w2hurv": "· iniciada",
@@ -3002,7 +3001,6 @@
  "m1c0h1": "{0} ja té {1}: es substitueix",
  "m1fewr": "línia {0}: ",
  "m1o3es": "Els requisits d'aquest repositori (requirements.yml) i com els cobreixen les seves definicions de prova",
- "m2548c": "Especialitza…",
  "m26tse": "Aquesta comprovació ara passa: mantén el component utilitzable si falla de tant en tant, durant unes hores (una execució que la veu fallar no és conforme)",
  "m33ubx": "Cridant la base de dades…",
  "m4vfip": "Tota la taula {0}",
@@ -3741,5 +3739,9 @@
  "1eicxnw": "exploit",
  "1m9qne3": "… i {0} més, a l'informe",
  "j0lld2": "Obrir l'informe en ell",
- "s6n5gs": "{0} error(s) registrat(s) per mexploit"
+ "s6n5gs": "{0} error(s) registrat(s) per mexploit",
+ "1m9bg14": "Torna a la carpeta mostrada abans: {0}",
+ "1jdytqb": "Torna a la carpeta mostrada abans (cap encara)",
+ "1eit506": "Puja a la carpeta superior: {0}",
+ "1tfjbxl": "Puja a la carpeta superior (cap: aquesta és l'arrel)"
 }

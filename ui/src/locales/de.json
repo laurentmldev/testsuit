@@ -170,7 +170,6 @@
  "131m1ko": "Klicken zum Ansehen",
  "131rwrx": "+ Komponente",
  "131xnm0": "Anforderung",
- "132mwmu": "Hinzufügen…",
  "132zmf1": "Wird gestoppt…",
  "13357yc": "Eine Laborrolle: die Rollen, die die {0}-Stages schon haben, kommen zuerst. Eindeutig in der Stage.",
  "13380uw": "Ein Datapack aus {0} erzeugen",
@@ -1700,7 +1699,7 @@
  "1vywibk": "Sequencer-Protokoll",
  "1vzi9y4": "{0} Slots",
  "1w0libg": "Prüfpunkte",
- "1w1a304": "Szenarien werden gesucht…",
+ "1bpxq3w": "Nichts gewählt: Durchsuchen… nach einem Szenario-Ordner, einer *.mexploit.yml-Datei oder einer exploit_runner-Konfiguration.",
  "1w1aok1": "{0} erfolgreich, {1} fehlgeschlagen, {2} Fehler, {3} laufend, {4} wartend",
  "1w20yq9": "ein eingebautes Bild oder eine Bilddatei relativ zum Inventar",
  "1w2hurv": "· gestartet",
@@ -3002,7 +3001,6 @@
  "m1c0h1": "{0} hat bereits {1}: er wird ersetzt",
  "m1fewr": "Zeile {0}: ",
  "m1o3es": "Die Anforderungen dieses Repositorys (requirements.yml) und wie seine Testdefinitionen sie abdecken",
- "m2548c": "Eigene Daten…",
  "m26tse": "Diese Prüfung besteht jetzt: die Komponente einige Stunden lang verwendbar halten, falls sie gelegentlich fehlschlägt (ein Lauf, der sie fehlschlagen sieht, ist nicht konform)",
  "m33ubx": "Datenbank wird aufgerufen…",
  "m4vfip": "Die ganze Tabelle {0}",
@@ -3741,5 +3739,9 @@
  "1eicxnw": "Exploit",
  "1m9qne3": "… und {0} weitere, im Bericht",
  "j0lld2": "Den Bericht dort öffnen",
- "s6n5gs": "{0} von mexploit protokollierte(r) Fehler"
+ "s6n5gs": "{0} von mexploit protokollierte(r) Fehler",
+ "1m9bg14": "Zurück zum zuvor angezeigten Ordner: {0}",
+ "1jdytqb": "Zurück zum zuvor angezeigten Ordner (noch keiner)",
+ "1eit506": "Hoch zum übergeordneten Ordner: {0}",
+ "1tfjbxl": "Hoch zum übergeordneten Ordner (keiner: dies ist die oberste Ebene)"
 }

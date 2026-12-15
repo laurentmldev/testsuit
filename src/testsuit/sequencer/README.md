@@ -2455,7 +2455,8 @@ tsq config                                                  # settings in use, a
       `POST .../criteria/utests/jobs/{job}/stop`, `POST .../criteria/utests/last`.
   - the Criteria subtab of the Exploit tab (`testsuit.exploit.editor.routes.exploit_routes`, also served by the exploit
     mode under `/x/exploit`):
-    - `GET /exploit` (roots, results folder), `GET /exploit/browse?path=`, `GET /exploit/scenarios`;
+    - `GET /exploit` (roots, results folder), `GET /exploit/browse?path=`;
+    - `GET /exploit/testdef?path=`: the test definition holding a scenario picked, and its dictionaries, proposed with it;
     - `GET /exploit/config?path=`: an exploit_runner configuration picked as a scenario (its sessions, their test runs
       and own data, its dictionaries and data);
     - `POST /exploit/keys` (`scenarios`, `dictionaries`; `keys`: defined (flat, and as a `tree` with their `origins`),

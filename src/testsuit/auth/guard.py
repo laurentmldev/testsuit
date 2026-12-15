@@ -69,7 +69,7 @@ POST    /criteria/utests/last                       guest
 EXPLOIT = """
 GET     /exploit                                    guest
 GET     /exploit/browse                             guest
-GET     /exploit/scenarios                          guest
+GET     /exploit/testdef                            guest
 GET     /exploit/config                             guest
 POST    /exploit/find                               guest
 POST    /exploit/keys                               guest

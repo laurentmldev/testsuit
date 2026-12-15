@@ -61,13 +61,21 @@ function pick(id: string) {
 export function FolderPicker({ mode }: { mode: ExploitMode }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [typed, setTyped] = useState("");
+  const [history, setHistory] = useState<string[]>([]);     // the folders shown before, the last one on top
   const [busy, setBusy] = useState(false);
   const canPersonal = personalWorkspaces();
   const [personal, setPersonal] = useState(canPersonal && !!needs("admin").disabled);
-  const browse = (path?: string) =>
+  // back: going to the folder shown before, taken off the history; else the one left is put on it
+  const browse = (path?: string, back = false) =>
     get<Listing>(path ? `x/folders?path=${encodeURIComponent(path)}` : "x/folders")
-      .then((l) => { setListing(l); setTyped(l.path); })
+      .then((l) => {
+        if (back) setHistory((h) => h.slice(0, -1));
+        else if (listing && listing.path !== l.path) setHistory((h) => [...h, listing.path]);
+        setListing(l);
+        setTyped(l.path);
+      })
       .catch((e) => notify(String(e.message || e), "error"));
+  const previous = history[history.length - 1];
   useEffect(() => { browse(currentWorkspace(mode)?.folder || mode.folder || mode.recent?.[0] || undefined); }, []);
   const open = async (path: string) => {
     setBusy(true);
@@ -98,6 +106,16 @@ export function FolderPicker({ mode }: { mode: ExploitMode }) {
       <section>
         <h4>{tr("Browse")}</h4>
         <form className="folder-path" onSubmit={(e) => { e.preventDefault(); browse(typed); }}>
+          <button type="button" className="small icon-only" disabled={!previous} onClick={() => browse(previous, true)}
+                  aria-label={tr("Back")} title={previous ? tr("Back to the folder shown before: {0}", previous) : tr("Back to the folder shown before (none yet)")}>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+                 strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+          </button>
+          <button type="button" className="small icon-only" disabled={!listing?.parent} onClick={() => listing?.parent && browse(listing.parent)}
+                  aria-label={tr("Parent folder")} title={listing?.parent ? tr("Up to the parent folder: {0}", listing.parent) : tr("Up to the parent folder (none: this is the top)")}>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+                 strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+          </button>
           <input className="mono" value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false}
                  aria-label={tr("Folder path")} title={tr("Type a path and press Enter to go there")} />
           <button type="submit" className="small">{tr("Go")}</button>
