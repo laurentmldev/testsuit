@@ -163,7 +163,16 @@ A test never names a host: the same datapack runs on any stage of the right type
 
 **UC-5 Run a test and follow it** (test author; sections 9 and 10):
 - Post it with `tsq submit <zip> --priority 70 --follow`, or from the **Queue** subtab of the **Runs** tab.
-- See it waiting with `tsq queue` (change its priority with `tsq priority <run> 90`), then running with `tsq show <run>` and `tsq logs <run>`, or on its page (**Runs** tab) with its pipeline graph and live logs. The graph takes the whole width, of the screen (an ultra-wide one too: the Pipeline and Steps tabs drop the page's usual width cap); a click on a step opens its details and log in a panel over the right of the graph (slightly transparent; × or Escape closes it). The page follows the step running now (selected, kept in the left third of the graph so that the panel does not hide it) until another step is clicked; clicking a running step, or **Follow the running step** (top left of the graph), follows again, to each next step as it starts.
+- See it waiting with `tsq queue` (change its priority with `tsq priority <run> 90`), then running with `tsq show <run>`
+  and `tsq logs <run>`, or on its page (**Runs** tab) with its pipeline graph and live logs.
+  - The graph takes the whole width of the screen (an ultra-wide one too: the Pipeline and Steps tabs drop the page's
+    usual width cap).
+  - A click on a step opens its details and log in a panel over the right of the graph (slightly transparent; × or
+    Escape closes it).
+  - The page follows the step running now (selected, kept in the left third of the graph so that the panel does not
+    hide it) until another step is clicked.
+  - Clicking a running step, or **Follow the running step** (top left of the graph), follows again, to each next step
+    as it starts.
 
 **UC-6 Stop a run** (section 11): `tsq cancel <run>` stops the commands, then kills them; `tsq kill <run>` kills at once. Either way the `finally` steps still run and collect the outputs. `tsq repost <run>` puts an ended run back in the queue.
 
@@ -259,7 +268,16 @@ One process (`tsqd`) runs an asyncio loop. There is no broker and no worker flee
 
 ### 4.1 Main configuration file
 
-The main settings of a sequencer instance are the `[sequencer]` table of `testsuit.toml`, the file of the [testsuit app](../../../README.md#the-testsuit-app). It is read from `--config` (of `tsq` and `tsqd`, as of `testsuit`), else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else the user's configuration folder. Settings are named in this document by their place in that table, without the `[sequencer]` prefix: `storage.root` is `root` of `[sequencer.storage]`, and `listen` (where tsqd listens) is `listen` of `[sequencer]`. Relative paths are relative to `storage.root` for the `storage` settings, and to the configuration file for the others (`lab.folder`, `server.workspaces`). Every setting has a default, so a minimal file only gives the lab folder.
+The main settings of a sequencer instance are the `[sequencer]` table of `testsuit.toml`, the file of the
+[testsuit app](../../../README.md#the-testsuit-app).
+
+- **Where it is read from**: `--config` (of `tsq` and `tsqd`, as of `testsuit`), else `$TESTSUIT_CONFIG`, else
+  `./testsuit.toml`, else the user's configuration folder.
+- **Naming in this document**: settings are named by their place in that table, without the `[sequencer]` prefix.
+  `storage.root` is `root` of `[sequencer.storage]`, and `listen` (where tsqd listens) is `listen` of `[sequencer]`.
+- **Relative paths** are relative to `storage.root` for the `storage` settings, and to the configuration file for the
+  others (`lab.folder`, `server.workspaces`).
+- Every setting has a default, so a minimal file only gives the lab folder.
 
 ```toml
 # testsuit.toml
@@ -407,7 +425,24 @@ When the sequencer produces the results zip (section 10), it extends the baselin
 - the concrete stages and components the run was bound to;
 - the software version of each component, when its role offers a `version` command (for example `app-install --version` on a controller, the firmware id of an actuator controller), read before the first phase.
 
-**Conformity.** A baseline is **conform** when every source is a clean, tagged git state, every dataset version was confirmed, and no defined key was overridden by hand. This is what `--nocheck` relaxes today, and a `--nocheck` datapack is marked `conform: false`. Keys set by hand at generation (`datapack --set key=value`, or **Keys set by hand** in the Editor's Generate dialog) are listed in the baseline under `keys_set_by_hand`: one that sets a key no dictionary defines keeps the datapack conform, one that overrides a defined key makes it `conform: false`, and the run's reasons name each overridden key with the value it replaced. Dataset versions set for one generation (`datapack --dataset-version id=version`, or **Baseline versions** in the Generate dialog) are listed under `versions_set_by_hand`: one other than the version the setup writes keeps the datapack conform when it is a tag of its source (`tag: true`), and makes it `conform: false` otherwise (a branch, a commit), the run's reasons naming it with the version it replaced. An **expected baseline** is a YAML file with the same structure, holding only what must match: tags, versions, tool versions, component versions, possibly with patterns (`tag: "v1.4.*"`). It is checked:
+**Conformity.** A baseline is **conform** when every source is a clean, tagged git state, every dataset version was
+confirmed, and no defined key was overridden by hand. This is what `--nocheck` relaxes today, and a `--nocheck`
+datapack is marked `conform: false`.
+
+- **Keys set by hand** at generation (`datapack --set key=value`, or **Keys set by hand** in the Editor's Generate
+  dialog) are listed in the baseline under `keys_set_by_hand`.
+  - One that sets a key no dictionary defines keeps the datapack conform.
+  - One that overrides a defined key makes it `conform: false`, and the run's reasons name each overridden key with
+    the value it replaced.
+- **Dataset versions set for one generation** (`datapack --dataset-version id=version`, or **Baseline versions** in the
+  Generate dialog) are listed under `versions_set_by_hand`.
+  - One other than the version the setup writes keeps the datapack conform when it is a tag of its source
+    (`tag: true`).
+  - Otherwise (a branch, a commit) it makes it `conform: false`, the run's reasons naming it with the version it
+    replaced.
+
+An **expected baseline** is a YAML file with the same structure, holding only what must match: tags, versions, tool
+versions, component versions, possibly with patterns (`tag: "v1.4.*"`). It is checked:
 - by `datapack --check-baseline expected.yml pack.zip`, and when building with `datapack ... --baseline expected.yml`;
 - by the sequencer at submission (`tsq submit --baseline expected.yml`, or `pipeline.baseline` in the test definition);
 - before the first phase for the `run` part (component versions).
@@ -470,17 +505,59 @@ all:
 
 - A stage is defined by its components (the hosts of its group) and its overrides (`tsq_commands` and the other variables of its group).
 - Variables follow Ansible precedence: host over stage group over `all`. That holds for how the sequencer reaches a component too (`ansible_host`, `ansible_user`, `ansible_port`, `tsq_transport`, `tsq_remote_root`...): a value on a stage group applies to its hosts; a component shared by several stages takes only the values its stage groups agree on.
-- A variable can hold keys of its own, written nested (`custom_grp: {keyA: some value}`) or as a dotted name (`custom_grp.keyA: some value`, read as the nested form). Templates read them as `{{ component.vars.custom_grp.keyA }}`. The levels merge them key by key: a stage group giving `custom_grp.keyB` and a host giving `custom_grp.keyA` give the host both, and a host value wins over the stage group's for the same key. `tsq_` variables are given whole, never by a dotted name, and their content keeps its dots (a `tsq_hosts` name like `bench.pi`). In the Editor, the variable tables show one row per key, named by its dotted path, and a dotted name typed there writes the nested form.
-- `tsq_hosts`, in `all.vars`, is the lab's **host names**: a table `name: address` (an IP address or a DNS name), such as `tsq_hosts: {bench-pi: 10.0.1.20, psu-a: 10.0.1.31}`. A component's address (`ansible_host`, or its inventory name when it gives none) can be one of these names. The sequencer translates it itself wherever it uses the address: its SSH logins, its HTTP calls, and `{{ component.host }}` in commands, so a command run from another machine (a ping through a `via` component) gets the real address. Nothing is written to `/etc/hosts`: no root access, nothing left behind, and other programs on the sequencer host do not know these names. `{{ component.host_alias }}` is the name (empty when the component gives the address itself), `{{ lab.hosts.<name> }}` the address of any name; `{{ component.vars.ansible_host }}` stays what the inventory says. A name of the table cannot stand for another name. In the Editor, the lab defaults hold the table and a component's Address field offers its names; the Infra tab shows the name, with its address when pointed at.
+- A variable can hold keys of its own, written nested (`custom_grp: {keyA: some value}`) or as a dotted name
+  (`custom_grp.keyA: some value`, read as the nested form).
+  - Templates read them as `{{ component.vars.custom_grp.keyA }}`.
+  - The levels merge them key by key: a stage group giving `custom_grp.keyB` and a host giving `custom_grp.keyA` give
+    the host both, and a host value wins over the stage group's for the same key.
+  - `tsq_` variables are given whole, never by a dotted name, and their content keeps its dots (a `tsq_hosts` name like
+    `bench.pi`).
+  - In the Editor, the variable tables show one row per key, named by its dotted path, and a dotted name typed there
+    writes the nested form.
+- `tsq_hosts`, in `all.vars`, is the lab's **host names**: a table `name: address` (an IP address or a DNS name), such
+  as `tsq_hosts: {bench-pi: 10.0.1.20, psu-a: 10.0.1.31}`.
+  - A component's address (`ansible_host`, or its inventory name when it gives none) can be one of these names.
+  - The sequencer translates it itself wherever it uses the address: its SSH logins, its HTTP calls, and
+    `{{ component.host }}` in commands. So a command run from another machine (a ping through a `via` component) gets
+    the real address.
+  - Nothing is written to `/etc/hosts`: no root access, nothing left behind, and other programs on the sequencer host
+    do not know these names.
+  - `{{ component.host_alias }}` is the name (empty when the component gives the address itself),
+    `{{ lab.hosts.<name> }}` the address of any name; `{{ component.vars.ansible_host }}` stays what the inventory says.
+  - A name of the table cannot stand for another name.
+  - In the Editor, the lab defaults hold the table, and a component's Address field offers its names. The Infra tab
+    shows the name, with its address when pointed at.
 - `tsq_serial` is a component's serial number (optional), on the host itself: a value on a group is not inherited, each piece of hardware having its own. The Infra tab shows it (the table, a card pointed at, the component's details), run reports give it with the components a run used, and commands read it as `{{ component.serial }}` (`{{ lab.components.<id>.serial }}`). Documentation only: no command, lock or binding depends on it. The Editor's component form has a **Serial number** field.
 - `tsq_description` says what an item is, shown in the editor and on the Infra tab. It is set at three levels, each separate and not inherited: in `all.vars` it describes the lab, on a stage group the stage, on a host the component. `tsq_label` is the component's short name.
-- `tsq_icon` is how the Lab diagram (section 13.1) draws a component: one of its built-in pictures (`server`, `workstation`, `switch`, `router`, `tap`, `embedded`, `board`, `sensor`, `instrument`, `power`, `simulator`, `storage`, `network`, `camera`, `generic`), or an image of the lab repository (`.png`, `.jpg`, `.gif`, `.svg`, `.webp`), relative to the inventory, such as `icons/front_board.png`; the editor uploads one there. Without it, a plain box. Set on a group, it applies to its hosts. An unknown picture or a missing file is an editor warning, never a reason for the lab not to load.
-- `tsq_links` lists the components a component is wired to when its configuration does not say so (a tap between a board and a switch, a serial cable): a host, a list of hosts, or a mapping host: label (`{au: USB GPIO adapter}`). The Lab diagram draws them, with the links it deduces itself: a status probe or a command running `via` another component, and the commands, probe, self-test or variables naming another one (`{{ stage.roles.<role>... }}`, `{{ stage.components.<id>... }}`, `{{ lab.components.<id>... }}`). They are for the diagram only: no command, probe, lock or binding uses them. A host that is not in the inventory stops the lab from loading.
+- `tsq_icon` is how the Lab diagram (section 13.1) draws a component:
+  - one of its built-in pictures (`server`, `workstation`, `switch`, `router`, `tap`, `embedded`, `board`, `sensor`,
+    `instrument`, `power`, `simulator`, `storage`, `network`, `camera`, `generic`);
+  - or an image of the lab repository (`.png`, `.jpg`, `.gif`, `.svg`, `.webp`), relative to the inventory, such as
+    `icons/front_board.png`; the editor uploads one there;
+  - without it, a plain box. Set on a group, it applies to its hosts;
+  - an unknown picture or a missing file is an editor warning, never a reason for the lab not to load.
+- `tsq_links` lists the components a component is wired to when its configuration does not say so (a tap between a
+  board and a switch, a serial cable): a host, a list of hosts, or a mapping host: label (`{au: USB GPIO adapter}`).
+  - The Lab diagram draws them, with the links it deduces itself: a status probe or a command running `via` another
+    component, and the commands, probe, self-test or variables naming another one (`{{ stage.roles.<role>... }}`,
+    `{{ stage.components.<id>... }}`, `{{ lab.components.<id>... }}`).
+  - They are for the diagram only: no command, probe, lock or binding uses them.
+  - A host that is not in the inventory stops the lab from loading.
 - `tsq_tags` lists tags, on a host or a stage group: a datapack slot or stage slot asking for `tags` only binds to a component or stage having them all (section 8.1). The id of a component or stage is always one of its tags. Tags on another group apply to its hosts.
 - `tsq_extends` is the component class each host is (section 7.2): a class of the library, or another host. It gives the implementations of the commands, the status probe and the self-test. Default `linux_system`. A host can add its own `tsq_commands`, `tsq_status`, `tsq_selftest` and `tsq_collect`, which win over the component's. The lab does not load when a host does not implement a command its role lists; a command a host implements that its role does not list is a warning.
 - Each host has a role, a lab role (section 7.1): the commands it offers. It is the role of its component when that supports one (`controller_1` is a controller, as `mcu_board` supports only that role); when it supports several, `tsq_role` picks one (`sbc`: logger or acquisition); when it lists none (`lab_srv`, a plain `linux_system`), `tsq_role` gives any role. Several components of a stage can have the same role (two loggers): each slot of that role gets its own.
 - `tsq_shell` is the shell the commands of a component run under, on the component (`bash`, `/bin/bash`, `"bash -l"` to read the login profile). By default, steps and commands run under `/bin/sh` (dash on Debian and Ubuntu), whatever the user's login shell, while short checks (probes, self-tests) run under the login shell; with `tsq_shell`, both use it. A POSIX shell is expected: the sequencer's own helpers (pid files, kill) run under it too.
-- `tsq_ssh_host_key` pins the SSH key of a component: its public key (`ssh-ed25519 AAAA...`) or its `SHA256:` fingerprint, or a list of them. The server must then present one of them, and no `known_hosts` file is read for that host, so a changed or spoofed key fails the login loudly. Without it, the `known_hosts` of the user running the sequencer is checked: in a container it is usually empty, and every login fails with *Host key is not trusted*. Declaring the keys in the inventory needs no `known_hosts` mounted in the container, and keeps the lab definition the one source of truth. The sequencer never trusts a key just because the server sent it. To get a key:
+- `tsq_ssh_host_key` pins the SSH key of a component: its public key (`ssh-ed25519 AAAA...`) or its `SHA256:`
+  fingerprint, or a list of them.
+  - The server must then present one of them, and no `known_hosts` file is read for that host, so a changed or spoofed
+    key fails the login loudly.
+  - Without it, the `known_hosts` of the user running the sequencer is checked. In a container it is usually empty, and
+    every login fails with *Host key is not trusted*.
+  - Declaring the keys in the inventory needs no `known_hosts` mounted in the container, and keeps the lab definition
+    the one source of truth.
+  - The sequencer never trusts a key just because the server sent it.
+
+  To get a key:
   - on the server itself (the most trustworthy): `cat /etc/ssh/ssh_host_ed25519_key.pub`, the whole line; the other types are in the other `/etc/ssh/ssh_host_*_key.pub` files; on Dropbear, `dropbearkey -y -f /etc/dropbear/dropbear_rsa_host_key` prints the `ssh-rsa AAAA...` line to copy (never the private key: it stays on the server);
   - from a public key file on the sequencer host, such as a secret the component's image also installs: `file:/run/secrets/host_key.pub` (an absolute path, read at each login, one key per line); from a Dropbear private key, `dropbearkey -y -f host_key > host_key.pub` makes it (its output is read as is);
   - from a machine that already logs in to it, such as the docker host: `ssh-keygen -F <address> -f ~/.ssh/known_hosts` (`-F '[<address>]:<port>'` for a port other than 22) prints `<address> ssh-ed25519 AAAA...` lines: copy them from `ssh-ed25519` on, without the address;
@@ -499,7 +576,21 @@ all:
 
   A malformed value stops the lab from loading. A value in a stage group or `all.vars` applies to all its hosts, for hosts cloned from one image.
 - `tsq_file_transfer` is how `deploy`, `collect`, `push` and `pull` copy files: `auto` (the default) uses SFTP, and scp when the host has no SFTP server (Dropbear built without one, an image that cannot get one), found once per host; `sftp` or `scp` forces one. scp needs the `scp` command on the host (Dropbear images usually have it). The collect's progress works with both.
-- `tsq_ssh_jump` names another host of the inventory that the SSH login of a component goes through, like `ssh -J` (ProxyJump): for a component in a sub-network the sequencer does not reach, behind a stage server or a bastion. The sequencer logs in to that host (with its own `ansible_user`, key, port and `tsq_ssh_host_key`), then to the component through a tunnel in that connection (with the component's own ones: the two can differ), checking the component's own host key end to end. Nothing is installed, copied or left on the jump host. It applies to the built-in commands and the custom SSH commands, which then work as for a host the sequencer reaches itself: the `run` commands, the status probe and self-test, the built-in `deploy` and `collect` (with the collect's progress), `push` and `pull`. HTTP commands are not tunnelled: they still need a `via` (*Send it from* in the Editor) to be sent from inside that network. The jump host's sshd must allow TCP forwarding (`AllowTcpForwarding yes`, its default); when it refuses, the login fails with a message saying so. The jump host can have its own `tsq_ssh_jump` (several hops). Set on a stage group, it applies to every component of the stage but the jump host itself:
+- `tsq_ssh_jump` names another host of the inventory that the SSH login of a component goes through, like `ssh -J`
+  (ProxyJump): for a component in a sub-network the sequencer does not reach, behind a stage server or a bastion.
+  - The sequencer logs in to that host (with its own `ansible_user`, key, port and `tsq_ssh_host_key`), then to the
+    component through a tunnel in that connection (with the component's own ones: the two can differ). It checks the
+    component's own host key end to end.
+  - Nothing is installed, copied or left on the jump host.
+  - It applies to the built-in commands and the custom SSH commands, which then work as for a host the sequencer
+    reaches itself: the `run` commands, the status probe and self-test, the built-in `deploy` and `collect` (with the
+    collect's progress), `push` and `pull`.
+  - HTTP commands are not tunnelled: they still need a `via` (*Send it from* in the Editor) to be sent from inside that
+    network.
+  - The jump host's sshd must allow TCP forwarding (`AllowTcpForwarding yes`, its default). When it refuses, the login
+    fails with a message saying so.
+  - The jump host can have its own `tsq_ssh_jump` (several hops).
+  - Set on a stage group, it applies to every component of the stage but the jump host itself:
 
   ```yaml
   bench_1:
@@ -513,7 +604,45 @@ all:
 
   An unknown host or a loop stops the lab from loading. The Lab view draws the link (`ssh`, from the jump host), and a component's details give, under **SSH by hand**, the OpenSSH commands to log in and to collect a slot's outputs by hand through the same hosts, to copy: `ssh -J tsq@10.42.1.2 tsq@192.168.7.2` and `scp -r -J tsq@10.42.1.2 'tsq@192.168.7.2:/opt/testrun/<slot>/output' .` (with your own keys). In the Editor, it is the component's **SSH jump host** field, and **Check reachability** checks the jump host.
 
-  **Testing the connection, step by step.** The same section has **Test the connection** (any component reached with SSH, through jump hosts or not). It logs in again on new connections, one host after the other, and lists each step with its result and time: the address and port used and where the inventory gives them (the host, its stage group, or above; a `tsq_hosts` name translated), the name resolved (on the sequencer host, or by the jump host for the next ones), the key file read (its type and fingerprint, to look for in `authorized_keys`), the host reached with the SSH server's banner (OpenSSH, Dropbear...) (from the sequencer host, or through a tunnel the previous host opens), its host key accepted, the login with its key (a refused host key shows the key the server presents next to the pinned ones); then, on the component, a shell, its remote root (created, writable) and the file transfer (SFTP, or the scp fallback). When a tunnel cannot be opened, the jump host itself is asked whether it reaches the component (`nc`, or bash's `/dev/tcp`, run there), which tells its sshd refusing the tunnel from a network problem. It stops at the first step that fails and lists the usual fixes for it (sshd not running, a firewall, `AllowTcpForwarding no` on the jump host, a key not in `authorized_keys` with the command to add it (on Dropbear: where it reads them, `/etc/dropbear/authorized_keys` for root on OpenWrt-like images, the options refusing passwords or root, and putting the key in the image of a component reset from scratch), a host key to pin, an unwritable remote root, no SFTP subsystem...). Each step also shows the shell command that does the same check by hand from the sequencer host, with OpenSSH and the sequencer's keys (`nc -zv`, `ssh ... -W host:port`, `ssh -v ... true`, `sftp -b -`), the jump hosts each with its own key (nested `ProxyCommand`), to copy and run there. They check the host keys as the sequencer does: the keys pinned in `tsq_ssh_host_key` are first written to `/tmp/tsq_known_hosts` and used alone (a by-hand `ssh` that only reads `~/.ssh/known_hosts` says *Host key verification failed* where the sequencer logs in fine), no check where the sequencer makes none. When a tunnel cannot be opened, the step says why: the jump host refusing tunnels (*administratively prohibited*: TCP forwarding off), or accepting them but failing to connect to the component itself (*Connection refused*: sshd not running there or on another port; a timeout: a firewall or a wrong address), with the fixes in that order.
+  **Testing the connection, step by step.** The same section has **Test the connection** (any component reached with
+  SSH, through jump hosts or not). It logs in again on new connections, one host after the other, and lists each step
+  with its result and time:
+
+  1. the address and port used, and where the inventory gives them (the host, its stage group, or above; a `tsq_hosts`
+     name translated);
+  2. the name resolved (on the sequencer host, or by the jump host for the next ones);
+  3. the key file read (its type and fingerprint, to look for in `authorized_keys`);
+  4. the host reached, with the SSH server's banner (OpenSSH, Dropbear...), from the sequencer host or through a tunnel
+     the previous host opens;
+  5. its host key accepted;
+  6. the login with its key (a refused host key shows the key the server presents next to the pinned ones);
+  7. then, on the component: a shell, its remote root (created, writable) and the file transfer (SFTP, or the scp
+     fallback).
+
+  **When a tunnel cannot be opened:**
+
+  - The jump host itself is asked whether it reaches the component (`nc`, or bash's `/dev/tcp`, run there). This tells
+    its sshd refusing the tunnel from a network problem.
+  - The step says why: the jump host refusing tunnels (*administratively prohibited*: TCP forwarding off), or accepting
+    them but failing to connect to the component itself (*Connection refused*: sshd not running there or on another
+    port; a timeout: a firewall or a wrong address), with the fixes in that order.
+
+  **When a step fails**, it stops there and lists the usual fixes:
+
+  - sshd not running, a firewall, `AllowTcpForwarding no` on the jump host;
+  - a key not in `authorized_keys`, with the command to add it. On Dropbear: where it reads them
+    (`/etc/dropbear/authorized_keys` for root on OpenWrt-like images), the options refusing passwords or root, and
+    putting the key in the image of a component reset from scratch;
+  - a host key to pin, an unwritable remote root, no SFTP subsystem...
+
+  **The same checks by hand.** Each step also shows the shell command that does the same check from the sequencer host,
+  to copy and run there.
+
+  - It uses OpenSSH and the sequencer's keys (`nc -zv`, `ssh ... -W host:port`, `ssh -v ... true`, `sftp -b -`), the
+    jump hosts each with its own key (nested `ProxyCommand`).
+  - They check the host keys as the sequencer does: the keys pinned in `tsq_ssh_host_key` are first written to
+    `/tmp/tsq_known_hosts` and used alone. (A by-hand `ssh` that only reads `~/.ssh/known_hosts` says *Host key
+    verification failed* where the sequencer logs in fine.) No check where the sequencer makes none.
 - `tsq_type` and `tsq_types` are gone: `tsq_role` and `tsq_extends`, and `tsq_library`, replace them.
 - In a library file, `models:` (and before it `components:`) is now `component_classes:`; a file still using either is refused, with a message saying to rename the key.
 - `tsq_lock` is the lock mode of a component:
@@ -530,7 +659,22 @@ The inventory and its library live in the folder `lab.folder` of the main config
 - At startup and on `tsq lab reload`, the sequencer reads the git state of the folder: commit, tag on that commit, and whether the work tree is clean.
 - A **warning** is shown when the folder is not a git work tree, has local changes, or is not on a tag (with `require_tag: true`, the default). It appears at startup, in `tsq lab status`, as a banner in the UI (where "not on a tag" is left out while the folder has local changes: those come first), and in the record of every run activated meanwhile.
 - The warning does not stop the sequencer. The git state is written to the `run` part of each results baseline (section 5.3), so a run on an untagged lab is flagged non-conform when its expected baseline names a lab tag.
-- The inventory is loaded at startup and reloaded only on demand, never on its own: `tsq lab reload` reloads the folder as it is, and `tsq lab reload --pull [<tag | commit>]` first fetches the lab repository and checks out that revision (a fast-forward when the revision is further on the folder's branch, which keeps the folder on its branch; otherwise it is checked out, detached; a rejected reload moves the branch back; the latest commit of the branch by default; a lab on no branch, checked out on a tag, goes to the latest commit of the branch it pushes to, as in section 13.2, and stays detached; it is left as is when it is already there or ahead). The Editor's Reload button does the same (section 13.2). A reload is validated first and refused if invalid, leaving the folder on its previous revision. Running datapacks keep the components they are bound to; the new inventory applies to the next activations. While it is open, the UI's Infra tab looks every 2 s at the files the lab is read from (the inventory, the YAML files of its library folders, the components' icons; their modification times and sizes, not their contents) and, when one changed since the lab was loaded, lists them and asks whether to reload (`GET /lab/changes`); it never reloads on its own. Other files of the lab folder do not count.
+- **Reloading.** The inventory is loaded at startup and reloaded only on demand, never on its own.
+  - `tsq lab reload` reloads the folder as it is.
+  - `tsq lab reload --pull [<tag | commit>]` first fetches the lab repository and checks out that revision (the latest
+    commit of the branch by default):
+    - a fast-forward when the revision is further on the folder's branch, which keeps the folder on its branch;
+    - otherwise it is checked out, detached; a rejected reload moves the branch back;
+    - a lab on no branch, checked out on a tag, goes to the latest commit of the branch it pushes to (as in section
+      13.2), and stays detached;
+    - it is left as is when it is already there or ahead.
+  - The Editor's Reload button does the same (section 13.2).
+  - A reload is validated first and refused if invalid, leaving the folder on its previous revision.
+  - Running datapacks keep the components they are bound to; the new inventory applies to the next activations.
+  - While it is open, the UI's Infra tab looks every 2 s at the files the lab is read from (the inventory, the YAML
+    files of its library folders, the components' icons: their modification times and sizes, not their contents).
+    When one changed since the lab was loaded, it lists them and asks whether to reload (`GET /lab/changes`); it never
+    reloads on its own. Other files of the lab folder do not count.
 
 ### 6.2 Emulated lab on a dev host
 
@@ -619,7 +763,18 @@ A role extending another one can add parameters to a command it inherits (`compi
 - `optional`: whether the component can work without it.
 - `description`: what it is and how to make it, in Markdown, as long as needed.
 
-A role extending another one adds to its inputs, or redefines one by name. In a setup, a slot class names the role of its slots (`role: controller`). Its configurations then start with the inputs that role requires: the Editor adds them when the role is picked, when a configuration is added, and when a slot class is created for a role. The Editor shows each input's description next to the datapack input that provides it. A required (not `optional`) input that a configuration does not generate (no input with that target, nor a folder target holding it) is an error, reported as early as possible: on the slot class configuration in the setup, on the test definition using it, in the Datapacks overview (the input is listed as **missing** under its slot) and in the checks of **Generate…**, before anything is generated. A slot whose role differs from its type's is a warning.
+**Roles in a setup.** A role extending another one adds to its inputs, or redefines one by name. In a setup, a slot
+class names the role of its slots (`role: controller`).
+
+- Its configurations then start with the inputs that role requires: the Editor adds them when the role is picked, when
+  a configuration is added, and when a slot class is created for a role.
+- The Editor shows each input's description next to the datapack input that provides it.
+- A required (not `optional`) input that a configuration does not generate (no input with that target, nor a folder
+  target holding it) is an error, reported as early as possible:
+  - on the slot class configuration in the setup, and on the test definition using it;
+  - in the Datapacks overview (the input is listed as **missing** under its slot);
+  - in the checks of **Generate…**, before anything is generated.
+- A slot whose role differs from its type's is a warning.
 
 ```yaml
 roles:
@@ -721,18 +876,60 @@ The commands of a component come from the lab only: its role lists them (with it
 
 A datapack does not redefine commands: what a test runs that the role does not offer is a `run:` step of its pipeline (the exploitation in section 8.3). A stage with a special way of deploying overrides the generic command for every datapack.
 
-**A `run` command is one shell script.** Its lines run in the same shell, so a `cd` or an `export` on one line still holds on the next, and it **stops at the first line that fails** (the sequencer runs it with `set -e`): its exit status is then that line's. This holds for every `run` written in the lab or a pipeline (commands, steps, status probes, self-tests, `wait_for` commands, commands run by hand), locally and over ssh, under `/bin/sh` or `tsq_shell`. To go on after a line that may fail, say so: `cmd || true`, an `if`, or `set +e` for the rest of the script. A probe with a list of checks (`run: [...]`, section 7.5) runs each shell check in a shell of its own.
+**A `run` command is one shell script.**
 
-**Its output reads line by line.** A step's `run`, and a command run by hand, are traced (`set -x`): each line they run is written to their output, after `+tsq$ `, just before what it prints. Their comment lines (`# ...` alone on a line) show there too, where they are (the sequencer makes each a no-op command, `: '# ...'`), except in a here-document, a `case`, or after a line that goes on (`|`, `&&`, `\`). The step log and the Commands dialog of the Infra tab show those lines as a prompt, the dialog as they come. They show the ANSI colors and styles the command prints (`\e[0;32m`, bold, 256 colors and true colors; the other control sequences are dropped, and a `\r` rewrites its line as a terminal does). A line without any is colored by its words: red for an error or a failure (`error`, `fail`, `exception`, a non-zero `exit status`...), with a Python traceback in red down to its exception line, orange for a warning (`warn`, `deprecated`), green for a success (`ok`, `success`, `done`, `passed`). A step's `expect` (`stdout`, `stderr`) is matched against what the command printed, without those lines. Status probes and self-tests are not traced: their answer is what their command prints.
+- Its lines run in the same shell, so a `cd` or an `export` on one line still holds on the next.
+- It **stops at the first line that fails** (the sequencer runs it with `set -e`): its exit status is then that line's.
+- This holds for every `run` written in the lab or a pipeline (commands, steps, status probes, self-tests, `wait_for`
+  commands, commands run by hand), locally and over ssh, under `/bin/sh` or `tsq_shell`.
+- To go on after a line that may fail, say so: `cmd || true`, an `if`, or `set +e` for the rest of the script.
+- A probe with a list of checks (`run: [...]`, section 7.5) runs each shell check in a shell of its own.
 
-**Its log says what it executes.** Before a `do:` step runs, its log names the lab command and where it comes from: `[tsq <time>] lab command 'deploy' of web-01 (slot node09, role webserver, from role webserver)`, then `run on <host>: <command>` with the command as rendered, its lines kept (indented after the first). The Run page shows both highlighted at the top of the step log, apart from the other notes of the sequencer: the lab command, and where it runs (`run on <host>`), the command itself being shown just below by its traced lines (the raw log keeps it whole). When the Editor is on, the Run page names the lab command of such a step above its log (framed as a problem when the step failed or ended in error), with an **Edit** button: it opens the lab in the Editor (in place, in a new browser tab) on that command, opened for editing where it is defined: its class in the library, the `tsq_commands` of its stage, or those of an inventory host (its own, or of a host it extends); a command its component lacks opens that component in the inventory. Each step records it in `run.yml` as `lab_command` (`name`, `component`, `source`).
+**Its output reads line by line.**
+
+- A step's `run`, and a command run by hand, are traced (`set -x`): each line they run is written to their output,
+  after `+tsq$ `, just before what it prints.
+- Their comment lines (`# ...` alone on a line) show there too, where they are (the sequencer makes each a no-op
+  command, `: '# ...'`). Not in a here-document, a `case`, or after a line that goes on (`|`, `&&`, `\`).
+- The step log and the Commands dialog of the Infra tab show those lines as a prompt, the dialog as they come.
+- They show the ANSI colors and styles the command prints (`\e[0;32m`, bold, 256 colors and true colors). The other
+  control sequences are dropped, and a `\r` rewrites its line as a terminal does.
+- A line without any is colored by its words:
+  - red for an error or a failure (`error`, `fail`, `exception`, a non-zero `exit status`...), with a Python traceback
+    in red down to its exception line;
+  - orange for a warning (`warn`, `deprecated`);
+  - green for a success (`ok`, `success`, `done`, `passed`).
+- A step's `expect` (`stdout`, `stderr`) is matched against what the command printed, without those lines.
+- Status probes and self-tests are not traced: their answer is what their command prints.
+
+**Its log says what it executes.**
+
+- Before a `do:` step runs, its log names the lab command and where it comes from:
+  `[tsq <time>] lab command 'deploy' of web-01 (slot node09, role webserver, from role webserver)`. Then comes
+  `run on <host>: <command>`, with the command as rendered, its lines kept (indented after the first).
+- The Run page shows both highlighted at the top of the step log, apart from the other notes of the sequencer: the lab
+  command, and where it runs (`run on <host>`). The command itself is shown just below by its traced lines (the raw
+  log keeps it whole).
+- When the Editor is on, the Run page names the lab command of such a step above its log (framed as a problem when the
+  step failed or ended in error), with an **Edit** button. It opens the lab in the Editor (in place, in a new browser
+  tab) on that command, where it is defined: its class in the library, the `tsq_commands` of its stage, or those of an
+  inventory host (its own, or of a host it extends). A command its component lacks opens that component in the
+  inventory.
+- Each step records it in `run.yml` as `lab_command` (`name`, `component`, `source`).
 
 A `run` command can run **through another component** too, with `via` (a role of the component's stage, or another host), like a status probe (section 7.5): for a component in a sub-network behind the stage server, `start: {run: "obc-ctl --host {{ component.host }} start", detach: true, via: stage_server}`. Its processes and pid files are on that component, so `signal`, `kill`, an abort and the end of the run stop them there. The component's own host is then not needed to bind it (with an absolute `tsq_remote_root`, the default).
 
 `via` only moves where the shell runs: the inputs are not copied to the `via` component. The built-in `deploy` (and `collect`) always go from the sequencer to the component itself (through its `tsq_ssh_jump` host when it has one, section 6), into `<remote_root>/<slot>/input`, and `{{ component.input_dir }}` still names that folder on the component, not on the `via` one (there is no `via.input_dir`). So:
 
 - if the sequencer reaches the component, `deploy` works and a `via` command uses the files there, through the component: `run: "ssh {{ component.host }} app --config {{ component.input_dir }}/app.yml", via: stage_server`;
-- if the component can **only** be reached through the `via` component, give it `tsq_ssh_jump: <that component>` (section 6): the sequencer then reaches it through that component's SSH connection, `deploy` and `collect` included, with no file stashed there, and its commands need no `via` at all. Without SSH forwarding on that component, `deploy` cannot push its inputs: move the commands that need input files to the `via` component instead: give it a slot of its own whose inputs are those files, `deploy` them there, and run the command on it (with `{{ component.input_dir }}` then naming its own input folder), copying what the component needs from there if it reads them itself.
+- if the component can **only** be reached through the `via` component, give it `tsq_ssh_jump: <that component>`
+  (section 6).
+  - The sequencer then reaches it through that component's SSH connection, `deploy` and `collect` included, with no
+    file stashed there, and its commands need no `via` at all.
+  - Without SSH forwarding on that component, `deploy` cannot push its inputs. Move the commands that need input files
+    to the `via` component instead: give it a slot of its own whose inputs are those files, `deploy` them there, and
+    run the command on it (with `{{ component.input_dir }}` then naming its own input folder). Copy what the component
+    needs from there if it reads them itself.
 
 **REST API commands.** A command (or a pipeline step, or a status probe, or a `wait_for`) can be an HTTP request rather than a shell command, for an instrument or a service driven through a REST API:
 
@@ -759,8 +956,30 @@ component_classes:
 ```
 
 - **Result**: the step succeeds when the answer is the expected one: every `expect` given (status codes, `regex` on the body, `json` values the answer must contain, other fields ignored), else a status below 400. A wrong answer makes the step `failed`; no answer (refused, timeout) makes it `error`. The answer goes to the step's log.
-- **Body**: `json` (sets `Content-Type: application/json`), `body` (raw text, as written) or `body_file`, only one of them. `body_file` is the path of a file whose bytes are sent as they are, like `curl --data-binary @file` (`Content-Type: application/octet-stream` unless a header gives it); the path can hold keys (`{{ component.input_dir }}/firmware.bin`). It is read where the request is sent from: on the sequencer host, a relative path is in the run folder (`{{ run.dir }}`, the datapack's files) and only an absolute path works outside a run (a command run by hand from the Infra tab, a status probe); with `via`, on that component, where curl reads it. A file that cannot be read makes the request unanswered (`error`). While the file is sent, the step tells its progress, measured on the sending side (the sequencer as it reads the file, or curl's progress meter on the `via` component): a line in the step log at each tenth (`sent 12.0 MiB of 48.0 MiB (25%), 3.1 MiB/s`), and a progress bar on the running step in the Run page, on its card and above its log. The bar is only there while the step runs (the step's `progress` in the live run, not kept in `run.yml`).
-- **Extract**: `extract` takes a part of a JSON answer with a jq expression before it is checked. A path: `.state`, `.jobs[0].state`, `.jobs[-1]` (the last), `.jobs[].id` (the list of every job's id), `."a key".x` or `.["a key"]`, `.` (all of it); a missing key or index gives `null`, as with jq. Or any jq filter, written over several lines if need be (a YAML `|` block): `.jobs | map(select(.state == "run")) | length`, `.items[] | select(.name == "pump") | .status`; one value gives that value, none gives `null`, several give the list of them (wrap the expression in `[...]` to always get a list). The `expect` rules, a probe's states and the logs see that part: a string as is (like `jq -r`), anything else as JSON. `save` keeps the whole answer. An answer that is not JSON, or an expression that does not apply to it (a key of a list), makes the answer unexpected; an expression jq cannot read is an error of the file.
+- **Body**: `json` (sets `Content-Type: application/json`), `body` (raw text, as written) or `body_file`, only one of
+  them.
+  - `body_file` is the path of a file whose bytes are sent as they are, like `curl --data-binary @file`
+    (`Content-Type: application/octet-stream` unless a header gives it). The path can hold keys
+    (`{{ component.input_dir }}/firmware.bin`).
+  - It is read where the request is sent from. On the sequencer host, a relative path is in the run folder
+    (`{{ run.dir }}`, the datapack's files), and only an absolute path works outside a run (a command run by hand from
+    the Infra tab, a status probe). With `via`, on that component, where curl reads it.
+  - A file that cannot be read makes the request unanswered (`error`).
+  - While the file is sent, the step tells its progress, measured on the sending side (the sequencer as it reads the
+    file, or curl's progress meter on the `via` component): a line in the step log at each tenth
+    (`sent 12.0 MiB of 48.0 MiB (25%), 3.1 MiB/s`), and a progress bar on the running step in the Run page, on its card
+    and above its log.
+  - The bar is only there while the step runs (the step's `progress` in the live run, not kept in `run.yml`).
+- **Extract**: `extract` takes a part of a JSON answer with a jq expression before it is checked.
+  - A path: `.state`, `.jobs[0].state`, `.jobs[-1]` (the last), `.jobs[].id` (the list of every job's id),
+    `."a key".x` or `.["a key"]`, `.` (all of it). A missing key or index gives `null`, as with jq.
+  - Or any jq filter, written over several lines if need be (a YAML `|` block):
+    `.jobs | map(select(.state == "run")) | length`, `.items[] | select(.name == "pump") | .status`. One value gives
+    that value, none gives `null`, several give the list of them (wrap the expression in `[...]` to always get a list).
+  - The `expect` rules, a probe's states and the logs see that part: a string as is (like `jq -r`), anything else as
+    JSON. `save` keeps the whole answer.
+  - An answer that is not JSON, or an expression that does not apply to it (a key of a list), makes the answer
+    unexpected. An expression jq cannot read is an error of the file.
 - **Where**: from the sequencer host. With `via` (a role of the stage, or a host), from that component with `curl`, for an API only reachable from inside a stage.
 - **Secrets**: templates take tokens from variables (`{{ component.vars.token }}`). Headers whose name looks secret (`Authorization`, `X-Api-Key`, `token`, `cookie`...) are shown as `***` in the logs and the Infra tab.
 - **A status probe**: its states match the answer's body; an `exit` rule sees 0 when the answer is the expected one, else the HTTP status. A `wait_for: {http: ...}` takes the same request and polls until the answer is the expected one. The former `wait_for` `http` keys `status` and `regex` are now under `expect`, and refused at their old place.
@@ -806,7 +1025,21 @@ Each component has a monitored **state**:
 - The **state monitor** runs each component's `status` probe periodically: every `status.interval` (default 30 s), more often for the components of active runs. Results go to the event bus and the state store.
 - The sequencer also knows the **expected** state: `configured` after `deploy`, `running` after `start`, `idle` after `stop`. When the probed state differs from the expected one (expected `running`, probed `idle` or `broken`), an event is raised. The step fails or only warns, as set by `on_state_mismatch: fail | warn` (default `warn`).
 - A state can be waited for in a pipeline: `wait_for: {state: running}`.
-- A probe can hold **several checks**, `run: [<check>, <check>...]`, of any kind and mixed: a shell command (a string, or `{run: <command>, timeout: <duration>}`), an HTTP request (`{http: <request>}`, section 7.4) or a plugin state probe (`{<name>: <spec>}`). Each runs whatever the others gave, and is OK when it exits with 0 (an HTTP request: when its answer is the expected one). The rules match their outputs (a request: its body), one after the other, and an `exit` rule the first non-zero exit status (a request not answering as expected: its HTTP status; 0 when all are OK). The state is `offline` only when no check answered. A check's own `timeout` wins over the probe's. The Infra tab shows each check with its answer, OK or FAILED; the Editor gives each check a **shell command** or **HTTP request** switch, and **+ Add a shell check** and **+ Add an HTTP check**.
+- A probe can hold **several checks**, `run: [<check>, <check>...]`, of any kind and mixed:
+  - a shell command (a string, or `{run: <command>, timeout: <duration>}`);
+  - an HTTP request (`{http: <request>}`, section 7.4);
+  - a plugin state probe (`{<name>: <spec>}`).
+
+  How they combine:
+
+  - Each runs whatever the others gave, and is OK when it exits with 0 (an HTTP request: when its answer is the
+    expected one).
+  - The rules match their outputs (a request: its body), one after the other. An `exit` rule matches the first
+    non-zero exit status (a request not answering as expected: its HTTP status; 0 when all are OK).
+  - The state is `offline` only when no check answered.
+  - A check's own `timeout` wins over the probe's.
+  - The Infra tab shows each check with its answer, OK or FAILED. The Editor gives each check a **shell command** or
+    **HTTP request** switch, and **+ Add a shell check** and **+ Add an HTTP check**.
 
   ```yaml
   status:
@@ -816,7 +1049,16 @@ Each component has a monitored **state**:
         - {http: {url: "http://{{ component.host }}:8080/health", extract: .state}, timeout: 5s}   # and answers
     states: {running: {regex: "^active\\nready"}, broken: {exit: nonzero}}
   ```
-- A component the sequencer cannot reach itself, in a sub-network behind the stage server, is probed **through another component**: `status.via` names a role of its stage, else of an ad hoc component (in no stage; several of that role: name one by its host id), or another host. The probe's command runs there, with that component's transport, and gets `{{ component.host }}` (the component probed) and `{{ via.host }}`. The `run` checks of its self-test run there too, and the checks of a Linux system (login, remote root, disk, clock) are skipped: shown as `skipped` (grey) in the self-test results, not as passed. `via` takes a `run`, `http` (sent with curl from there) or plugin probe. A component that is off between runs is mapped to `idle`, not `offline`, so that its stage stays available:
+- A component the sequencer cannot reach itself, in a sub-network behind the stage server, is probed **through another
+  component**.
+  - `status.via` names a role of its stage, else of an ad hoc component (in no stage; several of that role: name one by
+    its host id), or another host.
+  - The probe's command runs there, with that component's transport, and gets `{{ component.host }}` (the component
+    probed) and `{{ via.host }}`.
+  - The `run` checks of its self-test run there too. The checks of a Linux system (login, remote root, disk, clock) are
+    skipped: shown as `skipped` (grey) in the self-test results, not as passed.
+  - `via` takes a `run`, `http` (sent with curl from there) or plugin probe.
+  - A component that is off between runs is mapped to `idle`, not `offline`, so that its stage stays available:
 
   ```yaml
   obc:
@@ -866,7 +1108,19 @@ component_classes:
 
 ### 7.7 Commands run by hand, in maintenance
 
-A component in maintenance (or in a stage in maintenance) can have its commands run by hand, to check or fix it. Use the **Commands…** button on the Infra tab, or `GET /components/<id>/commands` and `POST /components/<id>/commands/<command>`. It is refused while a run holds the component. The keys set by hand in that dialog are remembered in the browser for each component: it opens again with the last ones. Its commands are listed folded and by name, in alphabetical order, so that all of them are in sight and one is found at once: a click on one's bar shows what it runs; **Run now** runs it; with the Editor on, the pen at the end of each opens the lab in the Editor on that command, where it is defined (the answer of `GET /components/<id>/commands` gives it, `source` of each command: `class M`, `stage S` or `host H`).
+A component in maintenance (or in a stage in maintenance) can have its commands run by hand, to check or fix it.
+
+- Use the **Commands…** button on the Infra tab, or `GET /components/<id>/commands` and
+  `POST /components/<id>/commands/<command>`.
+- It is refused while a run holds the component.
+- The keys set by hand in that dialog are remembered in the browser for each component: it opens again with the last
+  ones.
+- Its commands are listed folded and by name, in alphabetical order, so that all of them are in sight and one is found
+  at once:
+  - a click on one's bar shows what it runs;
+  - **Run now** runs it;
+  - with the Editor on, the pen at the end of each opens the lab in the Editor on that command, where it is defined
+    (`source` of each command in the answer of `GET /components/<id>/commands`: `class M`, `stage S` or `host H`).
 
 - **`run` commands** run with the keys of the lab, as a status probe does: `component.*` (with `component.vars`), `via`, `stage.*` and `lab.*`. There are no datapack keys (`slot`, `slots`), so a command that needs one does not render unless the key is set by hand. A command's parameters (section 7.1) take their defaults as `params.*`; one without a default, or another value, is set by hand (`params.product`). A command with `via` runs through that component.
 - **Keys set by hand.** The dialog's **Keys set by hand** gives values for the commands run from it (`{"keys": {"params.speed": 3}}` in the body of the `POST`; `POST /components/<id>/commands` with the same body shows the commands as they would run, without running any). A key can be one the lab does not define (the dialog proposes the undefined keys its commands read), or one it defines, which is then overridden for these commands only: the lab files are not changed. A value is read as YAML (`3` is a number). Each row says which of the two it is, with the value it replaces.
@@ -874,7 +1128,18 @@ A component in maintenance (or in a stage in maintenance) can have its commands 
 - **`signal` commands and the built-in `kill`** stop the processes started by hand there.
 - **`http` commands** send their request with the keys of the lab, from the sequencer host or through their `via`; the Infra tab shows the status and the answer.
 - **Other commands** (`deploy`, `collect`, `wait_for`, `python`) need a run, and are not offered.
-- **A component that does not answer.** The commands are shown with its remote root, which can need an ssh login (a root under `~`). The dialog waits for it 3 seconds at most: past that, or when the login fails, the commands are shown with the root as configured, and a note says so (`root_note` in the answer). A component whose `run` commands all go through another component (`via`) is not looked up at all: it is not reached itself, so its root is the one configured, with no note, and `signal` and `kill` only reach the processes on its `via` components. Running a command that does not run on the component (a `run` command with `via`, or an `http` command) never reaches it either, even when other commands of it do: no ssh login, no warning, and its keys have the root as configured. Its host may not be an address the sequencer can reach, or an address at all (a name given to a tool on the `via` component). If the sequencer itself does not answer within 30 seconds, the dialog says so, with a **Retry** button.
+- **A component that does not answer.**
+  - The commands are shown with its remote root, which can need an ssh login (a root under `~`). The dialog waits for it
+    3 seconds at most. Past that, or when the login fails, the commands are shown with the root as configured, and a
+    note says so (`root_note` in the answer).
+  - A component whose `run` commands all go through another component (`via`) is not looked up at all. It is not
+    reached itself, so its root is the one configured, with no note, and `signal` and `kill` only reach the processes
+    on its `via` components.
+  - Running a command that does not run on the component (a `run` command with `via`, or an `http` command) never
+    reaches it either, even when other commands of it do: no ssh login, no warning, and its keys have the root as
+    configured. Its host may not be an address the sequencer can reach, or an address at all (a name given to a tool on
+    the `via` component).
+  - If the sequencer itself does not answer within 30 seconds, the dialog says so, with a **Retry** button.
 - **Each command run by hand** is recorded as a `manual_command` event, which is kept for audit, with the keys set by hand it ran with and, for each one that overrides a key of the lab, the value it replaced.
 
 ## 8. Datapack side: resources needed and pipeline
@@ -887,7 +1152,17 @@ The setup configuration (datapack side) lists the **slots** the test needs, each
 - each ad hoc slot is bound to a free ad hoc lab component whose role is the slot's role or extends it;
 - `tags` on a stage slot or a slot keep only the lab stages or components having all of them (`tsq_tags`, the id being one): they route a test to given hardware, or to a subset of it.
 
-**How slots get their components.** A stage can have several components of a role. Within a stage, the slots with the fewest possible components are assigned first, so the only component of a specific role (one extending the slot's role) or with a required tag goes to the slot that needs it; the slots with several options are assigned next. Each slot takes, in inventory order, a component of its very role before one of a role extending it. When a choice leaves a later slot without a component, the sequencer takes another one. A stage is bound only when each of its slots gets a distinct component; `tsq check` and the run's resources page say what is missing. To pin a slot to a given component, give it that component's id as a tag; for components tied to given wiring, a derived role (`fast_logger: {extends: logger}`) is clearer than tags.
+**How slots get their components.** A stage can have several components of a role.
+
+- Within a stage, the slots with the fewest possible components are assigned first. So the only component of a
+  specific role (one extending the slot's role) or with a required tag goes to the slot that needs it. The slots with
+  several options are assigned next.
+- Each slot takes, in inventory order, a component of its very role before one of a role extending it.
+- When a choice leaves a later slot without a component, the sequencer takes another one.
+- A stage is bound only when each of its slots gets a distinct component; `tsq check` and the run's resources page say
+  what is missing.
+- To pin a slot to a given component, give it that component's id as a tag. For components tied to given wiring, a
+  derived role (`fast_logger: {extends: logger}`) is clearer than tags.
 
 In the Editor, a stage slot lists one row per slot of each role, with **+ another <role>** while its lab stages have more components for that role. The **Tags** of a slot propose the tags of the lab components it could be bound to (its role or one extending it, in the stages its stage slot can take); those of a stage slot propose the tags of the lab stages of its type. The inventory form sets `tsq_tags` on a component or a stage.
 
@@ -945,7 +1220,15 @@ The criteria are not inputs of a slot: the exploit steps of the pipeline name th
 
 The pipeline lives in the test definition (already kept as is in the datapack). Its syntax is close to GitLab CI so that it reads familiar. Every phase follows the same rules, the exploit phase included: it lists the stage slots and ad hoc slots it needs, can take earlier phases' outputs as inputs, and runs steps.
 
-The test definition can also have a **description document**, `description_file`: a Markdown file rendered with the keys at generation, whose pictures, linked files and includes (`@include{...}`: Markdown, text, pictures, PDF, Office documents) are shipped in the datapack (see the [datapack README](../datatools/datapack/README.md#description-document) and SPEC §5.2.1). The Datapacks page shows it under the test definition's name, the test definition form has a **Description document** section to pick the file and see it rendered with its problems, and the Run page a **Description** tab, as its datapack holds it.
+The test definition can also have a **description document**, `description_file`: a Markdown file rendered with the
+keys at generation. Its pictures, linked files and includes (`@include{...}`: Markdown, text, pictures, PDF, Office
+documents) are shipped in the datapack (see the
+[datapack README](../datatools/datapack/README.md#description-document) and SPEC §5.2.1).
+
+- The Datapacks page shows it under the test definition's name.
+- The test definition form has a **Description document** section, to pick the file and see it rendered with its
+  problems.
+- The Run page has a **Description** tab, as its datapack holds it.
 
 An AI can write a whole test definition (pipeline, dictionaries, criteria, description) from a test specification with the prompt [docs/ai/testdef_prompt.txt](../../../docs/ai/testdef_prompt.txt): give it the prompt, the specification, the roles of the lab library and the setup to reuse, then check its output with `tsq validate <testdef.yml> --lab <inventory>` and `mxp lint`.
 
@@ -1031,7 +1314,22 @@ Step fields:
 - action, one of: `do` (a named command), `run` (inline shell), `python` (a Python script, below), `http` (a REST API call, section 7.4), `exploit` (criteria on outputs of the run, below), `manual` (an operation a person does on the bench, below), `push` / `pull`, `delay`, `wait_for`, or a plugin step type;
 - options: `needs`, `if`, `expect`, `timeout`, `retries`, `detach`, `continue_on_error`, `breakpoint`, `env`.
 
-**Breakpoints.** `breakpoint` pauses the run after the step, for the operator's **Continue** (section 10.4, step-by-step mode): `manual` (the default, not written) only when an operator ticks its **Breakpoint** box during the run; `always` after every run of the step; `on_error` only when the step itself ended `failed` or `error` (even with `continue_on_error`, which lets its dependants go on once the operator says **Continue**). A skipped step never pauses, nor a `finally` step. A run whose pipeline writes one starts in step mode **at breakpoints**; the operator can untick a written breakpoint for that run, or turn the step mode **off**. The step's card shows a **⏸ breakpoint** (or **⏸ on error**) tag, in the pipeline editor and on the Run page (struck there when cleared; there, a breakpoint ticked for the run shows too, before the step runs). In the pipeline editor, it is the **Breakpoint** choice of the step's **Options**.
+**Breakpoints.** `breakpoint` pauses the run after the step, for the operator's **Continue** (section 10.4, step-by-step
+mode):
+
+- `manual` (the default, not written): only when an operator ticks its **Breakpoint** box during the run;
+- `always`: after every run of the step;
+- `on_error`: only when the step itself ended `failed` or `error` (even with `continue_on_error`, which lets its
+  dependants go on once the operator says **Continue**).
+
+More:
+
+- A skipped step never pauses, nor a `finally` step.
+- A run whose pipeline writes one starts in step mode **at breakpoints**. The operator can untick a written breakpoint
+  for that run, or turn the step mode **off**.
+- The step's card shows a **⏸ breakpoint** (or **⏸ on error**) tag, in the pipeline editor and on the Run page (struck
+  there when cleared; there, a breakpoint ticked for the run shows too, before the step runs).
+- In the pipeline editor, it is the **Breakpoint** choice of the step's **Options**.
 
 ```yaml
 - {id: flash, slot: dut, do: flash, breakpoint: on_error}   # look at the bench before the next steps go on
@@ -1075,7 +1373,13 @@ Step fields:
 - **Source**: `script` is a path on the target, usually an input of the slot (`data/<slot>/input/`, so it is part of the datapack and of its baseline); `code` is inline and sent with the command. One of the two.
 - **Keys**: before the script runs, the sequencer writes every key the step's templates can use (the datapack's `context.yml` and the run-time keys) to a JSON file, under `<remote_root>/.tsq/<run>/<lab component>/python/<step>/` with the wrapper below, and gives its path in `TSQ_KEYS`. The script finds them already loaded as `keys`, or reads them with `json.load(open(os.environ["TSQ_KEYS"]))`. `args`, `env`, `script` and `interpreter` are Jinja2 templates like any command; inline `code` is not (it reads `keys`).
 - **Result**: the same as for `run`: the exit status and output are checked against `expect`, and `timeout`, `retries`, `detach` and `continue_on_error` apply. A small wrapper runs the script and turns an uncaught exception into exit status 70 with its traceback on stderr, which makes the step `error`, not `failed`: a crashed check says nothing about the system under test.
-- **Where**: on a `linux_system` component, through its transport like any command, in the same process group and pid file, so `kill` stops it, with `interpreter`, else the component's `tsq_python` variable, else `python3`. The target needs nothing but a Python 3 interpreter, not testsuit. Without a slot, it runs on the sequencer host in the run folder (relative paths such as `data/logger/output/logger.csv` work), with the daemon's own interpreter by default, so testsuit and its libraries are there; still as a separate process, never inside `tsqd`, so a script cannot block the daemon or crash it.
+- **Where**:
+  - on a `linux_system` component: through its transport like any command, in the same process group and pid file, so
+    `kill` stops it. With `interpreter`, else the component's `tsq_python` variable, else `python3`. The target needs
+    nothing but a Python 3 interpreter, not testsuit.
+  - without a slot: on the sequencer host, in the run folder (relative paths such as `data/logger/output/logger.csv`
+    work), with the daemon's own interpreter by default, so testsuit and its libraries are there. Still as a separate
+    process, never inside `tsqd`, so a script cannot block the daemon or crash it.
 - **Help in the Editor**: the step palette offers **Python script** next to **shell command**, the step and command forms switch between a script file (with its arguments) and inline code edited as Python, and `tsq validate` lists each python step with its script.
 
 The toy-train example has one: `check_data` in the exploit phase of its test definitions runs `setup/scripts/check_data.py`, deployed with the analysis inputs, to check that the test run collected complete data before its criteria judge it.
@@ -1104,7 +1408,15 @@ The toy-train example has one: `check_data` in the exploit phase of its test def
 - **Binding, known before the run**: `criteria` is never a template, so the tools read it from the pipeline as written. The datapack copies only the criteria its exploit steps name (into `definition/`), and generating it fails when one is missing. The Datapacks tab lists them per step with the data each one reads, and the scenarios of the test definition no step uses ("left out of the datapack"); the criteria editor marks each scenario with the steps that check it.
 - **Run**: no `slot`: on the sequencer host, as a separate process (`python -m testsuit.cli.exploit_runner` with tsqd's interpreter, so the criteria plugins installed there are available). One exploit_runner session per criteria entry, on every file or folder the data entries match; the scenarios are rendered with the step's keys (`keys.yml`). Its configuration and results stay in the run folder, under `data/_sequencer/exploit/<step>/`, and so in the results datapack.
 - **Result**: `succeeded` when every check is met, `failed` when one is not, `error` when they cannot be judged (no data matches, a criteria entry missing, exploit_runner crashed, timeout). The steps that need it run anyway (other criteria, a report), while its result still counts in the run verdict; `continue_on_error: false` makes them skipped instead, and `true` leaves it out of the verdict as for any step. Each check's status is recorded with the step: the Run page shows them next to its log, with a link to the HTML report, and the step's node counts the checks met.
-- **Help in the Editor**: the palette offers **check criteria**; its form picks the scenario folders of the workspace and proposes as data, for each phase, the outputs the lab role of each of its slots foresees, then the slot's whole output folder. Any sub-folder, file or pattern (`test_run:logger/output/run_*.csv`) can be typed. Its **Keys of the criteria** propose, as `params.<name>`, the keys the chosen criteria read that nothing defines, and say which of those given are refused or warned about. For a `do` step, the form shows a **Parameters** field per parameter of the command, with the default of each lab component its slot can be bound to (or that it has none); the step's node shows the values (`install · profile=fast`), and the role and class forms of the lab editor edit the parameters and their defaults.
+- **Help in the Editor**:
+  - the palette offers **check criteria**. Its form picks the scenario folders of the workspace, and proposes as data,
+    for each phase, the outputs the lab role of each of its slots foresees, then the slot's whole output folder. Any
+    sub-folder, file or pattern (`test_run:logger/output/run_*.csv`) can be typed;
+  - its **Keys of the criteria** propose, as `params.<name>`, the keys the chosen criteria read that nothing defines,
+    and say which of those given are refused or warned about;
+  - for a `do` step, the form shows a **Parameters** field per parameter of the command, with the default of each lab
+    component its slot can be bound to (or that it has none). The step's node shows the values
+    (`install · profile=fast`), and the role and class forms of the lab editor edit the parameters and their defaults.
 
 **Foreseen outputs of a role** ([SPEC](SPEC.md) section 4.2). A lab role lists, next to the inputs it expects, the outputs its components write in their output folder: a name, a folder (ending with `/`) or a glob pattern, each with what it holds.
 
@@ -1141,7 +1453,24 @@ The `run: exploit_runner <config>` step of earlier versions still works, but the
 ```
 
 - **Text**: Markdown (bold, italic, lists, headings, links, code), with the step's keys. A picture is a web address, or a path relative to the test definition and inside its folder: the datapack carries it (`definition/<path>`), and a missing one stops the generation.
-- **Run**: no `slot`: the step waits on the sequencer host. The Run page shows a banner and opens a dialog with the text, its pictures and the checks; the step's node says it waits. **All runs**, the campaign page and the run's card in the **Queue** flag the run (**✋ manual op**); its card and its row blink until the operation is answered. The operator ticks each check, or **bypasses** it with a reason (the bench cannot show it, for example), and says whether going on without it **makes the run non-conform** (unticked by default: the run stays conform), and may comment on any check and on the whole operation; every viewer sees them at once. Then **Done**, possible once every check is ticked or bypassed (`succeeded`; the bypassed checks and their reasons become the step's reason), or **Failed** with the global comment saying why (`failed`, the comment as reason), or, when the step lists `redo_from`, **Redo from** one of those earlier steps: that step and every step after it run again (the bench is not right: power it again, restart the counter...), then the operation is asked again, the global comment kept as the reason ([operator controls](#104-operator-controls)). Each `redo_from` must be a step this one needs, directly or not, in its phase or sub-pipeline. Who did what, and when, is kept with each check and in the step log; the campaign page and report list the bypassed checks of each run. Closed, the dialog stays closed until opened again from the banner.
+- **Run**: no `slot`: the step waits on the sequencer host.
+  - **Where it shows.** The Run page shows a banner and opens a dialog with the text, its pictures and the checks; the
+    step's node says it waits. **All runs**, the campaign page and the run's card in the **Queue** flag the run
+    (**✋ manual op**); its card and its row blink until the operation is answered. Closed, the dialog stays closed
+    until opened again from the banner.
+  - **The checks.** The operator ticks each check, or **bypasses** it with a reason (the bench cannot show it, for
+    example), and says whether going on without it **makes the run non-conform** (unticked by default: the run stays
+    conform). They may comment on any check and on the whole operation; every viewer sees them at once.
+  - **The answer**, one of:
+    - **Done**, possible once every check is ticked or bypassed (`succeeded`; the bypassed checks and their reasons
+      become the step's reason);
+    - **Failed**, with the global comment saying why (`failed`, the comment as reason);
+    - **Redo from** one of the earlier steps the step lists in `redo_from`: that step and every step after it run again
+      (the bench is not right: power it again, restart the counter...), then the operation is asked again, the global
+      comment kept as the reason ([operator controls](#104-operator-controls)). Each `redo_from` must be a step this one
+      needs, directly or not, in its phase or sub-pipeline.
+  - **Records.** Who did what, and when, is kept with each check and in the step log. The campaign page and report list
+    the bypassed checks of each run.
 - **Without the UI**: `tsq manual <run>` shows the operation, `--tick N` ticks a check, `--bypass N "<reason>"` bypasses one (`--nonconform`: the run is then non-conform), `--done [--comment "<text>"]`, `--fail "<why>"` or `--redo-from <step>` answers (`POST /runs/{id}/manual/{step}`).
 - `retries` asks again after a failed answer. A run of `tsq run --local` runs in another process: tsqd cannot answer it.
 - **Editor**: the palette offers **manual operation**; its form edits the title, the text (with a preview), the checks, one per line, and the steps it may be redone from.
@@ -1199,7 +1528,13 @@ pipeline:
 - Step ids are namespaced in logs, status and the UI (`up.start_logger`), so the same sub-pipeline can be used several times.
 - `params` declares parameters with their defaults, given by `with:` on the `uses` step and read as `params.*` in the group.
 - A sub-pipeline can use other sub-pipelines. Cycles and unknown names are rejected at validation, and `tsq validate` can print the pipeline flattened.
-- Sub-pipelines shared by several test definitions can live in YAML files listed in `pipeline.include`, relative to the test definition. The datapack tool copies them into the datapack's `definition/` folder, so the datapack stays self-sufficient. Sub-pipelines defined in a test definition's own `pipeline.subpipelines` are private to it. In the editor, the step palette lists the sub-pipelines on one line per origin (this file, then each shared file, marked "not included" when this test definition does not include it yet), and using one from a file not included yet adds that file to `pipeline.include`.
+- Sub-pipelines shared by several test definitions can live in YAML files listed in `pipeline.include`, relative to the
+  test definition.
+  - The datapack tool copies them into the datapack's `definition/` folder, so the datapack stays self-sufficient.
+  - Sub-pipelines defined in a test definition's own `pipeline.subpipelines` are private to it.
+  - In the editor, the step palette lists the sub-pipelines on one line per origin: this file, then each shared file
+    (marked "not included" when this test definition does not include it yet). Using one from a file not included yet
+    adds that file to `pipeline.include`.
 
 ### 8.5 Keys overview
 
@@ -1235,11 +1570,35 @@ These host addresses are run-time keys: an input template cannot read them (it i
 
 To try an expression before writing it, open **Keys…** on a slot of the Datapacks page and press **Evaluate** beside its text field: the text is then a key expression (with or without its `{{ }}`), evaluated on Enter on the keys shown (*Config and runtime*: at generation; *Runtime-only*: in the commands, on the lab component the slot would be bound to now), with its value or the error a template would give. Without Evaluate, the text filters the keys by name and value.
 
-Before a datapack is generated, the Datapacks page checks the keys the steps will read: for each step, on the lab component its slot would be bound to, the templates of its command (the lab's `do:` command, or its own `run:`, `env`, `wait_for`, `http`, `python`...) are read against the keys of the table above, and a key that no dictionary nor run-time key defines is listed (`keys: phase 'test_run', step 'start': command 'start' of slot 'dut' (dut_1) reads 'component.vars.port', ...`): the step would fail on it. A key given a `default` (`{{ component.vars.args | default('') }}`) or tested with `is defined` is not listed. The pipeline editor's expanded view lists the same keys. In the Generate dialog, the keys set by hand count as defined (they are frozen in `context.yml` with the others), and the undefined keys of the commands are proposed there to be set by hand, like those of the templates; not the keys of the run (`component.*`, `slot.*`...), which the run gives and a key set by hand cannot replace.
+**Keys checked before generating.** Before a datapack is generated, the Datapacks page checks the keys the steps will
+read.
+
+- For each step, on the lab component its slot would be bound to, the templates of its command (the lab's `do:`
+  command, or its own `run:`, `env`, `wait_for`, `http`, `python`...) are read against the keys of the table above.
+- A key that no dictionary nor run-time key defines is listed: the step would fail on it.
+  (`keys: phase 'test_run', step 'start': command 'start' of slot 'dut' (dut_1) reads 'component.vars.port', ...`)
+- A key given a `default` (`{{ component.vars.args | default('') }}`) or tested with `is defined` is not listed.
+- The pipeline editor's expanded view lists the same keys.
+- In the Generate dialog, the keys set by hand count as defined (they are frozen in `context.yml` with the others).
+  The undefined keys of the commands are proposed there to be set by hand, like those of the templates. Not the keys
+  of the run (`component.*`, `slot.*`...), which the run gives and a key set by hand cannot replace.
 
 The same checks warn about inputs that never reach their component: a slot the pipeline acts on whose configuration generates input files, while no step deploys them on it (`do: deploy`, a command implemented as the built-in `deploy`, or a `push`), is listed (`inputs: slot 'analysis': 3 input(s) generated for it, but no step deploys them ...`). The files are still in the datapack, but the lab component does not get them.
 
-The **Keys…** button of each slot of the Datapacks page (logical configuration) opens its keys explorer, before any datapack is generated, with two tabs: **Config and runtime**, the dictionary and built-in keys that its template files and its commands share (with the generation-only `slot.*`, `slots.<id>.*` and `read_input()` of templates), and **Runtime-only**, the keys only its commands have, on the lab component the slot would be bound to now (`component.vars.*`, `stage.*`, `lab.*`, `run.*`, `slot.*` in its run-time form...), as trees to browse and filter, each copied as `{{ key }}` with a click. Each value says where it is set (a dictionary file, built in, the lab inventory: groups, stage or host) and, when it overrides one set at a lower level, that value and where it was set. They are computed only when it is opened; values only a run knows (its id, folders) are shown as `<...>`.
+**The keys explorer of a slot.** The **Keys…** button of each slot of the Datapacks page (logical configuration) opens
+it, before any datapack is generated. It has two tabs:
+
+- **Config and runtime**: the dictionary and built-in keys that its template files and its commands share (with the
+  generation-only `slot.*`, `slots.<id>.*` and `read_input()` of templates);
+- **Runtime-only**: the keys only its commands have, on the lab component the slot would be bound to now
+  (`component.vars.*`, `stage.*`, `lab.*`, `run.*`, `slot.*` in its run-time form...).
+
+In both:
+
+- the keys show as trees to browse and filter, each copied as `{{ key }}` with a click;
+- each value says where it is set (a dictionary file, built in, the lab inventory: groups, stage or host) and, when it
+  overrides one set at a lower level, that value and where it was set;
+- they are computed only when it is opened; values only a run knows (its id, folders) are shown as `<...>`.
 
 An input template is rendered at generation, before any run binds its slots to the lab, so a run-time key there (`component.*`, `stage_slots.*`, `stage.*`, `lab.*`) is an error that says so, with the way out: `slot.*` in the template, or the value passed from a pipeline step (its `env` or command). The Editor's template preview shows the same message, and completes only the generation keys in a template.
 
@@ -1306,23 +1665,81 @@ State machines:
 Everything retrieved from the components becomes part of the datapack contents. The **results datapack** is the run folder, packed with the same layout as the datapack it came from:
 - `data/<slot>/input/`: the inputs, unchanged;
 - `data/<slot>/input_modified/`: the inputs a collect found modified or added on the component (see **Inputs checked at collect** below), the run then non-conform;
-- `data/<slot>/output/`: everything `collect` retrieved, whatever its size or format (logs, CSV, binary records, pcap files...), and `steps/<index>_<step>.log`, the log of each step run on that slot (its stdout and stderr, with the sequencer's `[tsq ...]` lines), moved there at the end of the run, `logs/<phase>/<step>[<slot>].log` becoming a symbolic link to it (a copy where links cannot be made, as on Windows without the right; the results zip holds the content under both paths, and a run folder unpacked again from it has two copies), so a component's outputs and what its commands printed travel together (`<index>` numbers the steps of the slot from 1 in execution order, by start time then in the order they were reached, zero-padded to 3 digits, more for a slot of over 999 steps, so the names sort as the steps ran, loop iterations, included steps and `finally` steps among them; `<index>_<phase>.<step>.log` when the same step id ran on the slot in several phases; a file of that name already collected under `steps/` is left in place, that log staying in `logs/` only; runs stored before this layout keep their `step_<step>.log` files directly in `output/`, and are browsed as they are; the steps of no slot, such as an exploit step without one, stay in `logs/` only). Written after the last step, it is not there for the phase inputs, exploit steps or `collect` filters of the run itself;
+- `data/<slot>/output/`: everything `collect` retrieved, whatever its size or format (logs, CSV, binary records, pcap
+  files...), and the step logs of that slot, so a component's outputs and what its commands printed travel together.
+  - `steps/<index>_<step>.log` is the log of each step run on that slot (its stdout and stderr, with the sequencer's
+    `[tsq ...]` lines), moved there at the end of the run.
+  - `logs/<phase>/<step>[<slot>].log` becomes a symbolic link to it. Where links cannot be made (as on Windows without
+    the right), it is a copy; the results zip holds the content under both paths, and a run folder unpacked again from
+    it has two copies.
+  - `<index>` numbers the steps of the slot from 1 in execution order (by start time, then in the order they were
+    reached), zero-padded to 3 digits (more for a slot of over 999 steps). So the names sort as the steps ran, loop
+    iterations, included steps and `finally` steps among them.
+  - `<index>_<phase>.<step>.log` is used when the same step id ran on the slot in several phases.
+  - A file of that name already collected under `steps/` is left in place, that log staying in `logs/` only.
+  - Runs stored before this layout keep their `step_<step>.log` files directly in `output/`, and are browsed as they
+    are.
+  - The steps of no slot, such as an exploit step without one, stay in `logs/` only.
+  - Written after the last step, it is not there for the phase inputs, exploit steps or `collect` filters of the run
+    itself;
 - `logs/`: the log of every step, and `logs/sequencer.log`, what the sequencer did with the run;
 - `selftest.yml`, `run.yml` (states, verdict, step statuses) and the completed `baseline.yml`.
 
 The BagIt manifests are recomputed over all of it, so `datapack --verify` checks the outputs too. It is written to `storage.results` as `<run>/<datapack>_results.zip`, with the `_NONCONFORM` suffix when flagged (section 5.3); the run folder keeps the same datapack submitted several times apart.
 
 Large raw data, such as pcap captures of a long run, is handled without loading it in memory:
-- **Transfer**: `collect` streams files over SFTP, computes their SHA-256 on the fly, and resumes an interrupted transfer. Each lab component can restrict what it collects (`collect: {include, exclude, max_size}`), for example to leave scratch files on the target. While it runs, the step tells its progress: the total size is listed first, then a line in its log at each tenth (`received 120.0 MiB of 480.0 MiB (25%), 31.2 MiB/s`) and a progress bar on the running step in the Run page, on its card and above its log (`pull` does the same); a transport of a plugin whose `get` takes no `progress` copies without.
-- **What was moved, slot by slot**: once a built-in `deploy` or `collect` is done, the Run page lists, in the details of the step (pipeline view and Steps tab), the files it deployed or collected for each slot of the step, with their size: one section per slot (the one picked open), each with the slot's file count and total size and where they went (`data/<slot>/input` to `<host>:<remote_root>/<slot>/input`, or back to `data/<slot>/output`), each file opening in the **Files** tab. A collect lists what it kept after the component's `include` and `exclude`. Up to 500 files are listed per slot, the rest counted. The step records it in `run.yml` as `files` (`action`, `dir`, `remote`, `count`, `bytes`, `list` of `{path, size, sha256}`, `more`).
-- **Inputs checked at collect**: a built-in `collect` on a slot whose inputs the run deployed also reads the slot's input folder back from the component and compares each file (size and SHA-256) with the one deployed. A file modified, added or removed there makes the run **non-conform** (a line in its non-conformities, the `_NONCONFORM` results zip), each change named in the collect's log; the original stays in `data/<slot>/input/` and the collected version of a modified or added file is kept in `data/<slot>/input_modified/`, so both travel in the results. The Run page then shows a banner, the collect step lists the changed inputs with their size before and after, and the **Files** tab lists them above the tree and marks them in it; opening one shows both sizes and checksums and, for a text file (a CSV included), a diff of the whole contents of both versions, then its table or quick plot as usual; a binary file shows its sizes and checksums. The collect records it in its `files` as `inputs` (`checked`, `conform`, `dir`, `modified_dir`, `remote`, `count`, `changed`, `list` of `{path, state, size, sha256, collected_size, collected_sha256}`, `more`), and the run record and `run.yml` as `inputs` (`conform`: true, false, or null when no slot was checked; `checked`: the slots; `modified`: `{slot, path, state, size, sha256, collected_size, collected_sha256, collected_path}`), for reports and tools. A component with very large inputs can turn it off with `collect: {check_inputs: false}` (or the host's `tsq_collect`).
+- **Transfer**: `collect` streams files over SFTP, computes their SHA-256 on the fly, and resumes an interrupted
+  transfer.
+  - Each lab component can restrict what it collects (`collect: {include, exclude, max_size}`), for example to leave
+    scratch files on the target.
+  - While it runs, the step tells its progress: the total size is listed first, then a line in its log at each tenth
+    (`received 120.0 MiB of 480.0 MiB (25%), 31.2 MiB/s`), and a progress bar on the running step in the Run page, on
+    its card and above its log. `pull` does the same.
+  - A transport of a plugin whose `get` takes no `progress` copies without.
+- **What was moved, slot by slot**: once a built-in `deploy` or `collect` is done, the Run page lists the files it
+  deployed or collected for each slot of the step, with their size, in the details of the step (pipeline view and Steps
+  tab).
+  - One section per slot (the one picked open), each with the slot's file count and total size and where they went
+    (`data/<slot>/input` to `<host>:<remote_root>/<slot>/input`, or back to `data/<slot>/output`).
+  - Each file opens in the **Files** tab.
+  - A collect lists what it kept after the component's `include` and `exclude`.
+  - Up to 500 files are listed per slot, the rest counted.
+  - The step records it in `run.yml` as `files` (`action`, `dir`, `remote`, `count`, `bytes`, `list` of
+    `{path, size, sha256}`, `more`).
+- **Inputs checked at collect**: a built-in `collect` on a slot whose inputs the run deployed also reads the slot's
+  input folder back from the component, and compares each file (size and SHA-256) with the one deployed.
+  - A file modified, added or removed there makes the run **non-conform**: a line in its non-conformities, the
+    `_NONCONFORM` results zip. Each change is named in the collect's log.
+  - The original stays in `data/<slot>/input/`, and the collected version of a modified or added file is kept in
+    `data/<slot>/input_modified/`, so both travel in the results.
+  - The Run page then shows a banner, the collect step lists the changed inputs with their size before and after, and
+    the **Files** tab lists them above the tree and marks them in it.
+  - Opening one shows both sizes and checksums and, for a text file (a CSV included), a diff of the whole contents of
+    both versions, then its table or quick plot as usual. A binary file shows its sizes and checksums.
+  - The collect records it in its `files` as `inputs` (`checked`, `conform`, `dir`, `modified_dir`, `remote`, `count`,
+    `changed`, `list` of `{path, state, size, sha256, collected_size, collected_sha256}`, `more`).
+  - The run record and `run.yml` record it as `inputs` (`conform`: true, false, or null when no slot was checked;
+    `checked`: the slots; `modified`: `{slot, path, state, size, sha256, collected_size, collected_sha256,
+    collected_path}`), for reports and tools.
+  - A component with very large inputs can turn it off with `collect: {check_inputs: false}` (or the host's
+    `tsq_collect`).
 - **Packing**: zip64, so files and archives over 4 GB work. Files over `storage.large_files.threshold`, and formats that are already compressed (`.gz`, `.zst`, `.pcapng.gz`...), are stored without compression, which keeps packing fast and lets the UI read them from the zip directly.
 - **External mode**: with `large_files.mode: external`, files over the threshold stay next to the zip, in `<datapack>_results.data/`, and the zip lists them in BagIt's `fetch.txt` with their size and checksum. The bag stays complete and verifiable, without one huge archive to copy around.
 - **Limits**: a run is not activated when less than `storage.min_free_space` is free, and collected outputs over `storage.max_run_output` end the run in `error`, after `finally`. Both are shown in the UI before they bite.
 
 During the run, the outputs are already in the run folder as they are collected, and can be browsed from the CLI (`tsq files <run>`) and the UI (section 13.1).
 
-After the run, the run folder is kept `storage.retention.runs` (30 days by default), then removed; the results zip stays. Browsing the files of a run whose folder is gone (the **Files** tab of the Run page, `tsq files <run>`) unpacks the zip back into the run folder, which is then kept another `retention.runs` from that moment: the viewers, the plots and the exploit runs on its data work as before. With `large_files.mode: external`, the files the zip leaves out are linked from `<datapack>_results.data/` (a hard link, no copy, on the same file system), and marked **🔗 external** in the file tree. A zip is not unpacked when it would leave less than `storage.min_free_space` free: its files are then read from the zip itself. The **Results zip** button downloads the zip, `tsq files <run> --results` reads it.
+**After the run**, the run folder is kept `storage.retention.runs` (30 days by default), then removed; the results zip
+stays.
+
+- Browsing the files of a run whose folder is gone (the **Files** tab of the Run page, `tsq files <run>`) unpacks the zip
+  back into the run folder. It is then kept another `retention.runs` from that moment: the viewers, the plots and the
+  exploit runs on its data work as before.
+- With `large_files.mode: external`, the files the zip leaves out are linked from `<datapack>_results.data/` (a hard
+  link, no copy, on the same file system), and marked **🔗 external** in the file tree.
+- A zip is not unpacked when it would leave less than `storage.min_free_space` free: its files are then read from the
+  zip itself.
+- The **Results zip** button downloads the zip; `tsq files <run> --results` reads it.
 
 ### 10.2 Campaigns
 
@@ -1333,9 +1750,30 @@ A **campaign** runs a list of test definitions together: the datapack of each on
 3. **Routing**: the campaign's `stage_tags` are added to the tags of every stage slot (or of the stage slots of a given stage type), and its `component_tags` to the slots of each role named. Binding (section 9) then picks only resources carrying all of them. A stage's or component's id is one of its tags, so `stage_tags: [bench_2]` runs everything on `bench_2`. The tags are recorded in the run record, `run.yml` and the `run` part of the results baseline (`routing`). The datapacks themselves are unchanged: the same datapack can be routed elsewhere.
 4. **Runs**: each run goes through the queue as any other: priorities, backfilling and locking are unchanged, and runs of a campaign may run in parallel on different resources. Cancel, kill and repost act on one run; `tsq campaign <id> --cancel` (`POST /campaigns/{id}/cancel|kill`) on every run of the campaign that has not ended.
 5. **Verdict and report**: the campaign run is `queued` while none of its runs has started, `running` while one has not ended, then `done` with the worst verdict of its runs (`error` > `failed` > `succeeded`; a cancelled run counts as `error`). Its report is then written to `storage.results/campaigns/<id>/report.html`. A reposted run reopens its campaign run, whose report is written again when it ends.
-6. **Run a datapack again**: when a run of the campaign went wrong for a reason outside the test (a bench not set up right, a cable missing), **Run again** on its row of the campaign page or on its Run page (`tsq rerun <run>`, `POST /runs/{id}/rerun`) queues a new run of the same datapack zip, unchanged: same routing, priority and expected baseline. It takes the place of the ended run in the campaign, which keeps that one as an earlier attempt: the campaign's state, verdict and counts are those of each datapack's last attempt, and its page and report list the earlier attempts with their verdicts and links. Only the last attempt, once ended, can run again. Changing the datapack before running it again is not supported yet. A run outside a campaign is posted again with **Re-post** instead, which replaces it.
+6. **Run a datapack again**: when a run of the campaign went wrong for a reason outside the test (a bench not set up
+   right, a cable missing).
+   - **Run again** on its row of the campaign page or on its Run page (`tsq rerun <run>`, `POST /runs/{id}/rerun`)
+     queues a new run of the same datapack zip, unchanged: same routing, priority and expected baseline.
+   - It takes the place of the ended run in the campaign, which keeps that one as an earlier attempt. The campaign's
+     state, verdict and counts are those of each datapack's last attempt, and its page and report list the earlier
+     attempts with their verdicts and links.
+   - Only the last attempt, once ended, can run again.
+   - Changing the datapack before running it again is not supported yet.
+   - A run outside a campaign is posted again with **Re-post** instead, which replaces it.
 
-The **report** gives, for each run: its test definition, verdict, duration, the stage or components it ran on, the checks of its exploit steps (met out of total, and those not met), its first failed step with its reason, and its non-conformities. Links lead further: the Run page, the log of the failed step, each exploit report, and the results zip. It also gives the campaign's git state, conformity, dataset versions and tags. The UI shows it as a page (`#/campaigns/<id>`), and `GET /campaigns/{id}/report` serves it as a self-contained HTML page (`?download=true`: as a file). Verdicts and counts are those of the runs as reviewed (section 10.5), with a DRAFT banner while a review is open; the **Export** button gives the synthetic report or the complete one.
+The **report** gives, for each run:
+
+- its test definition, verdict, duration, and the stage or components it ran on;
+- the checks of its exploit steps (met out of total, and those not met);
+- its first failed step, with its reason, and its non-conformities;
+- links further: the Run page, the log of the failed step, each exploit report, and the results zip.
+
+It also gives the campaign's git state, conformity, dataset versions and tags.
+
+- The UI shows it as a page (`#/campaigns/<id>`), and `GET /campaigns/{id}/report` serves it as a self-contained HTML
+  page (`?download=true`: as a file).
+- Verdicts and counts are those of the runs as reviewed (section 10.5), with a DRAFT banner while a review is open.
+- The **Export** button gives the synthetic report or the complete one.
 
 ### 10.3 Requirements coverage
 
@@ -1362,7 +1800,16 @@ sources:
   jama: {backend: jama, options: {url: https://jama.example/rest}, credentials: {token: env:JAMA_TOKEN}}
 ```
 
-**REST** (`backend: rest`): any tool with a JSON REST API, configured in the sources file alone. Its options give the base URL, the authentication (with the names of the credentials: `auth: {bearer: token}`, `{basic: [user, password]}`, `{header: {X-Api-Key: token}}` or `{query: {api_key: token}}`), how to list every requirement (`list: {url, items, next}`: `items` a [jq](https://jqlang.org/manual/) expression giving the requirements of an answer, pagination with `next` (jq giving the next page's URL) or `{{ page }}` / `{{ offset }}` in the URL), optionally how to get some by id (`get: {url, items}` with `{{ ids }}` or `{{ id }}` in the URL), and a jq expression per field of a requirement:
+**REST** (`backend: rest`): any tool with a JSON REST API, configured in the sources file alone. Its options give:
+
+- the base URL;
+- the authentication, with the names of the credentials: `auth: {bearer: token}`, `{basic: [user, password]}`,
+  `{header: {X-Api-Key: token}}` or `{query: {api_key: token}}`;
+- how to list every requirement: `list: {url, items, next}`.
+  - `items` is a [jq](https://jqlang.org/manual/) expression giving the requirements of an answer.
+  - Pagination with `next` (jq giving the next page's URL), or `{{ page }}` / `{{ offset }}` in the URL.
+- optionally, how to get some by id: `get: {url, items}`, with `{{ ids }}` or `{{ id }}` in the URL;
+- a jq expression per field of a requirement:
 
 ```yaml
 sources:
@@ -1387,15 +1834,70 @@ sources:
 
 A long jq expression can be written over several lines (a YAML `|` block, such as a `def` before the expression). In the Editor's form, the jq fields start as one line and grow with what is typed, Enter adding a line; the URL fields grow too, wrapping a long URL (without line breaks). The form writes a value of several lines back as a `|` block.
 
-**Variables** (`vars`, on any source): `{{ name }}` in its options, `$name` in the rest backend's jq expressions. A value can be a Jinja2 expression of the datapack keys, so `datapack --set` and campaign keys set it, with a fallback for where there are none (Jinja2's `default` filter: `{{ sut.branch | default('main') }}`; the Editor's coverage view, `reqs`). A **mandatory** variable must have a value, and is the context of the requirements: shown in the coverage matrices and reports (`alm: branch=main, version=3.2`) and recorded in the datapack, with every variable as resolved. Give one to a branch or a version, when the tool has them.
+**Variables** (`vars`, on any source): `{{ name }}` in its options, `$name` in the rest backend's jq expressions.
 
-**Dynamic tags** (`dynamic_tags`, on a source or a class): tags given to the requirements whose title, description, rationale or comments hold one of their words or phrases (`Maturity Warning: [TBC, TBD, to be defined, to be completed]`). Matching is on whole words and case independent; a space in a phrase matches any white space, and HTML tags are ignored. A word written `/.../` is a regular expression (Python `re` syntax), searched anywhere in the texts (no whole-word rule: add `\b` where needed), case independent: `Draft: ["/TBD_\\w+/"]` finds `TBD_Blablabla`. In the list form, write regular expressions holding a comma as list items, not in a comma-separated string. They are found when the requirements are read: with a rest source, texts read by a details call only where a requirement is read in full (generation, a requirement opened). They are not part of a requirement's version, so a rule changed marks nothing "changed since". The Requirements view shows them with ⚑ and can show only the requirements with one; the coverage reports show them too (CSV: a last column), and the datapack records them with the requirements. A tag can have a color: `Open question: {words: [TBC, open point], color: "#c0392b"}` (`#rgb` or `#rrggbb`), used by the Requirements view and the HTML report.
+- A value can be a Jinja2 expression of the datapack keys, so `datapack --set` and campaign keys set it.
+- Give a fallback for where there are none, with Jinja2's `default` filter: `{{ sut.branch | default('main') }}` (the
+  Editor's coverage view, `reqs`).
+- A **mandatory** variable must have a value, and is the context of the requirements: shown in the coverage matrices
+  and reports (`alm: branch=main, version=3.2`), and recorded in the datapack with every variable as resolved. Give one
+  to a branch or a version, when the tool has them.
 
-**Servers down**: when a requirements server cannot be reached (refused, timed out, 502/503/504), tsq waits for it once, then does not call it again for 30 s (doubling up to 5 min), so pages and reports stay fast. The requirements a server answered are kept on the machine (`~/.cache/testsuit`, or `$TSQ_CACHE`): a datapack generated while it is down uses them, each marked `stale` with the time it was read, and warns; only a requirement never read before fails the generation. The same goes for issue servers: the Issues subtab shows the list last read and says since when, the run pages show bound issues as last seen.
+**Dynamic tags** (`dynamic_tags`, on a source or a class): tags given to the requirements whose title, description,
+rationale or comments hold one of their words or phrases (`Maturity Warning: [TBC, TBD, to be defined, to be completed]`).
 
-In the Editor, source and class panels start folded, showing their backend or class, label and values; a click, a Test or a link to one opens it, and past 6 sources a filter box finds them. In its matrix, a path of more than 5 requirements starts folded (a click on the path unfolds it), unless a search or a tag filter is on. Its **↻ Refresh** button reads the sources again at once, the rest sources without their cache (`cache:` of a step or of the details), even for answers still within their time. While the requirements are read, the Requirements view shows the progress (the sources read, the calls to their servers) and a datapack generation logs it (`[REQS]` lines, the calls at most every 2 s). The Requirements view has a quick search (id, title, texts, path, tags: every word must match), a Tags column, and a tree folded at first ("unfold all" opens it).
+- **Matching** is on whole words and case independent. A space in a phrase matches any white space, and HTML tags are
+  ignored.
+- **Regular expressions**: a word written `/.../` is one (Python `re` syntax), searched anywhere in the texts (no
+  whole-word rule: add `\b` where needed), case independent: `Draft: ["/TBD_\\w+/"]` finds `TBD_Blablabla`. In the
+  list form, write regular expressions holding a comma as list items, not in a comma-separated string.
+- **When**: they are found when the requirements are read. With a rest source, texts read by a details call only where
+  a requirement is read in full (generation, a requirement opened).
+- They are not part of a requirement's version, so a rule changed marks nothing "changed since".
+- **Where they show**: the Requirements view, with ⚑ (it can show only the requirements with one); the coverage reports
+  (CSV: a last column); the datapack records them with the requirements.
+- **Colors**: `Open question: {words: [TBC, open point], color: "#c0392b"}` (`#rgb` or `#rrggbb`), used by the
+  Requirements view and the HTML report.
 
-**Classes** (`classes`): a source written once and used by several sources, such as the same requirements tool for different subsystems. A class has a backend, options, credentials and a label, like a source, plus **class variables** (`vars`, each `{mandatory, value: a default, help}`) that each source of the class gives a value to. `{{ name }}` uses them in the options and credentials (`credentials: {token: "env:ALM_TOKEN_{{ subsystem }}"}`), and `$name` in jq. A source of a class sets only its `label` and those values (`brakes: {class: alm, vars: {subsystem: BRAKE}}`). Nothing else of the class can be overridden; the Editor's **Detach** turns such a source into a source of its own, a full copy of the class that no longer follows it. The reverse, **Make a class…** on a source, moves its backend, options, credentials and label to a new class (its variables become the class variables) and leaves the source as a source of that class with the same values. In the Editor, a source picks a class in its Backend list (`class:alm`). A test of a class asks for test values of its variables each time; they are remembered in the browser and never written in the file. The datapack records the class each source used and its version (a hash of the class).
+**Servers down**: when a requirements server cannot be reached (refused, timed out, 502/503/504):
+
+- tsq waits for it once, then does not call it again for 30 s (doubling up to 5 min), so pages and reports stay fast;
+- the requirements a server answered are kept on the machine (`~/.cache/testsuit`, or `$TSQ_CACHE`). A datapack
+  generated while it is down uses them, each marked `stale` with the time it was read, and warns. Only a requirement
+  never read before fails the generation;
+- the same goes for issue servers: the Issues subtab shows the list last read and says since when, and the run pages
+  show bound issues as last seen.
+
+**In the Editor:**
+
+- Source and class panels start folded, showing their backend or class, label and values. A click, a Test or a link to
+  one opens it; past 6 sources, a filter box finds them.
+- In its matrix, a path of more than 5 requirements starts folded (a click on the path unfolds it), unless a search or
+  a tag filter is on.
+- Its **↻ Refresh** button reads the sources again at once, the rest sources without their cache (`cache:` of a step or
+  of the details), even for answers still within their time.
+- While the requirements are read, the Requirements view shows the progress (the sources read, the calls to their
+  servers), and a datapack generation logs it (`[REQS]` lines, the calls at most every 2 s).
+- The Requirements view has a quick search (id, title, texts, path, tags: every word must match), a Tags column, and a
+  tree folded at first ("unfold all" opens it).
+
+**Classes** (`classes`): a source written once and used by several sources, such as the same requirements tool for
+different subsystems.
+
+- A class has a backend, options, credentials and a label, like a source, plus **class variables** (`vars`, each
+  `{mandatory, value: a default, help}`) that each source of the class gives a value to.
+- `{{ name }}` uses them in the options and credentials (`credentials: {token: "env:ALM_TOKEN_{{ subsystem }}"}`), and
+  `$name` in jq.
+- A source of a class sets only its `label` and those values (`brakes: {class: alm, vars: {subsystem: BRAKE}}`).
+  Nothing else of the class can be overridden.
+- The Editor's **Detach** turns such a source into a source of its own: a full copy of the class that no longer follows
+  it.
+- The reverse, **Make a class…** on a source, moves its backend, options, credentials and label to a new class (its
+  variables become the class variables), and leaves the source as a source of that class with the same values.
+- In the Editor, a source picks a class in its Backend list (`class:alm`).
+- A test of a class asks for test values of its variables each time; they are remembered in the browser, and never
+  written in the file.
+- The datapack records the class each source used and its version (a hash of the class).
 
 **Steps** (rest backend): calls made before the others, each extracting variables with jq for the next ones; a variable gives one value at most (several: an error), none gives it empty, or an error when it is mandatory (a fallback: jq's `//`, `.id // 0`). `cache` keeps an answer that long (a call that takes long, such as the whole system):
 
@@ -1417,7 +1919,18 @@ sources:
 
 In URLs, values are URL-encoded; in a body, a string made of one `{{ name }}` keeps the value's type. `{id}`, `{ids}`, `{page}` and `{offset}` (one brace) still work.
 
-**Details calls** (rest backend): when the list gives only part of a requirement, `details` makes calls per requirement, each adding fields with jq on its answer (a later call wins; `id`, `path` and `version` come from the list only). They are made only for the requirements needed in full: those test definitions link, at datapack generation (so the snapshot has their whole text), and one opened in the Requirements tab; never to list the requirements, build the tree or compute the coverage, whose cost stays one list. `item_vars` takes variables from each list item for their URLs (an internal id the API wants, when the displayed one is `id`). `cache` keeps each answer that long; a requirement whose version changed is read again, so give the list a modification field (`version: .updated`) when the tool has one. At most 8 calls at once; a 404 leaves that call's fields out:
+**Details calls** (rest backend): when the list gives only part of a requirement, `details` makes calls per
+requirement, each adding fields with jq on its answer (a later call wins; `id`, `path` and `version` come from the list
+only).
+
+- **When**: only for the requirements needed in full: those test definitions link, at datapack generation (so the
+  snapshot has their whole text), and one opened in the Requirements tab. Never to list the requirements, build the
+  tree or compute the coverage, whose cost stays one list.
+- `item_vars` takes variables from each list item for their URLs (an internal id the API wants, when the displayed one
+  is `id`).
+- `cache` keeps each answer that long. A requirement whose version changed is read again, so give the list a
+  modification field (`version: .updated`) when the tool has one.
+- At most 8 calls at once; a 404 leaves that call's fields out:
 
 ```yaml
     options:
@@ -1433,19 +1946,77 @@ In URLs, values are URL-encoded; in a body, a string made of one `{{ name }}` ke
           cache: 1h
 ```
 
-In the Editor's form, **Fields** is one table: each field with where it is read (the list item, or a details call) and its jq expression; `id`, `title` and `path` are always there (`id`, `path` and `version` from the list only), the other fields when given, **Add a field…** for more. A details call no field is read from is not made. **Test on a requirement…**, above the table, runs the steps and reads the whole list, then proposes its requirements; for the one picked, it shows each field's value (or its jq error) under its expression, from the list item or its details call, with the variables (the steps' included), the item variables, the list item itself, and every call made, steps first. When a version comes from no field, it is a hash of the list's fields, so that a requirement compares the same with or without its details: a change of a detail alone then shows only with a modification field.
+**In the Editor's form**, **Fields** is one table: each field with where it is read (the list item, or a details call)
+and its jq expression.
+
+- `id`, `title` and `path` are always there (`id`, `path` and `version` from the list only); the other fields when
+  given; **Add a field…** for more.
+- A details call no field is read from is not made.
+- **Test on a requirement…**, above the table, runs the steps and reads the whole list, then proposes its requirements.
+  For the one picked, it shows each field's value (or its jq error) under its expression, from the list item or its
+  details call, with the variables (the steps' included), the item variables, the list item itself, and every call
+  made, steps first.
+- When a version comes from no field, it is a hash of the list's fields, so a requirement compares the same with or
+  without its details. A change of a detail alone then shows only with a modification field.
 
 Credentials are never written in the sources file: each is `env:<VARIABLE>`, an environment variable, or `file:<path>`, the content of a file (trailing white space dropped; a relative path is relative to the sources file, so keep such files out of the repository), the way Docker and Kubernetes give secrets (`file:/run/secrets/alm_token`).
 
 **Test connection**, on each source of the Editor's form, reads it as datapack generation does (with the credentials of the sequencer host's environment), as it is in the form (saved or not), and shows how many requirements and nodes it found, the variables as resolved (steps included) and the first requirements, or the error.
 
-To debug a rest source, each call to the server is listed under the result: the call (`step 2`, `list, page 3`, `get`), its status, its method and its full URL, as sent (variables substituted, the query parameters of `auth` added), then on demand its request headers and body and the answer (indented JSON, its first 16,000 characters), with what a step extracted, or how many items a page held and its next page's URL. Credentials are masked (`***`) everywhere: in the URL, the headers (`Authorization: Bearer ***`), the answer and the errors. The failing call is opened. **Test this step…**, on each step, runs that step (and the earlier ones, whose variables it reads) and shows its call, its answer and the variables it extracted, or why it extracted none or several; **Test the first page…**, on the list call, runs the steps then the first page of the list, and shows how many items it held, the requirements their fields give, and the first item as the field expressions read it; **Test on the first requirement…**, on each details call, runs the list's first page then that call for its first requirement, and shows the item variables and the fields it gives. These tests call the server: a step's `cache` is not used. Outside the Editor too, an error of the rest backend names the call, its method and its full URL, credentials masked (`rest backend: step 1: GET https://alm.example/api/v2/systems?branch=dev&api_key=***: HTTP 404 Not Found: ...`).
+**To debug a rest source**, each call to the server is listed under the result.
 
-**ReqIF** (`backend: reqif`): the OMG interchange format DOORS, DOORS Next, Polarion, Jama, Codebeamer and most other tools export. Export the requirements to the tests repository and commit the file; export again when they change (a test that verified a requirement whose text changed since shows *changed since*). Each specification of the file is a top node of the tree, each heading in it a node under it, and each other object a requirement in the node of the headings above it. The id, title, text (XHTML, kept as text), rationale, status and comments are read from the usual attributes (`ReqIF.ForeignID`, `ReqIF.Name`, `ReqIF.Text`, `ReqIF.ChapterName`, `Status`...); options name others when a tool uses its own (`id_attribute`, `title_attribute`, `description_attribute`, `heading_attribute`, `status_attribute`, `tags_attribute`...), pick specifications (`specifications`), tell headings and requirements by their type (`heading_types`, `requirement_types`), and take the version from an attribute or the date of the last change (`version_attribute: LAST-CHANGE`; default: a hash of the content). The Editor's form lists them with their help.
+- Each shows the call (`step 2`, `list, page 3`, `get`), its status, its method and its full URL as sent (variables
+  substituted, the query parameters of `auth` added).
+- On demand: its request headers and body, and the answer (indented JSON, its first 16,000 characters), with what a
+  step extracted, or how many items a page held and its next page's URL.
+- Credentials are masked (`***`) everywhere: in the URL, the headers (`Authorization: Bearer ***`), the answer and the
+  errors.
+- The failing call is opened.
+
+The test buttons (they call the server: a step's `cache` is not used):
+
+- **Test this step…**, on each step, runs that step (and the earlier ones, whose variables it reads), and shows its
+  call, its answer and the variables it extracted, or why it extracted none or several.
+- **Test the first page…**, on the list call, runs the steps then the first page of the list. It shows how many items
+  it held, the requirements their fields give, and the first item as the field expressions read it.
+- **Test on the first requirement…**, on each details call, runs the list's first page, then that call for its first
+  requirement, and shows the item variables and the fields it gives.
+
+Outside the Editor too, an error of the rest backend names the call, its method and its full URL, credentials masked
+(`rest backend: step 1: GET https://alm.example/api/v2/systems?branch=dev&api_key=***: HTTP 404 Not Found: ...`).
+
+**ReqIF** (`backend: reqif`): the OMG interchange format that DOORS, DOORS Next, Polarion, Jama, Codebeamer and most
+other tools export.
+
+- **Workflow**: export the requirements to the tests repository and commit the file. Export again when they change (a
+  test that verified a requirement whose text changed since shows *changed since*).
+- **Tree**: each specification of the file is a top node of the tree, each heading in it a node under it, and each
+  other object a requirement in the node of the headings above it.
+- **Attributes**: the id, title, text (XHTML, kept as text), rationale, status and comments are read from the usual
+  attributes (`ReqIF.ForeignID`, `ReqIF.Name`, `ReqIF.Text`, `ReqIF.ChapterName`, `Status`...).
+- **Options**, listed with their help in the Editor's form:
+  - name other attributes when a tool uses its own (`id_attribute`, `title_attribute`, `description_attribute`,
+    `heading_attribute`, `status_attribute`, `tags_attribute`...);
+  - pick specifications (`specifications`);
+  - tell headings and requirements by their type (`heading_types`, `requirement_types`);
+  - take the version from an attribute or the date of the last change (`version_attribute: LAST-CHANGE`; default: a
+    hash of the content).
 
 Links use the same key at both levels, `reqs`: on the test definition (`reqs: [REQ-12, jama:SYS-4@3]`), verified by the run verdict, and on any check of the criteria (`reqs: [REQ-12]` beside its `description`), verified by that check. `@3` pins the version the test was written against.
 
-**In input files**, links are tags in comments, the way Doxygen and [Spexygen](https://github.com/QuantumLeaps/Spexygen) write them: `@uid{TC-12}` names a test case, and each `@tr{REQ-12, jama:SYS-4@3}` after it (up to the next `@uid` of the file, or an `@enduid`) lists requirements it verifies; a `@tr` outside any `@uid` is the file's. `@uid{TC-12, its title}` gives the test case a title. Spexygen's code forms work the same way: `@code_uid{...}` or `@code_alias{...}` names a test case, up to the next one or an `@endcode_uid`. Other Spexygen tags (`@uid_bw_trace{...}`, `@uid_fw_trace{...}`, `@code_litem{...}`, `@code_bw_trace{...}`, `@code_fw_trace{...}`, `@test`) are left alone, and so is what precedes a tag on its line (`#`, `//`, a `- ` list item). Any text file works, whatever its language:
+**In input files**, links are tags in comments, the way Doxygen and [Spexygen](https://github.com/QuantumLeaps/Spexygen)
+write them:
+
+- `@uid{TC-12}` names a test case, and each `@tr{REQ-12, jama:SYS-4@3}` after it (up to the next `@uid` of the file, or
+  an `@enduid`) lists requirements it verifies. A `@tr` outside any `@uid` is the file's.
+- `@uid{TC-12, its title}` gives the test case a title.
+- Spexygen's code forms work the same way: `@code_uid{...}` or `@code_alias{...}` names a test case, up to the next one
+  or an `@endcode_uid`.
+- Other Spexygen tags (`@uid_bw_trace{...}`, `@uid_fw_trace{...}`, `@code_litem{...}`, `@code_bw_trace{...}`,
+  `@code_fw_trace{...}`, `@test`) are left alone, and so is what precedes a tag on its line (`#`, `//`, a `- ` list
+  item).
+
+Any text file works, whatever its language:
 
 ```python
 # @uid{TC-12}
@@ -1478,11 +2049,56 @@ Generation scans the input files of the datapack, as generated, and records each
 **In the UI** (section 13.1), the same statuses and matrices:
 - the **Requirements** tab of a run: the requirements its test definition and checks verify, with the run's live step states;
 - the **Requirements** section of a campaign run's page, and of its synthetic report: coverage over all its runs, one column per run;
-- the **Requirements** subtab of **Datapacks** (Editor mode): its sources as cards on the left, as the test definitions and campaigns are (each with its label, name and backend, and which one is the default: the source of a reference without a `<source>:` prefix). With several, **All sources** (first, and what is shown until a source is picked, or when the card picked is clicked again) shows every source, each a top node of the tree and of the paths; a source picked shows only its requirements, and only the links of the tests to them. Under the cards, the path tree of what is picked, each node with its counts and worst status; a node's requirements (with or without its sub-nodes), their text on a click, and which test definitions and checks cover them (**Covered by**, each test a link to its run), verified by the latest ended run of each test definition. The page says so above the matrix, its column is **Coverage (latest runs)**, and a click on a status (or **Latest runs…**) opens the runs it comes from: each test definition, its latest run (a link that opens it), when it ended, its verdict and its status for the requirement; a test definition never run counts as linked only. Uncovered requirements are listed too. A campaign filter keeps the test definitions of one campaign. At the top right, as **Edit** and **Generate…** for a test definition, **Edit** opens the source shown in the Editor (its YAML requirements, or its entry in the sources file) and **Report** gives the matrices as one HTML page, each in a new browser tab. The report covers what the page shows (every source or the one picked, the campaign, the node picked with or without its sub-nodes), and says it under its title (*Covers every source: … · node … · every test definition*).
+- the **Requirements** subtab of **Datapacks** (Editor mode).
+  - **Sources**, as cards on the left, as the test definitions and campaigns are: each with its label, name and backend,
+    and which one is the default (the source of a reference without a `<source>:` prefix).
+  - With several, **All sources** (first, and what is shown until a source is picked, or when the card picked is
+    clicked again) shows every source, each a top node of the tree and of the paths. A source picked shows only its
+    requirements, and only the links of the tests to them.
+  - **The path tree** of what is picked, under the cards, each node with its counts and worst status. A node shows its
+    requirements (with or without its sub-nodes), their text on a click, and which test definitions and checks cover
+    them (**Covered by**, each test a link to its run).
+  - **Coverage** is verified by the latest ended run of each test definition. The page says so above the matrix, and
+    its column is **Coverage (latest runs)**. A click on a status (or **Latest runs…**) opens the runs it comes from:
+    each test definition, its latest run (a link that opens it), when it ended, its verdict and its status for the
+    requirement. A test definition never run counts as linked only.
+  - Uncovered requirements are listed too. A campaign filter keeps the test definitions of one campaign.
+  - At the top right, as **Edit** and **Generate…** for a test definition: **Edit** opens the source shown in the
+    Editor (its YAML requirements, or its entry in the sources file), and **Report** gives the matrices as one HTML
+    page, each in a new browser tab.
+  - The report covers what the page shows (every source or the one picked, the campaign, the node picked with or
+    without its sub-nodes), and says it under its title (*Covers every source: … · node … · every test definition*).
 
 **Long texts**: a requirement's description, rationale and comments are Markdown, or HTML as a tool's API sends it (a text holding HTML tags). The Requirements tab renders HTML from an allowlist of tags (paragraphs, lists, tables, links, emphasis, code, headings): scripts, styles, forms, event attributes and `javascript:` links are left out. A requirement with no title shows the first line of its description, without its tags.
 
-**Editing `requirements.yml`** (Editor mode): the file opens in a form, as test definitions do (and in the YAML view). **Sources** lists each source with its backend (picked among those the loaded plugins register, with their description and capabilities), its label, its options (those the backend declares proposed with their help) and its credentials (each read on the sequencer host from an environment variable, `env:JAMA_TOKEN`, or a file such as a Docker secret, `file:/run/secrets/jama_token`), and which one is the default; **Use several sources…** turns a file holding the requirements into the source `reqs` of a sources file (its label going with it). **Tree** gives a label to each node, and **Requirements** is a table of the requirements of the built-in YAML backend (one line each: id, path picked in the tree, its node's label as a tooltip, title with the tags beside it, status; a click unfolds tags, description, rationale, comments, version and link); a file holding the requirements itself has its **Label** under Sources, filtered by id, path, title or tag. A file named by the `file` option of a `yaml` source opens in the same form. The Editor's problems list a backend no plugin registers, a file that is not there, an unknown field, and (as warnings) a credential whose variable is not set, or whose file cannot be read, on the sequencer host. The overview of a test definition in **Datapacks** (before generating) has a **Requirements** section: the requirements it covers, each with its title, path, status and link, and what verifies it (the run verdict, or the checks of its criteria), with the problems generation would report. In the test definition form, the **Requirements** field proposes every active requirement of the sources when clicked, searched by id, title or path as you type (`GET /edit/sessions/{id}/requirements/search`). The Requirements subtab of Datapacks has **Edit…** to open it, or **Create requirements.yml…** when there is none.
+**Editing `requirements.yml`** (Editor mode): the file opens in a form, as test definitions do (and in the YAML view).
+
+- **Sources** lists each source with:
+  - its backend, picked among those the loaded plugins register, with their description and capabilities;
+  - its label, and its options (those the backend declares proposed with their help);
+  - its credentials, each read on the sequencer host from an environment variable (`env:JAMA_TOKEN`) or a file such as
+    a Docker secret (`file:/run/secrets/jama_token`);
+  - which one is the default.
+
+  **Use several sources…** turns a file holding the requirements into the source `reqs` of a sources file (its label
+  going with it).
+- **Tree** gives a label to each node.
+- **Requirements** is a table of the requirements of the built-in YAML backend, filtered by id, path, title or tag. One
+  line each: id, path picked in the tree (its node's label as a tooltip), title with the tags beside it, status. A
+  click unfolds tags, description, rationale, comments, version and link. A file holding the requirements itself has
+  its **Label** under Sources.
+- A file named by the `file` option of a `yaml` source opens in the same form.
+- **Problems** listed by the Editor: a backend no plugin registers, a file that is not there, an unknown field, and (as
+  warnings) a credential whose variable is not set, or whose file cannot be read, on the sequencer host.
+
+Elsewhere in the Editor:
+
+- The overview of a test definition in **Datapacks** (before generating) has a **Requirements** section: the
+  requirements it covers, each with its title, path, status and link, and what verifies it (the run verdict, or the
+  checks of its criteria), with the problems generation would report.
+- In the test definition form, the **Requirements** field proposes every active requirement of the sources when
+  clicked, searched by id, title or path as you type (`GET /edit/sessions/{id}/requirements/search`).
+- The Requirements subtab of Datapacks has **Edit…** to open it, or **Create requirements.yml…** when there is none.
 
 A backend declares what the form proposes with class attributes: `description` (one line), `options_help` and `credentials_help` (each `{name: help}`).
 
@@ -1494,7 +2110,26 @@ A test with a person in the loop may need a step run again even though it succee
 
 - **Run again** on a step (its side panel when selected, or the banner of a paused step; `tsq step <run> <step> run-again`): the step and every step that needs it run anew; those still running are stopped first. The earlier records are kept (`replaced_steps` in `run.yml`), the new ones show their pass (**pass 2**), and the step log goes on.
 - **Accept…** on a running, failed or error step (`tsq step <run> <step> continue --reason "<why>"`; once named Continue anyway, then Accept and go on): a reason is required. The step ends `succeeded` with that reason and the steps it held back run; the run is then **non-conform**, its non-conformities naming the step, who and why.
-- **Step-by-step mode** (the **Step mode** selector of the Run page, from the queue on; `tsq step-mode <run> off|each|breakpoints [--breakpoint <step>]... [--clear <step>]...`): **pause after each step**, or **at breakpoints**: those the pipeline writes (`breakpoint: always` or `on_error`, section 8.3; the run starts in this mode then) and those ticked with the **Breakpoint** box of a selected step, any step of a run not ended, started or not (a later phase included). Unticking a written breakpoint clears it for this run (`--clear`). A paused step has ended; a banner says so, and its card in the run graph blinks (**⏸ waits for you**, still with reduced motion asked by the system), with **Continue** (once named Next: the steps after it go on; after a failure, the failure is kept and the steps that need it are skipped), **Run again** and, for a step that did not succeed, **Accept…** (counted as succeeded, the run non-conform). Back to **off**, the paused steps go on. The pauses show before they happen: above the run graph, **Breakpoints to come** lists the steps not ended yet that the run will pause after (a click selects one), and their cards carry the tag, a breakpoint ticked for the run outlined, every step still to come tagged **⏸ each step** when it pauses after each step. **All runs** and the campaign page flag paused runs (**⏸ paused**, blinking). A run that waits for a person, paused or with a manual operation to do, blinks in the breakpoint's color: its card in the **Queue** (with **Waits for you: open the run**) and its row in **All runs**, and the row of its campaign there (still, but highlighted, with reduced motion asked by the system).
+- **Step-by-step mode** (the **Step mode** selector of the Run page, from the queue on;
+  `tsq step-mode <run> off|each|breakpoints [--breakpoint <step>]... [--clear <step>]...`).
+  - **Modes**: **pause after each step**, or **at breakpoints**. Breakpoints are those the pipeline writes
+    (`breakpoint: always` or `on_error`, section 8.3; the run starts in this mode then), and those ticked with the
+    **Breakpoint** box of a selected step: any step of a run not ended, started or not (a later phase included).
+    Unticking a written breakpoint clears it for this run (`--clear`).
+  - **A paused step** has ended. A banner says so, and its card in the run graph blinks (**⏸ waits for you**, still
+    with reduced motion asked by the system), with:
+    - **Continue** (once named Next): the steps after it go on. After a failure, the failure is kept and the steps
+      that need it are skipped;
+    - **Run again**;
+    - for a step that did not succeed, **Accept…** (counted as succeeded, the run non-conform).
+  - Back to **off**, the paused steps go on.
+  - **The pauses show before they happen**: above the run graph, **Breakpoints to come** lists the steps not ended yet
+    that the run will pause after (a click selects one). Their cards carry the tag, a breakpoint ticked for the run
+    outlined, and every step still to come is tagged **⏸ each step** when it pauses after each step.
+  - **All runs** and the campaign page flag paused runs (**⏸ paused**, blinking).
+  - A run that waits for a person, paused or with a manual operation to do, blinks in the breakpoint's color: its card
+    in the **Queue** (with **Waits for you: open the run**), its row in **All runs**, and the row of its campaign there
+    (still, but highlighted, with reduced motion asked by the system).
 - Every action is listed under **Operator actions** on the Run page, kept in `run.yml` (`interventions`: when, what, on which step, who, why) and in the campaign view and report.
 
 ### 10.5 Reviews and exported reports
@@ -1525,7 +2160,27 @@ A person can judge a result after the run: a check not met that is known and har
 
 **Checksum of a report**: a report or a test plan downloaded comes with its **SHA-256**, shown in the dialog once the file is ready (with **Copy**), and printed by `tsq export`. Send it with the file, by another channel: whoever receives the file runs `sha256sum <file>` (`Get-FileHash` on Windows) and gets the same value when the file is unchanged. Reports carry no seal nor signature.
 
-**The test plan of a test definition**: **Test plan…**, beside **Generate…** on the Datapacks page, gives what the test will do before any datapack is generated or run, read from the test definition as written in the workspace (local changes included, and said): the counterpart, before the test, of the run report, for a review or to send to whoever approves the test. Its sections are picked as those of a run report (remembered apart from them): **Test description** (the description document), **Logical configuration** (stage slots and slots with their role, slot class and configuration, a diagram and a table), **Input files** (what each slot receives and from what), **Pipeline** (each phase and step, sub-pipelines expanded, with what it does, what it waits for, its conditions and comment cards; option: how the lab implements each command now), **Criteria** (each check of the criteria the exploit steps name: type, description, requirements), **Requirements**, **Baseline** (the workspace's commit, the datasets with the versions the next generation would take, the software versions) and **Dictionaries** (collapsed by default). The problems that would block generation are listed at its top. **Open** shows it in a new tab (print it from there as a PDF), **Download** gives it as one HTML file and shows its SHA-256, to send with it. `GET /edit/sessions/{id}/testplan?testdef=<path>[&sections=...]`; SPEC §5.2.2.
+**The test plan of a test definition**: **Test plan…**, beside **Generate…** on the Datapacks page, gives what the test
+will do before any datapack is generated or run.
+
+- It is read from the test definition as written in the workspace (local changes included, and said).
+- It is the counterpart, before the test, of the run report: for a review, or to send to whoever approves the test.
+- Its sections are picked as those of a run report (remembered apart from them):
+  - **Test description**: the description document;
+  - **Logical configuration**: stage slots and slots with their role, slot class and configuration, a diagram and a
+    table;
+  - **Input files**: what each slot receives, and from what;
+  - **Pipeline**: each phase and step, sub-pipelines expanded, with what it does, what it waits for, its conditions and
+    comment cards (option: how the lab implements each command now);
+  - **Criteria**: each check of the criteria the exploit steps name (type, description, requirements);
+  - **Requirements**;
+  - **Baseline**: the workspace's commit, the datasets with the versions the next generation would take, the software
+    versions;
+  - **Dictionaries** (collapsed by default).
+- The problems that would block generation are listed at its top.
+- **Open** shows it in a new tab (print it from there as a PDF); **Download** gives it as one HTML file and shows its
+  SHA-256, to send with it.
+- `GET /edit/sessions/{id}/testplan?testdef=<path>[&sections=...]`; SPEC §5.2.2.
 
 **Exported reports**: the **Export** button of a campaign run, or `tsq export --campaign <id>`, builds in the background, with a progress bar (a badge in the top bar while it runs; Cancel), then downloads (the export of a run is made of its sections, above):
 - **synthetic**: the campaign report alone, one HTML file, its links to the sequencer;
@@ -1598,10 +2253,38 @@ requirements:                          # how an issue names the requirements it 
   ```
 
   A source of a class gives only its label and the values of the variables (a mandatory one without a value, or a variable the class does not declare, is refused); `{{ name }}` works in the label, options, credentials, labels and filter. A direct source may have its own `vars` too.
-- **Many issues**: a source's list (up to 10,000 issues) is read in the background, 100 at a time: the first ones show at once, with the progress (`Reading lab: 1,300 of 3,000 issues`, the total as the tool gives it). Once read, it is refreshed every few minutes with only the issues updated since (one or two calls), read whole again every 6 hours or with **↻ Refresh**, and kept on the machine (`~/.cache/testsuit`), so that a restart shows it at once. The Issues subtab and the Editor's list show pages of 100, found by words of their key, title, labels or assignees, or only those naming requirements or bound to results. A plugin backend whose `search` takes `since` gets the same refreshes.
+- **Many issues**: a source's list (up to 10,000 issues) is read in the background, 100 at a time.
+  - The first ones show at once, with the progress (`Reading lab: 1,300 of 3,000 issues`, the total as the tool gives
+    it).
+  - Once read, it is refreshed every few minutes with only the issues updated since (one or two calls), read whole
+    again every 6 hours or with **↻ Refresh**, and kept on the machine (`~/.cache/testsuit`), so a restart shows it at
+    once.
+  - The Issues subtab and the Editor's list show pages of 100, found by words of their key, title, labels or assignees,
+    or only those naming requirements or bound to results.
+  - A plugin backend whose `search` takes `since` gets the same refreshes.
 - **Several projects, several tools**: each source is one project (or a GitLab group, a GitHub organization: its projects together); references name it: `firmware#42`, `jira#BENCH-12` (or `BENCH-12`), `#42` for the default source, or the issue's URL.
-- **Credentials**: as for requirements, `env:` or `file:` only, read on the sequencer host, and those of **one** way to sign in (the Editor's form asks which: **Sign in with**; a file mixing two is refused). **TLS**: `verify: false` for a server with a self-signed certificate (not checked: a network you trust only), or `verify: <CA bundle file>` (relative to `testsuit.toml`'s folder on the sequencer) for one signed by your company's CA. GitLab: a personal, project or group access token (`api` scope; `read_api` to read only). GitHub: a fine-grained token (Issues: read and write), a classic one (`repo`), or an App installation token. Jira Cloud: the account's email and an API token; Server and Data Center: a personal access token. Redmine: the API access key of an account (My account; the REST API enabled in Administration > Settings > API), or its user and password; Redmine has no labels (an issue's tracker and category stand for them), so its issues name their requirements in their text, which tsq's issues do. The datapack carries `issues.yml` (`definition/issues.yml`), so the sequencer knows the sources of each run.
-- **Report a failure**: ◉ **Issue…** beside a check not met, a failed step or the verdict, on the Run page (`tsq issue <run> --on <target> --create`): the issue is pre-filled (where it goes by the routes, the title, a text with the run, where it ran, links to its report, exploit report and log, the requirements of the failure, the lines of its log that look like errors, labels), every field editable before it is created, since a log can hold a secret. The issue is created with the sequencer's token, the text saying who reported it, or in your own name with your token (never kept). Issues already about the failure are shown first: one bound to it, or one with its fingerprint (a hidden mark in the text) opened earlier.
+- **Credentials**: as for requirements, `env:` or `file:` only, read on the sequencer host, and those of **one** way to
+  sign in (the Editor's form asks which: **Sign in with**; a file mixing two is refused).
+  - **TLS**: `verify: false` for a server with a self-signed certificate (not checked: a network you trust only), or
+    `verify: <CA bundle file>` (relative to `testsuit.toml`'s folder on the sequencer) for one signed by your company's
+    CA.
+  - **GitLab**: a personal, project or group access token (`api` scope; `read_api` to read only).
+  - **GitHub**: a fine-grained token (Issues: read and write), a classic one (`repo`), or an App installation token.
+  - **Jira**: Cloud, the account's email and an API token; Server and Data Center, a personal access token.
+  - **Redmine**: the API access key of an account (My account; the REST API enabled in Administration > Settings >
+    API), or its user and password. Redmine has no labels (an issue's tracker and category stand for them), so its
+    issues name their requirements in their text, which tsq's issues do.
+  - The datapack carries `issues.yml` (`definition/issues.yml`), so the sequencer knows the sources of each run.
+- **Report a failure**: ◉ **Issue…** beside a check not met, a failed step or the verdict, on the Run page
+  (`tsq issue <run> --on <target> --create`).
+  - The issue is pre-filled: where it goes by the routes, the title, a text with the run, where it ran, links to its
+    report, exploit report and log, the requirements of the failure, the lines of its log that look like errors,
+    labels.
+  - Every field is editable before it is created, since a log can hold a secret.
+  - The issue is created with the sequencer's token, the text saying who reported it, or in your own name with your
+    token (never kept).
+  - Issues already about the failure are shown first: one bound to it, or one with its fingerprint (a hidden mark in the
+    text) opened earlier.
 - **An improvement**: a green run's header has **Issue…** too, for an issue that is not a failure (a test to extend, a margin to watch): the draft has the run's links, its title to write.
 - **Its type**: the dialog has a **Type**, as the tool has them. GitLab: the scoped labels `type::bug`, `type::feature`... of the project or its group when there are some (the issue gets that label), else GitLab's own types (issue, incident, task). GitHub: the organization's issue types. Jira: the project's issue types. Redmine: the project's trackers. Proposed: the source's default (else a bug) for a failure, an improvement (or feature, story, task) for a green run.
 - **Which types**: **Test connection** on a source (Issues subtab, or the `issues.yml` form) lists the types a new issue can have, with their icons, where they come from (GitLab `type::` labels or GitLab's own types, the GitHub organization's, the Jira project's, the Redmine trackers), the type proposed for a failure and for a green run, and how many of the issues read have each type.
@@ -1609,14 +2292,49 @@ requirements:                          # how an issue names the requirements it 
 - **Bind an existing issue**: its reference or URL, or one searched (`tsq issue <run> --on <target> --link firmware#42`).
 - **Known issues**: a binding is to the check, step or verdict of the **test definition**, not to one run: the next run that fails there shows the issue beside the failure (its state read again from the tool every few minutes), on the Run page, its Issues tab, the campaign page and report, and the run reports. **Unbind** (with a reason) ends it. Accepting a known failure stays a review (section 10.5): the issue's reference is a good reason.
 - **Requirements**: an issue is about the requirements its failure verifies (the links of the check, of the step's checks, of the test definition for the verdict), and those it names itself (a label `req:REQ-12`, `REQ-12` in its title or text, a Jira link). The Requirements subtab marks each requirement with its open issues (◉ 2) and filters on them; a requirement opened lists them, with why each is about it.
-- **Issues of the lab's components**: an issue can also be **pinned** to one or several components of the lab (a board that resets when hot, a power supply out of calibration), from the component's details on the Infra tab: **Pin an issue…** picks a workspace (a tests repository whose `issues.yml` gives the sources; the one used last is proposed), then an open issue searched there or its reference or URL, the components it is about (this one, and any other), and an optional note. The component's details list its open pinned issues (their state as last seen, **Refresh** reads them again from the tools), with the other components each is pinned to and **Unpin…** (from this component or all of them, with a reason); its card on the diagram and its row in the table show how many (◉ 2). A closed issue leaves these lists by itself. The reports of the runs list the issues pinned to the components they used while they ran. Pins are the sequencer's, kept in `storage.results/issues/pins.yml` (with their history: who pinned and unpinned, when, why), not in a repository. For code (a report, a plugin): `seq.issues.component_issues(<component>, start=None, end=None, refresh=False)` gives a component's open pinned issues, or, with `start` and `end` (ISO times), those pinned to it at some time in between, whatever their state.
-- **Datapacks, Issues** (a subtab next to Requirements): the sources as cards, each with **Test connection** (the calls made, credentials masked); the issues of one source or all (open, closed, all; searched by the tool, or found among those listed; pages of 100), each with the requirements it names and the results it is bound to; **Edit** opens `issues.yml` in the Editor, whose **Form** edits it: the classes (their variables, and the sources that use them), each source (backend or `class:<name>`, label, the options its backend takes, TLS check (the usual authorities, a CA bundle, or none), how it signs in and those credentials only, labels, its filter (a condition per row: **Add a condition**, regular expressions and dates checked as typed), its variables, its own requirement rules) with **Test connection** as in the form, saved or not; the default source; the routes, in order, with a **Try** line that shows the source a failure would go to; the requirement rules (the context gives the backends: `issue_backends`), **Create issues.yml…** when there is none.
+- **Issues of the lab's components**: an issue can also be **pinned** to one or several components of the lab (a board
+  that resets when hot, a power supply out of calibration), from the component's details on the Infra tab.
+  - **Pin an issue…** picks a workspace (a tests repository whose `issues.yml` gives the sources; the one used last is
+    proposed), then an open issue searched there or its reference or URL, the components it is about (this one, and any
+    other), and an optional note.
+  - The component's details list its open pinned issues (their state as last seen; **Refresh** reads them again from
+    the tools), with the other components each is pinned to, and **Unpin…** (from this component or all of them, with
+    a reason).
+  - Its card on the diagram and its row in the table show how many (◉ 2).
+  - A closed issue leaves these lists by itself.
+  - The reports of the runs list the issues pinned to the components they used while they ran.
+  - Pins are the sequencer's, kept in `storage.results/issues/pins.yml` (with their history: who pinned and unpinned,
+    when, why), not in a repository.
+  - For code (a report, a plugin): `seq.issues.component_issues(<component>, start=None, end=None, refresh=False)` gives
+    a component's open pinned issues, or, with `start` and `end` (ISO times), those pinned to it at some time in
+    between, whatever their state.
+- **Datapacks, Issues** (a subtab next to Requirements):
+  - the sources as cards, each with **Test connection** (the calls made, credentials masked);
+  - the issues of one source or all (open, closed, all; searched by the tool, or found among those listed; pages of
+    100), each with the requirements it names and the results it is bound to;
+  - **Edit** opens `issues.yml` in the Editor, and **Create issues.yml…** when there is none. Its **Form** edits:
+    - the classes (their variables, and the sources that use them);
+    - each source: backend or `class:<name>`, label, the options its backend takes, TLS check (the usual authorities, a
+      CA bundle, or none), how it signs in and those credentials only, labels, its filter (a condition per row: **Add a
+      condition**, regular expressions and dates checked as typed), its variables, its own requirement rules. With
+      **Test connection** as in the form, saved or not;
+    - the default source;
+    - the routes, in order, with a **Try** line that shows the source a failure would go to;
+    - the requirement rules (the context gives the backends: `issue_backends`).
 
 ## 11. Abort and kill
 
 - **`tsq cancel <run>`**: a queued run leaves the queue. On a running one, pending steps are cancelled and running steps get their `stop` command; after a grace period, the kill below follows.
 - **`tsq kill <run>`**: no grace. The `kill` command of every running step, then the `finally` steps (at least `collect`, to keep the logs), then the locks are released.
-- **Wherever the run is**: an abort answers at once, and its `stop` and `kill` commands are each bounded in time (`stop` by the grace period, `kill` likewise). A phase waiting to start stops waiting. The `finally` steps running when a cancel arrives go on (they are the cleanup); a kill stops them, so a `finally` step that hangs cannot keep a run `running`. A kill of a run already killed that still has not ended stops its execution at once (its results are still packed), and a run that nothing runs any more (its execution died, or was lost) is ended by a cancel or kill, its locks released. A step that hits an internal sequencer error ends in `error` instead of staying `running`.
+- **Wherever the run is**: an abort answers at once.
+  - Its `stop` and `kill` commands are each bounded in time (`stop` by the grace period, `kill` likewise).
+  - A phase waiting to start stops waiting.
+  - The `finally` steps running when a cancel arrives go on (they are the cleanup). A kill stops them, so a `finally`
+    step that hangs cannot keep a run `running`.
+  - A kill of a run already killed that still has not ended stops its execution at once (its results are still packed).
+  - A run that nothing runs any more (its execution died, or was lost) is ended by a cancel or kill, its locks
+    released.
+  - A step that hits an internal sequencer error ends in `error` instead of staying `running`.
 - **Remote processes** on `linux_system` components start in a process group of their own, recorded in a pid file:
   - `setsid -w sh -c ...` (ssh) or a new session (local), the group id written to `<remote_root>/.tsq/<run>/<component>/<step>.pid`;
   - `kill -KILL -<pgid>` for each pid file kills whole process trees, even when the ssh session is gone, and a group is alive while `ps` lists a member that is not a zombie;
@@ -1691,7 +2409,16 @@ tsq config                                                  # settings in use, a
 - `POST /campaigns` (multipart: the `campaign.yml` manifest and its datapacks, priority), `GET /campaigns`, `GET /campaigns/{id}` (the campaign run, its runs at a glance), `GET /campaigns/{id}/report[?download=true]` (the synthetic report, HTML), `POST /campaigns/{id}/cancel|kill` (section 10.2); a run of a campaign carries `campaign_run` and `routing`;
 - `GET /runs/{id}/requirements[/report]`, `GET /campaigns/{id}/requirements[/report]` (requirements coverage, JSON or HTML, section 10.3);
 - `GET|POST /runs/{id}/review`, `GET|POST /campaigns/{id}/review` (reviews, section 10.5), `GET /runs/{id}/report[?sections=...&download=true]` (the run report, as reviewed, its SHA-256 in `X-Content-SHA256`), `GET /reports/sections` (its sections and options), `GET /runs/{id}/exploit/{step}/report` (an exploit report, its checks as reviewed);
-- `GET /runs/{id}/issues` (its failures and their known issues), `POST /runs/{id}/issues/draft` (a new issue, pre-filled), `POST /runs/{id}/issues` (`{action: create|bind}`), `GET /runs/{id}/issues/search`, `GET /issues/bindings`, `POST /issues/bindings/{id}/unbind` (issues, section 10.6); `GET /issues/workspaces` (the workspaces and the issue sources of their `issues.yml`), `GET /issues/search?workspace=&source=&q=` (open issues to pin), `GET /issues/pins?component=&workspace=&closed=&removed=&refresh=`, `POST /issues/pins` (`{workspace, issue, components, note}`: pin an issue to components), `POST /issues/pins/{id}/unpin` (`{component?, reason}`), `GET /components/{id}/issues?start=&end=&refresh=` (the issues pinned to a component; section 10.6);
+- issues (section 10.6):
+  - `GET /runs/{id}/issues` (its failures and their known issues), `POST /runs/{id}/issues/draft` (a new issue,
+    pre-filled), `POST /runs/{id}/issues` (`{action: create|bind}`), `GET /runs/{id}/issues/search`;
+  - `GET /issues/bindings`, `POST /issues/bindings/{id}/unbind`;
+  - `GET /issues/workspaces` (the workspaces and the issue sources of their `issues.yml`),
+    `GET /issues/search?workspace=&source=&q=` (open issues to pin);
+  - `GET /issues/pins?component=&workspace=&closed=&removed=&refresh=`, `POST /issues/pins`
+    (`{workspace, issue, components, note}`: pin an issue to components), `POST /issues/pins/{id}/unpin`
+    (`{component?, reason}`);
+  - `GET /components/{id}/issues?start=&end=&refresh=` (the issues pinned to a component);
 - `POST /runs/{id}/export` (`{sections, include_results}`, or the former `mode`), `POST /campaigns/{id}/export` (`{mode: synthetic|complete, include_results}`), `GET /exports/{id}` (its progress), `POST /exports/{id}/cancel`, `GET /exports/{id}/download`;
 - `GET /events` (Server-Sent Events: run, campaign and component state changes, log lines, reviews, issues bound, exports and their progress);
 - `GET /runs/{id}/pipeline` (phases and steps after sub-pipeline expansion, with their `needs`, and the comment cards of each phase and of the sub-pipelines it uses, each with `text`, `step`, `color`, `group` (the `uses` step id, empty for the phase's own) and `part` (`steps` or `finally`): the run graph of the UI);
@@ -1704,15 +2431,64 @@ tsq config                                                  # settings in use, a
   - `POST .../synthesis` (a test definition's stage slots and slots, inputs, dictionaries and baseline datasets with the versions their importer lists), `POST .../baseline` (set a dataset's version where it is written);
   - `GET .../testplan?testdef=&setup_config=&sections=[&download=true]` (the test plan of a test definition, its SHA-256 in `X-Content-SHA256`, section 10.5), `GET /edit/testplan/sections` (its sections and options);
   - `GET .../issues` (the sources of `issues.yml`, section 10.6), `GET .../issues/list?source=&state=&q=&find=&only=&offset=&limit=` (a page of their issues, `total` found, with the requirements each names and the results it is bound to), `POST .../issues/test` (`source`, and `data`: the file as in the form, else as saved: its open issues read, or the error, and each call, credentials masked);
-  - `GET .../requirements[/report]?source=&campaign=` (the requirements tree and coverage of the Requirements subtab, section 10.3, with `issues`: the open issues of each requirement, section 10.6; `source_cards` lists each source: `name`, `backend`, `label`, `default`; no `source`, with several: every source, each a top node; the report also takes `node` and `children`, and says what it covers), `POST .../requirements/test` (`path`, `source`, optional `spec`: the source as being edited, `upto`: `step:<N>` or `list`; `expr` (and `on`): Debug, any jq expression on that stage's answer, its values or error, the rest backend's calls up to that stage: read one source, its count, nodes and first requirements, or the error, and `calls`: each call to the server, credentials masked; at most 30 s of calls, then it stops with that error);
+  - `GET .../requirements[/report]?source=&campaign=`: the requirements tree and coverage of the Requirements subtab
+    (section 10.3).
+    - With `issues`: the open issues of each requirement (section 10.6).
+    - `source_cards` lists each source: `name`, `backend`, `label`, `default`. No `source`, with several: every source,
+      each a top node.
+    - The report also takes `node` and `children`, and says what it covers.
+  - `POST .../requirements/test`: read one source, its count, nodes and first requirements, or the error.
+    - Takes `path`, `source`, optional `spec` (the source as being edited), `upto` (`step:<N>` or `list`).
+    - `expr` (and `on`): Debug, any jq expression on that stage's answer, its values or error, the rest backend's calls
+      up to that stage.
+    - Returns `calls`: each call to the server, credentials masked. At most 30 s of calls, then it stops with that
+      error;
   - `POST .../datapack` (generate), `GET .../datapack/{name}[/files/{path}]`, `POST .../datapack/{name}/submit`;
   - campaigns: `POST .../campaign/synthesis` (its test definitions, the datasets they import against the versions it pins, its routing against the lab, its problems), `POST .../campaign/jobs` (generate it in the background; followed as a datapack generation, `GET .../datapack/jobs/{job}`), `GET .../campaign/{name}/files/{zip}`, `POST .../campaign/{name}/submit`;
   - `GET .../diff`, `POST .../push` (the user's credentials in the request body, required, never stored), `POST .../rebase`; then `POST /lab/reload` with a revision.
-  - the criteria editor, on the session's folder (routes of `testsuit.exploit.editor.routes`, also served by the exploit mode of the testsuit app under `/x/criteria`): `GET .../criteria` (scenarios, unit-test files and cases, last results), `GET .../criteria/describe?scenario=`, `GET|PUT .../criteria/files/{path}` (with `base`: 409 when the file changed), `POST .../criteria/lint` (`path`, `text` not saved yet), `.../criteria/keys`, `.../criteria/params`, `POST .../criteria/utests/jobs` (`utests`, `cases`), `GET .../criteria/utests/jobs/{job}[/files/{path}]`, `POST .../criteria/utests/jobs/{job}/stop`, `POST .../criteria/utests/last`.
-  - the Criteria subtab of the Exploit tab (`testsuit.exploit.editor.routes.exploit_routes`, also served by the exploit mode under `/x/exploit`): `GET /exploit` (roots, results folder), `GET /exploit/browse?path=`, `GET /exploit/testdef?path=` (the test definition holding a scenario picked, and its dictionaries, proposed with it), `GET /exploit/config?path=` (an exploit_runner configuration picked as a scenario: its sessions, their test runs and own data, its dictionaries and data), `POST /exploit/keys` (`scenarios`, `dictionaries`, `keys`: defined (flat, and as a `tree` with their `origins`), read, missing, set by hand), `GET|POST /exploit/runs` (refused while a key the scenarios read has no value), `GET /exploit/runs/{id}[?log=true]`, `POST /exploit/runs/{id}/stop`, `GET /exploit/runs/{id}/files/{path}`.
-  - its Plot subtab (`testsuit.exploit.editor.routes.plot_routes`, also served by the exploit mode under `/x/plot`), on the folders of the Exploit tab only: `GET /plot/plotly.js`, `GET /plot/readable?path=`, `POST /plot/sources`, `POST /plot/figure`, `POST /plot/export/html`, `POST /plot/export/csv`; and `GET /plot/runs/{id}/{path}`: whether a file of a run is a data file the Plot page opens (`path` on the host, `format`, `fields`; 404 when no data loader reads it); `GET /plot/datapacks/{sid}/{name}/{path}`: the same for a file of a datapack generated in an editing session, extracted from its zip.
+  - the criteria editor, on the session's folder (routes of `testsuit.exploit.editor.routes`, also served by the
+    exploit mode of the testsuit app under `/x/criteria`):
+    - `GET .../criteria` (scenarios, unit-test files and cases, last results), `GET .../criteria/describe?scenario=`;
+    - `GET|PUT .../criteria/files/{path}` (with `base`: 409 when the file changed);
+    - `POST .../criteria/lint` (`path`, `text` not saved yet), `.../criteria/keys`, `.../criteria/params`;
+    - `POST .../criteria/utests/jobs` (`utests`, `cases`), `GET .../criteria/utests/jobs/{job}[/files/{path}]`,
+      `POST .../criteria/utests/jobs/{job}/stop`, `POST .../criteria/utests/last`.
+  - the Criteria subtab of the Exploit tab (`testsuit.exploit.editor.routes.exploit_routes`, also served by the exploit
+    mode under `/x/exploit`):
+    - `GET /exploit` (roots, results folder), `GET /exploit/browse?path=`;
+    - `GET /exploit/testdef?path=`: the test definition holding a scenario picked, and its dictionaries, proposed with it;
+    - `GET /exploit/config?path=`: an exploit_runner configuration picked as a scenario (its sessions, their test runs
+      and own data, its dictionaries and data);
+    - `POST /exploit/keys` (`scenarios`, `dictionaries`; `keys`: defined (flat, and as a `tree` with their `origins`),
+      read, missing, set by hand);
+    - `GET|POST /exploit/runs` (refused while a key the scenarios read has no value), `GET /exploit/runs/{id}[?log=true]`,
+      `POST /exploit/runs/{id}/stop`, `GET /exploit/runs/{id}/files/{path}`.
+  - its Plot subtab (`testsuit.exploit.editor.routes.plot_routes`, also served by the exploit mode under `/x/plot`), on
+    the folders of the Exploit tab only:
+    - `GET /plot/plotly.js`, `GET /plot/readable?path=`, `POST /plot/sources`, `POST /plot/figure`,
+      `POST /plot/export/html`, `POST /plot/export/csv`;
+    - `GET /plot/runs/{id}/{path}`: whether a file of a run is a data file the Plot page opens (`path` on the host,
+      `format`, `fields`; 404 when no data loader reads it);
+    - `GET /plot/datapacks/{sid}/{name}/{path}`: the same for a file of a datapack generated in an editing session,
+      extracted from its zip.
 
-The kernel never depends on the UI below: it is a web front end on the REST API. It is served by the **testsuit app** ([README](../../../README.md#the-testsuit-app)), not by `tsqd`: `testsuit` with the `sequencer` mode in its `testsuit.toml` starts `tsqd` as a child process (on `sequencer.listen`, `127.0.0.1:8640` by default, reading the `[sequencer]` settings of the same `testsuit.toml`), watches it and starts it again when it ends by itself, stops it with itself, and passes its REST API through under `/seq/` of its one port (`ui.listen`, `127.0.0.1:8650`), the event stream included. With `sequencer.url`, it uses a tsqd running elsewhere instead. Only that port is exposed, or put behind a reverse proxy ([README, Behind a reverse proxy](../../../README.md#behind-a-reverse-proxy): `ui.base_path`, `ui.public_url`, `ui.trusted_proxies`). The `tsq` command line reaches tsqd through it too: `tsq --server http://<host>:8650/seq`. The title and logo of the UI are `title` and `logo` of `testsuit.toml`. Its **Configuration** tab shows the state of tsqd (with its log and **Restart tsqd**), its settings as `tsq config` prints them and the plugins it loaded.
+The kernel never depends on the UI below: it is a web front end on the REST API.
+
+- It is served by the **testsuit app** ([README](../../../README.md#the-testsuit-app)), not by `tsqd`. `testsuit` with
+  the `sequencer` mode in its `testsuit.toml`:
+  - starts `tsqd` as a child process (on `sequencer.listen`, `127.0.0.1:8640` by default, reading the `[sequencer]`
+    settings of the same `testsuit.toml`);
+  - watches it, starts it again when it ends by itself, and stops it with itself;
+  - passes its REST API through under `/seq/` of its one port (`ui.listen`, `127.0.0.1:8650`), the event stream
+    included.
+- With `sequencer.url`, it uses a tsqd running elsewhere instead.
+- Only that port is exposed, or put behind a reverse proxy
+  ([README, Behind a reverse proxy](../../../README.md#behind-a-reverse-proxy): `ui.base_path`, `ui.public_url`,
+  `ui.trusted_proxies`).
+- The `tsq` command line reaches tsqd through it too: `tsq --server http://<host>:8650/seq`.
+- The title and logo of the UI are `title` and `logo` of `testsuit.toml`.
+- Its **Configuration** tab shows the state of tsqd (with its log and **Restart tsqd**), its settings as `tsq config`
+  prints them, and the plugins it loaded.
 
 ### 13.1 UI
 
@@ -1738,19 +2514,130 @@ The kernel never depends on the UI below: it is a web front end on the REST API.
 An optional mode of the same UI, enabled with `server.editor` (on by default; it writes files in the workspaces, so turn it off on a server nobody should author tests on). It edits the YAML files the CLI tools read, and adds nothing the files cannot express: whatever it does can also be done with a text editor and git.
 
 **Where it is.** Two entry points replace a separate Editor tab:
-- **Datapacks** (top-level tab) lists the test definitions of the `server.workspaces` repositories, through an in-place session on each. For the one selected it shows, read-only, in this order: its slots and input files (the stage slots and slots of its logical configuration, with their role, and under each slot its input files, then, marked **missing**, any input its role requires that its configuration does not generate: an error to fix before generating), its criteria, its pipeline, its baseline (each dataset, the version in use, the versions its importer lists, and the dictionary key or file that writes it; a version is changed in the files in the Editor, or for one generation in **Generate…**), its dictionaries with their keys, and the requirements it covers. **Generate…** runs the datapack tool on it; **Test plan…** gives its test plan (section 10.5); **Edit**, beside it, opens that test definition in the Editor, and **Edit workspace files…** (in the workspace bar) the whole repository, each in a new browser tab. The versions come from the importer's optional `listVersions()`: tags then branches of the remote for `git` (`git ls-remote`), the releases of the store for the toy-train importer.
-- **Campaigns**, the second subtab of **Datapacks** (next to **Test definitions**), lists the campaign files of the repository (`*.campaign.yml`). For the one selected it shows its test definitions (configuration, priority, problems), the datasets they import with the version each one writes and the one the campaign pins (a dataset not listed in the campaign is a problem that blocks generating), its routing tags, checked against the lab, and its **Keys**: one row per key its test definitions ask at each generation (`user_keys`), shared by name (one value for every test definition that asks it, a list of the choices they have in common; none in common is a problem), or that the campaign file pins (`keys:`, or the `keys:` of an entry for that one only). **New campaign…** writes a campaign file from the test definitions picked, listing the versions they write today. **Generate and run…** asks the keys that are not pinned (**Keys to give**: remembered in the browser for the campaign; with none remembered, a key starts from the value last given to it in the Generate form of one of its test definitions), generates every datapack (all or none), lists them with their keys and conformity, and posts them as one campaign run, then opens its page (section 10.2).
-- **Workspaces.** The tests repositories are those of `server.workspaces`, plus those added from the Datapacks tab with **Add repository…**: a git URL and a branch (required), with an optional name and the folder of the repository holding the datapack definitions. tsqd clones that branch only (`git clone --single-branch`) into `<storage.root>/workspaces/<name>`, and lists it in `<storage.root>/workspaces.yml` (URL, branch, folder, who added it and when; never credentials). A URL holding a password or token is refused: credentials are typed in the dialog, used for that clone only, and never stored. **Remove…** deletes such a clone and its editing sessions, only once it is clean (nothing not committed, no commit not pushed); a repository of `server.workspaces` is removed from the configuration instead. **Download files** gives any workspace's folder as it is now, local changes included, as a zip without its git history. These buttons, and **Edit workspace files…**, are under the details of the workspace picked, as they act on it only; **Remove…** is greyed out for a workspace of `server.workspaces`. With the testsuit app's login on, a repository added is **shared** (an admin adds and removes it; everybody sees it) or **personal** (an editor adds it for themselves: only they and the admins see it, with the editing sessions on it, marked *personal · owner*; they and the admins remove it and download its files); without login, every one is shared. See [README, Workspaces](../../../README.md#workspaces).
+- **Datapacks** (top-level tab) lists the test definitions of the `server.workspaces` repositories, through an in-place
+  session on each.
+  - For the one selected it shows, read-only, in this order:
+    1. its slots and input files: the stage slots and slots of its logical configuration, with their role, and under
+       each slot its input files. Then, marked **missing**, any input its role requires that its configuration does not
+       generate (an error to fix before generating);
+    2. its criteria;
+    3. its pipeline;
+    4. its baseline: each dataset, the version in use, the versions its importer lists, and the dictionary key or file
+       that writes it. A version is changed in the files in the Editor, or for one generation in **Generate…**;
+    5. its dictionaries, with their keys;
+    6. the requirements it covers.
+  - **Generate…** runs the datapack tool on it; **Test plan…** gives its test plan (section 10.5).
+  - **Edit**, beside it, opens that test definition in the Editor, and **Edit workspace files…** (in the workspace bar)
+    the whole repository, each in a new browser tab.
+  - The versions come from the importer's optional `listVersions()`: tags then branches of the remote for `git`
+    (`git ls-remote`), the releases of the store for the toy-train importer.
+- **Campaigns**, the second subtab of **Datapacks** (next to **Test definitions**), lists the campaign files of the
+  repository (`*.campaign.yml`). For the one selected it shows:
+  - its test definitions (configuration, priority, problems);
+  - the datasets they import, with the version each one writes and the one the campaign pins (a dataset not listed in
+    the campaign is a problem that blocks generating);
+  - its routing tags, checked against the lab;
+  - its **Keys**: one row per key its test definitions ask at each generation (`user_keys`), or that the campaign file
+    pins (`keys:`, or the `keys:` of an entry for that one only). Keys are shared by name: one value for every test
+    definition that asks it, a list of the choices they have in common (none in common is a problem).
 
-**Exploit.** A tab of its own when the Editor is on and the exploit mode of the testsuit app is off (on, its own **Tools** tab serves instead, its subtabs **Criteria** (exploit_runner), **Plot** and the tools (Extract, Inspect...), with no criteria editor of its own since the criteria are edited on the Datapacks tab, the data of the runs offered in their pickers): its **Criteria** subtab runs exploit_runner on the tsqd host, with scenarios of the workspaces (scenario folders or files, or exploit_runner configurations), dictionaries, keys explored and set by hand (those the scenarios read and no dictionary gives a value, defining them nowhere or leaving them empty, required) and data of the runs (`storage.runs`), as the exploit mode of the testsuit app does ([exploit README](../exploit/README.md#running-exploit_runner-from-the-web-ui)). Each run is kept in `<storage.root>/exploit/`. Its **Plot** subtab (`#/exploit/plot`) is the Plot page of the exploit mode ([exploit README](../exploit/README.md#plotting-data-by-hand-the-plot-page)) on the same folders: the data of the runs (the **Runs** folder of its picker) and the workspaces, nothing else of the host. A data file of a run, in its **Files** tab, gets a **Plot…** button opening it there in a new browser tab, added to the data sources with its fields shown (plotted at once when it has 3 fields or fewer, its times left out); a small one (3 fields or fewer, its times left out, of 2 to 100k values) is also plotted right in the file viewer, a quick look above its text: a file the data loaders read (their registry, the formats of plugins included), once its loader lists its fields; for a run past its retention too, the Files tab unpacking its results zip again (section 10.1). The files of a datapack just generated (the **Generate a datapack** dialog) get it too: the file is extracted from the zip first, under `<storage.root>/plot/datapacks` (kept a day). The fields loaded for plotting stay in tsqd's memory so that a figure redraws fast, 2 GB of them at most (the oldest go first): a field of a data file of GBs is loaded again when it is plotted after others.
-- **Local changes.** **Show changes…**, in the workspace bar when a workspace has local changes, lists what is not committed against its last commit, file by file with its diff; **Download patch** gives them as a patch to apply at the root of the repository (`git apply`); **Revert this file…** and **Revert all…** (each confirmed by a second click) put the files back as committed and delete new ones. Commits are never touched there: the Datapacks tab is not a git client, and offers no merge, reset or branch handling (pull is fast-forward only). When there are several, the workspace worked on is picked on the Datapacks tab (one card each: name, branch, URL), named in the Editor's session bar (with a switch to another one) and in the **Generate a datapack** dialog.
-- **Changes made meanwhile** in a tests repository are followed as the Infra tab follows the lab files: the Datapacks tab asks `GET /edit/repositories/<id>/status` every 2 s and shows a banner when the files changed since it read them (another browser, a hand edit, a pull), with **Read them again**. Its workspace bar (under the card naming the workspace, its branch and URL) shows the revision of the folder and its git actions: when the folder has local changes or commits not pushed, **Commit and push…** (the Review and push dialog of its in-place session); and when a newer revision was pushed from the Editor (a scratch clone), or the upstream branch is ahead as last fetched, a chip, and **Pull…**, always there, highlighted then (`POST /edit/repositories/<id>/pull`: fetch, then fast-forward only; local changes not committed stay as they are, unless upstream changed one of those files: then nothing is pulled, and the dialog says which files to commit and push, or revert, first).
+  Its actions:
+  - **New campaign…** writes a campaign file from the test definitions picked, listing the versions they write today.
+  - **Generate and run…**:
+    1. asks the keys that are not pinned (**Keys to give**: remembered in the browser for the campaign; with none
+       remembered, a key starts from the value last given to it in the Generate form of one of its test definitions);
+    2. generates every datapack (all or none), and lists them with their keys and conformity;
+    3. posts them as one campaign run, then opens its page (section 10.2).
+- **Workspaces.** The tests repositories are those of `server.workspaces`, plus those added from the Datapacks tab with
+  **Add repository…**.
+  - **Adding**: a git URL and a branch (required), with an optional name and the folder of the repository holding the
+    datapack definitions. tsqd clones that branch only (`git clone --single-branch`) into
+    `<storage.root>/workspaces/<name>`, and lists it in `<storage.root>/workspaces.yml` (URL, branch, folder, who added
+    it and when; never credentials).
+  - A URL holding a password or token is refused: credentials are typed in the dialog, used for that clone only, and
+    never stored.
+  - **Remove…** deletes such a clone and its editing sessions, only once it is clean (nothing not committed, no commit
+    not pushed). A repository of `server.workspaces` is removed from the configuration instead (**Remove…** is greyed
+    out for it).
+  - **Download files** gives any workspace's folder as it is now, local changes included, as a zip without its git
+    history.
+  - These buttons, and **Edit workspace files…**, are under the details of the workspace picked, as they act on it
+    only.
+  - With the testsuit app's login on, a repository added is **shared** (an admin adds and removes it; everybody sees
+    it) or **personal** (an editor adds it for themselves: only they and the admins see it, with the editing sessions
+    on it, marked *personal · owner*; they and the admins remove it and download its files). Without login, every one
+    is shared. See [README, Workspaces](../../../README.md#workspaces).
+- **Local changes.** **Show changes…**, in the workspace bar when a workspace has local changes, lists what is not
+  committed against its last commit, file by file with its diff.
+  - **Download patch** gives them as a patch to apply at the root of the repository (`git apply`).
+  - **Revert this file…** and **Revert all…** (each confirmed by a second click) put the files back as committed and
+    delete new ones.
+  - Commits are never touched there: the Datapacks tab is not a git client, and offers no merge, reset or branch
+    handling (pull is fast-forward only).
+  - When there are several, the workspace worked on is picked on the Datapacks tab (one card each: name, branch, URL),
+    named in the Editor's session bar (with a switch to another one) and in the **Generate a datapack** dialog.
+- **Changes made meanwhile** in a tests repository are followed as the Infra tab follows the lab files.
+  - The Datapacks tab asks `GET /edit/repositories/<id>/status` every 2 s, and shows a banner when the files changed
+    since it read them (another browser, a hand edit, a pull), with **Read them again**.
+  - Its workspace bar (under the card naming the workspace, its branch and URL) shows the revision of the folder and its
+    git actions.
+  - When the folder has local changes or commits not pushed: **Commit and push…** (the Review and push dialog of its
+    in-place session).
+  - When a newer revision was pushed from the Editor (a scratch clone), or the upstream branch is ahead as last fetched:
+    a chip, and **Pull…** highlighted. **Pull…** is always there (`POST /edit/repositories/<id>/pull`: fetch, then
+    fast-forward only).
+  - Local changes not committed stay as they are, unless upstream changed one of those files: then nothing is pulled,
+    and the dialog says which files to commit and push, or revert, first.
 - **Edit**, on the Infra tab (violet with a pencil, as the other Edit buttons that open the Editor), opens the lab repository in the Editor, in place.
-- **Commit and push…**, on the banner saying the lab folder has local changes (every page, Editor mode, on a branch or on a detached HEAD such as a tag; without the Editor, the banner says to turn on `server.editor`), reviews those changes and commits and pushes them through the in-place lab session: the same dialog as **Review and push**, in the user's name, with their own credentials, used for this push only and never stored.
-Leaving a session, with its back link or **Close**, returns to the tab it belongs to: Infra for the lab repository, Datapacks for a tests repository. Leaving a lab session asks whether to reload the lab: from the folder as it is for an in-place session, from the latest pushed commit (`tsq lab reload --pull`) for a scratch clone.
-The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration tab) still lists every session and can open a scratch clone.
+- **Commit and push…**, on the banner saying the lab folder has local changes, reviews those changes and commits and
+  pushes them through the in-place lab session.
+  - It shows on every page, in Editor mode, on a branch or on a detached HEAD such as a tag. Without the Editor, the
+    banner says to turn on `server.editor`.
+  - It is the same dialog as **Review and push**, in the user's name, with their own credentials, used for this push
+    only and never stored.
 
-**Room to work.** On a small screen the side panels give their room to the form: the file tree, the help and problems panel, and the list on the left of a form (stages and components, roles and classes, configurations and slot classes) each collapse to a thin rail (« in their corner) that opens them again (», or a click on the rail). Each one's choice is remembered in the browser; with none, the help and problems panel starts collapsed below 1250 px wide, the file tree below 1100 px and a form's list below 1200 px. The session bar shows the files changed in the session (and not pushed, for a scratch clone) as a warning.
+**Leaving a session**, with its back link or **Close**, returns to the tab it belongs to: Infra for the lab repository,
+Datapacks for a tests repository. Leaving a lab session asks whether to reload the lab: from the folder as it is for an
+in-place session, from the latest pushed commit (`tsq lab reload --pull`) for a scratch clone.
+
+The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration tab) still lists every session and can
+open a scratch clone.
+
+**Exploit.** A tab of its own when the Editor is on and the exploit mode of the testsuit app is off.
+
+- With the exploit mode on, its own **Tools** tab serves instead: its subtabs **Criteria** (exploit_runner), **Plot**
+  and the tools (Extract, Inspect...), with no criteria editor of its own (the criteria are edited on the Datapacks
+  tab), and the data of the runs offered in their pickers.
+- **Its Criteria subtab** runs exploit_runner on the tsqd host, as the exploit mode of the testsuit app does
+  ([exploit README](../exploit/README.md#running-exploit_runner-from-the-web-ui)), with:
+  - scenarios of the workspaces (scenario folders or files, or exploit_runner configurations);
+  - dictionaries, and keys explored and set by hand (those the scenarios read and no dictionary gives a value, defining
+    them nowhere or leaving them empty, are required);
+  - data of the runs (`storage.runs`).
+
+  Each run is kept in `<storage.root>/exploit/`.
+- **Its Plot subtab** (`#/exploit/plot`) is the Plot page of the exploit mode
+  ([exploit README](../exploit/README.md#plotting-data-by-hand-the-plot-page)) on the same folders: the data of the runs
+  (the **Runs** folder of its picker) and the workspaces, nothing else of the host.
+  - A data file of a run, in its **Files** tab, gets a **Plot…** button opening it there in a new browser tab, added to
+    the data sources with its fields shown (plotted at once when it has 3 fields or fewer, its times left out).
+  - A small one (3 fields or fewer, its times left out, of 2 to 100k values) is also plotted right in the file viewer,
+    a quick look above its text. This is for a file the data loaders read (their registry, the formats of plugins
+    included), once its loader lists its fields; for a run past its retention too, the Files tab unpacking its results
+    zip again (section 10.1).
+  - The files of a datapack just generated (the **Generate a datapack** dialog) get it too: the file is extracted from
+    the zip first, under `<storage.root>/plot/datapacks` (kept a day).
+  - The fields loaded for plotting stay in tsqd's memory so that a figure redraws fast, 2 GB of them at most (the
+    oldest go first). A field of a data file of GBs is loaded again when it is plotted after others.
+
+**Room to work.** On a small screen the side panels give their room to the form.
+
+- The file tree, the help and problems panel, and the list on the left of a form (stages and components, roles and
+  classes, configurations and slot classes) each collapse to a thin rail (« in their corner). » or a click on the rail
+  opens them again.
+- Each one's choice is remembered in the browser. With none, the help and problems panel starts collapsed below 1250 px
+  wide, the file tree below 1100 px, and a form's list below 1200 px.
+- The session bar shows the files changed in the session (and not pushed, for a scratch clone) as a warning.
 
 **Configuration.** The settings in use, each with where its value comes from (`GET /config`, as `tsq config`), then the **Plugins** of tsqd (`GET /plugins`, `testsuit.plugins.plugins_report()`): each one found (an entry point of the group `testsuit.plugins`, `TESTSUIT_PLUGINS`, or `plugins` of `[sequencer]`), its package and version, whether it loaded (else the error), and what it registered while it loaded, by kind (data file formats, mexploit criteria, datapack importers, step types...). A plugin installed or declared after tsqd started is listed as *not loaded*.
 
@@ -1758,7 +2645,15 @@ The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration t
 
 **In place.** A session that edits the folder itself:
 - The files are saved where the sequencer reads them. A lab change still applies only on **Reload**; a test definition is used the next time a datapack is generated.
-- The folder need not be a git work tree. When it is, the session works on the checked-out branch, and review and push commit and push only the edited folder, in the user's name: other changes of that working copy are left alone. From a detached HEAD (a lab checked out on a tag, as `require_tag` wants it) the changes are committed on top of that commit and pushed to the upstream default branch (`origin/HEAD`, else `main` or `master`, else the only branch fetched, as in a clone of one branch such as `git clone -b lab --single-branch`; the fetch refspecs are followed): the Review and push dialog says so, and the folder stays detached, on the pushed commit (on the new tag, when one is pushed with it). When that branch moved past the commit, the push is refused and **Rebase on the latest revision** replays the changes on it first.
+- The folder need not be a git work tree. When it is, the session works on the checked-out branch, and review and push
+  commit and push only the edited folder, in the user's name: other changes of that working copy are left alone.
+  - **From a detached HEAD** (a lab checked out on a tag, as `require_tag` wants it), the changes are committed on top of
+    that commit and pushed to the upstream default branch: `origin/HEAD`, else `main` or `master`, else the only branch
+    fetched (as in a clone of one branch such as `git clone -b lab --single-branch`; the fetch refspecs are followed).
+  - The Review and push dialog says so, and the folder stays detached, on the pushed commit (on the new tag, when one is
+    pushed with it).
+  - When that branch moved past the commit, the push is refused, and **Rebase on the latest revision** replays the
+    changes on it first.
 - Rebase replays the working copy's own commits on the upstream branch; it never drops them.
 - **Pull…**, in the session bar of a workspace session (scratch clone or in place, on a branch), brings the session to the latest commit of its branch: it fetches with the user's credentials (optional, for this fetch only), then puts the changes not pushed on top (`POST /edit/sessions/<id>/rebase`, the same as **Rebase on the latest revision**); where upstream changed the same lines, the files are left with conflict markers to fix. The open file then says it was changed elsewhere, and offers to load it. The Datapacks tab has its own **Pull…** for the workspace's folder (below).
 - One in-place session per repository at a time; opening it again returns the same session. Closing it keeps the files.
@@ -1766,7 +2661,14 @@ The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration t
 
 **Lab inventory.**
 - Forms for stages, ad hoc components and their variables, with a YAML view next to them.
-- **Roles** and **Components** views of a library file: a role lists its commands with what each does, its parent's commands and the hosts that take it; a component shows each implementation with the component it comes from, its status probe and self-test, and the hosts extending it. Renaming one makes the inventories and the other library files of its folders follow. A command a component implements itself can be copied or moved to another component of the session's library files (written there with its comments kept), or copied to the same component under another name; when the target already has one of that name, the copy takes a free name (`stop_2`) unless the user chooses to replace it.
+- **Roles** and **Components** views of a library file:
+  - a role lists its commands with what each does, its parent's commands and the hosts that take it;
+  - a component shows each implementation with the component it comes from, its status probe and self-test, and the
+    hosts extending it;
+  - renaming one makes the inventories and the other library files of its folders follow;
+  - a command a component implements itself can be copied or moved to another component of the session's library files
+    (written there with its comments kept), or copied to the same component under another name. When the target
+    already has one of that name, the copy takes a free name (`stop_2`) unless the user chooses to replace it.
 - Helpers: when creating a host, the roles it can take (those of the stage first) and the components it can extend; its resolved commands, each with where it comes from and an **Override** button that copies the implementation in use into the host's own `tsq_commands` to edit it (**Implement** for a command of its role it does not implement); its own implementations list only those it overrides; the stage types; host reachability on demand.
 - Every change is validated like `tsq lab reload` and refused if invalid.
 - A library file lists its roles and classes as cards: name, what it extends, the start of its description, the commands of a role and the hosts taking it, the roles of a class and the hosts extending it.
@@ -1775,17 +2677,56 @@ The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration t
 **Datapack definitions.**
 - Create a test definition and its setup in one of the `server.workspaces` repositories, or start from an existing one.
 - Helpers: the stage types and roles of the lab; the slot classes; input files by method (template, copy, generate), with a preview of a rendered template.
-- **Generate** runs the datapack tool on the server, as `datapack <testdef>` would. The UI shows the generated contents and baseline, and can post the datapack to the queue at once. **Keys set by hand** gives values for this generation only (`datapack --set`): each row says whether it sets a key no dictionary defines (the datapack stays conform) or overrides a defined one (the datapack is non-conform), with the value it replaces and the dictionary it comes from. The keys set by hand are remembered in the browser for each test definition; one with none remembered starts from those set the most recently for another test definition of the repository. The undefined keys that its templates (after a failed generation) and the commands of its steps read come as rows to fill in. **Keys to give** has a field for each key the test definition asks at each generation (`user_keys`: free text, or a list to pick from), remembered in the browser too; generating waits until each is given. **Baseline versions** lists each dataset of the baseline with the versions its importer lists: a version picked there is used for this generation only (`datapack --dataset-version id=version`), nothing is written to the files; one other than the version written keeps the datapack conform when it is a tag of its source (the importer confirms the imported data is that tag: a git tag, a release) and makes it non-conform otherwise (a branch, a commit), and both are recorded under `versions_set_by_hand` in its `datapack.yml` and `baseline.yml`. A version is changed in the files in the Editor. The test definition form declares them (**Keys given at each generation**).
+- **Generate** runs the datapack tool on the server, as `datapack <testdef>` would. The UI shows the generated contents
+  and baseline, and can post the datapack to the queue at once.
+  - **Keys set by hand** gives values for this generation only (`datapack --set`).
+    - Each row says whether it sets a key no dictionary defines (the datapack stays conform) or overrides a defined one
+      (the datapack is non-conform), with the value it replaces and the dictionary it comes from.
+    - They are remembered in the browser for each test definition. One with none remembered starts from those set the
+      most recently for another test definition of the repository.
+    - The undefined keys that its templates (after a failed generation) and the commands of its steps read come as rows
+      to fill in.
+  - **Keys to give** has a field for each key the test definition asks at each generation (`user_keys`: free text, or a
+    list to pick from), remembered in the browser too. Generating waits until each is given. The test definition form
+    declares them (**Keys given at each generation**).
+  - **Baseline versions** lists each dataset of the baseline with the versions its importer lists.
+    - A version picked there is used for this generation only (`datapack --dataset-version id=version`); nothing is
+      written to the files. A version is changed in the files in the Editor.
+    - One other than the version written keeps the datapack conform when it is a tag of its source (the importer
+      confirms the imported data is that tag: a git tag, a release), and makes it non-conform otherwise (a branch, a
+      commit).
+    - Both are recorded under `versions_set_by_hand` in its `datapack.yml` and `baseline.yml`.
 
 **Pipelines.** Create a pipeline or update an existing one, in a test definition or in a shared sub-pipeline file (`pipeline.include`, section 8.4):
 - a graph view of phases, sub-pipelines and steps, where `needs` are the edges: add, remove and connect steps, group steps into a new sub-pipeline, or expand a `uses` step to see its steps;
 - the phases listed in the order they run (each after the phases it needs), reordered by dragging one (or **◀ earlier** / **later ▶**): when each phase runs after the one before it, `needs` follow the new order; otherwise a move putting a phase before one it needs is refused;
 - a palette of what a step can do on each slot, built from the commands its lab role offers, with the implementation of each bound host (`deploy`, `start`, `ready`, `install`...), plus `run`, `python`, `http`, `delay`, `wait_for` and the plugin step types; the resources of each phase are proposed from the setup's stage slots and slots;
 - a form per step for its options (`timeout`, `expect`, `if`, `retries`...), with the YAML view kept in sync; on a `do:` step, **Command details…** shows the command of each of its slots: what their role offers, and how each lab component that can be bound implements it (what it runs, its defaults, where it is defined, its comments), each with **Edit**, opening the lab in the Editor on that command;
-- comment cards (section 8.3), like sticky notes on the graph of a phase or a sub-pipeline: **comment** in the palette (*anywhere*) adds one in the middle of the graph shown; a click selects it and edits its text (Markdown), its width, its color (a swatch per named color, or any other one) and the step it is pinned to (**Pinned to**, or nothing for a free card; the card stays where it is) in the panel on the right; dragging it moves it (its `x`/`y` are written in the file, from its step when it is pinned); Delete, or **Delete** in its panel, removes it. A card pinned to a step that is deleted stays, free, where it was; one pinned to a step that is renamed follows the new id, and one pinned to steps grouped into a sub-pipeline is pinned to the `uses` step that replaces them. They are never run, and the run page (and the pipeline preview of the Datapacks tab) shows the cards of each phase under its frame and those of each sub-pipeline at the bottom of its frame, read-only, in their color, a pinned one naming its step;
+- comment cards (section 8.3), like sticky notes on the graph of a phase or a sub-pipeline:
+  - **comment** in the palette (*anywhere*) adds one in the middle of the graph shown;
+  - a click selects it and edits, in the panel on the right, its text (Markdown), its width, its color (a swatch per
+    named color, or any other one) and the step it is pinned to (**Pinned to**, or nothing for a free card; the card
+    stays where it is);
+  - dragging it moves it (its `x`/`y` are written in the file, from its step when it is pinned); Delete, or **Delete**
+    in its panel, removes it;
+  - a card pinned to a step that is deleted stays, free, where it was. One pinned to a step that is renamed follows the
+    new id, and one pinned to steps grouped into a sub-pipeline is pinned to the `uses` step that replaces them;
+  - they are never run. The run page (and the pipeline preview of the Datapacks tab) shows the cards of each phase under
+    its frame and those of each sub-pipeline at the bottom of its frame, read-only, in their color, a pinned one naming
+    its step;
 - validation as `tsq validate` (cycles, unknown ids, components outside the phase), and a flattened view of the whole pipeline with every command expanded for the chosen setup configuration.
 
-**Criteria.** The criteria of a test definition (its mexploit scenarios, `criteria/<name>/*.mexploit.yml`) and their unit tests (`criteria_utests/<name>/utests.yml`) open in the criteria editor, the same one the exploit mode of the testsuit app serves on a folder ([exploit README](../exploit/README.md#the-web-ui-the-exploit-mode-of-testsuit-and-the-sequencers)): **open the criteria editor** in the **Criteria** section of a test definition on the Datapacks tab (the criteria its exploit steps check, per step with the data each reads, the last result of their unit tests, and the scenarios no step uses), or **Open in the criteria editor** on such a file in the Editor. It completes and checks the scenarios as they are typed, with the keys of the test definition, and runs their unit tests on the tsqd host (one `mxp` process per case). Its changes are saved in the session and pushed with the rest.
+**Criteria.** The criteria of a test definition (its mexploit scenarios, `criteria/<name>/*.mexploit.yml`) and their
+unit tests (`criteria_utests/<name>/utests.yml`) open in the criteria editor. It is the same one the exploit mode of the
+testsuit app serves on a folder
+([exploit README](../exploit/README.md#the-web-ui-the-exploit-mode-of-testsuit-and-the-sequencers)).
+
+- Open it with **open the criteria editor** in the **Criteria** section of a test definition on the Datapacks tab (the
+  criteria its exploit steps check, per step with the data each reads, the last result of their unit tests, and the
+  scenarios no step uses), or **Open in the criteria editor** on such a file in the Editor.
+- It completes and checks the scenarios as they are typed, with the keys of the test definition.
+- It runs their unit tests on the tsqd host (one `mxp` process per case).
+- Its changes are saved in the session and pushed with the rest.
 
 **Help while filling the files.** Defining roles, components, inventories, pipelines and templates takes knowing a lot of names, so every form helps with them:
 - each field shows its help in the panel on the right when pointed at or focused, starting with the name of its key in the YAML file (`tsq_label`), written from the same JSON Schemas the YAML view uses (`editor_schemas.py`);
@@ -1797,7 +2738,17 @@ The Editor home (`#/edit`, linked as **Editing sessions** on the Configuration t
 
 **Applying a modification.** The same for the three kinds of edits:
 1. The UI shows the diff against the branch and asks for a commit message, and optionally a tag.
-2. It asks the user for git credentials to push: a username with a password or access token, or the passphrase of an SSH key. They are used for this push only, kept in memory for the time of the request, and never stored or logged. The UI always asks for them, and tsqd refuses a push (and its tag) without them: it never pushes with tsqd's own credentials, nor through an ssh-agent or a credential helper of its account. A `url.<base>.insteadOf` or `pushInsteadOf` rule of git's configuration (one that puts a token of tsqd's account or of the host in the URL) does not apply to these pushes, pulls and clones: the remote's URL is used as configured, the rest of git's configuration (proxy, certificates) as is. A rule rewriting the whole URL, or a remote URL holding a password or token itself, is refused with what to remove. The commit author is the user, not the sequencer.
+2. It asks the user for git credentials to push: a username with a password or access token, or the passphrase of an
+   SSH key.
+   - They are used for this push only, kept in memory for the time of the request, and never stored or logged.
+   - The UI always asks for them, and tsqd refuses a push (and its tag) without them. It never pushes with tsqd's own
+     credentials, nor through an ssh-agent or a credential helper of its account.
+   - A `url.<base>.insteadOf` or `pushInsteadOf` rule of git's configuration (one that puts a token of tsqd's account
+     or of the host in the URL) does not apply to these pushes, pulls and clones: the remote's URL is used as
+     configured, the rest of git's configuration (proxy, certificates) as is.
+   - A rule rewriting the whole URL, or a remote URL holding a password or token itself, is refused with what to
+     remove.
+   - The commit author is the user, not the sequencer.
 3. It commits and pushes. If the push is rejected (the branch moved meanwhile, or the credentials lack the right), nothing is applied: the UI shows why, and the user can rebase on the latest revision and try again.
 4. Nothing is reloaded at this point. For the lab, the UI shows that a newer configuration exists (its commit, tag and author) next to the one in use, with a **Reload** button. Reload is `tsq lab reload --pull` on that revision (section 6.1): it fetches it into the lab folder, validates it, and applies it to the next activations. Datapack definitions are not loaded by the sequencer at all: they are used when a datapack is next generated from them.
 

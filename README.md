@@ -31,51 +31,93 @@ The web UI is [the testsuit app](#the-testsuit-app): `testsuit`.
 
 ### Windows
 
-For a Windows machine with no Python (or with another Python, or Anaconda, which it leaves alone): a **portable zip**,
-two layers of one folder: the **app zip**, `testsuit-<version>-Windows-x86_64-app.zip` (about 4 MB: testsuit, its web UI and the
-launchers), and the **libraries**, `testsuit-deps-<id1>-Windows-x86_64-part1-of-2.zip` and `testsuit-deps-<id2>-Windows-x86_64-part2-of-2.zip` (about 170 MB, in two
-files each under 115 MB, for the download limits of some companies): its own Python and all the dependencies, part 1 the
-data formats, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...). There is nothing to install: unzip
-the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks). The recommended folder is
-**`%APPDATA%\testsuit\install`** (type it in the Explorer address bar; usually `C:\Users\<you>\AppData\Roaming\testsuit\install`):
-it needs no administrator right, it sits beside the logs (`testsuit.log`, `tsqd.log`) that testsuit keeps in
-`%APPDATA%\testsuit`, and the shortcut below can point to it. Any other folder you can write to works as well (your Documents, not `C:\Program Files`). A **new version of testsuit** is the app zip alone: delete the `app` folder and unzip
-the new one over it (unzipping it over the old `app` folder without deleting it also works, and keeps your `testsuit.toml`; the old
-files of modules that no longer exist just stay unused). Each part of the libraries has an `<id>` of its own, which changes only when what testsuit requires of that part does
-(a new boto3 or scipy is a new part 2 alone; part 2 also follows numpy and the Python, which its compiled libraries are built
-against), and the app zip says which ones it needs (`app\deps-needed.txt`): `testsuit.cmd` and `tsdata.cmd` (part 1 only)
-refuse to start, with a message naming the zips to unzip, when the folder has not got them. Run `testsuit.cmd`:
-it starts [the testsuit app](#the-testsuit-app) **in the background** and opens it in the browser. Run with no argument
-(double-clicked, or from its shortcut), it starts the server as a process of its own with no console window
-(`testsuit --background`), and its own window closes once the server answers. Meanwhile that window shows how the start goes: the seconds so far, what it is loading and how many Python modules, with a bar towards the count the portable build measured (then the one of your last start). The **first start from a new folder** (or after unzipping a new app zip) can take a minute: Python compiles its modules once and an antivirus scans each file it reads; the window says so, and the next starts take a few seconds; run again, it just opens a browser tab on
-the running one. Stop it with **Stop testsuit…** on the Configuration tab, or `testsuit.cmd stop`. What the background
-server prints (an error at its start, a traceback) is in `testsuit-console.log`, beside `testsuit.log` in
-`%APPDATA%\testsuit`. With any argument (`testsuit.cmd --no-browser`, `--folder D`), it runs in its window instead, as
-before (Ctrl+C stops it). Nothing is written outside that folder
-except the configuration below, so no administrator right is needed and there is no installer `.exe` for Windows
-(SmartScreen, Smart App Control, an antivirus or a company policy) to block; delete the folder to remove it. Get it from
-the `portable` workflow (the three artifacts of a run, the app zip and the two library zips; attach the library zips to a release only when their `<id>` differs from the previous one, on each `v*` tag or by hand from
-the Actions tab). Windows 10 or later, 64-bit. If Windows warns about the downloaded zip, right-click it, *Properties*,
-*Unblock*, before unzipping. **Long paths:** Windows refuses a path of 260 characters or more unless long paths are enabled; exploit_runner copies
-the scenarios and writes its results deep under its results folder, so a run under a deep folder can fail ("path not
-found", WinError 3). exploit_runner and `mxp` then say so, with the length of the path: enable long paths once (in a
-terminal run as administrator: `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`,
-then restart testsuit), or use a shorter results folder (`results` of the `[exploit]` section of `testsuit.toml`, such as `C:/xr`).
+For a Windows machine with no Python (or with another Python, or Anaconda, which it leaves alone), testsuit comes as
+a **portable zip**. Windows 10 or later, 64-bit. There is nothing to install.
 
-`testsuit.cmd` always reads the **`testsuit.toml` of its own folder** (the install folder), not the one of the user's
-configuration folder nor one of the folder it is started from; `--config` or `TESTSUIT_CONFIG` override that. The first run
-gives that folder a `testsuit.toml` for a **personal local use**, or a copy of the one an earlier version had in
-`%APPDATA%\testsuit`: the exploit mode alone, its UI on `127.0.0.1:8650` and its workspaces for this machine only
-(`exploit.remote = false`), no login, every other setting there commented out with its explanation (the
-[sample](#the-testsuit-app)'s, [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml)). A `testsuit.toml`
-already there is kept, and the app zip never contains one, so a new version leaves the user's own settings alone. The
-file is also in the unzipped folder, as `testsuit-local.toml`. Double-clicked (or started from a shortcut), `testsuit.cmd` keeps its window open on the error message when it fails, instead of closing at once. `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of
-[the testsuit app](#the-testsuit-app); `tsdata.cmd` is [tsdata](#tsdata). To run them from any
-terminal, add the folder to your `PATH`. For a shortcut, run `create-shortcut.cmd` (no administrator right needed): it
-puts a **testsuit** shortcut, with the testsuit icon, on the Desktop and in the Start menu, pointing to the `testsuit.cmd` of
-the folder wherever it is (`create-shortcut.cmd C:\somewhere` for another folder; run it again if you move the folder). Pin it
-to the taskbar with right-click, *Pin to taskbar* (*Show more options* first on Windows 11). The program is then in
-`%APPDATA%\testsuit\install` if you followed the instructions above, and each new version is the app zip unzipped over it.
+**What to download.** Two layers of one folder:
+
+- the **app zip**, `testsuit-<version>-Windows-x86_64-app.zip` (about 4 MB): testsuit, its web UI and the launchers;
+- the **libraries**, `testsuit-deps-<id1>-Windows-x86_64-part1-of-2.zip` and
+  `testsuit-deps-<id2>-Windows-x86_64-part2-of-2.zip` (about 170 MB): its own Python and all the dependencies.
+  - Two files, each under 115 MB, for the download limits of some companies.
+  - Part 1 holds the data formats, part 2 the heavy libraries (scipy, matplotlib, plotly, boto3...).
+
+Get them from the `portable` workflow: the three artifacts of a run. The library zips are attached to a release only
+when their `<id>` differs from the previous one, on each `v*` tag or by hand from the Actions tab.
+
+**Unzipping.**
+
+1. If Windows warns about a downloaded zip: right-click it, *Properties*, *Unblock*.
+2. Unzip the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks).
+3. Recommended folder: **`%APPDATA%\testsuit\install`** (type it in the Explorer address bar; usually
+   `C:\Users\<you>\AppData\Roaming\testsuit\install`).
+   - It needs no administrator right.
+   - It sits beside the logs (`testsuit.log`, `tsqd.log`) that testsuit keeps in `%APPDATA%\testsuit`.
+   - The shortcut below can point to it.
+   - Any other folder you can write to works as well (your Documents, not `C:\Program Files`).
+
+Nothing is written outside that folder except the configuration below. So no administrator right is needed, and there
+is no installer `.exe` for SmartScreen, Smart App Control, an antivirus or a company policy to block. Delete the folder
+to remove it.
+
+**Upgrading.** A new version of testsuit is the app zip alone:
+
+- Delete the `app` folder and unzip the new one over it.
+- Unzipping over the old `app` folder without deleting it also works, and keeps your `testsuit.toml`. The old files of
+  modules that no longer exist just stay unused.
+- Each part of the libraries has an `<id>` of its own, which changes only when what testsuit requires of that part
+  does. A new boto3 or scipy is a new part 2 alone; part 2 also follows numpy and the Python, which its compiled
+  libraries are built against.
+- The app zip says which library parts it needs (`app\deps-needed.txt`). `testsuit.cmd` and `tsdata.cmd` (part 1 only)
+  refuse to start when the folder lacks them, with a message naming the zips to unzip.
+
+**Starting.** Run `testsuit.cmd`: it starts [the testsuit app](#the-testsuit-app) **in the background** and opens it in
+the browser.
+
+- Run with no argument (double-clicked, or from its shortcut), it starts the server as a process of its own with no
+  console window (`testsuit --background`). Its own window closes once the server answers.
+- Meanwhile that window shows how the start goes: the seconds so far, what it is loading, and how many Python modules,
+  with a bar towards the count the portable build measured (then the one of your last start).
+- The **first start from a new folder** (or after unzipping a new app zip) can take a minute: Python compiles its
+  modules once and an antivirus scans each file it reads. The window says so; the next starts take a few seconds.
+- Run again, it just opens a browser tab on the running one.
+- With any argument (`testsuit.cmd --no-browser`, `--folder D`), it runs in its window instead, as before (Ctrl+C stops
+  it).
+- Stop it with **Stop testsuit…** on the Configuration tab, or `testsuit.cmd stop`.
+- What the background server prints (an error at its start, a traceback) is in `testsuit-console.log`, beside
+  `testsuit.log` in `%APPDATA%\testsuit`.
+
+**Long paths.** Windows refuses a path of 260 characters or more unless long paths are enabled.
+
+- exploit_runner copies the scenarios and writes its results deep under its results folder, so a run under a deep
+  folder can fail ("path not found", WinError 3). exploit_runner and `mxp` then say so, with the length of the path.
+- Fix: enable long paths once, in a terminal run as administrator, then restart testsuit:
+  `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`
+- Or use a shorter results folder (`results` of the `[exploit]` section of `testsuit.toml`, such as `C:/xr`).
+
+**Its configuration.** `testsuit.cmd` always reads the **`testsuit.toml` of its own folder** (the install folder): not
+the one of the user's configuration folder, nor the one of the folder it is started from. `--config` or
+`TESTSUIT_CONFIG` override that.
+
+- The first run gives that folder a `testsuit.toml` for a **personal local use**, or a copy of the one an earlier
+  version had in `%APPDATA%\testsuit`:
+  - the exploit mode alone, its UI on `127.0.0.1:8650`;
+  - its workspaces for this machine only (`exploit.remote = false`), no login;
+  - every other setting there commented out with its explanation (the [sample](#the-testsuit-app)'s,
+    [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml)).
+- A `testsuit.toml` already there is kept, and the app zip never contains one, so a new version leaves your own
+  settings alone. The file is also in the unzipped folder, as `testsuit-local.toml`.
+
+**Commands and shortcut.**
+
+- Double-clicked (or started from a shortcut), `testsuit.cmd` keeps its window open on the error message when it
+  fails, instead of closing at once.
+- `testsuit.cmd status` and `testsuit.cmd stop` are the other commands of [the testsuit app](#the-testsuit-app);
+  `tsdata.cmd` is [tsdata](#tsdata). To run them from any terminal, add the folder to your `PATH`.
+- For a shortcut, run `create-shortcut.cmd` (no administrator right needed). It puts a **testsuit** shortcut, with the
+  testsuit icon, on the Desktop and in the Start menu, pointing to the `testsuit.cmd` of the folder wherever it is.
+  - `create-shortcut.cmd C:\somewhere` for another folder; run it again if you move the folder.
+  - Pin it to the taskbar with right-click, *Pin to taskbar* (*Show more options* first on Windows 11).
 
 Plugins (entry points of the `testsuit.plugins` group) are installed with the Python of the folder, from a terminal:
 
@@ -83,13 +125,17 @@ Plugins (entry points of the `testsuit.plugins` group) are installed with the Py
 python.exe -m pip install <plugin, wheel or git URL>
 ```
 
-(run in the unzipped folder). `testsuit` and the `mxp`, `exploit_runner` and `tsqd` processes it starts load them at each
-launch. A new folder starts without them: install them again. The embeddable Python of the zip ignores `PYTHONPATH`, so a
-plugin is installed with pip rather than declared by `TESTSUIT_PLUGINS` and a folder.
-The embeddable Python cannot build a package either (no setuptools, and pip's isolated build fails with it: "Cannot
-import build backend 'setuptools.build_meta'"). For a plugin in a source folder, build its wheel with another Python (your
-usual one, a venv is fine), then install the wheel with the `python.exe` of the install folder, by its full path so that
-no other Python or venv gets it:
+(run in the unzipped folder).
+
+- `testsuit` and the `mxp`, `exploit_runner` and `tsqd` processes it starts load them at each launch.
+- A new folder starts without them: install them again.
+- The embeddable Python of the zip ignores `PYTHONPATH`, so a plugin is installed with pip rather than declared by
+  `TESTSUIT_PLUGINS` and a folder.
+- The embeddable Python cannot build a package either (no setuptools; pip's isolated build fails with it: "Cannot
+  import build backend 'setuptools.build_meta'"). For a plugin in a source folder:
+  1. build its wheel with another Python (your usual one, a venv is fine);
+  2. install the wheel with the `python.exe` of the install folder, by its full path, so that no other Python or venv
+     gets it.
 
 ```bat
 cd C:\path\to\myplugin
@@ -98,13 +144,18 @@ python -m pip wheel . --no-deps -w dist
 ```
 
 To hand a **customized folder** to others (your `testsuit.toml`, your `testsuit.ico`, your plugins), zip the install
-folder itself once it works: plugins installed with pip are in its `Lib\site-packages`, so they travel with it. First stop
-testsuit (`testsuit.cmd stop`), and check that no plugin was installed in editable mode (`python.exe -m pip list
---editable` lists none: an editable install points to the source folder of your machine, which the others lack; install
-the plugin's wheel or folder without `-e`) and that pip changed none of testsuit's libraries (`python.exe -m pip check`).
-Zip the folder (`%APPDATA%\testsuit\install`), not `%APPDATA%\testsuit` (logs and personal state); the `__pycache__`
-folders may be left out. The others unzip it anywhere and run `create-shortcut.cmd`, which takes your `testsuit.ico`. A
-later app zip unzipped over it keeps the plugins; a new folder of libraries does not: install them again in it.
+folder itself once it works. Plugins installed with pip are in its `Lib\site-packages`, so they travel with it.
+
+1. Stop testsuit (`testsuit.cmd stop`).
+2. Check that no plugin was installed in editable mode: `python.exe -m pip list --editable` lists none. An editable
+   install points to the source folder of your machine, which the others lack; install the plugin's wheel or folder
+   without `-e`.
+3. Check that pip changed none of testsuit's libraries: `python.exe -m pip check`.
+4. Zip the folder (`%APPDATA%\testsuit\install`), not `%APPDATA%\testsuit` (logs and personal state). The
+   `__pycache__` folders may be left out.
+
+The others unzip it anywhere and run `create-shortcut.cmd`, which takes your `testsuit.ico`. A later app zip unzipped
+over it keeps the plugins; a new folder of libraries does not: install them again in it.
 
 It is built by [installer/portable/build.sh](installer/portable/build.sh) (the embeddable Python of
 python.org, the wheel of testsuit with its web UI and its dependencies), on Windows, by the `portable` workflow, which
@@ -118,10 +169,12 @@ bash installer/portable/build.sh      # installer-out/: the app zip, testsuit-de
 ### tsdata
 
 `tsdata` is the Inspect and Extract tools of [the Tools tab](#the-tools-tab) on the command line, without the web
-server or a `testsuit.toml`. It is part of every install of testsuit (`pip install testsuit`, the
-[Windows zip](#windows), as `tsdata.cmd`). It runs the jobs of the
-app: same loaders (CSV, HDF5, TDMS, MDF, Dewesoft, InfluxDB 3 and ClickHouse description files, and those of the
-[plugins](#the-testsuit-app) found as the other commands do), same steps, same outputs.
+server or a `testsuit.toml`.
+
+- It is part of every install of testsuit (`pip install testsuit`, the [Windows zip](#windows) as `tsdata.cmd`).
+- It runs the jobs of the app: same loaders, same steps, same outputs.
+- Loaders: CSV, HDF5, TDMS, MDF, Dewesoft, InfluxDB 3 and ClickHouse description files, and those of the
+  [plugins](#the-testsuit-app), found as the other commands do.
 
 ```bat
 tsdata fields  run12.csv lab\recordings                 REM the parameters: <input>::<parameter>, one per line
@@ -131,19 +184,31 @@ tsdata extract run12.csv lab\recordings -o out.h5      REM or out.csv; all the p
 tsdata extract run12.csv -o out.csv --from "2026-11-12 08:00" --to "2026-11-12 09:30" --step scale:1e-3 --step "downsample:method=bucket,period=1s"
 ```
 
-`--match GLOB` and `--match-re REGEX` pick parameters by name (any case, repeatable), `--from`, `--to` and `--date-unit` give the time range, `--rename MATCH REPLACE` renames parameters with a regex, and
-`--step` repeats the steps of the app in the order given: `toffset`, `voffset`, `scale`, `downsample` and
-`lowpass` / `highpass` (Butterworth and Bessel need scipy; `moving-average` does
-not). `tsdata --help` explains the files it reads, among them the **description files of the databases**
-(`*.influxdbV3.yml` with `host`, `token`, `database`, `table`, `paramNamesKey`... (no organization: InfluxDB 3 reads without; an `org:` of an older file is ignored) and `*.clickhouse.yml` with
-`host`, `database`, `table`, `user`, `password`...: `table` is a regex on the table names; a secret can be `env:<VARIABLE>` or `file:<path>`), and the CSV and HDF5
-it accepts. The CSV it writes is the generic one the loaders read back: comma separated, a `Timestamps` column in
+**Options.**
+
+- `--match GLOB` and `--match-re REGEX` pick parameters by name (any case, repeatable).
+- `--from`, `--to` and `--date-unit` give the time range.
+- `--rename MATCH REPLACE` renames parameters with a regex.
+- `--step` repeats the steps of the app, in the order given: `toffset`, `voffset`, `scale`, `downsample` and
+  `lowpass` / `highpass` (Butterworth and Bessel need scipy; `moving-average` does not).
+
+**Inputs.** `tsdata --help` explains the files it reads, among them the **description files of the databases**:
+
+- `*.influxdbV3.yml`, with `host`, `token`, `database`, `table`, `paramNamesKey`... No organization: InfluxDB 3 reads
+  without; an `org:` of an older file is ignored.
+- `*.clickhouse.yml`, with `host`, `database`, `table`, `user`, `password`...
+- In both, `table` is a regex on the table names, and a secret can be `env:<VARIABLE>` or `file:<path>`.
+- It also explains the CSV and HDF5 it accepts.
+
+**CSV output.** The CSV it writes is the generic one the loaders read back: comma separated, a `Timestamps` column in
 seconds since 1970, then a column per parameter, merged in time.
 
-Instead of all the arguments, `-c FILE` reads the options from a YAML, JSON or TOML file (`inputs`, `match_re`, `from`, `to`,
-`rename`, `step`, `output`, `overwrite`... the long option names, dashes or underscores). What the command line gives wins over the
-file; relative paths are relative to the file; the keys a command does not use are ignored, so one file serves `fields`, `inspect`
-and `extract`:
+**Config file.** Instead of all the arguments, `-c FILE` reads the options from a YAML, JSON or TOML file (`inputs`,
+`match_re`, `from`, `to`, `rename`, `step`, `output`, `overwrite`...: the long option names, dashes or underscores).
+
+- What the command line gives wins over the file.
+- Relative paths are relative to the file.
+- The keys a command does not use are ignored, so one file serves `fields`, `inspect` and `extract`.
 
 ```yaml
 inputs: [lab/run12.csv, lab/pressure.influxdbV3.yml]
@@ -177,23 +242,33 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 | `exploit` (default) | **Criteria**, with its subtabs *Run* (exploit_runner, opened first) and *Edit* (the criteria editor), **Plot**, then each tool as a top-level tab of its own (**Extract**, **Inspect**, **Delete DB data**, **Grafana datasource**: no Tools tab); with the sequencer mode on too, every page of the exploit mode is a subtab of one **Tools** tab: **Criteria** (exploit_runner only: the criteria are edited in the datapack editor of the **Datapacks** tab), **Plot**, then the tools | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
-**Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the
-state and log of tsqd (with *Restart tsqd*), its own settings (the `[sequencer]` table of `testsuit.toml`), the plugins of each process with their
-version, and *Stop testsuit…*.
+**Configuration** tab:
 
-**Languages and color themes.** The UI is in English, French, Italian, Spanish, German, Catalan or Breton: each user
-picks theirs from the flag in the top bar, kept in their browser (no user profile). Only the tool is translated, its
-labels and contextual helps: what `testsuit.toml`, the lab and the test definitions name (titles, descriptions,
-tags...) shows as written, the same in every language. The color theme is the lab's choice, `ui.theme` in
-`testsuit.toml` (`blue`, `teal`, `forest`, `violet`, `copper` or `graphite`), the same for every user, each one in a
-light and a dark variant following the system's setting.
+- the versions (see below);
+- every setting of `testsuit.toml`, with where it comes from;
+- the state and log of tsqd (with *Restart tsqd*), and its own settings (the `[sequencer]` table of `testsuit.toml`);
+- the plugins of each process, with their version;
+- *Stop testsuit…*.
 
-**Versions.** They are on the Configuration tab, not in the top bar: the version of the app deployed with testsuit
-(the `TESTSUIT_APP_VERSION` environment variable of the testsuit process, such as your lab's or product's release or
-a container image tag; not set, the row says so), testsuit's own, the testsuit of tsqd when it differs (a tsqd
-running elsewhere), the lab configuration in use (its tag or commit), and Python. `testsuit status` prints the app
-version too. Each plugin shows its version: the one of the package installing it, else the `__version__` of its
-module (or of its top package), for a module named in `TESTSUIT_PLUGINS` that is not installed.
+**Languages and color themes.**
+
+- The UI is in English, French, Italian, Spanish, German, Catalan or Breton. Each user picks theirs from the flag in
+  the top bar, kept in their browser (no user profile).
+- Only the tool is translated, its labels and contextual helps. What `testsuit.toml`, the lab and the test definitions
+  name (titles, descriptions, tags...) shows as written, the same in every language.
+- The color theme is the lab's choice, `ui.theme` in `testsuit.toml` (`blue`, `teal`, `forest`, `violet`, `copper` or
+  `graphite`), the same for every user. Each has a light and a dark variant, following the system's setting.
+
+**Versions.** They are on the Configuration tab, not in the top bar:
+
+- the version of the app deployed with testsuit: the `TESTSUIT_APP_VERSION` environment variable of the testsuit
+  process, such as your lab's or product's release or a container image tag (not set, the row says so).
+  `testsuit status` prints it too;
+- testsuit's own, and the testsuit of tsqd when it differs (a tsqd running elsewhere);
+- the lab configuration in use (its tag or commit);
+- Python;
+- each plugin's version: the one of the package installing it, else the `__version__` of its module (or of its top
+  package), for a module named in `TESTSUIT_PLUGINS` that is not installed.
 
 ```bash
 testsuit                         # start (opens the browser); launched again, it opens the running one
@@ -204,18 +279,24 @@ testsuit status                  # running or not, its modes, the state of its t
 testsuit stop                    # stop it, and the tsqd it started
 ```
 
-`testsuit.toml` is read from `--config`, else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else `testsuit.toml` in the
-user's configuration folder (`%APPDATA%\testsuit` on Windows, `~/.config/testsuit` elsewhere). Without any: the exploit
-mode alone, on the workspaces of the last launch (a folder picker the first time). Relative paths are relative to the file.
+**Where `testsuit.toml` is read from**: `--config`, else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else
+`testsuit.toml` in the user's configuration folder (`%APPDATA%\testsuit` on Windows, `~/.config/testsuit` elsewhere).
+
+- Without any: the exploit mode alone, on the workspaces of the last launch (a folder picker the first time).
+- Relative paths are relative to the file.
 
 **A sample to start from**: [src/testsuit/app/samples/testsuit.toml](src/testsuit/app/samples/testsuit.toml), installed
-with the package (`testsuit/app/samples/testsuit.toml` in its folder), has every section and setting, commented out
-(`#key = value`, its default or an example) with a few lines of explanation each, and an example of every type of data
-source and destination (InfluxDB 3, InfluxDB 2, ClickHouse, S3, Nextcloud), with the environment variables testsuit
-reads. Copy it (also in [examples/config/testsuit.toml](examples/config/testsuit.toml)), then remove the `#` of the settings to set (and of their `[section]` line). Its variant
-[testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml), for a personal local use (the exploit mode alone,
-for this machine only), is the one the [Windows zip](#windows) puts in place. A test keeps both in
-step with the settings of the code.
+with the package (`testsuit/app/samples/testsuit.toml` in its folder).
+
+- It has every section and setting, commented out (`#key = value`, its default or an example), with a few lines of
+  explanation each.
+- It has an example of every type of data source and destination (InfluxDB 3, InfluxDB 2, ClickHouse, S3, Nextcloud),
+  and the environment variables testsuit reads.
+- Copy it (also in [examples/config/testsuit.toml](examples/config/testsuit.toml)), then remove the `#` of the
+  settings to set, and of their `[section]` line.
+- Its variant [testsuit-local.toml](src/testsuit/app/samples/testsuit-local.toml), for a personal local use (the
+  exploit mode alone, for this machine only), is the one the [Windows zip](#windows) puts in place.
+- A test keeps both in step with the settings of the code.
 
 Any setting can take its value from an environment variable, written `"env:NAME"`: `title = "env:LAB_TITLE"`,
 `[ui] listen = "env:TESTSUIT_LISTEN"`, a number or a `true`/`false` too (read from the text of the variable). A variable
@@ -282,30 +363,46 @@ restart = true                     # start tsqd again when it ends by itself
 # [sequencer.lab] folder = "/srv/tsq/lab", [sequencer.storage] root = "/srv/tsq", [sequencer.server] editor = true...
 ```
 
-**The Home page.** With `[ui.home]` on (by default in the exploit mode alone, not with the sequencer), the UI
-opens on a Home page, also reached by a click on the title of the top bar: the whole window, its background image
-(`background`, and `background_dark` for the dark theme; shown whole and centered whatever the shape of the window,
-an ultra-wide one getting bands of the theme's background on its sides), the user menu at the top right (with `[auth]`: a click on
-the name lists the app role, the OIDC roles, the sources and destinations, as in the top bar), an optional `label`
-written vertically along the left edge ("Production", "Dev", in `label_color`, `label_font` and `label_font_size`), big round buttons, and in small text at the bottom the version of testsuit and, when `TESTSUIT_APP_VERSION` is set, the version of the app deployed with it. Each
-`[[ui.home.bullets]]` has a `title`, a `url`, a `color` (any CSS color; the text on it is black or white, whichever
-reads better), an `icon` (a built-in one: `home runs datapacks lab exploit config criteria criteria-edit plot tools
-extract inspect delete chart database file eye link book terminal gauge`, or an image URL; default the icon of the tab) and `roles`.
-`url` is an http(s) URL, opened in a new browser tab, or a route of the app as is, as the browser shows it after
-`#/` (`http://127.0.0.1:8650/ui/#/exploit`: `exploit`): `exploit`, `plot`, `tools/extract`, `lab`, `config`, `runs/42`
-(a leading `#/` or `/` is fine too); testsuit neither interprets nor checks it.
-`roles`: with login on, the OIDC roles, or the app roles
-(`guest`, `editor`, `admin`: that role or a higher one), that see the button; the server sends only those of the
-user's roles. Without buttons, one for each top-level tab and each tool of the app (to a tab this browser does not show, such as Datapacks without the Editor, left out). With the Home page and the
-sequencer, the Runs tab is `#/runs-home` (its Queue or All runs subtab, as before).
+**The Home page.** With `[ui.home]` on (by default in the exploit mode alone, not with the sequencer), the UI opens on
+a Home page, also reached by a click on the title of the top bar. It takes the whole window:
 
-**Data sources and destinations.** The databases the **Extract** and **Plot** tools read (*Database…*, shown only when a source is declared) and writes (*Output*) are
-the ones declared here, by a stable name; there is no ad-hoc database form any more. A field given a value is fixed:
-the page shows it read-only (a secret only as set) and the server uses it as declared, whatever the browser sends; a
-field left blank (or not given) is filled in by the user. An entry with only its `type` is a database the user
-describes wholly. A secret is given as `<field>_file`, a file of the host (relative to `testsuit.toml`), or as
-`env:<VARIABLE>`; the Configuration tab lists only the names and types. tsqd, when testsuit starts it, reads the same
-file (`$TESTSUIT_CONFIG`).
+- its background image (`background`, and `background_dark` for the dark theme), shown whole and centered whatever the
+  shape of the window; an ultra-wide one gets bands of the theme's background on its sides;
+- the user menu at the top right (with `[auth]`: a click on the name lists the app role, the OIDC roles, the sources
+  and destinations, as in the top bar);
+- an optional `label` written vertically along the left edge ("Production", "Dev"), in `label_color`, `label_font`
+  and `label_font_size`;
+- big round buttons;
+- in small text at the bottom, the version of testsuit and, when `TESTSUIT_APP_VERSION` is set, the version of the app
+  deployed with it.
+
+Each `[[ui.home.bullets]]` button has:
+
+- a `title`;
+- a `color` (any CSS color; the text on it is black or white, whichever reads better);
+- an `icon`: a built-in one (`home runs datapacks lab exploit config criteria criteria-edit plot tools extract inspect
+  delete chart database file eye link book terminal gauge`) or an image URL; default the icon of the tab;
+- a `url`: an http(s) URL, opened in a new browser tab, or a route of the app as the browser shows it after `#/`
+  (`http://127.0.0.1:8650/ui/#/exploit`: `exploit`). For example `exploit`, `plot`, `tools/extract`, `lab`, `config`,
+  `runs/42`; a leading `#/` or `/` is fine too. testsuit neither interprets nor checks it;
+- `roles`: with login on, the OIDC roles, or the app roles (`guest`, `editor`, `admin`: that role or a higher one),
+  that see the button. The server sends only those of the user's roles.
+
+Without buttons, there is one for each top-level tab and each tool of the app (a tab this browser does not show, such
+as Datapacks without the Editor, is left out). With the Home page and the sequencer, the Runs tab is `#/runs-home`
+(its Queue or All runs subtab, as before).
+
+**Data sources and destinations.** The databases the **Extract** and **Plot** tools read (*Database…*, shown only when
+a source is declared) and write (*Output*) are the ones declared here, by a stable name. There is no ad-hoc database
+form any more.
+
+- A field given a value is fixed: the page shows it read-only (a secret only as set), and the server uses it as
+  declared, whatever the browser sends.
+- A field left blank (or not given) is filled in by the user. An entry with only its `type` is a database the user
+  describes wholly.
+- A secret is given as `<field>_file`, a file of the host (relative to `testsuit.toml`), or as `env:<VARIABLE>`. The
+  Configuration tab lists only the names and types.
+- tsqd, when testsuit starts it, reads the same file (`$TESTSUIT_CONFIG`).
 
 ```toml
 [sources.lab-influx]               # source types: influxdbV3, influxdbV2, clickhouse (and those of plugins)
@@ -329,50 +426,66 @@ database = "extracts"
 # table: blank, the user names it
 ```
 
-Fields: `influxdbV3` source `url, token, database, table` (an `org` of an older file is accepted and ignored); `influxdbV2` source `url, token, org, bucket,
-measurement` (the address is `url` for every source and destination, `host` is refused); `clickhouse` source `url, user, password, database, table`; `influxdbV3` destination `url, token,
-database, table`; `influxdbV2` destination `url, token, org, database (bucket), table (measurement)`; `clickhouse`
-destination `url, user, password, database, table, timestampColumn`. `roles` (with login on, see below): the OIDC
-roles that may use the source or destination (see it, browse an S3 or Nextcloud one, plot or extract from it;
-extracting also needs the editor app role); absent, everybody may. `roles_delete` (destinations only): the OIDC roles
-that may delete its data with the **Delete DB data** tool (an empty list: whoever may use it; absent: nobody, the
-destination is not offered for deletion). `[destinations.<name>.grafana]` (optional): what its Grafana datasources get
-(see **Grafana datasource** below): `url` (how Grafana reaches the database; default: the destination's), `user` (a
-read-only one; default: the destination's), `password` or `token` (`password_file`, `token_file`, `env:VAR`). A plugin
-adds a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind `database` or
-`files`).
+**Fields** of each type (the address is `url` for every source and destination; `host` is refused):
+
+| Type | Source | Destination |
+|---|---|---|
+| `influxdbV3` | `url, token, database, table` (an `org` of an older file is accepted and ignored) | `url, token, database, table` |
+| `influxdbV2` | `url, token, org, bucket, measurement` | `url, token, org, database (bucket), table (measurement)` |
+| `clickhouse` | `url, user, password, database, table` | `url, user, password, database, table, timestampColumn` |
+
+**Access and extras:**
+
+- `roles` (with login on, see below): the OIDC roles that may use the source or destination: see it, browse an S3 or
+  Nextcloud one, plot or extract from it (extracting also needs the editor app role). Absent, everybody may.
+- `roles_delete` (destinations only): the OIDC roles that may delete its data with the **Delete DB data** tool. An
+  empty list: whoever may use it. Absent: nobody, and the destination is not offered for deletion.
+- `[destinations.<name>.grafana]` (optional): what its Grafana datasources get (see **Grafana datasource** below):
+  - `url`: how Grafana reaches the database (default: the destination's);
+  - `user`: a read-only one (default: the destination's);
+  - `password` or `token` (`password_file`, `token_file`, `env:VAR`).
+- A plugin adds a type with `testsuit.datasources.register_source_type` / `register_destination_type` (kind
+  `database` or `files`).
 
 ### Workspaces
 
 Both modes work on a list of workspaces, picked in the UI, each browser on its own:
 
-- the **sequencer mode** (the **Datapacks** tab): tests repositories, those of `server.workspaces` of `[sequencer]`, and
-  those added with *Add repository…* (cloned by git URL into `<storage.root>/workspaces`, listed in
-  `<storage.root>/workspaces.yml`);
+- the **sequencer mode** (the **Datapacks** tab): tests repositories.
+  - Those of `server.workspaces` of `[sequencer]`.
+  - Those added with *Add repository…*: cloned by git URL into `<storage.root>/workspaces`, listed in
+    `<storage.root>/workspaces.yml`.
 - the **exploit mode** (the folder button of the top bar, *Change workspace…* in the bar of the *Run* and *Edit*
-  subtabs of Criteria, which share it): folders of this
-  machine, those of `exploit.folder` and `exploit.folders` in `testsuit.toml`, and those added from the UI (remembered
-  in `exploit_workspaces.json` of the user's configuration folder). Each browser keeps the one it picked; the routes
-  `/x/w/<id>/criteria/...` and `/x/w/<id>/exploit/...` are those of workspace `<id>`, `/x/criteria` and `/x/exploit`
-  those of the default one (the shared workspace opened last, `--folder`, or `exploit.folder`).
+  subtabs of Criteria, which share it): folders of this machine.
+  - Those of `exploit.folder` and `exploit.folders` in `testsuit.toml`.
+  - Those added from the UI, remembered in `exploit_workspaces.json` of the user's configuration folder.
+  - Each browser keeps the one it picked. The routes `/x/w/<id>/criteria/...` and `/x/w/<id>/exploit/...` are those
+    of workspace `<id>`; `/x/criteria` and `/x/exploit` those of the default one (the shared workspace opened last,
+    `--folder`, or `exploit.folder`).
 
-In the exploit mode, a workspace whose folder is in a git work tree shows its git state in that bar, as the Datapacks
-tab does for the tests repositories: its branch and revision, the local changes not committed (*Show changes…*: file by
-file, as a patch, reverted), the commits not pushed and the new upstream ones; *Commit and push…* commits the
-changes of the workspace's folder in your name (files outside it are left alone), with an optional tag, and pushes
-them; *Pull…* fetches and fast-forwards the branch (the local changes stay, unless upstream changed one of those
-files). Credentials are typed for one pull or push and never stored; with login off, *none* uses this machine's own
-git configuration (credential helper, SSH agent); with login on, a push needs your own. Branches stay with your own
-git tools.
+**Git in the exploit mode.** A workspace whose folder is in a git work tree shows its git state in that bar, as the
+Datapacks tab does for the tests repositories:
 
-The left panel of the criteria editor (*Edit*) lists the scenarios as cards grouped by their folder tree (a
-folder folds; a chain of folders holding nothing else is one line). *Quick search* keeps the files whose name or text
-holds what is typed (case ignored), with the lines that do: a click opens the file at that line. Clicking a card's
-name opens the file you opened last in it (the first scenario file the first time), remembered in this browser per
-user and workspace; *add testcase* adds a scenario file to it, *add unit test* its unit tests file, *New folder* (also
-the **+** of a folder) a folder of scenarios with its first scenario file. *Edit* and *Run* share the last browsed
-location: *Edit* opens on the scenario the *Run* scenario picker browsed last, and that picker opens on the scenario
-last opened in *Edit*.
+- its branch and revision, the local changes not committed (*Show changes…*: file by file, as a patch, reverted), the
+  commits not pushed and the new upstream ones;
+- *Commit and push…* commits the changes of the workspace's folder in your name (files outside it are left alone), with
+  an optional tag, and pushes them;
+- *Pull…* fetches and fast-forwards the branch (the local changes stay, unless upstream changed one of those files);
+- credentials are typed for one pull or push and never stored. With login off, *none* uses this machine's own git
+  configuration (credential helper, SSH agent); with login on, a push needs your own;
+- branches stay with your own git tools.
+
+**The left panel of the criteria editor** (*Edit*) lists the scenarios as cards grouped by their folder tree (a folder
+folds; a chain of folders holding nothing else is one line).
+
+- *Quick search* keeps the files whose name or text holds what is typed (case ignored), with the lines that do: a click
+  opens the file at that line.
+- Clicking a card's name opens the file you opened last in it (the first scenario file the first time), remembered in
+  this browser per user and workspace.
+- *add testcase* adds a scenario file to it, *add unit test* its unit tests file, and *New folder* (also the **+** of a
+  folder) a folder of scenarios with its first scenario file.
+- *Edit* and *Run* share the last browsed location: *Edit* opens on the scenario the *Run* scenario picker browsed last,
+  and that picker opens on the scenario last opened in *Edit*.
 
 A workspace is **shared** or **personal**:
 
@@ -389,30 +502,47 @@ exploit mode its folder is not touched; a tests repository added by URL is remov
 
 ### The Plot page in Live mode
 
-**Live** (on the axes bar of the Plot page, 2D and 3D) follows the newest data of a database added with **Database…**
-(InfluxDB 3, InfluxDB 2, ClickHouse), or of a CSV file being written (picked alone, in its plain format, rows appended
-in time order): the figure is refreshed a few times a second over the time frame typed in **Last** (`10m` by
-default, `30s`, `2h`, `1d`), the x axis following the newest value. Each line is read as the min and the max of what
-one pixel of the plot shows, computed by the database in its query, so that a fast source never floods the database,
-the server or the page; each refresh reads only what is new (a database: from the newest value back by 2 s, for rows
-written late; a CSV file: the lines appended since, a line being written waiting for the next refresh). Zooming or
-panning stops the following and reads the range shown again at its own resolution, while the whole time frame keeps
-being read, so that going back with **Follow** (or a double-click) shows no hole. **Smooth flow** (on by default) shows
-the points of each refresh as their time comes, the time axis sliding with the clock about one refresh behind the
-newest data, rather than a jump at each refresh. **Pause** stops the refreshes, as does hiding the browser tab. Fields of other inputs (a folder, other formats) stay as they are in the same figure.
+**Live** (on the axes bar of the Plot page, 2D and 3D) follows the newest data of a source:
 
-In 3D, there is no time axis to fill pixel by pixel: the time frame is cut into buckets so that the points stay
-within the **Points** budget (up to 6 a bucket), each bucket giving the min and the max of X, Y and Z where they
-happened, the other two coordinates of each of those points interpolated in time (off by at most what they move
-within one bucket). A short excursion along any axis stays seen. Smooth flow makes the points appear as their time
-comes; there is no zoom detail (zooming in 3D moves the camera).
+- a database added with **Database…** (InfluxDB 3, InfluxDB 2, ClickHouse);
+- or a CSV file being written (picked alone, in its plain format, rows appended in time order).
 
-A light at the start of the Live bar tells a lost connection from a quiet source: **green**, new values come in;
-**blinking green**, connected, but nothing new for a while (10 refreshes, at least 5 s) or no value at all in the
-time frame; **yellow**, connected, but the last query took longer than a refresh; **red**, no connection, with the
-reason (access refused: user, password or token; the database cannot be reached; file not found; the query failed;
-testsuit itself not answering) and when it is tried again, the figure faded since what it shows is old. With reduced
-motion asked by the system, the blinking green is a dimmed green instead.
+Fields of other inputs (a folder, other formats) stay as they are in the same figure.
+
+**How it reads.**
+
+- The figure is refreshed a few times a second over the time frame typed in **Last** (`10m` by default, `30s`, `2h`,
+  `1d`), the x axis following the newest value.
+- Each line is read as the min and the max of what one pixel of the plot shows, computed by the database in its query.
+  So a fast source never floods the database, the server or the page.
+- Each refresh reads only what is new. A database: from the newest value back by 2 s, for rows written late. A CSV
+  file: the lines appended since, a line being written waiting for the next refresh.
+
+**Controls.**
+
+- Zooming or panning stops the following and reads the range shown again at its own resolution. The whole time frame
+  keeps being read, so going back with **Follow** (or a double-click) shows no hole.
+- **Smooth flow** (on by default) shows the points of each refresh as their time comes, the time axis sliding with the
+  clock about one refresh behind the newest data, rather than a jump at each refresh.
+- **Pause** stops the refreshes, as does hiding the browser tab.
+
+**In 3D**, there is no time axis to fill pixel by pixel.
+
+- The time frame is cut into buckets so that the points stay within the **Points** budget (up to 6 a bucket).
+- Each bucket gives the min and the max of X, Y and Z where they happened. The other two coordinates of each of those
+  points are interpolated in time (off by at most what they move within one bucket).
+- A short excursion along any axis stays seen.
+- Smooth flow makes the points appear as their time comes. There is no zoom detail (zooming in 3D moves the camera).
+
+**The connection light**, at the start of the Live bar, tells a lost connection from a quiet source:
+
+- **green**: new values come in;
+- **blinking green**: connected, but nothing new for a while (10 refreshes, at least 5 s), or no value at all in the
+  time frame. With reduced motion asked by the system, a dimmed green instead;
+- **yellow**: connected, but the last query took longer than a refresh;
+- **red**: no connection, with the reason and when it is tried again; the figure is faded, since what it shows is old.
+  Reasons: access refused (user, password or token), the database cannot be reached, file not found, the query failed,
+  testsuit itself not answering.
 
 ```toml
 [plot]
@@ -424,11 +554,13 @@ live_max_window = "24h"     # the longest one a user may follow
 
 ### The Tools tab
 
-The tools turned on in `testsuit.toml` (all by default) are at `#/tools/<tool>`. With the exploit mode alone, each
-one is a top-level tab of its own, after **Criteria** and **Plot** (there is no Tools tab; `#/tools` opens the first
-tool). With both modes on, they are subtabs of the **Tools** tab, after the exploit mode's **Criteria**
-(exploit_runner) and **Plot**: every page of the exploit mode is under it. With the sequencer alone, they are the
-*Tools* subtab of **Exploit** (`#/exploit/tools/<tool>`):
+The tools turned on in `testsuit.toml` (all by default) are at `#/tools/<tool>`. Where they show depends on the modes:
+
+- **exploit mode alone**: each one is a top-level tab of its own, after **Criteria** and **Plot**. There is no Tools
+  tab; `#/tools` opens the first tool.
+- **both modes**: they are subtabs of the **Tools** tab, after the exploit mode's **Criteria** (exploit_runner) and
+  **Plot**. Every page of the exploit mode is under it.
+- **sequencer alone**: they are the *Tools* subtab of **Exploit** (`#/exploit/tools/<tool>`).
 
 ```toml
 [tools]
@@ -437,100 +569,125 @@ max_jobs = 2                                 # Extract and Inspect jobs running 
 memory_reserve = "1GB"                       # memory kept free: a job waits before a parameter that would take it
 ```
 
-Extract and Inspect jobs run in the server: at most `max_jobs` at once (per process: testsuit, and tsqd for its
-Exploit tab), the others queued with their place shown, so that a few heavy extractions do not slow the server
-down for everyone. Before loading a parameter, a job waits while it would leave less than `memory_reserve`
-available (the machine's memory, or its container's limit: cgroup v2), and fails after 5 minutes, rather than
-have the server killed.
+**Jobs and memory.** Extract and Inspect jobs run in the server.
 
-- **Extract** writes parameters of data files or databases to HDF5, CSV or a database destination. Its *Range and
-  names* keeps the min and max dates (on the times of the source, as stored, so that a database source applies them
-  in its query; to the microsecond, the nanosecond for a database) and the renaming (a regex and its replacement),
-  with the names as they will be written, on the parameters picked, the names given twice flagged. Its *Steps* are a
-  chain applied in order to every parameter:
-  - **Time offset**: by a value (seconds, a duration such as `2h30m`, or `now`), or by a **parameter**: its instant
-    value is added to the times (a clock drift, as `apply_clock_correction` does; *inverted* subtracts it), on the
-    times both cover;
-  - **Vertical offset** (a value, or `autoz` / `autoz:<N>s`: the first value, or the mean of the first N seconds, set
-    to 0) and **Scale**;
-  - **Downsample**: `bucket` (a value per period: mean, median, min, max, first or last), `minmax` (the min and the
-    max of each period, keeping the peaks for a plot) or `lttb` (Largest-Triangle-Three-Buckets, to a number of
-    points);
-  - **Low-pass** and **High-pass** filters: `butterworth` or `bessel` (order 1 to 8, a cutoff frequency in Hz),
-    `moving-average` (a window); zero-phase (forward and backward) or causal. Each continuous segment is filtered
-    apart (a gap longer than 5 times the median period splits them), and an irregularly sampled parameter is refused
-    (downsample it with `bucket` first).
+- At most `max_jobs` run at once (per process: testsuit, and tsqd for its Exploit tab). The others are queued, with
+  their place shown, so a few heavy extractions do not slow the server down for everyone.
+- Before loading a parameter, a job waits while it would leave less than `memory_reserve` available (the machine's
+  memory, or its container's limit: cgroup v2). It fails after 5 minutes, rather than have the server killed.
 
-  An HDF5 output records what was done from the original data: its root has `ExtractedBy` (testsuit version, date,
-  user), `ExtractInputs`, `ExtractRange`, `ExtractSteps` (the chain in order, with its parameters), `ExtractRename`
-  and `ExtractDerived`; each dataset has `ExtractSource` (the parameter read, or the expression of a derived one),
-  and those of `ExtractRange`, `ExtractSteps` and `ExtractRenamed` that apply to it.
-  A CSV output keeps its header on line 1 and records the same from line 2, as comment lines starting with `#`: who made
-  it and when, the inputs, the dates kept, the steps, the renaming, the derived parameters, then the origin of each
-  column (read it back with `pandas.read_csv(..., comment="#")`; the testsuit loaders skip those lines). Local files
-  go to your Downloads folder by default, and a finished extraction offers *See in folder* (opens the file manager on
-  the machine of the server) instead of a download; with a server-side folder (tsqd) the file is downloaded as before.
-  Each step has a **?** button that explains it and its parameters. The left panel (inputs and parameters) of Extract and
-  Inspect folds away with the arrow on its edge, and is 20 % wider on screens of 1920 px and more. A token or password
-  typed in a database form is remembered for `ui.remember_secrets` (10 minutes by default) in that browser tab only.
-  When testsuit.toml changes on disk (checked every `ui.watch_config`, 5 s by default), a banner offers to reload it:
-  the sources, destinations and Grafana settings apply at once, the other settings at the next start. A file that does
-  not load keeps the previous settings and shows its error.
+- **Extract** writes parameters of data files or databases to HDF5, CSV or a database destination.
+  - Its *Range and names* keeps the min and max dates and the renaming (a regex and its replacement).
+    - The dates apply to the times of the source, as stored, so a database source applies them in its query. To the
+      microsecond, the nanosecond for a database.
+    - The names show as they will be written, on the parameters picked; names given twice are flagged.
+  - Its *Steps* are a chain applied in order to every parameter:
+    - **Time offset**: by a value (seconds, a duration such as `2h30m`, or `now`), or by a **parameter**. Its instant
+      value is added to the times, on the times both cover (a clock drift, as `apply_clock_correction` does;
+      *inverted* subtracts it).
+    - **Vertical offset** (a value, or `autoz` / `autoz:<N>s`: the first value, or the mean of the first N seconds,
+      set to 0) and **Scale**.
+    - **Downsample**: `bucket` (a value per period: mean, median, min, max, first or last), `minmax` (the min and the
+      max of each period, keeping the peaks for a plot) or `lttb` (Largest-Triangle-Three-Buckets, to a number of
+      points).
+    - **Low-pass** and **High-pass** filters: `butterworth` or `bessel` (order 1 to 8, a cutoff frequency in Hz), or
+      `moving-average` (a window); zero-phase (forward and backward) or causal.
+      - Each continuous segment is filtered apart (a gap longer than 5 times the median period splits them).
+      - An irregularly sampled parameter is refused (downsample it with `bucket` first).
+  - The server checks the chain as it is edited: a wrong value, or an order to reconsider, such as a filter after a
+    downsampling. The former *date offset* and *vertical offset* modifiers are still read, as first steps.
 
-  The server checks the chain as it is edited (a wrong value, or an order to reconsider, such as a filter after a
-  downsampling). The former *date offset* and *vertical offset* modifiers are still read, as first steps.
+  **Output metadata.**
 
-  **Derived parameters** are computed from others: a name and an expression such as
-  `sqrt(p("ax")**2 + p("ay")**2)`, where `p("<parameter>")` reads a parameter (`p("<source>::<name>")` to name its
-  source; a name found in several sources gives a derived parameter per source) and `t` the times in seconds. They
-  have the numbers, the operators, the comparisons, `& | ~`, `pi`, `e`, `nan`, `inf` and the functions `abs sqrt exp
-  log log10 log2 sin cos tan arcsin arccos arctan arctan2 sinh cosh tanh hypot degrees radians floor ceil round sign
-  minimum maximum clip where isnan isfinite mean median std min max diff integral`. The expression is parsed by the
-  server and walked by its own evaluator (`testsuit.misc.safeexpr`): no attribute, subscript, import, keyword or any
-  other Python, so a user cannot run code through it. A derived parameter is computed on the times of the first
-  parameter it reads (the others interpolated), then goes through the steps.
-- **Heavy inputs** (thousands of parameters, files of gigabytes): Extract and Inspect load one parameter at a
-  time, so memory follows the largest parameter, not the input (10 HDF5 files of 1 GB and 500 parameters each:
-  about 1 minute and 200 MB to HDF5). A parameter that fails (unreadable, or a step that does not fit it) is listed
-  and the others go on; if the first 10 all fail, the job stops there (a cause common to all, such as a cutoff above
-  half the sample rate). The progress shows the parameters done, the time spent and an estimate of what is left,
-  the current step with how long it has lasted, the percentage done (within the parameter being read or written too),
-  and a table of each parameter (the last 200): its state, rows, and time to read and to write. Stop turns into
-  *Stopping…* until the current step ends: a database is read 200,000 rows and written 5,000 rows (InfluxDB 3) or
-  20,000 rows (InfluxDB 2, ClickHouse) at a time, so a Stop acts within a moment. InfluxDB 3 is written through its
-  HTTP API (`/api/v3/write_lp`), a server that does not answer fails the chunk after 2 minutes. A database at
-  `http://localhost:...` is reached on the loopback address that answers (127.0.0.1 or ::1, tried once per port):
-  on Windows, localhost is tried as ::1 first, and a server listening on IPv4 only (often in Docker) would make each
-  connection wait seconds. The table of each parameter shows a progress bar for the one being read or written. The database form of
-  a destination has *List* buttons for its databases and tables, as that of a source (a name not listed is created
-  when written). A CSV
-  input is read in batches (its loader parses the whole file for any parameter); a CSV output is meant for modest
-  volumes, prefer HDF5 for large ones.
-- **Inspect** shows, for each parameter picked and the same steps, its rows, missing values, first and last times,
-  period and rate, gaps (and the largest), min, max, mean and standard deviation, copied as CSV in one click. *Extract these…* opens Extract
-  with the same inputs, parameters, derived parameters and dates.
-- **Delete DB data** deletes data of a destination declaring `roles_delete`, for a user with one of those roles and
-  the editor app role: it lists the databases, tables and parameters (a spinner shows while a *List* request runs, and
-  a small log under it shows the calls made to the database as they happen, their token and password hidden), and deletes the parameters ticked, a whole table
-  or a whole database, within an optional time range (both bounds included, to the microsecond, the nanosecond where
-  the database stores it). Dropping a database or a table (without a time range) needs the admin app role and its name
-  typed again. What can be deleted depends on the database: ClickHouse everything (a column dropped, or its values in
-  the range set to NULL and the rows left empty deleted); InfluxDB 2 a bucket, a measurement, or a measurement within
-  a time range (its delete API cannot delete a single field); InfluxDB 3 a database or a table only (row deletes are
-  not in its API). A database or table set in `testsuit.toml` cannot be dropped through another name. Every deletion
-  is logged with its user.
+  - An HDF5 output records what was done from the original data:
+    - its root has `ExtractedBy` (testsuit version, date, user), `ExtractInputs`, `ExtractRange`, `ExtractSteps` (the
+      chain in order, with its parameters), `ExtractRename` and `ExtractDerived`;
+    - each dataset has `ExtractSource` (the parameter read, or the expression of a derived one), and those of
+      `ExtractRange`, `ExtractSteps` and `ExtractRenamed` that apply to it.
+  - A CSV output keeps its header on line 1 and records the same from line 2, as comment lines starting with `#`: who
+    made it and when, the inputs, the dates kept, the steps, the renaming, the derived parameters, then the origin of
+    each column. Read it back with `pandas.read_csv(..., comment="#")`; the testsuit loaders skip those lines.
+
+  **In the page.**
+
+  - Local files go to your Downloads folder by default. A finished extraction offers *See in folder* (opens the file
+    manager on the machine of the server) instead of a download. With a server-side folder (tsqd), the file is
+    downloaded as before.
+  - Each step has a **?** button that explains it and its parameters.
+  - The left panel (inputs and parameters) of Extract and Inspect folds away with the arrow on its edge, and is 20 %
+    wider on screens of 1920 px and more.
+  - A token or password typed in a database form is remembered for `ui.remember_secrets` (10 minutes by default), in
+    that browser tab only.
+  - When testsuit.toml changes on disk (checked every `ui.watch_config`, 5 s by default), a banner offers to reload it.
+    The sources, destinations and Grafana settings apply at once, the other settings at the next start. A file that
+    does not load keeps the previous settings and shows its error.
+
+  **Derived parameters** are computed from others: a name and an expression such as `sqrt(p("ax")**2 + p("ay")**2)`.
+
+  - `p("<parameter>")` reads a parameter; `p("<source>::<name>")` names its source. A name found in several sources
+    gives a derived parameter per source.
+  - `t` is the times in seconds.
+  - Available: the numbers, the operators, the comparisons, `& | ~`, `pi`, `e`, `nan`, `inf`, and the functions `abs
+    sqrt exp log log10 log2 sin cos tan arcsin arccos arctan arctan2 sinh cosh tanh hypot degrees radians floor ceil
+    round sign minimum maximum clip where isnan isfinite mean median std min max diff integral`.
+  - The expression is parsed by the server and walked by its own evaluator (`testsuit.misc.safeexpr`): no attribute,
+    subscript, import, keyword or any other Python, so a user cannot run code through it.
+  - A derived parameter is computed on the times of the first parameter it reads (the others interpolated), then goes
+    through the steps.
+- **Heavy inputs** (thousands of parameters, files of gigabytes):
+  - Extract and Inspect load one parameter at a time, so memory follows the largest parameter, not the input (10 HDF5
+    files of 1 GB and 500 parameters each: about 1 minute and 200 MB to HDF5).
+  - A parameter that fails (unreadable, or a step that does not fit it) is listed, and the others go on. If the first
+    10 all fail, the job stops there (a cause common to all, such as a cutoff above half the sample rate).
+  - The progress shows the parameters done, the time spent and an estimate of what is left, the current step with how
+    long it has lasted, and the percentage done (within the parameter being read or written too).
+  - A table shows each parameter (the last 200): its state, rows, time to read and to write, and a progress bar for
+    the one being read or written.
+  - Stop turns into *Stopping…* until the current step ends. A database is read 200,000 rows and written 5,000 rows
+    (InfluxDB 3) or 20,000 rows (InfluxDB 2, ClickHouse) at a time, so a Stop acts within a moment.
+  - InfluxDB 3 is written through its HTTP API (`/api/v3/write_lp`); a server that does not answer fails the chunk
+    after 2 minutes.
+  - A database at `http://localhost:...` is reached on the loopback address that answers (127.0.0.1 or ::1, tried once
+    per port). On Windows, localhost is tried as ::1 first, and a server listening on IPv4 only (often in Docker) would
+    make each connection wait seconds.
+  - The database form of a destination has *List* buttons for its databases and tables, as that of a source (a name
+    not listed is created when written).
+  - A CSV input is read in batches (its loader parses the whole file for any parameter). A CSV output is meant for
+    modest volumes; prefer HDF5 for large ones.
+- **Inspect** shows, for each parameter picked and the same steps: its rows, missing values, first and last times,
+  period and rate, gaps (and the largest), min, max, mean and standard deviation.
+  - Copied as CSV in one click.
+  - *Extract these…* opens Extract with the same inputs, parameters, derived parameters and dates.
+- **Delete DB data** deletes data of a destination declaring `roles_delete`, for a user with one of those roles and the
+  editor app role.
+  - It lists the databases, tables and parameters. A spinner shows while a *List* request runs, and a small log under
+    it shows the calls made to the database as they happen, their token and password hidden.
+  - It deletes the parameters ticked, a whole table or a whole database, within an optional time range (both bounds
+    included, to the microsecond, the nanosecond where the database stores it).
+  - Dropping a database or a table (without a time range) needs the admin app role and its name typed again.
+  - What can be deleted depends on the database:
+    - ClickHouse: everything (a column dropped, or its values in the range set to NULL and the rows left empty
+      deleted);
+    - InfluxDB 2: a bucket, a measurement, or a measurement within a time range (its delete API cannot delete a single
+      field);
+    - InfluxDB 3: a database or a table only (row deletes are not in its API).
+  - A database or table set in `testsuit.toml` cannot be dropped through another name.
+  - Every deletion is logged with its user.
 - **Grafana datasource** (only with a `[grafana]` section) creates, for the editor app role, a Grafana datasource of a
-  database of a destination (InfluxDB 2 and 3 through Grafana's InfluxDB plugin, ClickHouse through
-  grafana-clickhouse-datasource), in an organization of `[grafana.orgs]` open to the user (its `roles`). Its name is
-  `<project> - <title>`, with an optional ` - <YYYY_MM_DD>`: the projects, titles and dates already in the
-  organization are offered (read from its datasource names), and a new project is confirmed. **One datasource per
-  database**: its uid comes from what it reads (type, server as Grafana reaches it, database), and a datasource
-  reading that database already in the organization (by that uid, or one made by hand) is shown with its link instead
-  of creating another one. Grafana gets the read-only credential of `[destinations.<name>.grafana]`; without one, the
-  destination's own when `testsuit.toml` declares it (a secret typed in the page is never given to Grafana), and the
-  admins see a warning: it may write, and whoever edits dashboards of the organization can use it. **Extract** to a
-  database offers *Create a Grafana datasource* (ticked by default): checked before the extraction starts, created
-  once the data is written; its failure leaves the extraction done and says why. Every creation is logged.
+  database of a destination.
+  - InfluxDB 2 and 3 go through Grafana's InfluxDB plugin, ClickHouse through grafana-clickhouse-datasource.
+  - It goes in an organization of `[grafana.orgs]` open to the user (its `roles`).
+  - Its name is `<project> - <title>`, with an optional ` - <YYYY_MM_DD>`. The projects, titles and dates already in
+    the organization are offered (read from its datasource names), and a new project is confirmed.
+  - **One datasource per database**: its uid comes from what it reads (type, server as Grafana reaches it, database).
+    A datasource reading that database already in the organization (by that uid, or one made by hand) is shown with
+    its link instead of creating another one.
+  - Grafana gets the read-only credential of `[destinations.<name>.grafana]`. Without one, it gets the destination's
+    own when `testsuit.toml` declares it (a secret typed in the page is never given to Grafana), and the admins see a
+    warning: it may write, and whoever edits dashboards of the organization can use it.
+  - **Extract** to a database offers *Create a Grafana datasource* (ticked by default): checked before the extraction
+    starts, created once the data is written. Its failure leaves the extraction done and says why.
+  - Every creation is logged.
 
 ```toml
 [grafana]
@@ -579,53 +736,69 @@ type = "influxdbV3"
 roles = ["zoneL-data"]                          # only users with this OIDC role see it, plot and extract from it
 ```
 
-- **The login**: the testsuit server logs the user in itself (Authorization Code flow with PKCE) and keeps the tokens;
-  the browser only gets an HttpOnly session cookie, so a script injected in a page cannot steal a token, and the
-  downloads, the event stream and the plots work as before. The access token is refreshed on the server. Sessions
-  live in memory: restarting testsuit logs everybody out. A user the provider knows but who has none of the mapped
-  roles sees a "No access" page with their roles.
-- **The user menu**, at the right of the top bar: the user's name and app role; a click shows the app role, the OIDC
-  roles received (those that gave the app role highlighted), the data sources and destinations they may use, and
-  *Log out*. What the role does not allow is greyed out, with the role it needs; the server refuses it anyway.
-- **On the server, every route**: each route of testsuit, of the exploit mode and of tsqd has a rule (the lowest role
-  allowed, `testsuit/auth/guard.py`); a route without one is refused to everybody. testsuit passes the user's access
-  token on to tsqd, which checks it again itself: its signature against the provider's keys (fetched once, again for
-  a new key), its issuer, audience and expiry; no call to the provider per request. So tsqd cannot be reached around
-  testsuit, even when its port can be. A change made with the session cookie needs the `X-Testsuit: 1` header the UI
-  sends (CSRF). Reviews and comments record the logged-in user.
-- **Scripts and CI** (`tsq`, the GitLab runner) use a service account of the provider (a client with the client
-  credentials grant, its service-account roles mapped like a person's): its access token in `$TSQ_TOKEN` (or the file
-  `$TSQ_TOKEN_FILE`) for `tsq`, as `Authorization: Bearer` for any other client, to testsuit's `/seq/...` or to tsqd.
-- **The exploit mode** still answers only this machine unless `exploit.remote`; with login on, `exploit.remote = true`
+- **The login**: the testsuit server logs the user in itself (Authorization Code flow with PKCE) and keeps the tokens.
+  - The browser only gets an HttpOnly session cookie, so a script injected in a page cannot steal a token. The
+    downloads, the event stream and the plots work as before.
+  - The access token is refreshed on the server.
+  - Sessions live in memory: restarting testsuit logs everybody out.
+  - A user the provider knows but who has none of the mapped roles sees a "No access" page with their roles.
+- **The user menu**, at the right of the top bar, shows the user's name and app role.
+  - A click shows the app role, the OIDC roles received (those that gave the app role highlighted), the data sources
+    and destinations they may use, and *Log out*.
+  - What the role does not allow is greyed out, with the role it needs; the server refuses it anyway.
+- **On the server, every route** of testsuit, of the exploit mode and of tsqd has a rule: the lowest role allowed
+  (`testsuit/auth/guard.py`). A route without one is refused to everybody.
+  - testsuit passes the user's access token on to tsqd, which checks it again itself: its signature against the
+    provider's keys (fetched once, again for a new key), its issuer, audience and expiry. No call to the provider per
+    request.
+  - So tsqd cannot be reached around testsuit, even when its port can be.
+  - A change made with the session cookie needs the `X-Testsuit: 1` header the UI sends (CSRF).
+  - Reviews and comments record the logged-in user.
+- **Scripts and CI** (`tsq`, the GitLab runner) use a service account of the provider: a client with the client
+  credentials grant, its service-account roles mapped like a person's.
+  - For `tsq`: its access token in `$TSQ_TOKEN` (or the file `$TSQ_TOKEN_FILE`).
+  - For any other client: as `Authorization: Bearer`, to testsuit's `/seq/...` or to tsqd.
+- **The exploit mode** still answers only this machine unless `exploit.remote`. With login on, `exploit.remote = true`
   is the way to open it to the other users, by role.
 
-**Keycloak**: a confidential client `testsuit` with the standard flow only (no implicit flow, no direct access
-grants), PKCE `S256`, the redirect URI `<public_url>/app/auth/callback` exactly (no wildcard), and an audience mapper
-putting `testsuit` in the access tokens' `aud`; the app roles as client roles (`lab-viewer`, `lab-editor`,
-`lab-admin`), the data roles apart (`zoneL-data`...), both given to groups. A realm to start from, with test users, is
-[examples/keycloak/testsuit-realm.json](examples/keycloak/testsuit-realm.json). Without a Keycloak at hand,
-`python tests/fake_oidc.py 8655` runs a fake provider (never in production: anybody logs in as anybody) for
-`issuer = "http://127.0.0.1:8655"`, client secret `s3cret`.
+**Keycloak** setup:
 
-**File sources: S3 and Nextcloud.** A source of type `s3` or `nextcloud` is a store of data files: the file pickers
-of **Plot**, the **Tools** and the data of **Exploit** list it under *Top*, after the folders of the server. It opens
-on its `root` and lists one folder at a time, when that folder is opened (one S3 `ListObjectsV2` with a delimiter,
-one WebDAV `PROPFIND` of depth 1), so a bucket of millions of files is never listed whole. Adding a file, or a
-folder (the data files directly in it, not its subfolders), downloads them into the cache folder of the server
-first, with a progress bar; a file already there with the same size and ETag (else modification time) is not
-downloaded again (*cached* in the picker). The pickers then hand over the local copy, read as any other file by
-the data loaders. Downloads are written under a temporary name, renamed once complete, and locked per file: two
-users (or testsuit and tsqd) picking the same file download it once, the second following the first one's progress.
-A sync that would leave less than `cache.reserve` free in the cache folder is refused before downloading anything.
-A cached file not used (synced, plotted, extracted, run on) within its source's `retention` (default `90d`) is
-removed, at the start and then daily. All their fields are declared in `testsuit.toml` (nothing is asked to the
-user); the browser only names the source.
+- a confidential client `testsuit` with the standard flow only (no implicit flow, no direct access grants), PKCE
+  `S256`;
+- the redirect URI `<public_url>/app/auth/callback` exactly (no wildcard);
+- an audience mapper putting `testsuit` in the access tokens' `aud`;
+- the app roles as client roles (`lab-viewer`, `lab-editor`, `lab-admin`), the data roles apart (`zoneL-data`...),
+  both given to groups.
 
-A file of a folder mounted by a cloud client (Nextcloud's virtual files on Windows, a file not yet downloaded) may
-fail at its first read with `[Errno 22] Invalid argument`: it is then copied into the same cache folder (under
-`_mounted`, the same lock, partial file and size and modification check, removed once unused for 90 days) and read
-from there. Plot shows such a file as a *local copy*, and Plot and Extract warn once the copies of the inputs pass
-500 MB: keep that folder on the device (Nextcloud: *Always keep on this device*), or declare it as a file source.
+A realm to start from, with test users, is [examples/keycloak/testsuit-realm.json](examples/keycloak/testsuit-realm.json).
+Without a Keycloak at hand, `python tests/fake_oidc.py 8655` runs a fake provider for `issuer = "http://127.0.0.1:8655"`,
+client secret `s3cret` (never in production: anybody logs in as anybody).
+
+**File sources: S3 and Nextcloud.** A source of type `s3` or `nextcloud` is a store of data files. The file pickers of
+**Plot**, the **Tools** and the data of **Exploit** list it under *Top*, after the folders of the server.
+
+- **Browsing**: it opens on its `root` and lists one folder at a time, when that folder is opened (one S3
+  `ListObjectsV2` with a delimiter, one WebDAV `PROPFIND` of depth 1). So a bucket of millions of files is never listed
+  whole.
+- **Downloading**: adding a file, or a folder (the data files directly in it, not its subfolders), downloads them into
+  the cache folder of the server first, with a progress bar.
+  - A file already there with the same size and ETag (else modification time) is not downloaded again (*cached* in the
+    picker).
+  - The pickers then hand over the local copy, read as any other file by the data loaders.
+  - Downloads are written under a temporary name, renamed once complete, and locked per file. Two users (or testsuit
+    and tsqd) picking the same file download it once, the second following the first one's progress.
+- **Cache space**: a sync that would leave less than `cache.reserve` free in the cache folder is refused before
+  downloading anything. A cached file not used (synced, plotted, extracted, run on) within its source's `retention`
+  (default `90d`) is removed, at the start and then daily.
+- All their fields are declared in `testsuit.toml` (nothing is asked to the user); the browser only names the source.
+
+**Folders mounted by a cloud client.** A file of such a folder (Nextcloud's virtual files on Windows, a file not yet
+downloaded) may fail at its first read with `[Errno 22] Invalid argument`.
+
+- It is then copied into the same cache folder (under `_mounted`, with the same lock, partial file, and size and
+  modification check; removed once unused for 90 days) and read from there.
+- Plot shows such a file as a *local copy*. Plot and Extract warn once the copies of the inputs pass 500 MB.
+- Then keep that folder on the device (Nextcloud: *Always keep on this device*), or declare it as a file source.
 
 ```toml
 [cache]
@@ -655,12 +828,16 @@ verify_tls = true                  # default true
 Fields: `s3` `endpoint, region, bucket, root, access_key, secret_key, verify_tls, retention`; `nextcloud` `url, root,
 user, password, verify_tls, retention`.
 
-Behind the one port: the UI under `/ui/`, the app's own API under `/app/`, the exploit mode under `/x/`, the REST API
-of tsqd under `/seq/` (passed through, its event stream included). tsqd itself listens on `127.0.0.1` only. The
-exploit mode runs the user's own code and reads any file of the machine: it (and *Stop*) answers only requests made
-on that machine, never one through a reverse proxy (`X-Forwarded-For`, `Forwarded` or `X-Real-IP`), unless
-`exploit.remote`; other browsers get the sequencer's tabs only. With the exploit mode on too, its pickers also offer
-the data of the sequencer's runs.
+**Behind the one port:**
+
+- the UI under `/ui/`, the app's own API under `/app/`, the exploit mode under `/x/`;
+- the REST API of tsqd under `/seq/` (passed through, its event stream included). tsqd itself listens on `127.0.0.1`
+  only.
+
+The exploit mode runs the user's own code and reads any file of the machine. So it (and *Stop*) answers only requests
+made on that machine, never one through a reverse proxy (`X-Forwarded-For`, `Forwarded` or `X-Real-IP`), unless
+`exploit.remote`. Other browsers get the sequencer's tabs only. With the exploit mode on too, its pickers also offer the
+data of the sequencer's runs.
 
 ### Behind a reverse proxy
 
@@ -716,19 +893,30 @@ Apache (`mod_proxy_http`): `ProxyPass /testsuit/ http://127.0.0.1:8650/testsuit/
 `ProxyPassReverse` alike, `RequestHeader set X-Forwarded-Proto https`, with the same `testsuit.toml`. To serve it at the
 root of a host instead, leave `base_path` out and proxy `/` to `http://127.0.0.1:8650/`.
 
-What each launch did is in `testsuit.log`, and what tsqd printed in `tsqd.log`, both in the user's configuration
-folder (`testsuit.log` stays under 256 kB; `tsqd.log` rolls at midnight and keeps `[log] keep`, 30 days by default, of old ones, so the logs never fill the disk; the logs of a run go with its run folder, `sequencer.storage.retention`): read them when a launch from a shortcut, which shows no console, seems to do nothing. The Configuration tab lists both
-(`tsqd.log` with the sequencer mode): a click on one shows its end, live, to admins. When tsqd ends by itself, `testsuit.log`
-and the banner of the UI say why, its exit code and its error (exit code 2: tsqd could not use its configuration, for
-instance a storage folder it cannot create), and the banner links to `tsqd.log`. A lab that does not load (its inventory
-missing, a class lacking a command of its role...) does not stop tsqd: a banner shows the error, no run starts until the lab
-is fixed and reloaded (its **Reload the lab** button), and the lab's Editor stays usable to fix it.
+**Logs.** Both are in the user's configuration folder, and never fill the disk:
 
-On Linux, `testsuit` (and `tsq view`) open the browser with the desktop's own openers (`$BROWSER`, `xdg-open`,
-`gio open`, then the usual browsers), run without the conda environment's folders on their `PATH`: the `gio` of a
-conda environment has no handler for web pages (it printed `gio: <url>: Operation not supported` and no browser
-opened). What the openers print goes to the log; when none opens a browser, the command says to open the address by
-hand.
+- `testsuit.log`: what each launch did. It stays under 256 kB.
+- `tsqd.log`: what tsqd printed. It rolls at midnight and keeps `[log] keep` (30 days by default) of old ones. The logs
+  of a run go with its run folder (`sequencer.storage.retention`).
+- Read them when a launch from a shortcut, which shows no console, seems to do nothing.
+- The Configuration tab lists both (`tsqd.log` with the sequencer mode): a click on one shows its end, live, to admins.
+
+**When tsqd ends by itself**, `testsuit.log` and the banner of the UI say why: its exit code and its error. Exit code 2
+means tsqd could not use its configuration, for instance a storage folder it cannot create. The banner links to
+`tsqd.log`.
+
+**A lab that does not load** (its inventory missing, a class lacking a command of its role...) does not stop tsqd:
+
+- a banner shows the error;
+- no run starts until the lab is fixed and reloaded (its **Reload the lab** button);
+- the lab's Editor stays usable to fix it.
+
+**Opening the browser on Linux.** `testsuit` (and `tsq view`) open the browser with the desktop's own openers
+(`$BROWSER`, `xdg-open`, `gio open`, then the usual browsers).
+
+- They run without the conda environment's folders on their `PATH`: the `gio` of a conda environment has no handler for
+  web pages (it printed `gio: <url>: Operation not supported` and no browser opened).
+- What the openers print goes to the log. When none opens a browser, the command says to open the address by hand.
 
 To use testsuit without cloning it, install straight from GitHub (add `@<tag>` to pin a version):
 
@@ -768,9 +956,23 @@ Figures (the Plot page, mexploit `plot*` checks, sequence timelines) are drawn b
 | `plotly` (default) | interactive figure (zoom, hover, 3D rotation), or `svg`/`png` with kaleido |
 | `matplotlib` | SVG (`figure_format: png` also works) |
 
-Pick it per check with `rendering_engine: matplotlib` in the scenario YAML, per run with `mxp --plot-backend matplotlib` / `exploit_runner --plot-backend matplotlib` (or the `PLOT_RENDERING_BACKEND` environment variable). The Plot page always draws with plotly. The figure format works the same way: `figure_format`, `--figure-format`, `PLOT_FIGURE_FORMAT`.
+Pick the backend:
 
-The exploit_runner HTML report stays a single file that works offline with plotly figures: they are stored as gzipped plotly JSON and drawn by plotly.js, which the report then embeds once (about 2 MB). Reports made with matplotlib only don't embed it. In mxp's own `pytest_report.html`, each plotly figure is drawn in a frame by a page of `pytest_report_files/`, which shares one copy of plotly.js. Another library can add its own backend with `testsuit.datatools.plotBackends.register_plot_backend()`.
+- **Per check**: `rendering_engine: matplotlib` in the scenario YAML.
+- **Per run**: `mxp --plot-backend matplotlib` / `exploit_runner --plot-backend matplotlib`, or the
+  `PLOT_RENDERING_BACKEND` environment variable.
+- **The figure format** works the same way: `figure_format`, `--figure-format`, `PLOT_FIGURE_FORMAT`.
+- The Plot page always draws with plotly.
+
+**Reports with plotly figures:**
+
+- The exploit_runner HTML report stays a single file that works offline. Plotly figures are stored as gzipped plotly
+  JSON and drawn by plotly.js, which the report then embeds once (about 2 MB). Reports made with matplotlib only don't
+  embed it.
+- In mxp's own `pytest_report.html`, each plotly figure is drawn in a frame by a page of `pytest_report_files/`, which
+  shares one copy of plotly.js.
+
+Another library can add its own backend with `testsuit.datatools.plotBackends.register_plot_backend()`.
 
 ## Writing criteria
 
@@ -781,16 +983,54 @@ The checks run on test results are mexploit scenarios: YAML files of entries, ea
 | `mxp describe` | every criterion a scenario can use, with its help and the JSON Schema of its fields; the helpers of expressions |
 | `mxp lint` | checks a scenario without running it: fields, expressions, computed parameters, parameter names against data (`--auto`: with the keys of its test definition) |
 | `mxp utest` | unit tests of a scenario: small data cases (`criteria_utests/<scenario>/utests.yml`), each with the status every check must give, and the coverage of each check |
-| `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode (on a folder: `--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one): the criteria editor in the browser: completion of the criteria, fields, helpers, parameters and keys, problems as you type, the unit tests with their matrix and coverage, the data of the cases as tables and plots (the *Edit* subtab of **Criteria**); its *Run* subtab, which runs exploit_runner on scenarios (folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page with their sessions to pick, their full details in a dialog), dictionaries, keys explored and set by hand (those the scenarios read and no dictionary gives a value, defining them nowhere or leaving them empty, required) and data picked in the page, for every session or specialized per session; and **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV); and the tools, each a top-level tab of its own: Extract, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), through a chain of offsets, downsampling and filters, with derived parameters; Inspect, their statistics; Delete DB data; Grafana datasource, a datasource of a database in Grafana. Also in its sequencer mode (criteria on the Datapacks tab, and, with the exploit mode off, an Exploit tab with its subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs). |
+| `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode, on a folder (`--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one). See below. |
 | `mxp vscode` | sets up VSCode with no extension of its own: schemas for completion and validation, unit tests in the Testing view, tasks for lint (Problems view), utest and edit |
 
-Scenarios are Jinja templates rendered before they run: a value can be a key of the test's dictionaries (`max: "{{ train.speed_limit_mps }}"`), a shared part can be included (`{% include "limits.inc.yml" %}`), and a loop can apply the same checks to several parameters (`{% for p in train.monitored %}`). The tools above render them too, and report each problem on the line where it is written ([examples](src/testsuit/exploit/README.md#templating-with-jinja-keys-includes-and-loops)).
+**In the testsuit app**, the exploit mode gives:
 
-An unknown field in a scenario is a warning when it runs, in its log and in the exploit_runner report; it will be an error in a next version. The [exploit README](src/testsuit/exploit/README.md#writing-scenarios-describe-lint-and-unit-tests) tells more, and [examples/toytrain](examples/toytrain) has unit tests for its criteria, every check covered.
+- the **criteria editor** in the browser (the *Edit* subtab of **Criteria**): completion of the criteria, fields,
+  helpers, parameters and keys; problems as you type; the unit tests with their matrix and coverage; the data of the
+  cases as tables and plots;
+- its *Run* subtab, which runs exploit_runner on:
+  - scenarios: folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page with
+    their sessions to pick, their full details in a dialog;
+  - dictionaries, and keys explored and set by hand (those the scenarios read and no dictionary gives a value, defining
+    them nowhere or leaving them empty, are required);
+  - data picked in the page, for every session or specialized per session;
+- **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV);
+- the tools, each a top-level tab of its own:
+  - Extract, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), through
+    a chain of offsets, downsampling and filters, with derived parameters;
+  - Inspect, their statistics;
+  - Delete DB data;
+  - Grafana datasource, a datasource of a database in Grafana.
+
+It is also in the sequencer mode: criteria on the Datapacks tab and, with the exploit mode off, an Exploit tab with its
+subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs.
+
+**Scenarios are Jinja templates**, rendered before they run:
+
+- a value can be a key of the test's dictionaries (`max: "{{ train.speed_limit_mps }}"`);
+- a shared part can be included (`{% include "limits.inc.yml" %}`);
+- a loop can apply the same checks to several parameters (`{% for p in train.monitored %}`).
+
+The tools above render them too, and report each problem on the line where it is written
+([examples](src/testsuit/exploit/README.md#templating-with-jinja-keys-includes-and-loops)).
+
+- An unknown field in a scenario is a warning when it runs, in its log and in the exploit_runner report. It will be an
+  error in a next version.
+- The [exploit README](src/testsuit/exploit/README.md#writing-scenarios-describe-lint-and-unit-tests) tells more.
+- [examples/toytrain](examples/toytrain) has unit tests for its criteria, every check covered.
 
 ## Datapacks
 
-The `datapack` command builds the input files of every slot of a test setup and packs them in a zip. A test definition names a setup and its configuration; the setup declares data repositories (datasets imported by importers such as `git`), slot classes with their input files, and configurations listing the slots (each bound at run time to a lab component by the test sequencer):
+The `datapack` command builds the input files of every slot of a test setup and packs them in a zip.
+
+- A **test definition** names a setup and its configuration.
+- The **setup** declares:
+  - data repositories (datasets imported by importers such as `git`);
+  - slot classes, with their input files;
+  - configurations listing the slots, each bound at run time to a lab component by the test sequencer.
 
 ```yaml
 # testdef.yml
@@ -801,7 +1041,52 @@ setup_config: sim_bench
 dictionaries: [scenario.yml]
 ```
 
-Input files are Jinja2 templates (`{{ train.speed_limit_mps }}`, `{% include "x" %}`, loops, filters) rendered with keys from YAML dictionaries: setup dictionaries first, then imported datasets, then test definition dictionaries, each overriding the previous ones. A key can reference other keys (`output_dir: "{{ testdef.path }}/../datapacks"`), and an undefined key is an error. The zip follows the BagIt layout: `data/<slot>/input/` holds the generated files, `datapack.yml` records what they were built from and which keys each file used, and `context.yml` holds every resolved key, so a datapack can be used without its dictionaries. `datapack --setup-config <name>` uses another configuration of the setup than the test definition's, for example to build the same test for another platform. `datapack --verify <zip>` checks its checksums. A **campaign** file (`<name>.campaign.yml`) lists test definitions to generate with the same version of every dataset and to run together: `datapack <name>.campaign.yml` builds all their datapacks, and the sequencer runs them as one campaign run with a synthetic report. Test definitions and checks can list the **requirements** they verify (`reqs`), from a YAML file of the tests repository or any requirements tool through a plugin: `reqs matrix` builds the coverage matrices of tests, results and campaigns, and `reqs uncovered` lists what no test covers ([sequencer README, section 10.3](src/testsuit/sequencer/README.md#103-requirements-coverage)). A test definition can have a **description document** (`description_file`): a Markdown file rendered with the keys, whose pictures, linked files and includes (Markdown, text, PDF, Word, Excel, PowerPoint, local or on the web) travel in the datapack and are shown on the Datapacks and Run pages and in the run report ([datapack README](src/testsuit/datatools/datapack/README.md#description-document)). Before generating anything, **Test plan…** on the Datapacks page gives the **test plan** of a test definition, an HTML page to review or send (its SHA-256 shown on download): its description, logical configuration, inputs, pipeline, criteria with their checks, requirements and baseline ([sequencer README, section 10.5](src/testsuit/sequencer/README.md#105-reviews-and-exported-reports)). `examples/toytrain/datapack` is a complete example. To have an AI write a test definition from a test specification, give it [docs/ai/testdef_prompt.txt](docs/ai/testdef_prompt.txt) followed by the specification, the lab roles and, when there is one, the setup to reuse (the prompt lists its inputs). The [datapack README](src/testsuit/datatools/datapack/README.md) gives the usage, the file formats and the architecture.
+**Input files** are Jinja2 templates (`{{ train.speed_limit_mps }}`, `{% include "x" %}`, loops, filters), rendered with
+keys from YAML dictionaries.
+
+- Order: setup dictionaries first, then imported datasets, then test definition dictionaries, each overriding the
+  previous ones.
+- A key can reference other keys (`output_dir: "{{ testdef.path }}/../datapacks"`).
+- An undefined key is an error.
+
+**The zip** follows the BagIt layout:
+
+- `data/<slot>/input/` holds the generated files;
+- `datapack.yml` records what they were built from, and which keys each file used;
+- `context.yml` holds every resolved key, so a datapack can be used without its dictionaries.
+
+**Options:**
+
+- `datapack --setup-config <name>` uses another configuration of the setup than the test definition's, for example to
+  build the same test for another platform.
+- `datapack --verify <zip>` checks its checksums.
+
+**Beyond one test definition:**
+
+- **Campaigns**: a file `<name>.campaign.yml` lists test definitions to generate with the same version of every dataset
+  and to run together. `datapack <name>.campaign.yml` builds all their datapacks, and the sequencer runs them as one
+  campaign run with a synthetic report.
+- **Requirements**: test definitions and checks can list the requirements they verify (`reqs`), from a YAML file of the
+  tests repository or any requirements tool through a plugin. `reqs matrix` builds the coverage matrices of tests,
+  results and campaigns; `reqs uncovered` lists what no test covers
+  ([sequencer README, section 10.3](src/testsuit/sequencer/README.md#103-requirements-coverage)).
+- **Description document** (`description_file`): a Markdown file rendered with the keys. Its pictures, linked files and
+  includes (Markdown, text, PDF, Word, Excel, PowerPoint, local or on the web) travel in the datapack, and are shown on
+  the Datapacks and Run pages and in the run report
+  ([datapack README](src/testsuit/datatools/datapack/README.md#description-document)).
+- **Test plan**: before generating anything, **Test plan…** on the Datapacks page gives the test plan of a test
+  definition, an HTML page to review or send (its SHA-256 shown on download). It holds its description, logical
+  configuration, inputs, pipeline, criteria with their checks, requirements and baseline
+  ([sequencer README, section 10.5](src/testsuit/sequencer/README.md#105-reviews-and-exported-reports)).
+
+**More:**
+
+- `examples/toytrain/datapack` is a complete example.
+- To have an AI write a test definition from a test specification, give it
+  [docs/ai/testdef_prompt.txt](docs/ai/testdef_prompt.txt), followed by the specification, the lab roles and, when there
+  is one, the setup to reuse (the prompt lists its inputs).
+- The [datapack README](src/testsuit/datatools/datapack/README.md) gives the usage, the file formats and the
+  architecture.
 
 ## Repository layout
 
@@ -849,15 +1134,27 @@ Installing the package puts these commands on your `PATH`. Each prints its full 
 | `tsqd`                   | test sequencer daemon: queue, lab locks, runs, REST API (its web UI: the sequencer mode of `testsuit`, which starts it) ([sequencer README](src/testsuit/sequencer/README.md)) |
 | `evalfile`               | render a Jinja2 template file with keys from YAML dictionaries    |
 
-**HDF5 files written** (`data2h5`, `apply_clock_correction`, `extract_data_any`, `extract_data_flags`, the
-Extract of the Exploit pages): each parameter is a dataset of its group, whose `TimestampRef` attribute names its
-timestamp (index) dataset. The parameters of a group whose timestamps are exactly the same (same values, same type)
-share one timestamp dataset; a timestamp that differs gets its own (`<name>`, else `<name>_2`, `_3`…). The comparison
-hashes and reads the data by chunks, so it holds for files of several GB. Appending rows to a parameter keeps it on a
-shared timestamp only while its other parameters get the same rows. The group keeps the list of its timestamp
-datasets (`IndexDatasets`) and each timestamp dataset its user count and hash (`IndexUsers`, `IndexDigest`).
+**HDF5 files written** (`data2h5`, `apply_clock_correction`, `extract_data_any`, `extract_data_flags`, the Extract of
+the Exploit pages):
 
-**Secrets.** Wherever a password or a token is given (the `token` of an InfluxDB config file, the `password` of a ClickHouse one, `data2db --token`, the credentials of a requirements source), it can be a reference rather than the secret itself: `env:<VARIABLE>` reads an environment variable, and `file:<path>` the content of a file, such as a Docker or Kubernetes secret (`token: file:/run/secrets/influx_token`; trailing white space dropped; a relative path is relative to the config file, or to the current folder on the command line). The sources file of the requirements accepts references only.
+- Each parameter is a dataset of its group, whose `TimestampRef` attribute names its timestamp (index) dataset.
+- The parameters of a group whose timestamps are exactly the same (same values, same type) share one timestamp
+  dataset. A timestamp that differs gets its own (`<name>`, else `<name>_2`, `_3`…).
+- The comparison hashes and reads the data by chunks, so it holds for files of several GB.
+- Appending rows to a parameter keeps it on a shared timestamp only while its other parameters get the same rows.
+- The group keeps the list of its timestamp datasets (`IndexDatasets`), and each timestamp dataset its user count and
+  hash (`IndexUsers`, `IndexDigest`).
+
+**Secrets.** Wherever a password or a token is given (the `token` of an InfluxDB config file, the `password` of a
+ClickHouse one, `data2db --token`, the credentials of a requirements source), it can be a reference rather than the
+secret itself:
+
+- `env:<VARIABLE>` reads an environment variable;
+- `file:<path>` reads the content of a file, such as a Docker or Kubernetes secret (`token: file:/run/secrets/influx_token`).
+  Trailing white space is dropped. A relative path is relative to the config file, or to the current folder on the
+  command line.
+
+The sources file of the requirements accepts references only.
 
 ## Using the library
 
