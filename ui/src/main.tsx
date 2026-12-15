@@ -126,15 +126,15 @@ function RunsSubtabs({ page }: { page: string }) {
 // The subtabs of the Exploit tab: check the criteria (run exploit_runner), plot the data of the runs by hand, and the
 // tools on them (extract, inspect, delete database data).
 const EXPLOIT_SUBTABS: [string, string, string][] = [
-  ["exploit", tr("Criteria"), tr("Check criteria: run exploit_runner on scenarios and the data of runs, open its reports")],
+  ["exploit", tr("Criteria"), tr("Check criteria: run exploit_runner on test runs and their data, open its reports")],
   ["exploit/plot", tr("Plot"), tr("Plot the parameters of the data of runs (or of the workspaces) by hand")],
   ["exploit/tools", tr("Tools"), tr("Extract, inspect the data of runs (or of the workspaces), delete data of databases")],
 ];
 
 // The subtabs of the Criteria tab of the exploit mode: run the scenarios (#/exploit, opened first), edit them (#/criteria).
 const CRITERIA_SUBTABS: [string, string, string][] = [
-  ["exploit", tr("Run"), tr("Run exploit_runner on scenarios and data, open its reports")],
-  ["criteria", tr("Edit"), tr("Edit the scenarios of the folder (completion and checks) and their unit tests")],
+  ["exploit", tr("Run"), tr("Run exploit_runner on test runs and data, open its reports")],
+  ["criteria", tr("Edit"), tr("Edit the test runs of the folder (completion and checks) and their unit tests")],
 ];
 
 function CriteriaSubtabs({ page, mode, onFolder }: { page: string; mode: ExploitMode | null; onFolder: () => void }) {
@@ -173,7 +173,7 @@ function RunsHome() {
 // The tabs of the exploit mode alone, on its folder; each tool turned on follows as a top-level tab of its own
 // (#/tools/<tool>: no Tools tab)
 const EXPLOIT_TABS = [
-  ["criteria", tr("Criteria"), tr("Edit the scenarios of the folder and their unit tests, run exploit_runner on scenarios and data"), "criteria"],
+  ["criteria", tr("Criteria"), tr("Edit the test runs of the folder and their unit tests, run exploit_runner on test runs and data"), "criteria"],
   ["plot", tr("Plot"), tr("Plot the parameters of data files by hand")],
 ];
 // the icon of a tool's tab: its name, but the Grafana datasource's
@@ -181,7 +181,7 @@ const toolIcon = (name: string) => (name === "grafana" ? "gauge" : name);
 
 // With both modes on, the exploit mode's Criteria (#/exploit) and Plot (#/plot) are the first subtabs of its Tools tab
 const TOOLS_LEAD: LeadTab[] = [
-  ["exploit", tr("Criteria"), tr("Run exploit_runner on scenarios and data, open its reports")],
+  ["exploit", tr("Criteria"), tr("Run exploit_runner on test runs and data, open its reports")],
   ["plot", tr("Plot"), tr("Plot the parameters of data files by hand")],
 ];
 

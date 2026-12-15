@@ -148,7 +148,7 @@ A single test run works with mxp too: `mxp datapack/testdef/max_speed/criteria/m
 - The max_speed criteria have six cases, made from the sample recording: an overspeed, a gap in the telemetry, a
   contact, a wrong start profile, a propulsion command over the limit.
 
-See the [exploit README](../../src/testsuit/exploit/README.md#writing-scenarios-describe-lint-and-unit-tests):
+See the [exploit README](../../src/testsuit/exploit/README.md#writing-test-runs-describe-lint-and-unit-tests):
 
 ```bash
 mxp lint datapack/testdef/max_speed/criteria -k datapack/testdef/max_speed/scenario.yml -d sample/data/max_speed

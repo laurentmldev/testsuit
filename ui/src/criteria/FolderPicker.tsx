@@ -143,7 +143,7 @@ export function FolderPickerPage({ mode }: { mode: ExploitMode }) {
   return (
     <div className="page folder-picker-page">
       <h2>{tr("Choose the folder to work on")}</h2>
-      <p className="muted">{trx("A workspace of the exploit mode: a tests repository, a test definition, a folder of scenarios… It is listed again at the next launch, and you can add others, and switch between them, from the top bar ({0} and {1} in {2} list some for everybody).", <code>exploit.folder</code>, <code>exploit.folders</code>, <code>testsuit.toml</code>)}</p>
+      <p className="muted">{trx("A workspace of the exploit mode: a tests repository, a test definition, a folder of test runs… It is listed again at the next launch, and you can add others, and switch between them, from the top bar ({0} and {1} in {2} list some for everybody).", <code>exploit.folder</code>, <code>exploit.folders</code>, <code>testsuit.toml</code>)}</p>
       <FolderPicker mode={mode} />
     </div>
   );
