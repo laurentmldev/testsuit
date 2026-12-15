@@ -418,6 +418,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
   };
   const dicts = useMemo(() => (ov?.dictionaries || []).filter((d) => !scope || d.path.startsWith(scope.replace(/\/?$/, "/"))), [ov, scope]);
   const tree = useMemo(() => folderTree(scenarios, runners, dicts), [scenarios, runners, dicts]);
+  const isDict = (p: string) => (ov?.dictionaries || []).some((d) => d.path === p);
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const toggleFolder = (path: string) => setFolded((f) => { const n = new Set(f); if (n.has(path)) n.delete(path); else n.add(path); return n; });
   const [newFolder, setNewFolder] = useState<string | null>(null);
@@ -520,8 +521,8 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
 
         <section className="crit-center">
           {file ? (
-            <div className={classes("doc-head", isScenarioDoc(file) || isUtestsFile(file) || isRunner(file) ? "kind-criteria" : "kind-other")}>
-              <span className="kind-chip">{isRunner(file) ? "exploit_runner" : isScenarioFile(file) ? tr("Test suite") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
+            <div className={classes("doc-head", isRunner(file) ? "kind-runner" : isDict(file) ? "kind-dictionary" : isScenarioDoc(file) || isUtestsFile(file) ? "kind-criteria" : "kind-other")}>
+              <span className="kind-chip">{isRunner(file) ? "exploit_runner" : isDict(file) ? tr("dictionary") : isScenarioFile(file) ? tr("Test suite") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
               <span className="doc-path" title={file}>{dirOf(file) && <span className="doc-dir">{dirOf(file)}/</span>}<span className="doc-base">{base(file)}</span></span>
               {isTable(file) && <div className="segmented">
                 <button className={view === "data" ? "selected" : ""} onClick={() => setView("data")}>{tr("Table and plot")}</button>

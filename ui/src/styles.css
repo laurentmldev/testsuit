@@ -703,6 +703,7 @@ button.state-button:hover .badge { outline: 2px solid var(--accent-soft); }
 .kind-yaml, .kind-other { --kind: var(--muted); }
 .kind-criteria, .kind-utests { --kind: var(--run); }
 .kind-requirements { --kind: var(--wait); }
+.kind-runner { --kind: var(--datapack); }
 .file-tree { padding: 0 0 8px; }
 .file-tree-new { padding: 8px 10px; position: sticky; top: 0; background: var(--panel); z-index: 1; border-bottom: 1px solid var(--border); }
 .tree-group { border-top: 1px solid var(--border); padding-bottom: 4px; }
@@ -964,9 +965,9 @@ button.mini.crit-widen.selected { background: var(--accent-soft); color: var(--a
 .crit-tree .tree-sub { overflow-wrap: anywhere; }
 /* the cards of the left panel (scenarios, exploit_runner configurations, dictionaries): boxed, a stripe of the color
    of their kind, two lines (expanded when one of their files is open); a click anywhere on one opens it */
-.crit-card { --card: var(--accent); cursor: pointer; margin: 4px 8px 4px 6px; padding: 5px 8px 5px 9px; border: 1px solid var(--border);
+.crit-card { --card: var(--run); cursor: pointer; margin: 4px 8px 4px 6px; padding: 5px 8px 5px 9px; border: 1px solid var(--border);
   border-left: 3px solid var(--card); border-radius: 6px; background: var(--panel); }
-.crit-kind-runner { --card: var(--wait); }
+.crit-kind-runner { --card: var(--datapack); }
 .crit-kind-dict { --card: var(--warn); }
 .crit-card:hover { background: color-mix(in srgb, var(--card) 6%, var(--panel)); }
 .crit-card:hover .crit-card-name { text-decoration: underline; }
