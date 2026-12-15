@@ -944,6 +944,14 @@ table.grid tr.focused td { background: var(--accent-soft); transition: backgroun
 @media (min-width: 2000px) { .crit-main { grid-template-columns: 440px minmax(0, 1fr) 360px; } }
 @media (min-width: 2400px) { .crit-main { grid-template-columns: 520px minmax(0, 1fr) 380px; } }
 @media (max-width: 1250px) { .crit-main { grid-template-columns: 220px minmax(0, 1fr); } .crit-side { display: none; } }
+/* the left panel twice as wide (its ⇥ button) */
+.crit-main.wide-tree { grid-template-columns: min(520px, 40vw) minmax(0, 1fr) 340px; }
+@media (min-width: 1400px) { .crit-main.wide-tree { grid-template-columns: min(600px, 40vw) minmax(0, 1fr) 340px; } }
+@media (min-width: 1600px) { .crit-main.wide-tree { grid-template-columns: min(720px, 42vw) minmax(0, 1fr) 340px; } }
+@media (min-width: 2000px) { .crit-main.wide-tree { grid-template-columns: 880px minmax(0, 1fr) 360px; } }
+@media (min-width: 2400px) { .crit-main.wide-tree { grid-template-columns: 1040px minmax(0, 1fr) 380px; } }
+@media (max-width: 1250px) { .crit-main.wide-tree { grid-template-columns: min(440px, 50vw) minmax(0, 1fr); } }
+button.mini.crit-widen.selected { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 .crit-tree { overflow-x: hidden; scrollbar-width: thin; }
 .crit-tree .crit-empty { padding: 8px 10px; }
 /* the cards fit the panel: long names wrap over several lines instead of widening it */

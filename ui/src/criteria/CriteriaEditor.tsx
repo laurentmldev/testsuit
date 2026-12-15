@@ -47,6 +47,8 @@ function cardFiles(s: ScenarioInfo, utests: UtestsInfo[]): string[] {
   return [...s.files, ...s.critlibs, ...(s.included || []), ...utests.flatMap((u) => [u.path, ...(u.cases || []).flatMap((c) => c.data_files)])];
 }
 
+const WIDE_KEY = "testsuit.criteria.wideTree";
+
 // the file last opened in each card, per user and workspace, in this browser
 const lastKey = (label: string) => `testsuit.criteria.last:${currentUsername() || ""}:${label}`;
 function lastFiles(label: string): Record<string, string> {
@@ -407,7 +409,10 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
   const tree = useMemo(() => folderTree(scenarios, runners, dicts), [scenarios, runners, dicts]);
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const toggleFolder = (path: string) => setFolded((f) => { const n = new Set(f); if (n.has(path)) n.delete(path); else n.add(path); return n; });
-  const [newFolder, setNewFolder] = useState<string | null>(null);     // the folder the new one goes in
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  // the left panel twice as wide, to explore a big tree (remembered in this browser)
+  const [wideTree, setWideTree] = useState(() => { try { return localStorage.getItem(WIDE_KEY) === "1"; } catch { return false; } });
+  const toggleWide = () => setWideTree((w) => { try { localStorage.setItem(WIDE_KEY, w ? "0" : "1"); } catch { /* not remembered */ } return !w; });     // the folder the new one goes in
   const matchesCard = (s: ScenarioInfo) => !hits || s.name.toLowerCase().includes(query.trim().toLowerCase())
     || cardFiles(s, utestsOf(s)).some((f) => hits.has(f));
   const q = query.trim().toLowerCase();
@@ -480,7 +485,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
   return (
     <div className="crit-editor">
       {bar?.(ov)}
-      <div className="crit-main">
+      <div className={classes("crit-main", wideTree && "wide-tree")}>
         <aside className="file-tree crit-tree">
           {ovError && <div className="error-box">{ovError}</div>}
           {ov && (
@@ -488,6 +493,8 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
               <input type="search" className="crit-search" value={query} onChange={(e) => setQuery(e.target.value)}
                      placeholder={tr("Quick search")} title={tr("Quick search: the files whose name or text holds it (case ignored)")} />
               {searching && <Spinner />}
+              <button className={classes("mini crit-widen", wideTree && "selected")} onClick={toggleWide} aria-pressed={wideTree}
+                title={wideTree ? tr("Back to the usual width of this panel") : tr("Twice as wide: easier to explore (remembered in this browser)")}>{wideTree ? "⇤" : "⇥"}</button>
               <span {...needs("editor")}>
                 <MenuButton label={tr("New")} className="mini" title={tr("Create at the root: a subfolder, a testcase, an exploit_runner configuration or a dictionary (the + of a folder creates in it)")}
                   items={newIn(tree.folders.length === 1 && !holdsItems(tree) ? tree.folders[0].path : "")} />
