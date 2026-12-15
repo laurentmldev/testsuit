@@ -2430,7 +2430,7 @@
  "c0v7b": "{0}Rapport",
  "c1f14j": "le composant",
  "c1o2qf": "Rapport…",
- "c1t2e0": "Lues par les scénarios et définies par aucun dictionnaire : {0}. Donnez une valeur à chacune ci-dessous (ou ajoutez un dictionnaire) : le run ne peut pas démarrer sans elles.",
+ "1iud63q": "Lues par les scénarios et valorisées par aucun dictionnaire : {0}. Donnez une valeur à chacune ci-dessous (ou ajoutez un dictionnaire) : le run ne peut pas démarrer sans elles.",
  "c26gf1": "ce que fait tourner cette application testsuit",
  "c2zp58": "Compter ce résultat comme satisfait, avec la raison",
  "c32odp": "la réponse de cette étape (les variables des étapes d'avant)",
@@ -2953,7 +2953,7 @@
  "l4zlbi": "L'export a été annulé.",
  "l5nax": "Quand",
  "la02kz": "Les valeurs des variables de la classe '{0}' pour cette source. {1}",
- "la2od0": "Requises : lues par les scénarios, définies par aucun dictionnaire",
+ "14zi3vu": "Requises : lues par les scénarios, valorisées par aucun dictionnaire",
  "la7wic": "Aucune définition de test ne la couvre.",
  "laoouz": "aucun cas ne le fait échouer : ajoutez un cas où il doit échouer",
  "lei1g4": "Ce que fait cette étape et ce que signifient ses paramètres",
@@ -3743,5 +3743,6 @@
  "1m9bg14": "Retour au dossier affiché avant : {0}",
  "1jdytqb": "Retour au dossier affiché avant (aucun pour l'instant)",
  "1eit506": "Remonter au dossier parent : {0}",
- "1tfjbxl": "Remonter au dossier parent (aucun : c'est le sommet)"
+ "1tfjbxl": "Remonter au dossier parent (aucun : c'est le sommet)",
+ "36dlig": "Vérification des clés…"
 }

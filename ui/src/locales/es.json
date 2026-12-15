@@ -2430,7 +2430,7 @@
  "c0v7b": "{0}Informe",
  "c1f14j": "el componente",
  "c1o2qf": "Informe…",
- "c1t2e0": "Leídas por los escenarios y definidas por ningún diccionario: {0}. Dé un valor a cada una abajo (o añada un diccionario): el run no puede empezar sin ellas.",
+ "1iud63q": "Leídas por los escenarios y sin valor en ningún diccionario: {0}. Dé un valor a cada una abajo (o añada un diccionario): el run no puede empezar sin ellas.",
  "c26gf1": "lo que ejecuta esta aplicación testsuit",
  "c2zp58": "Contar este resultado como cumplido, con el motivo",
  "c32odp": "la respuesta de este paso (las variables de los pasos anteriores)",
@@ -2953,7 +2953,7 @@
  "l4zlbi": "La exportación se canceló.",
  "l5nax": "Cuándo",
  "la02kz": "Los valores de las variables de la clase '{0}' para esta fuente. {1}",
- "la2od0": "Obligatorias: leídas por los escenarios, definidas por ningún diccionario",
+ "14zi3vu": "Obligatorias: leídas por los escenarios, sin valor en ningún diccionario",
  "la7wic": "Ninguna definición de test lo cubre.",
  "laoouz": "ningún caso hace que falle: añade un caso en el que deba fallar",
  "lei1g4": "Qué hace este paso y qué significan sus parámetros",
@@ -3743,5 +3743,6 @@
  "1m9bg14": "Volver a la carpeta mostrada antes: {0}",
  "1jdytqb": "Volver a la carpeta mostrada antes (ninguna todavía)",
  "1eit506": "Subir a la carpeta superior: {0}",
- "1tfjbxl": "Subir a la carpeta superior (ninguna: esta es la raíz)"
+ "1tfjbxl": "Subir a la carpeta superior (ninguna: esta es la raíz)",
+ "36dlig": "Comprobando las claves…"
 }

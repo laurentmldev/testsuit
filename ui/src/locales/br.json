@@ -2430,7 +2430,7 @@
  "c0v7b": "{0}Danevell",
  "c1f14j": "ar parzh",
  "c1o2qf": "Danevell…",
- "c1t2e0": "Lennet gant ar senarioù ha termenet gant geriadur ebet: {0}. Roit un talvoud da bep hini amañ dindan (pe ouzhpennit ur geriadur): ne c'hall ket an erounit kregiñ hepto.",
+ "1iud63q": "Lennet gant ar senarioù ha talvoud ebet dezho en ur geriadur: {0}. Roit un talvoud da bep hini amañ dindan (pe ouzhpennit ur geriadur): ne c'hall ket an erounit kregiñ hepto.",
  "c26gf1": "ar pezh a lañs an arload testsuit-mañ",
  "c2zp58": "Kontañ an disoc'h-mañ evel tizhet, gant an abeg",
  "c32odp": "respont ar bazenn-mañ (argemmennoù ar pazennoù a-raok)",
@@ -2953,7 +2953,7 @@
  "l4zlbi": "Nullet eo bet an ezporzhiañ.",
  "l5nax": "Pegoulz",
  "la02kz": "Talvoudoù argemmennoù ar rumm '{0}' evit ar vammenn-mañ. {1}",
- "la2od0": "Ret: lennet gant ar senarioù, termenet gant geriadur ebet",
+ "14zi3vu": "Ret: lennet gant ar senarioù, talvoud ebet en ur geriadur",
  "la7wic": "Termenadur test ebet n'en golo.",
  "laoouz": "degouezh ebet ne laka anezhi da c'hwitañ: ouzhpennit un degouezh ma rank c'hwitañ",
  "lei1g4": "Ar pezh a ra ar bazenn-mañ ha petra a dalvez he arventennoù",
@@ -3743,5 +3743,6 @@
  "1m9bg14": "Distreiñ d'an teuliad diskouezet a-raok : {0}",
  "1jdytqb": "Distreiñ d'an teuliad diskouezet a-raok (hini ebet c'hoazh)",
  "1eit506": "Pignat d'an teuliad kar : {0}",
- "1tfjbxl": "Pignat d'an teuliad kar (hini ebet : amañ eo al lein)"
+ "1tfjbxl": "Pignat d'an teuliad kar (hini ebet : amañ eo al lein)",
+ "36dlig": "O wiriañ an alc'hwezioù…"
 }

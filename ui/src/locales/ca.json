@@ -2430,7 +2430,7 @@
  "c0v7b": "{0}Informe",
  "c1f14j": "el component",
  "c1o2qf": "Informe…",
- "c1t2e0": "Llegides pels escenaris i definides per cap diccionari: {0}. Doneu un valor a cadascuna a sota (o afegiu un diccionari): el run no pot començar sense elles.",
+ "1iud63q": "Llegides pels escenaris i sense valor en cap diccionari: {0}. Doneu un valor a cadascuna a sota (o afegiu un diccionari): el run no pot començar sense elles.",
  "c26gf1": "el que executa aquesta aplicació testsuit",
  "c2zp58": "Compta aquest resultat com a complert, amb el motiu",
  "c32odp": "la resposta d'aquest pas (les variables dels passos anteriors)",
@@ -2953,7 +2953,7 @@
  "l4zlbi": "L'exportació s'ha cancel·lat.",
  "l5nax": "Quan",
  "la02kz": "Els valors de les variables de la classe '{0}' per a aquesta font. {1}",
- "la2od0": "Obligatòries: llegides pels escenaris, definides per cap diccionari",
+ "14zi3vu": "Obligatòries: llegides pels escenaris, sense valor en cap diccionari",
  "la7wic": "Cap definició de test no el cobreix.",
  "laoouz": "cap cas no el fa fallar: afegeix un cas en què hagi de fallar",
  "lei1g4": "Què fa aquest pas i què signifiquen els seus paràmetres",
@@ -3743,5 +3743,6 @@
  "1m9bg14": "Torna a la carpeta mostrada abans: {0}",
  "1jdytqb": "Torna a la carpeta mostrada abans (cap encara)",
  "1eit506": "Puja a la carpeta superior: {0}",
- "1tfjbxl": "Puja a la carpeta superior (cap: aquesta és l'arrel)"
+ "1tfjbxl": "Puja a la carpeta superior (cap: aquesta és l'arrel)",
+ "36dlig": "Comprovant les claus…"
 }
