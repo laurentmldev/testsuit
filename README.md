@@ -476,7 +476,9 @@ Datapacks tab does for the tests repositories:
   an optional tag, and pushes them;
 - *Pull…* fetches and fast-forwards the branch (the local changes stay, unless upstream changed one of those files);
 - credentials are typed for one pull or push and never stored. With login off, *none* uses this machine's own git
-  configuration (credential helper, SSH agent); with login on, a push needs your own;
+  configuration (credential helper, SSH agent); with login on, a push needs your own. The method picked (user and
+  token by default, SSH key passphrase, or none) and the user name are remembered in this browser for the next pull
+  or push;
 - branches stay with your own git tools.
 
 **Git and certificates.** Pull, push and clone talk to the git server with the machine's own `git`. A company's git
@@ -499,7 +501,7 @@ folds; a chain of folders holding nothing else is one line).
 
 - *Quick search* keeps the files whose name or text holds what is typed (case ignored), with the lines that do: a click
   opens the file at that line.
-- Clicking a card's name opens the file you opened last in it (the first scenario file the first time), remembered in
+- Clicking a card (anywhere but on its file rows and buttons) opens the file you opened last in it (the first scenario file the first time), remembered in
   this browser per user and workspace.
 - *add testcase* adds a scenario file to it, *add unit test* its unit tests file, and *New folder* (also the **+** of a
   folder) a folder of scenarios with its first scenario file.

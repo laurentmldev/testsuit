@@ -181,11 +181,29 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
 export type Credentials = ReturnType<typeof useCredentials>;
 
 const GIT_USER = "tsq.git.user";
+const GIT_AUTH = "tsq.git.auth";      // the credentials method picked last: token, ssh or none
 
 /** Git credentials typed for one request (a push, a clone, a pull): kept in this component's state only, never stored.
  * Asked as a user and token first. optional: "none" may be picked (a public repository, to read it). */
-export function useCredentials(optional = false, initial: "token" | "ssh" | "none" = "token") {
-  const [auth, setAuth] = useState<string>(initial);
+export function useCredentials(optional = false) {
+  // the method picked last (user and token by default) is kept in this browser, for every pull and push
+  const [auth, setStoredAuth] = useState<string>(() => {
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(GIT_AUTH);
+    } catch {
+      // no storage: the default
+    }
+    return stored === "ssh" || (stored === "none" && optional) ? stored : "token";
+  });
+  const setAuth = (v: string) => {
+    setStoredAuth(v);
+    try {
+      localStorage.setItem(GIT_AUTH, v);
+    } catch {
+      // private window: not remembered
+    }
+  };
   // the user name (never the token or passphrase) is kept in this browser, like the commit author
   const [username, setStoredUsername] = useState<string>(() => {
     try {

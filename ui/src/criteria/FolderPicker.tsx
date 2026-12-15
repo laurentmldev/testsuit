@@ -120,7 +120,7 @@ export function FolderPicker({ mode }: { mode: ExploitMode }) {
                  aria-label={tr("Folder path")} title={tr("Type a path and press Enter to go there")} />
           <button type="submit" className="small">{tr("Go")}</button>
         </form>
-        <ul className="folder-list tree">
+        <ul className="folder-list tree-box">
           {listing?.parent && <li><button className="link" onClick={() => browse(listing.parent!)}>..</button></li>}
           {listing?.folders.map((name) => (
             <li key={name}><button className="link" onClick={() => browse(join(listing.path, name))}>{name}</button></li>
