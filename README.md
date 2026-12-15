@@ -499,7 +499,7 @@ folds; a chain of folders holding nothing else is one line).
 
 - *Quick search* keeps the files whose name or text holds what is typed (case ignored), with the lines that do: a click
   opens the file at that line.
-- Clicking a card's name opens the file you opened last in it (the first scenario file the first time), remembered in
+- Clicking a card (anywhere but on its file rows and buttons) opens the file you opened last in it (the first scenario file the first time), remembered in
   this browser per user and workspace.
 - *add testcase* adds a scenario file to it, *add unit test* its unit tests file, and *New folder* (also the **+** of a
   folder) a folder of scenarios with its first scenario file.

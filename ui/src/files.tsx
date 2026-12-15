@@ -209,7 +209,7 @@ export function FileBrowser({ base, query, initial, line, plot, inputs }: { base
   const picked = selected && changes[selected.path];
   return (
     <div className="file-browser">
-      <div className="tree">
+      <div className="tree-box">
         {error && <div className="error-box">{error}</div>}
         {inputs && inputs.length > 0 && (
           <div className="banner warn small inputs-changed">

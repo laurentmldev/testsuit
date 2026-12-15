@@ -16,7 +16,7 @@
 // markers, the help of the criterion under the cursor and a palette of checks to add; the unit tests
 // with their coverage; the data of the cases as a table and a plot. Shared by tsqd (on an editing
 // session) and the exploit mode of the testsuit app (on a folder): everything goes through the adapter.
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { Dialog } from "../fields";
 import { CodeEditor, type Marker } from "../monaco";
@@ -539,16 +539,22 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
     return e ? <span className="count bad">{e}</span> : mine.length ? <span className="count warn">{mine.length}</span> : null;
   };
   const row = (path: string, label: string, extra?: ReactNode, depth = 0) => (
-    <div key={path} className={classes("tree-row", current === path && "selected")} style={{ paddingLeft: 8 + depth * 12 }} onClick={() => open(path)} title={path}>
+    <div key={path} className={classes("tree-row", current === path && "selected")} style={{ paddingLeft: 8 + depth * 12 }} onClick={(e) => { e.stopPropagation(); open(path); }} title={path}>
       <span className="tree-name">{label}</span>{extra}
     </div>
   );
   const last = utests.find((u) => u.last)?.last;
   const inside = (f: string) => (f.startsWith(`${s.path}/`) ? f.slice(s.path.length + 1) : f);
   const mine = current !== null && cardFiles(s, utests).includes(current);
+  // a click anywhere on the card picks it, except on its file rows and buttons (they do their own), or to end a text selection
+  const pickOnCard = (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("button, a, input, select, textarea")) return;
+    if (window.getSelection()?.toString()) return;
+    onPick();
+  };
   return (
-    <div className={classes("tree-group crit-scenario", mine && "has-current")}>
-      <div className="tree-group-title crit-card-title" title={tr("{0}: open the file you opened last in it", s.path)} onClick={onPick}>
+    <div className={classes("tree-group crit-scenario crit-card", mine && "has-current")} title={tr("{0}: open the file you opened last in it", s.path)} onClick={pickOnCard}>
+      <div className="tree-group-title crit-card-title">
         <span className="crit-card-name">{s.name}</span>
         {last && <span className={classes("badge", last.ok && last.fully_covered ? "ok" : last.ok ? "warn" : "bad")}
           title={tr("{0}/{1} case(s) as expected; {2}", last.cases_ok, last.cases, last.fully_covered ? "every check covered" : "some checks not covered")}>
@@ -565,7 +571,7 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
           <div key={f}>
             {row(f, inside(f), <>{count(f)}{hits.get(f)!.count > 0 && <span className="count">{hits.get(f)!.count}</span>}</>)}
             {hits.get(f)!.lines.map((l) => (
-              <div key={l.line} className="tree-row crit-hit" onClick={() => open(f, l.line)} title={l.text}>
+              <div key={l.line} className="tree-row crit-hit" onClick={(e) => { e.stopPropagation(); open(f, l.line); }} title={l.text}>
                 <span className="crit-hit-line">{l.line}</span><span className="crit-hit-text">{l.text.trim()}</span>
               </div>
             ))}

@@ -313,7 +313,8 @@ tr.finally-row td { color: var(--muted); }
 
 /* files and logs */
 .file-browser { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 10px; min-height: 420px; }
-.tree { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: auto; padding: 4px 0; max-height: 70vh; }
+/* not ".tree": Monaco's suggestion list has a "tree" element, which that padding and border cut at the bottom */
+.tree-box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: auto; padding: 4px 0; max-height: 70vh; }
 .tree-row { padding: 2px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 6px; align-items: center; }
 .tree-row:hover { background: var(--panel-2); }
 .tree-row.selected { background: var(--accent-soft); color: var(--accent); }
@@ -425,7 +426,7 @@ tr.finally-row td { color: var(--muted); }
 .dialog > footer { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); flex-wrap: wrap; }
 .dialog .field { grid-template-columns: 150px minmax(0, 1fr); }
 .dialog-browser .file-browser { min-height: 320px; }
-.dialog-browser .tree { max-height: 45vh; }
+.dialog-browser .tree-box { max-height: 45vh; }
 .publish { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
 .diff-files { border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 270px; }
 .status { font-family: var(--mono); font-weight: 700; width: 14px; }
@@ -938,18 +939,22 @@ table.grid tr.focused td { background: var(--accent-soft); transition: backgroun
 .crit-editor { display: flex; flex-direction: column; height: calc(100vh - var(--topbar-h, 46px)); }
 .crit-editor .session-bar { flex-shrink: 0; }
 .crit-main { flex: 1; display: grid; grid-template-columns: 260px minmax(0, 1fr) 340px; min-height: 0; }
-@media (min-width: 1600px) { .crit-main { grid-template-columns: 300px minmax(0, 1fr) 340px; } }
-@media (min-width: 2000px) { .crit-main { grid-template-columns: 340px minmax(0, 1fr) 360px; } }
+@media (min-width: 1400px) { .crit-main { grid-template-columns: 300px minmax(0, 1fr) 340px; } }
+@media (min-width: 1600px) { .crit-main { grid-template-columns: 360px minmax(0, 1fr) 340px; } }
+@media (min-width: 2000px) { .crit-main { grid-template-columns: 440px minmax(0, 1fr) 360px; } }
+@media (min-width: 2400px) { .crit-main { grid-template-columns: 520px minmax(0, 1fr) 380px; } }
 @media (max-width: 1250px) { .crit-main { grid-template-columns: 220px minmax(0, 1fr); } .crit-side { display: none; } }
-.crit-tree { overflow-x: hidden; }
+.crit-tree { overflow-x: hidden; scrollbar-width: thin; }
 .crit-tree .crit-empty { padding: 8px 10px; }
 /* the cards fit the panel: long names wrap over several lines instead of widening it */
 .crit-tree .tree-row { white-space: normal; overflow: visible; align-items: flex-start; }
 .crit-tree .tree-name { overflow-wrap: anywhere; word-break: break-word; display: block; }
 .crit-tree .tree-group-title { flex-wrap: wrap; row-gap: 3px; }
 .crit-tree .tree-sub { overflow-wrap: anywhere; }
-.crit-card-title { cursor: pointer; }
-.crit-card-title:hover .crit-card-name { text-decoration: underline; }
+/* a click anywhere on a card opens it (its file rows and buttons do their own) */
+.crit-card { cursor: pointer; }
+.crit-card:hover { background: color-mix(in srgb, var(--panel-2) 45%, transparent); }
+.crit-card:hover .crit-card-name { text-decoration: underline; }
 .crit-card-name { overflow-wrap: anywhere; min-width: 0; }
 .crit-scenario.has-current .crit-card-name { color: var(--accent); }
 .crit-card-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px 2px 13px; }
@@ -1055,7 +1060,7 @@ button.mini { padding: 1px 7px; font-size: 11.5px; line-height: 1.5; border-radi
 .folder-button .count { flex: none; }
 .folder-list { list-style: none; margin: 0; padding: 0; }
 .folder-list li { padding: 2px 10px; overflow-wrap: anywhere; }
-.folder-list.tree { max-height: 45vh; margin-top: 6px; }
+.folder-list.tree-box { max-height: 45vh; margin-top: 6px; }
 .folder-go { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .folder-go code { overflow-wrap: anywhere; }
 
