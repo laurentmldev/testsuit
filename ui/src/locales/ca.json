@@ -2436,7 +2436,7 @@
  "c0v7b": "{0}Informe",
  "c1f14j": "el component",
  "c1o2qf": "Informe…",
- "c1t2e0": "Llegides pels escenaris i definides per cap diccionari: {0}. Doneu un valor a cadascuna a sota (o afegiu un diccionari): el run no pot començar sense elles.",
+ "1iud63q": "Llegides pels escenaris i sense valor en cap diccionari: {0}. Doneu un valor a cadascuna a sota (o afegiu un diccionari): el run no pot començar sense elles.",
  "c26gf1": "el que executa aquesta aplicació testsuit",
  "c2zp58": "Compta aquest resultat com a complert, amb el motiu",
  "c32odp": "la resposta d'aquest pas (les variables dels passos anteriors)",
@@ -2960,7 +2960,7 @@
  "l4zlbi": "L'exportació s'ha cancel·lat.",
  "l5nax": "Quan",
  "la02kz": "Els valors de les variables de la classe '{0}' per a aquesta font. {1}",
- "la2od0": "Obligatòries: llegides pels escenaris, definides per cap diccionari",
+ "14zi3vu": "Obligatòries: llegides pels escenaris, sense valor en cap diccionari",
  "la7wic": "Cap definició de test no el cobreix.",
  "laoouz": "cap cas no el fa fallar: afegeix un cas en què hagi de fallar",
  "lei1g4": "Què fa aquest pas i què signifiquen els seus paràmetres",
@@ -3738,5 +3738,6 @@
  "zutmt0": "la sonda de l'altre component o algunes de les seves ordres passen per aquest (via)",
  "zwysz7": "Etiquetes dinàmiques",
  "zz4lgd": "entrada {0}",
- "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació"
+ "zzgpm1": "aquest pas i els següents s'executen de nou, i després es torna a demanar aquesta operació",
+ "36dlig": "Comprovant les claus…"
 }

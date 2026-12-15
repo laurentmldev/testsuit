@@ -2611,7 +2611,8 @@ open a scratch clone.
 - **Its Criteria subtab** runs exploit_runner on the tsqd host, as the exploit mode of the testsuit app does
   ([exploit README](../exploit/README.md#running-exploit_runner-from-the-web-ui)), with:
   - scenarios of the workspaces (scenario folders or files, or exploit_runner configurations);
-  - dictionaries, and keys explored and set by hand (those the scenarios read and no dictionary defines are required);
+  - dictionaries, and keys explored and set by hand (those the scenarios read and no dictionary gives a value, defining
+    them nowhere or leaving them empty, are required);
   - data of the runs (`storage.runs`).
 
   Each run is kept in `<storage.root>/exploit/`.

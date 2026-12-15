@@ -994,7 +994,8 @@ The checks run on test results are mexploit scenarios: YAML files of entries, ea
 - its *Run* subtab, which runs exploit_runner on:
   - scenarios: folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page with
     their sessions to pick, their full details in a dialog;
-  - dictionaries, and keys explored and set by hand (those the scenarios read and no dictionary defines are required);
+  - dictionaries, and keys explored and set by hand (those the scenarios read and no dictionary gives a value, defining
+    them nowhere or leaving them empty, are required);
   - data picked in the page, for every session or specialized per session;
 - **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV);
 - the tools, each a top-level tab of its own:
