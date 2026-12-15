@@ -455,13 +455,37 @@ Both modes work on a list of workspaces, picked in the UI, each browser on its o
   - Those of `server.workspaces` of `[sequencer]`.
   - Those added with *Add repository…*: cloned by git URL into `<storage.root>/workspaces`, listed in
     `<storage.root>/workspaces.yml`.
-- the **exploit mode** (the folder button of the top bar, *Change workspace…* in the Criteria bar): folders of this
-  machine.
+- the **exploit mode** (the folder button of the top bar, *Change workspace…* in the bar of the *Run* and *Edit*
+  subtabs of Criteria, which share it): folders of this machine.
   - Those of `exploit.folder` and `exploit.folders` in `testsuit.toml`.
   - Those added from the UI, remembered in `exploit_workspaces.json` of the user's configuration folder.
   - Each browser keeps the one it picked. The routes `/x/w/<id>/criteria/...` and `/x/w/<id>/exploit/...` are those
     of workspace `<id>`; `/x/criteria` and `/x/exploit` those of the default one (the shared workspace opened last,
     `--folder`, or `exploit.folder`).
+
+**Git in the exploit mode.** A workspace whose folder is in a git work tree shows its git state in that bar, as the
+Datapacks tab does for the tests repositories:
+
+- its branch and revision, the local changes not committed (*Show changes…*: file by file, as a patch, reverted), the
+  commits not pushed and the new upstream ones;
+- *Commit and push…* commits the changes of the workspace's folder in your name (files outside it are left alone), with
+  an optional tag, and pushes them;
+- *Pull…* fetches and fast-forwards the branch (the local changes stay, unless upstream changed one of those files);
+- credentials are typed for one pull or push and never stored. With login off, *none* uses this machine's own git
+  configuration (credential helper, SSH agent); with login on, a push needs your own;
+- branches stay with your own git tools.
+
+**The left panel of the criteria editor** (*Edit*) lists the scenarios as cards grouped by their folder tree (a folder
+folds; a chain of folders holding nothing else is one line).
+
+- *Quick search* keeps the files whose name or text holds what is typed (case ignored), with the lines that do: a click
+  opens the file at that line.
+- Clicking a card's name opens the file you opened last in it (the first scenario file the first time), remembered in
+  this browser per user and workspace.
+- *add testcase* adds a scenario file to it, *add unit test* its unit tests file, and *New folder* (also the **+** of a
+  folder) a folder of scenarios with its first scenario file.
+- *Edit* and *Run* share the last browsed location: *Edit* opens on the scenario the *Run* scenario picker browsed last,
+  and that picker opens on the scenario last opened in *Edit*.
 
 A workspace is **shared** or **personal**:
 

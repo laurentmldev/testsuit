@@ -25,13 +25,12 @@ import { IssuesTab } from "./Issues";
 import { initialPicks, SectionPicker, sectionsText, Sha256Line, type SectionDef, type SectionPick } from "./Review";
 import { NavIcon } from "../navicons";
 import { KeysExplorer } from "../editor/KeysExplorer";
-import { CredentialsFields, RepoPushDialog, splitPatch, useCredentials } from "../editor/Publish";
-import { DiffView } from "../monaco";
+import { CredentialsFields, LocalChangesDialog, RepoPushDialog, useCredentials } from "../editor/Publish";
 import { WorkspacePicker, WorkspaceScope } from "../editor/workspace";
 import { RunGraph } from "./Run";
 import { Named } from "../kinds";
 import { Dialog, Field, Section, Text } from "../fields";
-import { barToggle, attempt, classes, Markdown, navigate, notify, openInNewTab, setQuery, Spinner, type Route } from "../util";
+import { barToggle, classes, Markdown, navigate, notify, openInNewTab, setQuery, Spinner, type Route } from "../util";
 import { i18nTexts, tr, trx } from "../i18n";
 
 const INTRO = tr("Each **test definition** gives one datapack: pick one to see what it is made of, update the versions it is built from, and generate it. The files are read and changed where the sequencer reads them (in place); **Edit workspace files…** (on the right of the workspace bar) opens them in the Editor in a new browser tab, where they can be reviewed and pushed; **Edit** beside **Generate…** opens the test definition picked there.");
@@ -664,7 +663,7 @@ function RepositoryBanners({ repo, onReread, slot }: { repo: string; onReread: (
                   title={tr("Fetch the repository and bring the folder to the latest commit of its branch (commits pushed from elsewhere are only known after a fetch)")
                     + (changes.length ? ". The local changes stay; if upstream changed one of those files, nothing is pulled: commit and push, or revert, it first" : "")} {...needs("editor")}>{tr("Pull…")}</button>
         </>, slot)}
-      {showing && <LocalChangesDialog repo={repo} onClose={() => setShowing(false)} onChanged={reread}
+      {showing && <LocalChangesDialog name={repo} base={`edit/repositories/${encodeURIComponent(repo)}`} onClose={() => setShowing(false)} onChanged={reread}
                                       onPush={branch ? () => { setShowing(false); setPushing(true); } : undefined} />}
       {pushing && <RepoPushDialog repo={repo} onClose={() => { setPushing(false); reread(); }} />}
       {pulling && <PullDialog repo={repo} onClose={() => setPulling(false)} onPulled={() => { setPulling(false); reread(); }} />}
@@ -786,72 +785,3 @@ function RemoveRepositoryDialog({ repo, onClose, onRemoved }: { repo: any; onClo
   );
 }
 
-/** The local changes of the workspace's folder, file by file (what is not committed, against its last commit): downloaded
- * as a patch, reverted file by file or all at once. Commits are never touched here: no merge, no reset. */
-function LocalChangesDialog({ repo, onClose, onChanged, onPush }: {
-  repo: string; onClose: () => void; onChanged: () => void; onPush?: () => void;
-}) {
-  const [diff, setDiff] = useState<any>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [file, setFile] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);   // what a second click reverts: a file, or "all"
-  const [busy, setBusy] = useState(false);
-  const base = `edit/repositories/${encodeURIComponent(repo)}`;
-  const load = () => get(`${base}/diff`).then((d) => {
-    setDiff(d);
-    setFile((f) => (d.files.some((x: any) => x.path === f) ? f : d.files[0]?.path || null));
-  }).catch((e) => setError(e.message));
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repo]);
-  const files = diff ? splitPatch(diff.patch) : {};
-  // the files are given from the root of the repository; reverting takes them from the workspace's folder
-  const folderOf = (path: string) => (diff?.folder && path.startsWith(`${diff.folder}/`) ? path.slice(diff.folder.length + 1) : path);
-  const revert = async (what: string) => {
-    if (confirm !== what) {
-      setConfirm(what);
-      return;
-    }
-    setBusy(true);
-    setConfirm(null);
-    const r = await attempt(() => post(`${base}/revert`, what === "all" ? {} : { paths: [folderOf(what)] }));
-    setBusy(false);
-    if (r) {
-      notify(tr("reverted: {0} file{1}", r.reverted.length, r.reverted.length === 1 ? "" : "s"));
-      onChanged();
-      load();
-    }
-  };
-  return (
-    <Dialog title={tr("Local changes of {0}", repo)} onClose={onClose} wide footer={
-      <>
-        {diff?.files.length > 0 && <a className="button" href={url(`${base}/diff?download=true`)} download title={tr("The changes as a patch file, to apply at the root of the repository with git apply")}>{tr("Download patch")}</a>}
-        {diff?.files.length > 0 && <button className="danger" disabled={busy} onClick={() => revert("all")} {...needs("editor")}>
-          {confirm === "all" ? tr("Click again: revert all {0} files", diff.files.length) : tr("Revert all…")}</button>}
-        {onPush && diff?.files.length > 0 && <button className="primary" onClick={onPush} {...needs("editor")}>{tr("Commit and push…")}</button>}
-      </>
-    }>
-      <p className="muted small">{trx("What is not committed in the workspace's folder, against its last commit{0}. Reverting puts a file back as committed, and deletes a new one: it cannot be undone.{1}", diff?.base ? <> (<code>{diff.base.slice(0, 10)}</code>{diff.branch ? <>{" "}{trx("on {0}", <code>{diff.branch}</code>)}</> : null})</> : null, diff?.ahead ? tr(" {0} commit{1} not pushed: not shown here, and never reverted.", diff.ahead, diff.ahead > 1 ? "s are" : " is") : "")}</p>
-      {error && <div className="error-box">{error}</div>}
-      {!diff && !error && <Spinner text={tr("Reading the local changes…")} />}
-      {diff && !diff.files.length && <p>{tr("No local change: the folder is as committed.")}</p>}
-      {diff && diff.files.length > 0 && (
-        <div className="publish">
-          <div className="diff-files">
-            {diff.files.map((f: any) => (
-              <div key={f.path} className={classes("tree-row", file === f.path && "selected")} onClick={() => { setFile(f.path); setConfirm(null); }}>
-                <span className={classes("status", `st-${f.status[0]}`)}>{f.status[0]}</span> {f.path}
-              </div>
-            ))}
-          </div>
-          <div className="diff-view">
-            {file && files[file] ? <DiffView key={file} original={files[file].before} modified={files[file].after} height={300} /> : <p className="muted">{file ? tr("binary file") : ""}</p>}
-            {file && <button className="small danger" disabled={busy} onClick={() => revert(file)} {...needs("editor")}>
-              {confirm === file ? tr("Click again: revert {0}", file.split("/").pop()) : tr("Revert this file…")}</button>}
-          </div>
-        </div>
-      )}
-    </Dialog>
-  );
-}

@@ -26,9 +26,9 @@ export type ApiScope = "seq" | "x";
 let scope: ApiScope = "seq";
 let sequencerOn = true;
 // the routes of the exploit mode (testsuit.exploit.editor.standalone): the others are always the sequencer's
-const EXPLOIT_ROUTES = new Set(["criteria", "exploit", "plot", "extract", "tools", "mode", "folder", "folders", "plugins", "config", "sources", "workspaces"]);
+const EXPLOIT_ROUTES = new Set(["criteria", "exploit", "plot", "extract", "tools", "mode", "folder", "folders", "plugins", "config", "sources", "workspaces", "git"]);
 // those of one of its workspaces: x/w/<id>/criteria..., the workspace this browser works on (setExploitWorkspace)
-const WORKSPACE_ROUTES = new Set(["criteria", "exploit"]);
+const WORKSPACE_ROUTES = new Set(["criteria", "exploit", "git"]);
 let exploitWorkspace: string | null = null;
 
 /** The workspace of the exploit mode this browser works on (null: the default one of the server). */

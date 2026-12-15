@@ -21,12 +21,15 @@ import { ApiError } from "../api";
 import { Dialog } from "../fields";
 import { CodeEditor, type Marker } from "../monaco";
 import { attempt, classes, Markdown, notify, relPath, Spinner } from "../util";
-import type { CriteriaAdapter, CriterionInfo, Description, FileDoc, Overview, Problem, RequirementsList, RunEntry, ScenarioInfo, UtestsInfo } from "./adapter";
+import type { CriteriaAdapter, CriterionInfo, Description, FileDoc, Overview, Problem, RequirementsList, RunEntry, ScenarioInfo, SearchMatch, UtestsInfo } from "./adapter";
+import { currentUsername, needs } from "../auth";
+import { lastPath, rememberPath } from "../secrets";
 import { DataView } from "./DataView";
 import { setCriteriaContext } from "./expressions";
 import { entries, entryAt, fieldsOf, freeEntryName, templateEntryName, templateNamed, type Entry } from "./scenario";
 import { UnitTests } from "./UnitTests";
 import { UTESTS_SCHEMA } from "./utestsSchema";
+import { WORKSPACE_FILES_CHANGED } from "./WorkspaceGit";
 import { tr, trx } from "../i18n";
 
 type SaveState = "saved" | "pending" | "saving" | "error" | "conflict";
@@ -38,6 +41,53 @@ const isTable = (p: string) => /\.(csv|tsv|txt)$/i.test(p);
 const base = (p: string) => p.split("/").pop() || p;
 const dirOf = (p: string) => p.split("/").slice(0, -1).join("/");
 
+/** Every file of a scenario's card: its scenario files, libraries, included files, unit tests and their data. */
+function cardFiles(s: ScenarioInfo, utests: UtestsInfo[]): string[] {
+  return [...s.files, ...s.critlibs, ...(s.included || []), ...utests.flatMap((u) => [u.path, ...(u.cases || []).flatMap((c) => c.data_files)])];
+}
+
+// the file last opened in each card, per user and workspace, in this browser
+const lastKey = (label: string) => `testsuit.criteria.last:${currentUsername() || ""}:${label}`;
+function lastFiles(label: string): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(lastKey(label)) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+function rememberLast(label: string, scenario: string, file: string) {
+  try {
+    localStorage.setItem(lastKey(label), JSON.stringify({ ...lastFiles(label), [scenario]: file }));
+  } catch { /* private window: not remembered */ }
+}
+
+/** A folder of the left panel: its scenario cards and subfolders (a chain of folders with nothing else is one). */
+interface FolderNode { path: string; label: string; folders: FolderNode[]; scenarios: ScenarioInfo[] }
+function folderTree(scenarios: ScenarioInfo[]): FolderNode {
+  const root: FolderNode = { path: "", label: "", folders: [], scenarios: [] };
+  for (const s of scenarios) {
+    let node = root;
+    for (const part of dirOf(s.path).split("/").filter(Boolean)) {
+      const path = node.path ? `${node.path}/${part}` : part;
+      let next = node.folders.find((f) => f.path === path);
+      if (!next) node.folders.push(next = { path, label: part, folders: [], scenarios: [] });
+      node = next;
+    }
+    node.scenarios.push(s);
+  }
+  const compress = (n: FolderNode): FolderNode => {
+    n.folders = n.folders.map(compress).sort((a, b) => a.label.localeCompare(b.label));
+    while (n.path && n.folders.length === 1 && !n.scenarios.length) {
+      const only = n.folders[0];
+      n = { ...only, label: `${n.label}/${only.label}` };
+    }
+    return n;
+  };
+  const top = compress(root);
+  // one folder holding everything: shown as it is, not as a folder of the root
+  return top.scenarios.length || top.folders.length !== 1 ? top : { ...top, folders: [compress(top.folders[0])] };
+}
+
 function scenarioOf(ov: Overview | null, path: string | null): ScenarioInfo | null {
   if (!ov || !path) return null;
   const direct = ov.scenarios.find((s) => s.files.includes(path) || s.critlibs.includes(path) || s.included?.includes(path));
@@ -47,7 +97,7 @@ function scenarioOf(ov: Overview | null, path: string | null): ScenarioInfo | nu
   return null;
 }
 
-export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
+export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
   adapter: CriteriaAdapter;
   /** shown above the editor: what it edits, and the host's own actions */
   bar?: (ov: Overview | null) => ReactNode;
@@ -55,20 +105,59 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
   scope?: string | null;
   file: string | null;
   onFile: (path: string | null) => void;
+  /** the "last browsed location" this editor shares with a file picker (secrets.ts lastPath): the folder of the
+   *  scenario open here is remembered under it, and the editor opens on the scenario there */
+  memory?: string;
 }) {
   const [ov, setOv] = useState<Overview | null>(null);
   const [ovError, setOvError] = useState<string | null>(null);
   const reload = useCallback(() => adapter.overview().then((o) => { setOv(o); setOvError(null); }).catch((e) => setOvError(e.message)), [adapter]);
   useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {          // a pull or a revert of the workspace (WorkspaceGit)
+    window.addEventListener(WORKSPACE_FILES_CHANGED, reload);
+    return () => window.removeEventListener(WORKSPACE_FILES_CHANGED, reload);
+  }, [reload]);
 
   const scenarios = useMemo(() => (ov?.scenarios || []).filter((s) => !scope || s.path === scope || s.path.startsWith(scope.replace(/\/?$/, "/"))), [ov, scope]);
   const scenario = scenarioOf(ov, file);
+  useEffect(() => {
+    if (scenario && file) rememberLast(adapter.label, scenario.path, file);
+    if (scenario && memory && ov) rememberPath(memory, `${ov.root.replace(/[\\/]$/, "")}/${scenario.path}`);
+  }, [adapter.label, scenario?.path, file]);    // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── the quick search of the left panel: file names and contents ───
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<Map<string, SearchMatch> | null>(null);
+  const [searching, setSearching] = useState(false);
+  const searchPaths = useMemo(() => scenarios.flatMap((s) => cardFiles(s, (ov?.utests || []).filter((u) => s.utests.includes(u.path)))), [scenarios, ov]);
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) { setHits(null); setSearching(false); return; }
+    let current = true;
+    setSearching(true);
+    const t = window.setTimeout(() => {
+      adapter.search(q, searchPaths)
+        .then((r) => current && setHits(new Map(r.matches.map((m) => [m.path, m]))))
+        .catch((e) => { if (current) { setHits(new Map()); notify(e.message, "error"); } })
+        .finally(() => current && setSearching(false));
+    }, 250);
+    return () => { current = false; window.clearTimeout(t); };
+  }, [adapter, query, searchPaths]);
   // a scenario file, or a file a scenario file includes (Jinja): entries of the scenario either way
   const isScenarioDoc = (p: string | null): p is string => !!p && (isScenarioFile(p) || !!scenario?.included?.includes(p));
-  // a file to start with: the first scenario file
+  // a file to start with: in the scenario of the last browsed location (shared with the Run page's picker), the file
+  // last opened in it; else the first scenario file
   useEffect(() => {
-    if (ov && !file && scenarios[0]?.files[0]) onFile(scenarios[0].files[0]);
-  }, [ov, file, scenarios, onFile]);
+    if (!ov || file || !scenarios[0]?.files[0]) return;
+    const root = ov.root.replace(/\\/g, "/").replace(/\/$/, "");
+    const last = memory ? lastPath(memory)?.replace(/\\/g, "/").replace(/\/$/, "") : null;
+    const rel = last && last.startsWith(`${root}/`) ? last.slice(root.length + 1) : null;
+    const there = rel ? scenarios.find((s) => rel === s.path || rel.startsWith(`${s.path}/`)) || scenarios.find((s) => s.path.startsWith(`${rel}/`)) : null;
+    const s = there || scenarios[0];
+    const remembered = lastFiles(adapter.label)[s.path];
+    const ov_utests = ov.utests.filter((u) => s.utests.includes(u.path));
+    onFile(remembered && cardFiles(s, ov_utests).includes(remembered) ? remembered : s.files[0]);
+  }, [ov, file, scenarios, onFile]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── the open file ─────────────────────────────────────────────────
   const [doc, setDoc] = useState<FileDoc | null>(null);
@@ -276,6 +365,47 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
   };
 
   const utestsOf = (s: ScenarioInfo) => (ov?.utests || []).filter((u) => s.utests.includes(u.path));
+  // a card picked: the file last opened in it, else its first scenario file
+  const pickCard = (s: ScenarioInfo) => {
+    const last = lastFiles(adapter.label)[s.path];
+    const target = last && cardFiles(s, utestsOf(s)).includes(last) ? last : s.files[0];
+    if (target) open(target);
+  };
+  const tree = useMemo(() => folderTree(scenarios), [scenarios]);
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const toggleFolder = (path: string) => setFolded((f) => { const n = new Set(f); if (n.has(path)) n.delete(path); else n.add(path); return n; });
+  const [newFolder, setNewFolder] = useState<string | null>(null);     // the folder the new one goes in
+  const matchesCard = (s: ScenarioInfo) => !hits || s.name.toLowerCase().includes(query.trim().toLowerCase())
+    || cardFiles(s, utestsOf(s)).some((f) => hits.has(f));
+  const hasCards = (n: FolderNode): boolean => n.scenarios.some(matchesCard) || n.folders.some(hasCards);
+  const renderFolder = (n: FolderNode, depth: number): ReactNode => {
+    const cards = n.scenarios.filter(matchesCard).map((s) => (
+      <ScenarioTree key={s.path} s={s} utests={utestsOf(s)} current={file} problems={s.path === scenarioPath ? problems : []} open={open}
+        hits={hits && !s.name.toLowerCase().includes(query.trim().toLowerCase()) ? hits : null} onPick={() => pickCard(s)}
+        onNewFile={() => setCreating({ title: tr("New testcase"), path: `${s.path}/${s.name}_more.mexploit.yml`, help: tr("A scenario file: the scenario files of a folder run in the order of their names."),
+          content: `# More checks of the ${s.name} scenario (mexploit).\n` })}
+        onNewUtests={() => {
+          const dir = /(^|\/)criteria\/[^/]+$/.test(s.path) ? s.path.replace(/(^|\/)criteria\/([^/]+)$/, "$1criteria_utests/$2") : `${dirOf(s.path) ? dirOf(s.path) + "/" : ""}criteria_utests/${s.name}`;
+          const path = `${dir}/utests.yml`;
+          setCreating({ title: tr("Unit tests of the scenario"), path, help: tr("Next to criteria/, in criteria_utests/: never copied into a datapack."), content: utestsSkeleton(s, path) });
+        }}
+        onNewData={(dataDir) => setCreating({ title: tr("New data file of the case"), path: `${dataDir.replace(/\/$/, "")}/data.csv`, help: tr("A table made by hand: a header line, then a value per column, separated by ; (a first column of times)."),
+          content: "Time;value\n0;0\n1;0\n" })} />
+    ));
+    const folders = n.folders.filter(hasCards).map((f) => renderFolder(f, depth + 1));
+    if (!n.path) return <>{folders}{cards}</>;
+    const isFolded = folded.has(n.path) && !hits;
+    return (
+      <div key={n.path} className="crit-folder">
+        <div className="crit-folder-title" style={{ paddingLeft: 6 + depth * 10 }} onClick={() => toggleFolder(n.path)} title={n.path}>
+          <span className="crit-fold">{isFolded ? "▸" : "▾"}</span>
+          <span className="crit-folder-name">{n.label}/</span>
+          <button className="mini crit-folder-add" onClick={(e) => { e.stopPropagation(); setNewFolder(n.path); }} title={tr("New folder in {0}", n.path)} {...needs("editor")}>+</button>
+        </div>
+        {!isFolded && <div className="crit-folder-body" style={{ marginLeft: 6 + depth * 10 }}>{folders}{cards}</div>}
+      </div>
+    );
+  };
   const [utestsPick, setUtestsPick] = useState<string | null>(null);
   const scenarioUtests = scenario ? utestsOf(scenario) : [];
   const shownUtests: UtestsInfo | null = scenarioUtests.find((u) => u.path === utestsPick) || (file && scenarioUtests.find((u) => u.path === file)) || scenarioUtests[0] || null;
@@ -290,20 +420,19 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
       <div className="crit-main">
         <aside className="file-tree crit-tree">
           {ovError && <div className="error-box">{ovError}</div>}
+          {ov && (
+            <div className="crit-tree-tools">
+              <input type="search" className="crit-search" value={query} onChange={(e) => setQuery(e.target.value)}
+                     placeholder={tr("Quick search")} title={tr("Quick search: the files whose name or text holds it (case ignored)")} />
+              {searching && <Spinner />}
+              <button className="mini" onClick={() => setNewFolder(scenario ? dirOf(scenario.path) : tree.folders.length === 1 && !tree.scenarios.length ? tree.folders[0].path : "")}
+                      title={tr("A new folder of scenarios, with its first scenario file")} {...needs("editor")}>{tr("New folder")}</button>
+            </div>
+          )}
           {!ov && !ovError && <Spinner text={tr("Reading the folder…")} />}
           {ov && !scenarios.length && <p className="muted crit-empty">{trx("No scenario here: a scenario is a folder of {0} files (usually {1} in a test definition).", <code>*.mexploit.yml</code>, <code>criteria/&lt;name&gt;/</code>)}</p>}
-          {scenarios.map((s) => (
-            <ScenarioTree key={s.path} s={s} utests={utestsOf(s)} current={file} problems={s.path === scenarioPath ? problems : []} open={open}
-              onNewFile={() => setCreating({ title: tr("New scenario file"), path: `${s.path}/${s.name}_more.mexploit.yml`, help: tr("Scenario files of a folder run in the order of their names."),
-                content: `# More checks of the ${s.name} scenario (mexploit).\n` })}
-              onNewUtests={() => {
-                const dir = /(^|\/)criteria\/[^/]+$/.test(s.path) ? s.path.replace(/(^|\/)criteria\/([^/]+)$/, "$1criteria_utests/$2") : `${dirOf(s.path) ? dirOf(s.path) + "/" : ""}criteria_utests/${s.name}`;
-                const path = `${dir}/utests.yml`;
-                setCreating({ title: tr("Unit tests of the scenario"), path, help: tr("Next to criteria/, in criteria_utests/: never copied into a datapack."), content: utestsSkeleton(s, path) });
-              }}
-              onNewData={(dataDir) => setCreating({ title: tr("New data file of the case"), path: `${dataDir.replace(/\/$/, "")}/data.csv`, help: tr("A table made by hand: a header line, then a value per column, separated by ; (a first column of times)."),
-                content: "Time;value\n0;0\n1;0\n" })} />
-          ))}
+          {ov && !!scenarios.length && renderFolder(tree, -1)}
+          {hits && !hasCards(tree) && <p className="muted small crit-empty">{tr("Nothing matches “{0}”.", query.trim())}</p>}
         </aside>
 
         <section className="crit-center">
@@ -377,6 +506,8 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar }: {
         </aside>
       </div>
       {creating && <CreateDialog {...creating} onClose={() => setCreating(null)} onCreate={create} />}
+      {newFolder !== null && <NewFolderDialog parent={newFolder} onClose={() => setNewFolder(null)}
+        onCreate={(path, content) => { setNewFolder(null); create(path, content); }} />}
     </div>
   );
 }
@@ -396,9 +527,11 @@ cases:
 `;
 }
 
-function ScenarioTree({ s, utests, current, problems, open, onNewFile, onNewUtests, onNewData }: {
-  s: ScenarioInfo; utests: UtestsInfo[]; current: string | null; problems: Problem[]; open: (p: string) => void;
-  onNewFile: () => void; onNewUtests: () => void; onNewData: (dir: string) => void;
+function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewFile, onNewUtests, onNewData }: {
+  s: ScenarioInfo; utests: UtestsInfo[]; current: string | null; problems: Problem[]; open: (p: string, line?: number) => void;
+  /** the quick search's matches: only the card's files that match are listed, with their lines */
+  hits: Map<string, SearchMatch> | null;
+  onPick: () => void; onNewFile: () => void; onNewUtests: () => void; onNewData: (dir: string) => void;
 }) {
   const count = (f: string) => {
     const mine = problems.filter((p) => p.file === f);
@@ -411,10 +544,12 @@ function ScenarioTree({ s, utests, current, problems, open, onNewFile, onNewUtes
     </div>
   );
   const last = utests.find((u) => u.last)?.last;
+  const inside = (f: string) => (f.startsWith(`${s.path}/`) ? f.slice(s.path.length + 1) : f);
+  const mine = current !== null && cardFiles(s, utests).includes(current);
   return (
-    <div className="tree-group crit-scenario">
-      <div className="tree-group-title" title={s.path}>
-        <span>{s.name}</span>
+    <div className={classes("tree-group crit-scenario", mine && "has-current")}>
+      <div className="tree-group-title crit-card-title" title={tr("{0}: open the file you opened last in it", s.path)} onClick={onPick}>
+        <span className="crit-card-name">{s.name}</span>
         {last && <span className={classes("badge", last.ok && last.fully_covered ? "ok" : last.ok ? "warn" : "bad")}
           title={tr("{0}/{1} case(s) as expected; {2}", last.cases_ok, last.cases, last.fully_covered ? "every check covered" : "some checks not covered")}>
           {last.ok ? (last.fully_covered ? "covered" : tr("partly covered")) : "failing"}</span>}
@@ -424,27 +559,45 @@ function ScenarioTree({ s, utests, current, problems, open, onNewFile, onNewUtes
           : s.testdef && <span className="badge" title={tr("No exploit step of {0} (nor of another test definition here) names it: no datapack holds it", s.testdef)}>{tr("unused")}</span>)}
       </div>
       <div className="tree-sub muted small">{s.testdef ? tr("test {0}", s.testdef.split("/").slice(-2, -1)[0] || s.testdef) : s.path}</div>
-      {s.files.map((f) => row(f, base(f), count(f)))}
-      {s.critlibs.map((f) => row(f, base(f), <span className="badge">{tr("library")}</span>))}
-      {(s.included || []).map((f) => row(f, f.startsWith(`${s.path}/`) ? f.slice(s.path.length + 1) : base(f),
-        <>{count(f)}<span className="badge" title={tr("Included by a scenario file ({% include %}): its entries run where it is included")}>{tr("included")}</span></>))}
-      <button className="link small tree-more" onClick={onNewFile}>{tr("+ scenario file")}</button>
-      {utests.map((u) => (
-        <div key={u.path}>
-          {row(u.path, tr("unit tests · {0}", base(u.path)), u.error ? <span className="count bad">!</span> : null)}
-          {(u.cases || []).map((c) => (
-            <div key={c.name}>
-              <div className="tree-row case-row" style={{ paddingLeft: 20 }} title={c.description}>
-                <span className="tree-name muted">{c.name}</span>
-                {c.data_elsewhere && <span className="muted small" title={c.data.join(", ")}>{tr("data outside")}</span>}
-                {c.data[0] && c.data_files.length === 0 && !c.data_elsewhere && <button className="link small" onClick={(e) => { e.stopPropagation(); onNewData(c.data[0]); }}>{tr("+ data")}</button>}
+      {hits ? (
+        // the quick search: the files of the card that match, each with the lines that hold the text
+        cardFiles(s, utests).filter((f) => hits.has(f)).map((f) => (
+          <div key={f}>
+            {row(f, inside(f), <>{count(f)}{hits.get(f)!.count > 0 && <span className="count">{hits.get(f)!.count}</span>}</>)}
+            {hits.get(f)!.lines.map((l) => (
+              <div key={l.line} className="tree-row crit-hit" onClick={() => open(f, l.line)} title={l.text}>
+                <span className="crit-hit-line">{l.line}</span><span className="crit-hit-text">{l.text.trim()}</span>
               </div>
-              {c.data_files.slice(0, 8).map((f) => row(f, base(f), null, 2))}
+            ))}
+          </div>
+        ))
+      ) : (
+        <>
+          {s.files.map((f) => row(f, base(f), count(f)))}
+          {s.critlibs.map((f) => row(f, base(f), <span className="badge">{tr("library")}</span>))}
+          {(s.included || []).map((f) => row(f, inside(f),
+            <>{count(f)}<span className="badge" title={tr("Included by a scenario file ({% include %}): its entries run where it is included")}>{tr("included")}</span></>))}
+          {utests.map((u) => (
+            <div key={u.path}>
+              {row(u.path, tr("unit tests · {0}", base(u.path)), u.error ? <span className="count bad">!</span> : null)}
+              {(u.cases || []).map((c) => (
+                <div key={c.name}>
+                  <div className="tree-row case-row" style={{ paddingLeft: 20 }} title={c.description}>
+                    <span className="tree-name muted">{c.name}</span>
+                    {c.data_elsewhere && <span className="muted small" title={c.data.join(", ")}>{tr("data outside")}</span>}
+                    {c.data[0] && c.data_files.length === 0 && !c.data_elsewhere && <button className="mini" onClick={(e) => { e.stopPropagation(); onNewData(c.data[0]); }}>{tr("add data")}</button>}
+                  </div>
+                  {c.data_files.slice(0, 8).map((f) => row(f, base(f), null, 2))}
+                </div>
+              ))}
             </div>
           ))}
-        </div>
-      ))}
-      {!utests.length && <button className="link small tree-more" onClick={onNewUtests}>{tr("+ unit tests")}</button>}
+          <div className="crit-card-actions">
+            <button className="mini" onClick={onNewFile} title={tr("A new scenario file in this scenario's folder")} {...needs("editor")}>{tr("add testcase")}</button>
+            {!utests.length && <button className="mini" onClick={onNewUtests} title={tr("The unit tests of this scenario: small data cases, each with the status expected of each check")} {...needs("editor")}>{tr("add unit test")}</button>}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -536,6 +689,26 @@ function CreateDialog({ title, path, content, help, onClose, onCreate }: {
       <label className="field-label">{tr("File")}</label>
       <input className="wide" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
       <p className="muted small">{help}</p>
+    </Dialog>
+  );
+}
+
+/** A new folder of scenarios: a folder holds a scenario once it has a scenario file, so its first one is created
+ *  with it (the folder appears in the left panel then). */
+function NewFolderDialog({ parent, onClose, onCreate }: { parent: string; onClose: () => void; onCreate: (path: string, content: string) => void }) {
+  const [folder, setFolder] = useState(parent ? `${parent.replace(/\/$/, "")}/` : "");
+  const clean = folder.trim().replace(/^\/+|\/+$/g, "");
+  const name = clean.split("/").pop() || "";
+  const valid = !!name && !/(^|\/)\.\.?(\/|$)/.test(clean) && !/[\\:*?"<>|]/.test(clean);
+  const file = valid ? `${clean}/${name}.mexploit.yml` : "";
+  return (
+    <Dialog title={tr("New folder")} onClose={onClose} footer={<>
+      <button onClick={onClose}>{tr("Cancel")}</button>
+      <button className="primary" disabled={!valid} onClick={() => onCreate(file, `# Checks of the ${name} scenario (mexploit).\n`)}>{tr("Create")}</button>
+    </>}>
+      <label className="field-label">{tr("Folder")}</label>
+      <input className="wide mono" value={folder} onChange={(e) => setFolder(e.target.value)} autoFocus placeholder="criteria/my_scenario" />
+      <p className="muted small">{file ? trx("Created with its first scenario file, {0}: a folder shows here once it holds one.", <code>{file}</code>) : tr("The path of the folder, in the workspace: its last part names the scenario.")}</p>
     </Dialog>
   );
 }
