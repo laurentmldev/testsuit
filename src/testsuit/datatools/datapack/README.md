@@ -106,7 +106,14 @@ configurations:                        # what a test uses: its slots, of these t
                   needs: [pilot]}      # generated after pilot, can read its inputs
 ```
 
-`stage_slots`, `stage_slot`, `role`, `tags` (on a slot or a stage slot: the lab component or stage must have them all) and the test definition's `pipeline` are for the test sequencer: the datapack tool checks them and keeps them as written. The role binds a slot to a lab component, and the lab role gives its commands; a stage slot groups slots that must be bound in the same lab stage ([sequencer README](../../sequencer/README.md), sections 7 and 8). A setup's slot classes therefore only declare inputs: `extends` and `commands` there are refused, with what to write instead.
+**Fields for the test sequencer.** `stage_slots`, `stage_slot`, `role`, `tags` (on a slot or a stage slot: the lab
+component or stage must have them all) and the test definition's `pipeline` are for the test sequencer. The datapack
+tool checks them and keeps them as written ([sequencer README](../../sequencer/README.md), sections 7 and 8).
+
+- The role binds a slot to a lab component, and the lab role gives its commands.
+- A stage slot groups slots that must be bound in the same lab stage.
+- A setup's slot classes therefore only declare inputs: `extends` and `commands` there are refused, with what to write
+  instead.
 
 The former names are refused, with the current one: `component_types` and `slot_types` (now `slot_classes`), a configuration's `components` (now `slots`), `stages` and `realms` (now `stage_slots`), a slot's `stage` and `realm` (now `stage_slot`) and its `type` (now `slot_class`).
 
@@ -149,11 +156,21 @@ user_keys:
   bench_mode: {description: how long the scenario runs, choices: [fast, full]}
 ```
 
-The generation refuses to start until each is given (`--set operator.name="J. Doe" --set bench_mode=full`), and a value outside its `choices` is refused. They are set by hand like any other key (recorded under `keys_set_by_hand`; the datapack stays conform, since no dictionary defines them). The Editor's Generate form has a field for each (a list to pick from for `choices`), and its checks count them as defined.
+- The generation refuses to start until each is given (`--set operator.name="J. Doe" --set bench_mode=full`).
+- A value outside its `choices` is refused.
+- They are set by hand like any other key: recorded under `keys_set_by_hand`, and the datapack stays conform, since no
+  dictionary defines them.
+- The Editor's Generate form has a field for each (a list to pick from for `choices`), and its checks count them as
+  defined.
 
 ### Description document
 
-`description_file` names a Markdown file that describes the test: what it checks, the bench, the procedure. It is rendered with the keys at generation (as the test definition's fields; write `{% raw %}{{ }}{% endraw %}` for literal braces), and shipped in the datapack under `definition/description/` with every local file it shows, so that the Run page and the run report show it as it was when the datapack was generated:
+`description_file` names a Markdown file that describes the test: what it checks, the bench, the procedure.
+
+- It is rendered with the keys at generation, as the test definition's fields (write `{% raw %}{{ }}{% endraw %}` for
+  literal braces).
+- It is shipped in the datapack under `definition/description/`, with every local file it shows. So the Run page and
+  the run report show it as it was when the datapack was generated:
 
 ```markdown
 # Max speed on {{ bench.name }}
@@ -170,10 +187,26 @@ See the [calibration sheet](docs/calibration.pdf).    <!-- a linked file: shippe
 @include{https://example.org/spec.pdf}                <!-- a PDF on the web -->
 ```
 
-- A picture `![alt](...)`, a link `[text](...)` or an include `@include{...}` (alone on its line) names a web address, or a local file: relative to the file that names it, absolute, `workspace:<path>` (from the root of the tests repository) or `file://`. A dataset of the baseline is reached by its key, `{{ <dataset>.path }}/<path>`. What code blocks and code spans show is not a reference.
-- Every local file is copied into the datapack and its reference rewritten to the copy; a missing one fails the generation, and the Editor reports it on the test definition. Web addresses are kept as they are.
-- An include shows Markdown (included, its own references relative to it), text (a code block), a picture, a PDF (its pages as pictures, with pypdfium2) or an Office document (Word, Excel, PowerPoint, OpenDocument: converted to PDF by LibreOffice when it is installed, else shown by mammoth, openpyxl or python-pptx when installed; `pip install "testsuit[docs]"`), each with a link to download it; any other file is linked.
-- Remote contents are links, fetched by the page when it opens (a web server that does not allow it leaves the link), or fetched by the server and embedded, for a self-sufficient document (the **Show the remote contents** box, the report's choice). Raw HTML in the Markdown is shown as text.
+- **References.** A picture `![alt](...)`, a link `[text](...)` or an include `@include{...}` (alone on its line) names
+  a web address or a local file.
+  - A local file is relative to the file that names it, absolute, `workspace:<path>` (from the root of the tests
+    repository) or `file://`.
+  - A dataset of the baseline is reached by its key, `{{ <dataset>.path }}/<path>`.
+  - What code blocks and code spans show is not a reference.
+- **Local files** are copied into the datapack and their reference rewritten to the copy. A missing one fails the
+  generation, and the Editor reports it on the test definition. Web addresses are kept as they are.
+- **Includes** show, each with a link to download it:
+  - Markdown: included, its own references relative to it;
+  - text: a code block;
+  - a picture;
+  - a PDF: its pages as pictures, with pypdfium2;
+  - an Office document (Word, Excel, PowerPoint, OpenDocument): converted to PDF by LibreOffice when it is installed,
+    else shown by mammoth, openpyxl or python-pptx when installed (`pip install "testsuit[docs]"`);
+  - any other file is linked.
+- **Remote contents** are either links fetched by the page when it opens (a web server that does not allow it leaves
+  the link), or fetched by the server and embedded, for a self-sufficient document (the **Show the remote contents**
+  box, the report's choice).
+- Raw HTML in the Markdown is shown as text.
 
 ### Inputs
 
@@ -225,7 +258,16 @@ An **expected baseline** has the same structure and holds only what must match. 
 
 ### Requirements
 
-When the test definition or the checks of its criteria list requirements (`reqs`), the generation fetches them from the sources of the `requirements.yml` file at the root of the tests repository and writes them to `definition/requirements.yml`, with the links. An unknown, deleted or rejected requirement fails the generation; `--nocheck` forces it, and the datapack is non-conform. `baseline.yml` records the sources (`requirements`) and the sources file as a source of role `requirements`. See the [sequencer README, section 10.3](../../sequencer/README.md#103-requirements-coverage) for the sources file and the `reqs` command.
+When the test definition or the checks of its criteria list requirements (`reqs`):
+
+- the generation fetches them from the sources of the `requirements.yml` file at the root of the tests repository, and
+  writes them to `definition/requirements.yml`, with the links;
+- an unknown, deleted or rejected requirement fails the generation. `--nocheck` forces it, and the datapack is
+  non-conform;
+- `baseline.yml` records the sources (`requirements`), and the sources file as a source of role `requirements`.
+
+See the [sequencer README, section 10.3](../../sequencer/README.md#103-requirements-coverage) for the sources file and
+the `reqs` command.
 
 ## Campaigns
 
@@ -251,15 +293,29 @@ keys:                                  # optional: keys pinned for every test de
   operator.team: night_shift
 ```
 
-`datapack <file>.campaign.yml` generates the datapack of each test definition, in the order given, into one folder `<output dir>/<campaign id>_<user>_<date>_<time>[_DRAFT]/`, with a `campaign.yml` manifest: the campaign, its git state, and each datapack with its priority and conformity. It is all or nothing: when one datapack cannot be generated, the folder is removed. `--nocheck`, `--lenient`, `--set` and `--output-dir` apply to every datapack; `--setup-config`, `--dataset-version` and `--baseline` are refused, since the campaign file gives them. `tsq submit-campaign <folder>` posts the folder to the sequencer as one campaign run ([sequencer README](../../sequencer/README.md), section 10.2).
+`datapack <file>.campaign.yml` generates the datapack of each test definition, in the order given.
 
-**Dataset versions.** A dataset has one version in the whole campaign, and the campaign gives it: every dataset a test definition of the campaign imports must be listed under `datasets`, and the generation stops on one that is missing. No test definition chooses a version on its own in a campaign. The campaign's version replaces the one the setup writes (as a version set by hand would, but written in a file under git):
+- They go into one folder, `<output dir>/<campaign id>_<user>_<date>_<time>[_DRAFT]/`, with a `campaign.yml` manifest:
+  the campaign, its git state, and each datapack with its priority and conformity.
+- It is all or nothing: when one datapack cannot be generated, the folder is removed.
+- `--nocheck`, `--lenient`, `--set` and `--output-dir` apply to every datapack. `--setup-config`, `--dataset-version`
+  and `--baseline` are refused, since the campaign file gives them.
+- `tsq submit-campaign <folder>` posts the folder to the sequencer as one campaign run
+  ([sequencer README](../../sequencer/README.md), section 10.2).
+
+**Dataset versions.** A dataset has one version in the whole campaign, and the campaign gives it.
+
+- Every dataset a test definition of the campaign imports must be listed under `datasets`; the generation stops on one
+  that is missing. No test definition chooses a version on its own in a campaign.
+- The campaign's version replaces the one the setup writes (as a version set by hand would, but written in a file under
+  git):
 - `baseline.yml` and `datapack.yml` record it under `versions_pinned_by_campaign` (`{dataset, version, overrides, was, tag}`), and each dataset source carries `pinned_by: campaign`. Versions cannot also be set by hand.
 - The campaign file is a source of role `campaign`, with its git state, and `baseline.yml` names the campaign (`campaign: {id, name, file}`). The keys `campaign.{id, name, file}` are available to the templates.
 - The datapack stays **conform** when the campaign file is a clean git tag (like the test definition and the setup) and each pinned version that differs from the written one is a tag of its source. A pinned version that is not a tag (a branch, a commit) makes it non-conform, with the reason.
 - A dataset the campaign pins but none of its test definitions imports is a warning.
 
-**Keys.** The keys its test definitions ask at each generation (`user_keys`) are **shared by name**: one value for every test definition that asks it.
+**Keys.** The keys its test definitions ask at each generation (`user_keys`) are **shared by name**: one value for
+every test definition that asks it.
 - The campaign file can **pin** a key: `keys:` for every test definition, or the `keys:` of an entry for that one only (over the campaign's). A pinned key is set like a key set by hand, written in a file under git: it is recorded under `keys_set_by_hand` with `pinned_by_campaign: true`. Setting a key no dictionary defines (a `user_keys` one) keeps the datapack conform; overriding a defined key makes it non-conform.
 - The keys not pinned are given at generation, for every test definition: `datapack <file>.campaign.yml --set name=value` (the **Generate and run** dialog of the Campaigns subtab). A key the campaign pins in its `keys:` cannot be given at generation; an entry's own `keys:` are kept over the value given, for that entry.
 - A value must be one of the `choices` of each test definition that asks it, and the generation stops on a key not given. The manifest records the campaign's `keys`, the `given_keys` and, for each datapack, the `keys` it was generated with.
@@ -285,10 +341,22 @@ flowchart LR
 
 A build runs in four steps, in `_Builder.build`:
 
-1. **Test definition.** The test definition's dictionaries are loaded, then the file is rendered with them and validated. Its `pipeline` is kept as written.
-2. **Setup.** The setup's dictionaries are loaded. Each dataset of its data repositories is imported into `<repository path>/<dataset id>/<version>/`. When that folder already exists, its version is checked instead, and a version that cannot be confirmed is an error unless `--nocheck` is given. Each dataset used is marked as such (a `.<version>.last_used` file next to its folder); then the dataset folders of the repository that no build used for `purge_after_days` days (90 by default, `0` to keep them all) are deleted, and downloaded again if a later build needs them. A folder downloaded before these marks existed starts counting at the first build that sees it. The setup is then rendered and validated.
-3. **Slots.** The slots of the configuration are generated in the order of their `needs` (a cycle is an error). For each slot, its inputs are rendered, copied or generated into `data/<slot>/input/`, and the keys each file read are recorded.
-4. **Packaging.** `datapack.yml`, `context.yml` and `baseline.yml` are written, the BagIt manifests are computed, and the folder is zipped into `datapack.output_dir`.
+1. **Test definition.** The test definition's dictionaries are loaded, then the file is rendered with them and
+   validated. Its `pipeline` is kept as written.
+2. **Setup.** The setup's dictionaries are loaded, then:
+   - Each dataset of its data repositories is imported into `<repository path>/<dataset id>/<version>/`.
+   - When that folder already exists, its version is checked instead. A version that cannot be confirmed is an error,
+     unless `--nocheck` is given.
+   - Each dataset used is marked as such (a `.<version>.last_used` file next to its folder).
+   - The dataset folders of the repository that no build used for `purge_after_days` days (90 by default, `0` to keep
+     them all) are deleted, and downloaded again if a later build needs them. A folder downloaded before these marks
+     existed starts counting at the first build that sees it.
+   - The setup is then rendered and validated.
+3. **Slots.** The slots of the configuration are generated in the order of their `needs` (a cycle is an error). For
+   each slot, its inputs are rendered, copied or generated into `data/<slot>/input/`, and the keys each file read are
+   recorded.
+4. **Packaging.** `datapack.yml`, `context.yml` and `baseline.yml` are written, the BagIt manifests are computed, and
+   the folder is zipped into `datapack.output_dir`.
 
 | Module | Role |
 |---|---|

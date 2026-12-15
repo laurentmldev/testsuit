@@ -140,14 +140,28 @@ exploit_runner sample/exploit_front_contact.yml
 
 A single test run works with mxp too: `mxp datapack/testdef/max_speed/criteria/max_speed sample/data/max_speed -o .work/mxp -f`.
 
-**Check and unit-test the criteria.** `mxp lint` checks a scenario without running it; `mxp utest` runs its unit tests, small recordings each with the status every check must give, and shows which checks are covered (both seen succeeding and failing). The max_speed criteria have six cases, made from the sample recording: an overspeed, a gap in the telemetry, a contact, a wrong start profile, a propulsion command over the limit. See the [exploit README](../../src/testsuit/exploit/README.md#writing-scenarios-describe-lint-and-unit-tests):
+**Check and unit-test the criteria.**
+
+- `mxp lint` checks a scenario without running it.
+- `mxp utest` runs its unit tests: small recordings, each with the status every check must give. It shows which checks
+  are covered (both seen succeeding and failing).
+- The max_speed criteria have six cases, made from the sample recording: an overspeed, a gap in the telemetry, a
+  contact, a wrong start profile, a propulsion command over the limit.
+
+See the [exploit README](../../src/testsuit/exploit/README.md#writing-scenarios-describe-lint-and-unit-tests):
 
 ```bash
 mxp lint datapack/testdef/max_speed/criteria -k datapack/testdef/max_speed/scenario.yml -d sample/data/max_speed
 mxp utest datapack/testdef/max_speed/criteria_utests/max_speed/utests.yml -o .work/utest --require-coverage
 ```
 
-In VSCode, `mxp vscode` (from this folder) sets up completion and validation of the scenarios, the unit tests in the Testing view, and a lint task. Or all of it in the browser: `testsuit --folder datapack` opens the criteria editor on the test definitions, with completion of the criteria and their fields, the problems as you type, the unit tests to run with their matrix and coverage, and the recordings of the cases as tables and plots.
+**Editors:**
+
+- In VSCode, `mxp vscode` (from this folder) sets up completion and validation of the scenarios, the unit tests in the
+  Testing view, and a lint task.
+- Or all of it in the browser: `testsuit --folder datapack` opens the criteria editor on the test definitions. It has
+  completion of the criteria and their fields, the problems as you type, the unit tests to run with their matrix and
+  coverage, and the recordings of the cases as tables and plots.
 
 **Build a datapack.** The software and simulation datasets come from the release store (`datapack/release_store`). `--nocheck` is needed because the example folders are not a tagged Git checkout:
 
@@ -182,14 +196,25 @@ Before anything else, the sequencer self-tests every component it locks: SSH, ta
 The pipeline then has two phases, the first one built from two sub-pipelines.
 
 **test_run** locks the stage slot `train` (bound to the lab stage `train_1`) and the two simulations, then:
-1. `bring_up`: deploys every input in parallel, and flashes the CALC-Pilot microcontroller; starts the simulations, then CALC-TM and AU, each waiting for its `READY` log line; starts the pilot once everything listens (rendez-vous), and waits for its monitored state to be `running`;
+1. `bring_up`:
+   - deploys every input in parallel, and flashes the CALC-Pilot microcontroller;
+   - starts the simulations, then CALC-TM and AU, each waiting for its `READY` log line;
+   - starts the pilot once everything listens (rendez-vous), and waits for its monitored state to be `running`;
 2. lets the scenario run for its duration;
 3. `shut_down`: stops the pilot first, then the rest;
 4. finally collects every output (`telemetry.csv`, `propulsion.propj`, `piezo.csv`, logs), even after a kill.
 
 **exploit** runs on the lab server. It receives these outputs as inputs, then:
-1. `check_data`, a **Python step** (sequencer README, section 8.3): `check_data.py`, deployed with the analysis inputs, checks that the telemetry covers the whole scenario and that every recording was collected, using the scenario keys the sequencer gives it. A lost recording then fails here, as a data problem, rather than as a speed criterion; an exception in the script would make the step `error`;
-2. `analyse`, an **exploit step** (sequencer [SPEC](../../src/testsuit/sequencer/SPEC.md), section 6.8), checks the criteria of the test definition (`criteria/<test>`) on `telemetry.csv` and `propulsion.propj` as the test run collected them: exploit_runner on the sequencer host. Every check met means `succeeded`; one not met means `failed`. Only these criteria go in the datapack, and the Run page shows each check's status with a link to the report.
+1. `check_data`, a **Python step** (sequencer README, section 8.3):
+   - `check_data.py`, deployed with the analysis inputs, checks that the telemetry covers the whole scenario and that
+     every recording was collected, using the scenario keys the sequencer gives it;
+   - a lost recording then fails here, as a data problem, rather than as a speed criterion;
+   - an exception in the script would make the step `error`;
+2. `analyse`, an **exploit step** (sequencer [SPEC](../../src/testsuit/sequencer/SPEC.md), section 6.8):
+   - it checks the criteria of the test definition (`criteria/<test>`) on `telemetry.csv` and `propulsion.propj` as the
+     test run collected them: exploit_runner on the sequencer host;
+   - every check met means `succeeded`; one not met means `failed`;
+   - only these criteria go in the datapack, and the Run page shows each check's status with a link to the report.
 
 Everything collected joins the results datapack, next to the inputs. Its baseline carries the git tags of the software and simulation, the lab inventory version, and the software version read on each calculator. A mismatch with `baseline_expected.yml` flags the run as non-conform.
 
@@ -235,9 +260,23 @@ docker compose up --build      # then open http://localhost:8640
 | `docker-compose.yml` | the `toytrain` service: build arguments taken from `.env`, port 8640, the testsuit configuration (`testsuit.docker.toml`, or `TOYTRAIN_CONFIG`), with the sequencer's settings, the datapack, lab and `.work/` folders mounted from the host, the sequencer storage (`~/.toytrain-emu`) in a named volume |
 | `.env.sample` | every setting of the compose file, to copy to `.env` (which Git ignores) |
 
-The datapack and lab folders are mounted from host paths, so what the Editor changes lands directly in your working copies, ready to be reviewed, committed and pushed from the host, and the reverse. By default they are this example's `datapack/` and `lab/`; point `TOYTRAIN_DATAPACK_DIR` and `TOYTRAIN_LAB_DIR` in `.env` to your own clones of the tests and lab repositories instead. The container runs as `TOYTRAIN_UID:TOYTRAIN_GID` (default `1000:1000`; set them to the output of `id -u` and `id -g`), so the files it writes there belong to you, not to root.
+**Mounted folders.** The datapack and lab folders are mounted from host paths.
 
-The testsuit configuration, with the sequencer's settings, is mounted read-only from the host (`testsuit.docker.toml` by default, or the file named by `TOYTRAIN_CONFIG` in `.env`) rather than copied into the image, so after editing it `docker compose restart` applies it without a rebuild. If you move `sequencer.storage.root`, keep it under `~/.toytrain-emu` (the named volume) or mount a volume or host folder at the new path: anything else lives in the container only and is lost when it is recreated, for example by `docker compose up --build`.
+- What the Editor changes lands directly in your working copies, ready to be reviewed, committed and pushed from the
+  host, and the reverse.
+- By default they are this example's `datapack/` and `lab/`. Point `TOYTRAIN_DATAPACK_DIR` and `TOYTRAIN_LAB_DIR` in
+  `.env` to your own clones of the tests and lab repositories instead.
+- The container runs as `TOYTRAIN_UID:TOYTRAIN_GID` (default `1000:1000`; set them to the output of `id -u` and
+  `id -g`), so the files it writes there belong to you, not to root.
+
+**The testsuit configuration**, with the sequencer's settings, is mounted read-only from the host
+(`testsuit.docker.toml` by default, or the file named by `TOYTRAIN_CONFIG` in `.env`), rather than copied into the
+image.
+
+- After editing it, `docker compose restart` applies it without a rebuild.
+- If you move `sequencer.storage.root`, keep it under `~/.toytrain-emu` (the named volume), or mount a volume or host
+  folder at the new path. Anything else lives in the container only, and is lost when it is recreated (for example by
+  `docker compose up --build`).
 
 Any other command runs in the same image:
 
@@ -282,9 +321,24 @@ register_file_format("propulsion-json", ["propj"], PropulsionJsonFileMgr)
 
 Extensions can contain dots (`"sim.yml"`), and `accepts=lambda filename: ...` narrows a format to some of the files with its extensions. For a CSV dialect, subclass `CsvFileMgr` and register a detector instead: `register_csv_variant("toytrain-telemetry", isTelemetryCsv, TelemetryCsvFileMgr)`.
 
-**A criterion.** A function `crit_<type>(critConf)` that raises (usually with `assert`) when the check fails. `critConf` is the scenario entry, with its `name` and `type`. Load data with testsuit's `param()` helper, or read an earlier `computed_param` entry, as `criteria.signal()` does. Register a whole module with `register_criteria_module("mylib.criteria")`, or single functions with `@register_criterion`. Declare the fields of its entries with a model (`@conf(WithinRange)`, or `register_criterion(conf=...)`): a Pydantic class deriving from testsuit's `CritConf`, made of parameter sets such as `Signal` here. Misspelled fields are then reported, and the editors and `mxp describe` know the fields. A docstring with a `<TEMPLATE>` block, as in testsuit's own criteria, gives the sample entry.
+**A criterion.** A function `crit_<type>(critConf)` that raises (usually with `assert`) when the check fails.
 
-**A datapack importer.** Subclass `ADataImporter` (`retrieve()`, `checkVersion()`, `getChanges()`, `getTag()`) and register the class, or any factory `(targetDir, remotePath, versionId)`: `register_data_importer("toytrain-release", ReleaseImporter)`. The datapack tool provides `<dataset id>.path` and `<dataset id>.version`; after `retrieve()`, the dataset folder can also hold a `dataset.yml` file with more keys for the datapack files (`{{ toytrain_sw.pilot_version }}`).
+- `critConf` is the scenario entry, with its `name` and `type`.
+- Load data with testsuit's `param()` helper, or read an earlier `computed_param` entry, as `criteria.signal()` does.
+- Register a whole module with `register_criteria_module("mylib.criteria")`, or single functions with
+  `@register_criterion`.
+- Declare the fields of its entries with a model (`@conf(WithinRange)`, or `register_criterion(conf=...)`): a Pydantic
+  class deriving from testsuit's `CritConf`, made of parameter sets such as `Signal` here. Misspelled fields are then
+  reported, and the editors and `mxp describe` know the fields.
+- A docstring with a `<TEMPLATE>` block, as in testsuit's own criteria, gives the sample entry.
+
+**A datapack importer.** Subclass `ADataImporter` (`retrieve()`, `checkVersion()`, `getChanges()`, `getTag()`).
+
+- Register the class, or any factory `(targetDir, remotePath, versionId)`:
+  `register_data_importer("toytrain-release", ReleaseImporter)`.
+- The datapack tool provides `<dataset id>.path` and `<dataset id>.version`.
+- After `retrieve()`, the dataset folder can also hold a `dataset.yml` file, with more keys for the datapack files
+  (`{{ toytrain_sw.pilot_version }}`).
 
 **The report logo.** `set_default_report_logo(svg=...)` takes SVG markup or a file path; `title="..."` keeps testsuit's animated logo with your name in it. For one run only, use `exploit_runner --report-logo logo.svg` or `--report-logo-title "Toy Train"`.
 
