@@ -134,8 +134,8 @@ scanner = FolderParamMgr("sample/data/max_speed")
 **Run the criteria of a test** on its sample recording, as the exploit phase of the pipeline would. The report, `.work/exploit_max_speed/exploit_synthesis.html`, starts with the toy-train logo:
 
 ```bash
-exploit_runner sample/exploit_max_speed.yml
-exploit_runner sample/exploit_front_contact.yml
+exploit_runner sample/exploit_max_speed.runner.yml
+exploit_runner sample/exploit_front_contact.runner.yml
 ```
 
 A single test run works with mxp too: `mxp datapack/testdef/max_speed/criteria/max_speed sample/data/max_speed -o .work/mxp -f`.
@@ -282,7 +282,7 @@ Any other command runs in the same image:
 
 ```bash
 docker compose run --rm --entrypoint datapack toytrain datapack/testdef/max_speed/testdef.yml --nocheck
-docker compose run --rm --entrypoint exploit_runner toytrain sample/exploit_max_speed.yml
+docker compose run --rm --entrypoint exploit_runner toytrain sample/exploit_max_speed.runner.yml
 docker compose run --rm --entrypoint pytest toytrain
 ```
 
