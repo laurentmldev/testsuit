@@ -3741,5 +3741,9 @@
  "1eicxnw": "Exploit",
  "1m9qne3": "… und {0} weitere, im Bericht",
  "j0lld2": "Den Bericht dort öffnen",
- "s6n5gs": "{0} von mexploit protokollierte(r) Fehler"
+ "s6n5gs": "{0} von mexploit protokollierte(r) Fehler",
+ "1m9bg14": "Zurück zum zuvor angezeigten Ordner: {0}",
+ "1jdytqb": "Zurück zum zuvor angezeigten Ordner (noch keiner)",
+ "1eit506": "Hoch zum übergeordneten Ordner: {0}",
+ "1tfjbxl": "Hoch zum übergeordneten Ordner (keiner: dies ist die oberste Ebene)"
 }

@@ -3741,5 +3741,9 @@
  "1eicxnw": "exploit",
  "1m9qne3": "… i {0} més, a l'informe",
  "j0lld2": "Obrir l'informe en ell",
- "s6n5gs": "{0} error(s) registrat(s) per mexploit"
+ "s6n5gs": "{0} error(s) registrat(s) per mexploit",
+ "1m9bg14": "Torna a la carpeta mostrada abans: {0}",
+ "1jdytqb": "Torna a la carpeta mostrada abans (cap encara)",
+ "1eit506": "Puja a la carpeta superior: {0}",
+ "1tfjbxl": "Puja a la carpeta superior (cap: aquesta és l'arrel)"
 }

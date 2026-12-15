@@ -3741,5 +3741,9 @@
  "1eicxnw": "exploit",
  "1m9qne3": "… et {0} de plus, dans le rapport",
  "j0lld2": "Ouvrir le rapport dessus",
- "s6n5gs": "{0} erreur(s) journalisée(s) par mexploit"
+ "s6n5gs": "{0} erreur(s) journalisée(s) par mexploit",
+ "1m9bg14": "Retour au dossier affiché avant : {0}",
+ "1jdytqb": "Retour au dossier affiché avant (aucun pour l'instant)",
+ "1eit506": "Remonter au dossier parent : {0}",
+ "1tfjbxl": "Remonter au dossier parent (aucun : c'est le sommet)"
 }
