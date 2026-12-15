@@ -32,14 +32,14 @@ const help = (field: string): string => ({
   description: tr("What the run is for, in Markdown: shown in the report."),
   results_path: tr("Where the results and the report are written, relative to this file (default: its folder)."),
   defaultDataPath: tr("The data (folders of test runs) of every session that has no default data of its own. Optional, and a default: the data picked when running it (the Run page) replaces it. `testrun_path(<session>)/<path>` points into the results of an earlier session."),
-  dictionaries: tr("YAML files of keys that render the scenarios (`{{ my.key }}`), each one over the ones before it."),
+  dictionaries: tr("YAML files of keys that render the test runs (`{{ my.key }}`), each one over the ones before it."),
   dico_files: tr("Another name of `dictionaries`, read after them."),
   keys: tr("Keys set for this run over the dictionaries (dotted names allowed): written in `custom_keys.yml`, listed in the report."),
   minDate: tr("Only the data from this time on (seconds), for every session that does not set its own."),
   maxDate: tr("Only the data up to this time (seconds), for every session that does not set its own."),
   shiftDateSec: tr("A shift of the times of the data: seconds, or a parameter (`/clock_drift`) that holds it."),
   shiftDateRegex: tr("The parameters whose times are shifted (a regular expression)."),
-  testruns_path: tr("The scenario the session runs: a folder of `*.mexploit.yml` files, one such file, or a folder of scenarios (each one a test run, run in parallel)."),
+  testruns_path: tr("What the session runs: a test run (a folder of `*.mexploit.yml` test suites), one test suite file, or a folder of test runs (run in parallel)."),
   session_data_path: tr("The data of this session, instead of the default data of the configuration. A default too: the data given when running it replaces it."),
 } as Record<string, string>)[field] || "";
 
@@ -64,7 +64,7 @@ export function runnerSchema() {
     },
     additionalProperties: {
       type: "object", additionalProperties: false, required: ["testruns_path"],
-      description: tr("A session: it runs a scenario, or each scenario of a folder, on its data."),
+      description: tr("A session: one test run, or each test run of a folder, on its data."),
       properties: { testruns_path: { type: "string", description: help("testruns_path") }, defaultDataPath: { ...PATHS, description: help("session_data_path") }, ...dates },
     },
   };
@@ -195,12 +195,12 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
       parents.set(parent, (parents.get(parent) || 0) + 1);
     }
     return [
-      ...list.map((s) => ({ value: relTo(path, s.path), label: relTo(path, s.path), group: tr("scenario"),
+      ...list.map((s) => ({ value: relTo(path, s.path), label: relTo(path, s.path), group: tr("test run"),
         description: tr("{0} file(s){1}", s.files.length, s.testdef ? tr(" · test {0}", s.testdef) : "") })),
       ...[...parents].filter(([, n]) => n > 1).map(([p, n]) => ({ value: relTo(path, p || "."), label: relTo(path, p || "."),
-        group: tr("folder of scenarios"), description: tr("{0} scenarios: each one a test run of the session", n) })),
+        group: tr("folder of test runs"), description: tr("{0} test runs of the session", n) })),
       ...list.filter((s) => s.files.length > 1).flatMap((s) => s.files.map((f) => ({ value: relTo(path, f), label: relTo(path, f),
-        group: tr("scenario file"), description: tr("its folder run with this file alone") }))),
+        group: tr("test suite file"), description: tr("its folder run with this file alone") }))),
     ];
   }, [ov, path]);
   // the dictionaries known in the workspace: those of the test definitions and of the unit tests
@@ -262,7 +262,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
           ))}
         </div>
       )}
-      <Section title={tr("Run")} help={tr("What the run is, where it writes its results, and the keys that render its scenarios.")}>
+      <Section title={tr("Run")} help={tr("What the run is, where it writes its results, and the keys that render its test runs.")}>
         <Field label={tr("Name")} help={help("name")} error={problemOf(null, "name")}><Text value={data.name} onChange={(v) => setTop("name", v)} /></Field>
         {data.description !== undefined && (
           <Field label={tr("Description")} help={help("description")} wide error={problemOf(null, "description")}>
@@ -300,9 +300,9 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
         {optional(DATES, data, (k) => setTop(k, k === "shiftDateRegex" ? ".*" : 0))}
       </Section>
       <Section title={trx("Sessions {0}", <span className="muted small">({sessions.length})</span>)}
-        help={tr("Every other top-level mapping is a session: it runs a scenario, or each scenario of a folder, on its data. The sessions run one after the other.")}
+        help={tr("Every other top-level mapping is a session: one test run, or each test run of a folder, on its data. The sessions run one after the other.")}
         actions={<button className="small" onClick={(e) => { e.stopPropagation(); setAdding({ name: "", picked: [] }); }}>{tr("Add a session")}</button>}>
-        {!sessions.length && <p className="muted">{tr("No session yet: add one, picking the scenario it runs.")}</p>}
+        {!sessions.length && <p className="muted">{tr("No session yet: add one, picking its test run.")}</p>}
         {sessions.map(([name, s]) => {
           const found = lint?.sessions.find((x) => x.name === name);
           const target = ov?.scenarios.find((x) => found?.testruns.some((t) => t === x.path || x.files.includes(t)));
@@ -312,13 +312,13 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
                 <SessionName name={name} taken={sessionNames.filter((n) => n !== name)} onRename={(to) => renameSession(name, to)} />
                 {found && <span className={classes("badge", found.testruns.length ? "info" : "warn")}
                   title={found.testruns.join("\n") || undefined}>{tr("{0} test run(s)", found.testruns.length)}</span>}
-                {target && <button className="link small" onClick={() => open(target.files[0])} title={target.path}>{tr("open the scenario")}</button>}
+                {target && <button className="link small" onClick={() => open(target.files[0])} title={target.path}>{tr("open the test run")}</button>}
                 <span style={{ flex: 1 }} />
                 <button className="icon" onClick={() => window.confirm(tr("Remove the session {0}?", name)) && removeSession(name)} title={tr("Remove this session")}>×</button>
               </div>
-              <Field label={tr("Scenario")} help={help("testruns_path")} error={problemOf(name, "testruns_path")}>
+              <Field label={tr("Folder")} help={help("testruns_path")} error={problemOf(name, "testruns_path")}>
                 <Combo mono value={s.testruns_path == null ? "" : String(s.testruns_path)} onChange={(v) => setSession(name, "testruns_path", v)} choices={scenarioChoices}
-                  placeholder={tr("a scenario of the workspace…")} />
+                  placeholder={tr("a test run of the workspace…")} />
               </Field>
               {s.defaultDataPath !== undefined && (
                 <Field label={tr("Its default data")} help={help("session_data_path")} error={problemOf(name, "defaultDataPath")}>
@@ -339,7 +339,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
         })}
         {adding && (
           <div className="runner-session runner-new">
-            <Field label={tr("Scenarios")} help={tr("The scenarios the new sessions run, one session each: pick as many as needed.")}>
+            <Field label={tr("Folders")} help={tr("The test runs of the new sessions, one session each: pick as many as needed.")}>
               <MultiPick value={adding.picked} choices={scenarioChoices}
                 onChange={(v) => setAdding({ ...adding, picked: v, name: v.length === 1 ? adding.name : "" })} />
             </Field>
@@ -348,7 +348,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
                 <Text mono value={adding.name} placeholder={sessionName(adding.picked[0], sessionNames)} onChange={(v) => setAdding({ ...adding, name: v.trim() })} />
               </Field>
             ) : adding.picked.length > 1 && (
-              <p className="muted small">{tr("Sessions {0}: each named after its scenario, renamed in its card.", newSessions(adding).map(([n]) => n).join(", "))}</p>
+              <p className="muted small">{tr("Sessions {0}: each named after its test run, renamed in its card.", newSessions(adding).map(([n]) => n).join(", "))}</p>
             )}
             <div className="runner-add">
               <button className="small primary" disabled={!adding.picked.length || (adding.picked.length === 1 && !!adding.name && reserved(adding.name))}
@@ -406,7 +406,7 @@ export function FileLocation({ path, root, relative }: { path: string; root?: st
   return (
     <div className="banner info small file-location">
       <div>{full ? trx("File: {0}", <code>{full}</code>) : trx("File: {0}, in the repository of this session", <code>{path}</code>)}</div>
-      {relative && <div className="muted">{trx("Its paths (scenarios, data, dictionaries, results) are relative to its folder, {0}.",
+      {relative && <div className="muted">{trx("Its paths (test runs, data, dictionaries, results) are relative to its folder, {0}.",
         dir ? <code>{dir}/</code> : tr("the root of the workspace"))}</div>}
     </div>
   );
@@ -425,7 +425,7 @@ function MultiPick({ value, choices, onChange }: { value: string[]; choices: Cho
     <div className="multi-pick">
       <div className="multi-pick-bar">
         <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus
-          placeholder={tr("filter the scenarios of the workspace, or type a path…")} />
+          placeholder={tr("filter the test runs of the workspace, or type a path…")} />
         <button type="button" className="small" disabled={!shown.length}
           onClick={() => onChange(allShown ? value.filter((v) => !shown.some((c) => c.value === v)) : [...value, ...shown.map((c) => c.value).filter((v) => !value.includes(v))])}>
           {allShown ? tr("Unpick the {0} shown", shown.length) : tr("Pick the {0} shown", shown.length)}</button>
@@ -442,7 +442,7 @@ function MultiPick({ value, choices, onChange }: { value: string[]; choices: Cho
             {c.description && <span className="muted small">{c.description}</span>}
           </label>
         ))}
-        {!shown.length && !extra.length && <div className="muted small">{tr("No scenario matches.")}</div>}
+        {!shown.length && !extra.length && <div className="muted small">{tr("No test run matches.")}</div>}
       </div>
       <div className="muted small">{tr("{0} picked", value.length)}</div>
     </div>

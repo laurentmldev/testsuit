@@ -49,7 +49,7 @@ export function SessionCriteriaPage({ sid, route }: { sid: string; route: Route 
         {session && <span className="pill">{session.repo}{session.branch ? ` · ${session.branch}` : ""}</span>}
         {!session?.local && <GitTag ov={ov} />}
         <span style={{ flex: 1 }} />
-        {scope && <button className="small" onClick={() => setQuery("scope", null)} title={tr("Every scenario of the repository")}>{tr("All scenarios")}</button>}
+        {scope && <button className="small" onClick={() => setQuery("scope", null)} title={tr("Every test run of the repository")}>{tr("All test runs")}</button>}
         <button className="small" onClick={() => navigate(`edit/${sid}`, { file: file || undefined })} title={tr("The other files of the repository, review and push")}>{tr("Open in the Editor")}</button>
       </div>
     )} />

@@ -36,12 +36,12 @@ export const UTESTS_SCHEMA = {
   required: ["scenario", "cases"],
   properties: {
     description: { type: "string", description: tr("What these unit tests are about.") },
-    scenario: { type: "string", description: tr("The scenario folder (or file) under test, relative to this file.") },
-    dictionaries: { ...PATHS, description: tr("Dictionaries of keys rendering the scenario, as the datapack tool does (relative to this file).") },
+    scenario: { type: "string", description: tr("The test run folder (or test suite file) under test, relative to this file.") },
+    dictionaries: { ...PATHS, description: tr("Dictionaries of keys rendering the test run, as the datapack tool does (relative to this file).") },
     keys: { type: "object", description: tr("Keys set by hand, overriding the dictionaries (`scenario.duration_s: 30`).") },
     cases: {
       type: "object",
-      description: tr("The cases: each runs the scenario on its data, in its own mxp process."),
+      description: tr("The cases: each runs the test run on its data, in its own mxp process."),
       additionalProperties: {
         type: "object", additionalProperties: false, required: ["data"],
         properties: {

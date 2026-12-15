@@ -1,6 +1,6 @@
 # testsuit
 
-Toolbox for preparing and analysing test data: load measurement files (CSV, TDMS, MDF, Dewesoft DXD, UDBF, HDF5, InfluxDB, ClickHouse) into pandas, convert them to HDF5 or push them to a database, check results against YAML scenarios, and package test inputs into datapacks.
+Toolbox for preparing and analysing test data: load measurement files (CSV, TDMS, MDF, Dewesoft DXD, UDBF, HDF5, InfluxDB, ClickHouse) into pandas, convert them to HDF5 or push them to a database, check results against YAML test runs, and package test inputs into datapacks.
 
 ## Installation
 
@@ -89,7 +89,7 @@ the browser.
 
 **Long paths.** Windows refuses a path of 260 characters or more unless long paths are enabled.
 
-- exploit_runner copies the scenarios and writes its results deep under its results folder, so a run under a deep
+- exploit_runner copies the test runs and writes its results deep under its results folder, so a run under a deep
   folder can fail ("path not found", WinError 3). exploit_runner and `mxp` then say so, with the length of the path.
 - Fix: enable long paths once, in a terminal run as administrator, then restart testsuit:
   `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`
@@ -496,15 +496,15 @@ later), the certificate always checked:
 The same can be done once for every git tool of the machine: `git config --global http.sslBackend schannel`, or
 `git config --global http.sslCAInfo <file>`.
 
-**The left panel of the criteria editor** (*Edit*) lists, in their folder tree, a card for each scenario, exploit_runner
+**The left panel of the criteria editor** (*Edit*) lists, in their folder tree, a card for each test run, exploit_runner
 configuration and dictionary (a folder folds; a chain of folders holding nothing else is one line).
 
 - A folder is a row with a folder icon, its content indented along a guide line; a card is a box with a stripe of the
-  color of its kind (*test run* for a scenario, as in the report, *config*, *dictionary*). In a folder come its files first (configurations, then
-  dictionaries), then its scenarios, then its subfolders. A scenario whose folder holds other things too (a
+  color of its kind (*test run* for a test run, as in the report, *config*, *dictionary*). In a folder come its files first (configurations, then
+  dictionaries), then its test runs, then its subfolders. A test run whose folder holds other things too (a
   configuration, a dictionary, subfolders) has its card in that folder, so that the folder is listed once.
 - A card is two lines (its name, then a summary: testcases, configuration name, who names the dictionary), expanded
-  when one of its files is open (the files of a scenario, the sessions of a configuration, the keys of a dictionary);
+  when one of its files is open (the files of a test run, the sessions of a configuration, the keys of a dictionary);
   hovering it lists its details.
 - The dictionaries are the YAML files of keys a test definition, a unit tests file or an exploit_runner configuration
   names (with who names it); in the exploit mode, also the other YAML mappings of the workspace outside the test
@@ -517,15 +517,15 @@ configuration and dictionary (a folder folds; a chain of folders holding nothing
   browser).
 - *Quick search* keeps the files whose name or text holds what is typed (case ignored), with the lines that do: a click
   opens the file at that line.
-- Clicking a card (anywhere but on its file rows and buttons) opens the file you opened last in it (the first scenario file the first time), remembered in
+- Clicking a card (anywhere but on its file rows and buttons) opens the file you opened last in it (the first test suite file the first time), remembered in
   this browser per user and workspace.
-- *add testcase* adds a scenario file to a scenario, *add unit test* its unit tests file.
-- The **+** of a folder (*New* for the root) creates in it: a subfolder of scenarios with its first scenario file, a
-  testcase (a scenario file in that folder), an exploit_runner configuration with a first session (see
+- *add testcase* adds a test suite file to a test run, *add unit test* its unit tests file.
+- The **+** of a folder (*New* for the root) creates in it: a subfolder of test runs with its first test suite file, a
+  testcase (a test suite file in that folder), an exploit_runner configuration with a first session (see
   [exploit_runner configuration](src/testsuit/exploit/README.md#exploit_runner-configuration)), or a dictionary. The
   dialog shows where the file goes (and, for a configuration, the folder its paths are relative to).
-- *Edit* and *Run* share the last browsed location: *Edit* opens on the scenario the *Run* scenario picker browsed last,
-  and that picker opens on the scenario last opened in *Edit*.
+- *Edit* and *Run* share the last browsed location: *Edit* opens on the test run the *Run* test run picker browsed last,
+  and that picker opens on the test run last opened in *Edit*.
 
 A workspace is **shared** or **personal**:
 
@@ -998,7 +998,7 @@ Figures (the Plot page, mexploit `plot*` checks, sequence timelines) are drawn b
 
 Pick the backend:
 
-- **Per check**: `rendering_engine: matplotlib` in the scenario YAML.
+- **Per check**: `rendering_engine: matplotlib` in the test suite YAML.
 - **Per run**: `mxp --plot-backend matplotlib` / `exploit_runner --plot-backend matplotlib`, or the
   `PLOT_RENDERING_BACKEND` environment variable.
 - **The figure format** works the same way: `figure_format`, `--figure-format`, `PLOT_FIGURE_FORMAT`.
@@ -1016,13 +1016,13 @@ Another library can add its own backend with `testsuit.datatools.plotBackends.re
 
 ## Writing criteria
 
-The checks run on test results are mexploit scenarios: YAML files of entries, each running a criterion (a `crit_*` function, built in or from a plugin) with its fields. Each criterion declares its fields (a Pydantic model), so the tools know what a scenario may contain:
+The checks run on test results are mexploit test suites: YAML files of entries, each running a criterion (a `crit_*` function, built in or from a plugin) with its fields. Each criterion declares its fields (a Pydantic model), so the tools know what a test run may contain:
 
 | Tool | What it does |
 |---|---|
-| `mxp describe` | every criterion a scenario can use, with its help and the JSON Schema of its fields; the helpers of expressions |
-| `mxp lint` | checks a scenario without running it: fields, expressions, computed parameters, parameter names against data (`--auto`: with the keys of its test definition) |
-| `mxp utest` | unit tests of a scenario: small data cases (`criteria_utests/<scenario>/utests.yml`), each with the status every check must give, and the coverage of each check |
+| `mxp describe` | every criterion a test run can use, with its help and the JSON Schema of its fields; the helpers of expressions |
+| `mxp lint` | checks a test run without running it: fields, expressions, computed parameters, parameter names against data (`--auto`: with the keys of its test definition) |
+| `mxp utest` | unit tests of a test run: small data cases (`criteria_utests/<scenario>/utests.yml`), each with the status every check must give, and the coverage of each check |
 | `testsuit` | [the testsuit app](#the-testsuit-app), its exploit mode, on a folder (`--folder`, `exploit.folder`, else the folder opened last; *Change folder…* opens another one). See below. |
 | `mxp vscode` | sets up VSCode with no extension of its own: schemas for completion and validation, unit tests in the Testing view, tasks for lint (Problems view), utest and edit |
 
@@ -1030,12 +1030,12 @@ The checks run on test results are mexploit scenarios: YAML files of entries, ea
 
 - the **criteria editor** in the browser (the *Edit* subtab of **Criteria**): completion of the criteria, fields,
   helpers, parameters and keys; problems as you type; the unit tests with their matrix and coverage; the data of the
-  cases as tables and plots; the exploit_runner configurations, as a form (the scenarios of the workspace to pick, the
+  cases as tables and plots; the exploit_runner configurations, as a form (the test runs of the workspace to pick, the
   optional settings offered) or as YAML;
 - its *Run* subtab, which runs exploit_runner on:
-  - scenarios: folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page with
+  - test runs: folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page with
     their sessions to pick, their full details in a dialog;
-  - dictionaries, and keys explored and set by hand (those the scenarios read and no dictionary gives a value, defining
+  - dictionaries, and keys explored and set by hand (those the test runs read and no dictionary gives a value, defining
     them nowhere or leaving them empty, are required);
   - data picked in the page, for every session or specialized per session;
 - **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV);
@@ -1049,7 +1049,7 @@ The checks run on test results are mexploit scenarios: YAML files of entries, ea
 It is also in the sequencer mode: criteria on the Datapacks tab and, with the exploit mode off, an Exploit tab with its
 subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs.
 
-**Scenarios are Jinja templates**, rendered before they run:
+**Test suite files are Jinja templates**, rendered before they run:
 
 - a value can be a key of the test's dictionaries (`max: "{{ train.speed_limit_mps }}"`);
 - a shared part can be included (`{% include "limits.inc.yml" %}`);
@@ -1058,9 +1058,9 @@ subtabs Criteria (exploit_runner), Plot and Tools, on the data of its runs.
 The tools above render them too, and report each problem on the line where it is written
 ([examples](src/testsuit/exploit/README.md#templating-with-jinja-keys-includes-and-loops)).
 
-- An unknown field in a scenario is a warning when it runs, in its log and in the exploit_runner report. It will be an
+- An unknown field in a test run is a warning when it runs, in its log and in the exploit_runner report. It will be an
   error in a next version.
-- The [exploit README](src/testsuit/exploit/README.md#writing-scenarios-describe-lint-and-unit-tests) tells more.
+- The [exploit README](src/testsuit/exploit/README.md#writing-test-runs-describe-lint-and-unit-tests) tells more.
 - [examples/toytrain](examples/toytrain) has unit tests for its criteria, every check covered.
 
 ## Datapacks
@@ -1166,7 +1166,7 @@ Installing the package puts these commands on your `PATH`. Each prints its full 
 | `extract_data_flags`     | extract flag values described in a YAML file                      |
 | `apply_clock_correction` | shift timestamps of a folder of data files                        |
 | `testsuit`               | [the testsuit app](#the-testsuit-app): the web UI, with its exploit and sequencer modes (`testsuit status`, `testsuit stop`) |
-| `mxp`                    | run a mexploit scenario folder against data folders; `mxp describe`, `mxp lint`, `mxp utest`, `mxp vscode` help to write and test scenarios ([Writing criteria](#writing-criteria)) |
+| `mxp`                    | run a mexploit test run folder against data folders; `mxp describe`, `mxp lint`, `mxp utest`, `mxp vscode` help to write and test test runs ([Writing criteria](#writing-criteria)) |
 | `exploit_runner`         | run mexploit over whole test sessions from a YAML config          |
 | `tsdata`                 | [Inspect and Extract](#tsdata) of the app, from the command line: parameters of files and databases, statistics, HDF5 or CSV output |
 | `datapack`               | generate a datapack from a test definition file                   |
@@ -1209,7 +1209,7 @@ dfs = loadDataframeFromFile("tests/etc/data/csv/flags.csv", ".*")  # one DataFra
 rc = mexploit("tests/etc/mexploit/scenarii/mxp_OK_main_functions", "tests/etc/data", "out/", force=True)
 ```
 
-The scenarios under `tests/etc/mexploit/scenarii/` are working examples of every check type. The [exploit README](src/testsuit/exploit/README.md) gives the usage of `mxp` and `exploit_runner`, the scenario and configuration formats, and the architecture.
+The test runs under `tests/etc/mexploit/scenarii/` are working examples of every check type. The [exploit README](src/testsuit/exploit/README.md) gives the usage of `mxp` and `exploit_runner`, the test run and configuration formats, and the architecture.
 
 ## Running the tests
 
