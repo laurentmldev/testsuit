@@ -242,13 +242,6 @@ turned on in `testsuit.toml`, and the underlying apps it needs:
 | `exploit` (default) | **Criteria**, with its subtabs *Run* (exploit_runner, opened first) and *Edit* (the criteria editor), **Plot**, then each tool as a top-level tab of its own (**Extract**, **Inspect**, **Delete DB data**, **Grafana datasource**: no Tools tab); with the sequencer mode on too, every page of the exploit mode is a subtab of one **Tools** tab: **Criteria** (exploit_runner only: the criteria are edited in the datapack editor of the **Datapacks** tab), **Plot**, then the tools | the criteria editor, exploit_runner runs and their reports, data plotted or extracted by hand, on workspaces (folders) of this machine (in the testsuit process) |
 | `sequencer` | **Runs**, **Datapacks**, **Infra** (and **Exploit** on the data of its runs, when the exploit mode is off) | `tsqd`, started by testsuit as a child process on `127.0.0.1:8640`, watched and restarted if it ends, stopped with testsuit; or a tsqd running elsewhere (`sequencer.url`) |
 
-**Configuration** shows the versions (see below), every setting of `testsuit.toml` with where it comes from, the
-state and log of tsqd (with *Restart tsqd*), its own settings (the `[sequencer]` table of `testsuit.toml`), the plugins of each process with their
-version, and *Stop testsuit…*.
-
-`testsuit` starts the web UI: one server on one port (`127.0.0.1:8650` by default), with the tabs of the modes
-turned on in `testsuit.toml`, and the underlying apps it needs.
-
 **Configuration** tab:
 
 - the versions (see below);
@@ -276,11 +269,15 @@ turned on in `testsuit.toml`, and the underlying apps it needs.
 - Python;
 - each plugin's version: the one of the package installing it, else the `__version__` of its module (or of its top
   package), for a module named in `TESTSUIT_PLUGINS` that is not installed.
-```
 
-`testsuit.toml` is read from `--config`, else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else `testsuit.toml` in the
-user's configuration folder (`%APPDATA%\testsuit` on Windows, `~/.config/testsuit` elsewhere). Without any: the exploit
-mode alone, on the workspaces of the last launch (a folder picker the first time). Relative paths are relative to the file.
+```bash
+testsuit                         # start (opens the browser); launched again, it opens the running one
+testsuit --background            # the same, the server in a process of its own (no console window), returning once it answers
+                                 # (meanwhile: its progress, the modules loaded and what it is loading)
+testsuit --folder ~/tests        # the exploit mode on this folder (its default workspace)
+testsuit status                  # running or not, its modes, the state of its tsqd (--json: all of it)
+testsuit stop                    # stop it, and the tsqd it started
+```
 
 **Where `testsuit.toml` is read from**: `--config`, else `$TESTSUIT_CONFIG`, else `./testsuit.toml`, else
 `testsuit.toml` in the user's configuration folder (`%APPDATA%\testsuit` on Windows, `~/.config/testsuit` elsewhere).
