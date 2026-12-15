@@ -1200,6 +1200,7 @@ The scenarios under `tests/etc/mexploit/scenarii/` are working examples of every
 ```bash
 pip install -e ".[dev]"
 pytest          # runs tests/*_t.py
+pytest -n auto --dist loadfile   # the same on every core (pytest-xdist), as CI does: about 4x faster
 ruff check .    # catches runtime errors such as undefined names
 ```
 
