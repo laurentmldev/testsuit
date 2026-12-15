@@ -417,6 +417,13 @@ def test_overview_lists_exploit_runner_configurations(folder):
     assert found["broken.yml"]["error"].startswith("not YAML") and found["broken.yml"]["sessions"] == []
     assert found["emptied.yml"]["error"] == "no session with a testruns_path" and found["emptied.yml"]["name"] == "Emptied"
     assert "other.yml" not in found
+    # a *.runner.yml file is one whatever it holds: its sessions all removed, its name left
+    (folder.root / "campaign.runner.yml").write_text("name: Kept\n")
+    (folder.root / "fresh.runner.yml").write_text("")
+    found = {r["path"]: r for r in folder.overview()["runner_configs"]}
+    assert found["campaign.runner.yml"]["name"] == "Kept" and found["campaign.runner.yml"]["error"] == "no session with a testruns_path"
+    assert found["fresh.runner.yml"]["sessions"] == []
+    assert not any(d["path"].endswith(".runner.yml") for d in folder.overview()["dictionaries"])
 
 
 def test_overview_lists_dictionaries(folder):

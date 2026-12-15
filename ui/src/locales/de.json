@@ -3748,7 +3748,6 @@
  "kjc295": "der Ordner hat nicht gepushte Commits: zuerst pushen",
  "1jwibx1": "der Branch hat sich inzwischen bewegt: die Sitzung auf die neueste Revision rebasen und erneut pushen",
  "q3wi8f": "Neue exploit_runner-Konfiguration",
- "uv0756": "Eine YAML-Datei mit Sitzungen, die jeweils ein Szenario auf ihren Daten ausführen: von exploit_runner ausgeführt oder auf der Seite Ausführen gewählt.",
  "1yuf10x": "exploit_runner-Konfiguration",
  "1y61xwn": "Ihre Sitzungen laufen nacheinander, jede ein Szenario (oder jedes Szenario eines Ordners) auf ihren Daten. Das Formular bietet die Szenarien des Arbeitsbereichs und die noch nicht geschriebenen Einstellungen an; die YAML-Ansicht vervollständigt sie ebenfalls. Mit {0} ausführen oder auf der Seite Ausführen wählen.",
  "1hpfg0v": "{0} Sitzung(en)",
@@ -3850,5 +3849,6 @@
  "1mfqkj9": "genannt von {0}",
  "1nzwaa6": "Die YAML-Ansicht öffnen",
  "1wpiiez": "Doppelt so breit: leichter zu durchsuchen (in diesem Browser gemerkt)",
- "3sjiz3": "Zurück zur üblichen Breite dieses Bereichs"
+ "3sjiz3": "Zurück zur üblichen Breite dieses Bereichs",
+ "tnsrne": "Eine YAML-Datei mit Sitzungen, die jeweils ein Szenario auf ihren Daten ausführen: von exploit_runner ausgeführt oder auf der Seite Ausführen gewählt. Als *.runner.yml benannt, bleibt sie auch ohne Sitzung eine Konfiguration."
 }

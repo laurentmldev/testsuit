@@ -3748,7 +3748,6 @@
  "kjc295": "la cartella ha commit non inviati: prima fai push",
  "1jwibx1": "il branch è avanzato nel frattempo: fai rebase della sessione sull'ultima revisione e push di nuovo",
  "q3wi8f": "Nuova configurazione exploit_runner",
- "uv0756": "Un file YAML di sessioni, ognuna esegue uno scenario sui suoi dati: eseguito da exploit_runner, o scelto nella pagina Esegui.",
  "1yuf10x": "Configurazione exploit_runner",
  "1y61xwn": "Le sue sessioni vengono eseguite una dopo l'altra, ognuna uno scenario (o ogni scenario di una cartella) sui suoi dati. Il modulo propone gli scenari dello spazio di lavoro e le impostazioni non ancora scritte; anche la vista YAML li completa. Eseguila con {0}, o sceglila nella pagina Esegui.",
  "1hpfg0v": "{0} sessione/i",
@@ -3850,5 +3849,6 @@
  "1mfqkj9": "nominato da {0}",
  "1nzwaa6": "Apri la vista YAML",
  "1wpiiez": "Larga il doppio: più facile da esplorare (ricordato in questo browser)",
- "3sjiz3": "Torna alla larghezza abituale di questo pannello"
+ "3sjiz3": "Torna alla larghezza abituale di questo pannello",
+ "tnsrne": "Un file YAML di sessioni, ognuna che esegue uno scenario sui suoi dati: eseguito da exploit_runner, o scelto nella pagina Esegui. Chiamato *.runner.yml, resta una configurazione anche senza sessione."
 }

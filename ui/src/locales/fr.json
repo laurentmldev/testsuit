@@ -3748,7 +3748,6 @@
  "kjc295": "le dossier a des commits non poussés : poussez-les d'abord",
  "1jwibx1": "la branche a avancé entre-temps : rebasez la session sur la dernière révision et poussez à nouveau",
  "q3wi8f": "Nouvelle configuration exploit_runner",
- "uv0756": "Un fichier YAML de sessions, chacune exécutant un scénario sur ses données : exécuté par exploit_runner, ou choisi sur la page Exécuter.",
  "1yuf10x": "Configuration exploit_runner",
  "1y61xwn": "Ses sessions s'exécutent l'une après l'autre, chacune un scénario (ou chaque scénario d'un dossier) sur ses données. Le formulaire propose les scénarios de l'espace de travail et les réglages pas encore écrits ; la vue YAML les complète aussi. Exécutez-la avec {0}, ou choisissez-la sur la page Exécuter.",
  "1hpfg0v": "{0} session(s)",
@@ -3850,5 +3849,6 @@
  "1mfqkj9": "nommé par {0}",
  "1nzwaa6": "Ouvrir la vue YAML",
  "1wpiiez": "Deux fois plus large : plus facile à explorer (mémorisé dans ce navigateur)",
- "3sjiz3": "Revenir à la largeur habituelle de ce panneau"
+ "3sjiz3": "Revenir à la largeur habituelle de ce panneau",
+ "tnsrne": "Un fichier YAML de sessions, chacune exécutant un scénario sur ses données : exécuté par exploit_runner, ou choisi sur la page Exécuter. Nommé *.runner.yml, il reste une configuration même sans session."
 }
