@@ -99,7 +99,7 @@ from testsuit.exploit.mexploit.registry import register_criterion, register_crit
 def crit_my_check(critConf):
     assert critConf["value"] < critConf["maxValue"], "value too high"
 
-register_criteria_module("mylib.mexploit_criteria")   # every crit_* function of that module
+register_criteria_module("mylib.mexploit_criteria")   # every crit_* function of that module (not the built-in ones it imports)
 ```
 
 Criteria can use the mexploit fixtures and helpers exactly like the ones in `criteria.py`.
