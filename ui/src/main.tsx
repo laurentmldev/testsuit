@@ -38,7 +38,7 @@ import { TOOL_HINTS, ToolsPage, ToolsSubtabs, type LeadTab } from "./extract/Too
 import { PlotPage } from "./plot/PlotPage";
 import { SessionPage } from "./editor/Session";
 import { LabPushDialog } from "./editor/Publish";
-import { ExploitCriteriaPage, SessionCriteriaPage } from "./criteria/CriteriaPage";
+import { ExploitCriteriaPage, ExploitWorkspaceBar, SessionCriteriaPage } from "./criteria/CriteriaPage";
 import { AppStopped, currentWorkspace, FolderButton, FolderPickerPage, type ExploitMode } from "./criteria/FolderPicker";
 import { ExportsBadge } from "./pages/Review";
 import { needs, NoRole, SessionEnded, setAuth, UserMenu } from "./auth";
@@ -137,12 +137,14 @@ const CRITERIA_SUBTABS: [string, string, string][] = [
   ["criteria", tr("Edit"), tr("Edit the scenarios of the folder (completion and checks) and their unit tests")],
 ];
 
-function CriteriaSubtabs({ page }: { page: string }) {
+function CriteriaSubtabs({ page, mode, onFolder }: { page: string; mode: ExploitMode | null; onFolder: () => void }) {
   return (
     <div className="page subtabs-row criteria-subtabs"><div className="tabs subtabs">
       {CRITERIA_SUBTABS.map(([key, label, title]) => (
         <a key={key} href={`#/${key}`} title={title} className={classes(page === key && "selected")}>{label}</a>
       ))}
+      {/* the same workspace for Run and Edit */}
+      {mode && currentWorkspace(mode) && <ExploitWorkspaceBar mode={mode} onFolder={onFolder} />}
     </div></div>
   );
 }
@@ -292,7 +294,7 @@ function App({ initial }: { initial: AppInfo }) {
   // the workspace of this browser first (x/mode): the pages of the exploit mode call its API
   if (xPage && (page === "criteria" || page === "exploit") && !xMode) content = null;
   else if (needsFolder) content = <FolderPickerPage mode={xMode!} />;
-  else if (xPage && page === "criteria") content = xMode ? <ExploitCriteriaPage mode={xMode} onFolder={() => setPicking(true)} /> : null;
+  else if (xPage && page === "criteria") content = xMode ? <ExploitCriteriaPage mode={xMode} onFolder={() => setPicking(true)} withBar={!criteriaSub} /> : null;
   else if (xPage && page === "exploit") content = <ExploitPage />;
   else if (xPage && page === "plot") content = <PlotPage />;
   else if (xPage && page === "tools") content = <ToolsPage base="tools" tool={route.parts[1] || ""} lead={xTools ? TOOLS_LEAD : undefined} row={xTools} />;
@@ -345,7 +347,7 @@ function App({ initial }: { initial: AppInfo }) {
       <main className={classes(plotting && "plot-host")}>
         {seqUp && (page === "queue" || (page === "runs" && !route.parts[1])) && <RunsSubtabs page={page} />}
         {seqUp && !xOn && page === "exploit" && <ExploitSubtabs sub={route.parts[1] || ""} />}
-        {criteriaSub && !needsFolder && <CriteriaSubtabs page={page} />}
+        {criteriaSub && !needsFolder && <CriteriaSubtabs page={page} mode={xMode} onFolder={() => setPicking(true)} />}
         {xTools && xPage && (page === "exploit" || page === "plot") && <ToolsSubtabs base="tools" lead={TOOLS_LEAD} page={page} />}
         {content}
       </main>

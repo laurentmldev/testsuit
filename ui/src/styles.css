@@ -938,8 +938,35 @@ table.grid tr.focused td { background: var(--accent-soft); transition: backgroun
 .crit-editor { display: flex; flex-direction: column; height: calc(100vh - var(--topbar-h, 46px)); }
 .crit-editor .session-bar { flex-shrink: 0; }
 .crit-main { flex: 1; display: grid; grid-template-columns: 260px minmax(0, 1fr) 340px; min-height: 0; }
+@media (min-width: 1600px) { .crit-main { grid-template-columns: 300px minmax(0, 1fr) 340px; } }
+@media (min-width: 2000px) { .crit-main { grid-template-columns: 340px minmax(0, 1fr) 360px; } }
 @media (max-width: 1250px) { .crit-main { grid-template-columns: 220px minmax(0, 1fr); } .crit-side { display: none; } }
+.crit-tree { overflow-x: hidden; }
 .crit-tree .crit-empty { padding: 8px 10px; }
+/* the cards fit the panel: long names wrap over several lines instead of widening it */
+.crit-tree .tree-row { white-space: normal; overflow: visible; align-items: flex-start; }
+.crit-tree .tree-name { overflow-wrap: anywhere; word-break: break-word; display: block; }
+.crit-tree .tree-group-title { flex-wrap: wrap; row-gap: 3px; }
+.crit-tree .tree-sub { overflow-wrap: anywhere; }
+.crit-card-title { cursor: pointer; }
+.crit-card-title:hover .crit-card-name { text-decoration: underline; }
+.crit-card-name { overflow-wrap: anywhere; min-width: 0; }
+.crit-scenario.has-current .crit-card-name { color: var(--accent); }
+.crit-card-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px 2px 13px; }
+button.mini { padding: 1px 7px; font-size: 11.5px; line-height: 1.5; border-radius: 4px; }
+.crit-tree-tools { position: sticky; top: 0; z-index: 1; display: flex; gap: 6px; align-items: center; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.crit-search { flex: 1; min-width: 0; width: auto; padding: 3px 8px; font-size: 12.5px; }
+.crit-folder-title { display: flex; align-items: center; gap: 4px; padding: 6px 8px 4px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; font-family: var(--mono); }
+.crit-folder-title:hover { color: var(--text); }
+.crit-fold { width: 10px; flex-shrink: 0; }
+.crit-folder-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.crit-folder-add { visibility: hidden; padding: 0 6px; }
+.crit-folder-title:hover .crit-folder-add { visibility: visible; }
+.crit-folder-body { border-left: 1px solid var(--border); }
+.crit-folder-body > .crit-scenario:last-child { border-bottom: none; }
+.crit-tree .tree-row.crit-hit { padding-left: 24px; font-size: 12px; color: var(--muted); gap: 6px; align-items: baseline; }
+.crit-hit-line { font-family: var(--mono); flex-shrink: 0; min-width: 2.5em; text-align: right; }
+.crit-hit-text { font-family: var(--mono); min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crit-scenario { padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .crit-scenario .tree-group-title { text-transform: none; font-size: 13px; color: var(--text); letter-spacing: 0; }
 .tree-sub { padding: 0 10px 4px; }
@@ -1857,6 +1884,12 @@ input:disabled::placeholder { color: var(--weak); -webkit-text-fill-color: var(-
 .job-items-table .item-progress { width: 90px; height: 8px; vertical-align: middle; }
 /* the Edit and Run subtabs of Criteria: on the left edge, as the editor under them fills the window */
 .page.subtabs-row.criteria-subtabs { margin: 0; max-width: none; padding: 8px 12px 0; }
+.criteria-subtabs .tabs { align-items: center; margin-bottom: 0; }
+.x-workspace-bar { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; padding: 2px 0 4px; }
+.session-bar .x-workspace-bar { margin-left: 0; flex: 1; justify-content: flex-start; }
+/* in the subtabs row: buttons, not tabs */
+.tabs .x-workspace-bar button { border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+.tabs .x-workspace-bar button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* the datapack overview's logical configuration: each slot's input files in a row under it */
 table.grid tr.with-inputs > td { border-bottom: none; }
 table.grid tr.slot-inputs > td { padding-top: 0; }

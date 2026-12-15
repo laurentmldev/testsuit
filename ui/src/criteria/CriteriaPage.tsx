@@ -22,6 +22,7 @@ import { useTabTitle } from "../title";
 import { currentWorkspace, type ExploitMode } from "./FolderPicker";
 import { PersonalBadge } from "../editor/workspace";
 import { tr, trx } from "../i18n";
+import { WORKSPACE_FILES_CHANGED, WorkspaceGit } from "./WorkspaceGit";
 
 function GitTag({ ov }: { ov: Overview | null }) {
   if (!ov?.git) return null;
@@ -55,27 +56,36 @@ export function SessionCriteriaPage({ sid, route }: { sid: string; route: Route 
   );
 }
 
-/** The criteria editor of the exploit mode (#/criteria), on its folder: the folder in its bar, which can be
- *  changed from there. */
-export function ExploitCriteriaPage({ mode, onFolder }: { mode: ExploitMode; onFolder: () => void }) {
-  const adapter = useMemo(() => restAdapter("criteria", "local"), []);
-  const route = useRoute();
-  const file = route.query.get("file");
-  const onFile = useCallback((p: string | null) => setQuery("file", p), []);
+/** The workspace of this browser, shared by the Run and Edit subtabs of the exploit mode: its folder, its git
+ *  state and actions (when it is in a git work tree), and Change workspace…. */
+export function ExploitWorkspaceBar({ mode, onFolder }: { mode: ExploitMode; onFolder: () => void }) {
   const workspace = currentWorkspace(mode);
   const folder = workspace?.folder || mode.folder;
   const folderName = workspace?.id || folder?.split(/[\\/]/).filter(Boolean).pop() || folder || "";
-  useTabTitle(tr("Criteria{0}", folderName ? ` · ${folderName}` : ""));
   return (
-    <CriteriaEditor adapter={adapter} file={file} onFile={onFile} bar={(ov) => (
-      <div className="session-bar">
-        <strong>{tr("Criteria")}</strong>
-        <code className="folder-path-pill" title={tr("The folder of the workspace {0} of this browser: {1}", workspace?.id || "", folder)}><bdi>{folder}</bdi></code>
-        <PersonalBadge repository={workspace} />
-        <GitTag ov={ov} />
-        <span style={{ flex: 1 }} />
-        <button className="small" onClick={onFolder} title={tr("Work on another workspace in this browser, or add a folder")}>{tr("Change workspace…")}</button>
-      </div>
-    )} />
+    <div className="x-workspace-bar">
+      <span className="muted small">{tr("Workspace")}</span>
+      <code className="folder-path-pill" title={tr("The folder of the workspace {0} of this browser: {1}", workspace?.id || "", folder)}><bdi>{folder}</bdi></code>
+      <PersonalBadge repository={workspace} />
+      <WorkspaceGit name={folderName} onChanged={() => window.dispatchEvent(new Event(WORKSPACE_FILES_CHANGED))} />
+      <button className="small" onClick={onFolder} title={tr("Work on another workspace in this browser, or add a folder")}>{tr("Change workspace…")}</button>
+    </div>
   );
+}
+
+/** The criteria editor of the exploit mode (#/criteria), on the workspace of this browser (shown, with its git
+ *  actions, by ExploitWorkspaceBar above the Run and Edit subtabs; here when there are no such subtabs). */
+export function ExploitCriteriaPage({ mode, onFolder, withBar }: { mode: ExploitMode; onFolder: () => void; withBar: boolean }) {
+  const workspace = currentWorkspace(mode);
+  // labelled by the workspace: what this browser remembers of it (the file last opened in each card) is its own
+  const adapter = useMemo(() => restAdapter("criteria", workspace?.id || "local"), [workspace?.id]);
+  const route = useRoute();
+  const file = route.query.get("file");
+  const onFile = useCallback((p: string | null) => setQuery("file", p), []);
+  const folder = workspace?.folder || mode.folder;
+  const folderName = workspace?.id || folder?.split(/[\\/]/).filter(Boolean).pop() || folder || "";
+  useTabTitle(tr("Criteria{0}", folderName ? ` · ${folderName}` : ""));
+  // the same last browsed location as the Run page's scenario picker
+  return <CriteriaEditor adapter={adapter} file={file} onFile={onFile} memory="exploit-scenarios" bar={withBar ? () => (
+    <div className="session-bar"><ExploitWorkspaceBar mode={mode} onFolder={onFolder} /></div>) : undefined} />;
 }
