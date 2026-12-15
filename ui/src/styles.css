@@ -1243,6 +1243,11 @@ tr.bypassed td { background: var(--warn-soft); }
 @media (max-width: 900px) { .plot-page { grid-template-columns: 1fr; } .plot-main { min-height: 70vh; } }
 .plot-side { display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow: auto; border-right: 1px solid var(--border); min-height: 0; }
 .plot-section .card-head { flex-wrap: wrap; }
+/* "1. Input": the title with its help text on the line below, and on the right the File… and Database… buttons, always
+   stacked one over the other at the same width */
+.input-title { flex: 1 1 6em; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.input-buttons { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-left: auto; }
+.input-buttons button { justify-content: center; text-align: center; }
 .plot-files summary { cursor: pointer; color: var(--muted); }
 .plot-files-table { margin-top: 4px; border-collapse: collapse; }
 .plot-files-table td { padding: 1px 6px 1px 0; vertical-align: top; overflow-wrap: anywhere; }
