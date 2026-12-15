@@ -86,6 +86,6 @@ export function ExploitCriteriaPage({ mode, onFolder, withBar }: { mode: Exploit
   const folderName = workspace?.id || folder?.split(/[\\/]/).filter(Boolean).pop() || folder || "";
   useTabTitle(tr("Criteria{0}", folderName ? ` · ${folderName}` : ""));
   // the same last browsed location as the Run page's scenario picker
-  return <CriteriaEditor adapter={adapter} file={file} onFile={onFile} memory="exploit-scenarios" bar={withBar ? () => (
+  return <CriteriaEditor adapter={adapter} file={file} onFile={onFile} memory="exploit-scenarios" onDisk bar={withBar ? () => (
     <div className="session-bar"><ExploitWorkspaceBar mode={mode} onFolder={onFolder} /></div>) : undefined} />;
 }

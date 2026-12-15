@@ -983,6 +983,14 @@ button.mini { padding: 1px 7px; font-size: 11.5px; line-height: 1.5; border-radi
 .runner-session-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .runner-session-name { font-weight: 600; min-width: 12em; }
 .runner-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.multi-pick { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.multi-pick-bar { display: flex; gap: 6px; align-items: center; }
+.multi-pick-bar input { flex: 1; }
+.multi-pick-list { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
+.multi-pick-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+.multi-pick-row:hover { background: rgba(127, 127, 127, 0.1); }
+.multi-pick-row.picked code { font-weight: 600; }
+.file-location code { overflow-wrap: anywhere; }
 .runner-optional { display: flex; align-items: flex-start; gap: 4px; }
 .runner-optional > :first-child { flex: 1; min-width: 0; }
 .crit-scenario .tree-group-title { text-transform: none; font-size: 13px; color: var(--text); letter-spacing: 0; }

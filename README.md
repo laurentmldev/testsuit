@@ -507,7 +507,7 @@ folds; a chain of folders holding nothing else is one line).
   folder) a folder of scenarios with its first scenario file.
 - Under the scenarios, *exploit_runner configurations* lists the YAML files of sessions of the workspace (see
   [exploit_runner configuration](src/testsuit/exploit/README.md#exploit_runner-configuration)); *add configuration*
-  writes a new one with a first session.
+  writes a new one with a first session (where the file goes is shown, and the folder its paths are relative to).
 - *Edit* and *Run* share the last browsed location: *Edit* opens on the scenario the *Run* scenario picker browsed last,
   and that picker opens on the scenario last opened in *Edit*.
 

@@ -421,15 +421,17 @@ def test_runner_lint(folder):
     assert ok["sessions"] == [{"name": "nominal", "testruns_path": "limits/scenario", "testruns": ["limits/scenario"],
                                "exists": True}]
     text = RUNNER.replace("values.yml", "gone.yml").replace("defaultDataPath: limits/high\n", "").replace("maxDate", "maxdate") \
-        + "speling: 1\nsecond:\n  testruns_path: limits/nope\n  data_path: testrun_path(nominal)/x.h5\nthird: {}\n"
+        + "speling: 1\nsecond:\n  testruns_path: limits/nope\n  defaultDataPath: testrun_path(nominal)/x.h5\nthird: {}\n" \
+        + "old:\n  testruns_path: limits/scenario\n  data_path: limits/high\n"
     lint = folder.runner_lint("campaign.yml", text)
     found = {(p["entry"], p["field"]): p for p in lint["problems"]}
     assert found[(None, "dictionaries")]["message"] == "dictionary not found: gone.yml" and found[(None, "dictionaries")]["line"] == 3
     assert found[("nominal", "maxdate")]["severity"] == "warning" and found[("nominal", "maxdate")]["line"] == 7
-    assert found[("nominal", "data_path")]["message"].startswith("session 'nominal' has no data")
+    assert not any(p["entry"] == "nominal" and "data" in p["field"] for p in lint["problems"])   # no data: given when run
+    assert found[("old", "data_path")]["message"].startswith("'data_path' of a session is now 'defaultDataPath'")
     assert found[(None, "speling")]["severity"] == "warning"
     assert found[("second", "testruns_path")]["message"] == "scenario not found: limits/nope"
-    assert ("second", "data_path") not in found          # a result of an earlier session: not checked
+    assert ("second", "defaultDataPath") not in found          # a result of an earlier session: not checked
     assert found[("third", "testruns_path")]["message"].startswith("session 'third' has no testruns_path")
     assert folder.runner_lint("campaign.yml", "a: [")["problems"][0]["message"].startswith("not YAML")
     assert folder.runner_lint("campaign.yml", "name: x\n")["problems"][0]["message"].startswith("no session")
