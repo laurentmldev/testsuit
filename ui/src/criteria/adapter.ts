@@ -67,10 +67,25 @@ export interface ScenarioInfo {
   used_by?: { testdef: string; phase?: string; subpipeline?: string; id: string }[];
 }
 
+/** An exploit_runner configuration of the folder (a YAML file of sessions, each with its testruns_path). */
+export interface RunnerConfigInfo {
+  path: string;
+  name: string | null;
+  sessions: string[];
+}
+
+/** The problems of an exploit_runner configuration, and the test runs each of its sessions finds. */
+export interface RunnerLint {
+  problems: Problem[];
+  sessions: { name: string; testruns_path: string | null; testruns: string[]; exists: boolean }[];
+}
+
 export interface Overview {
   root: string;
   scenarios: ScenarioInfo[];
   utests: UtestsInfo[];
+  /** its exploit_runner configurations (none from an older server) */
+  runner_configs?: RunnerConfigInfo[];
   git: { branch: string; changed: number } | null;
 }
 
@@ -149,6 +164,8 @@ export interface CriteriaAdapter {
   /** refused with an ApiError 409 (body.current: the file as it is now) when the file is not base any more */
   write(path: string, content: string, base: string | null, create?: boolean): Promise<FileDoc>;
   lint(path: string, text?: string): Promise<{ problems: Problem[]; notes: string[]; keys: string; data: string[]; entries?: RunEntry[] }>;
+  /** the problems of an exploit_runner configuration (text: as edited, not saved yet) */
+  runnerLint(path: string, text?: string): Promise<RunnerLint>;
   keys(scenario: string): Promise<{ keys: { key: string; value: string; origin: string }[]; error: string | null; origin: string }>;
   params(scenario: string): Promise<{ params: string[]; data: string[]; error?: string }>;
   runUtests(utests: string, cases?: string[]): Promise<{ job: string; cases: string[] }>;
@@ -192,6 +209,7 @@ export function restAdapter(base: string, label: string, session?: string): Crit
     write: (path, content, base_, create) => put(`${base}/files/${enc(path)}`,
       { content, ...(base_ !== null ? { base: base_ } : {}), ...(create ? { create: true } : {}) }),
     lint: (path, text) => post(`${base}/lint`, { path, ...(text !== undefined ? { text } : {}) }),
+    runnerLint: (path, text) => post(`${base}/runner/lint`, { path, ...(text !== undefined ? { text } : {}) }),
     keys: (scenario) => post(`${base}/keys`, { scenario }),
     params: (scenario) => post(`${base}/params`, { scenario }),
     runUtests: (utests, cases) => post(`${base}/utests/jobs`, { utests, cases }),

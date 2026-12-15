@@ -968,6 +968,18 @@ button.mini { padding: 1px 7px; font-size: 11.5px; line-height: 1.5; border-radi
 .crit-hit-line { font-family: var(--mono); flex-shrink: 0; min-width: 2.5em; text-align: right; }
 .crit-hit-text { font-family: var(--mono); min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crit-scenario { padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+/* the exploit_runner configurations of the left panel, and the form of one (RunnerConfigForm) */
+.crit-runners { border-top: 1px solid var(--border); }
+.crit-runners .tree-row .badge { margin-left: auto; flex: none; }
+.crit-runner-sub { display: block; }
+.runner-form .problems { margin-bottom: 12px; }
+.runner-session { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; background: var(--panel-2); }
+.runner-session.runner-new { border-style: dashed; }
+.runner-session-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.runner-session-name { font-weight: 600; min-width: 12em; }
+.runner-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.runner-optional { display: flex; align-items: flex-start; gap: 4px; }
+.runner-optional > :first-child { flex: 1; min-width: 0; }
 .crit-scenario .tree-group-title { text-transform: none; font-size: 13px; color: var(--text); letter-spacing: 0; }
 .tree-sub { padding: 0 10px 4px; }
 .case-row { cursor: default; }

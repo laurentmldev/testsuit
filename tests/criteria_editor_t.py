@@ -228,6 +228,8 @@ def test_mxp_edit_routes(folder):
         assert requests.get(f"{url}/criteria/files/limits/none.yml").status_code == 404
         lint = requests.post(f"{url}/criteria/lint", json={"path": SCN, "text": "a: {type: nosuch}\n"}).json()
         assert lint["problems"][0]["message"] == "unknown criterion 'nosuch'"
+        runner = requests.post(f"{url}/criteria/runner/lint", json={"path": "c.yml", "text": "s:\n  testruns_path: nope\n"}).json()
+        assert [p["message"] for p in runner["problems"]][0] == "scenario not found: nope"
         assert "assert_compare" in requests.get(f"{url}/criteria/describe", params={"scenario": "limits/scenario"}).json()["criteria"]
         job = requests.post(f"{url}/criteria/utests/jobs", json={"utests": "limits/utests.yml", "cases": ["high"]})
         assert job.status_code == 201
@@ -386,3 +388,56 @@ after_loop:
     assert entries[-3:] == [("value_cp", lines.index("{{ p }}_cp:") + 1), ("other_cp", lines.index("{{ p }}_cp:") + 1),
                             ("after_loop", lines.index("after_loop:") + 1)]
     assert entries[0] == ("value_max", 2)
+
+
+RUNNER = """# Exploitation of the limits
+name: Limits campaign
+dictionaries: [values.yml]
+data_path: limits/high
+minDate: 3
+nominal:
+  testruns_path: limits/scenario
+  maxDate: 10
+"""
+
+
+def test_overview_lists_exploit_runner_configurations(folder):
+    """The exploit_runner configurations of the folder (YAML files of sessions with a testruns_path) are listed with
+    their sessions; other YAML files, scenarios and unit tests are not."""
+    (folder.root / "values.yml").write_text("limits: {max: 7}\n")
+    (folder.root / "campaign.yml").write_text(RUNNER)
+    (folder.root / "other.yml").write_text("a: {b: 1}\nnote: testruns_path is a word here\n")
+    ov = folder.overview()
+    assert ov["runner_configs"] == [{"path": "campaign.yml", "name": "Limits campaign", "sessions": ["nominal"]}]
+
+
+def test_runner_lint(folder):
+    """The problems of an exploit_runner configuration, on its text not saved yet, each on its line; and the test runs
+    each session finds."""
+    (folder.root / "values.yml").write_text("limits: {max: 7}\n")
+    (folder.root / "campaign.yml").write_text(RUNNER)
+    ok = folder.runner_lint("campaign.yml")
+    assert ok["problems"] == []
+    assert ok["sessions"] == [{"name": "nominal", "testruns_path": "limits/scenario", "testruns": ["limits/scenario"],
+                               "exists": True}]
+    text = RUNNER.replace("values.yml", "gone.yml").replace("data_path: limits/high\n", "").replace("maxDate", "maxdate") \
+        + "speling: 1\nsecond:\n  testruns_path: limits/nope\n  data_path: testrun_path(nominal)/x.h5\nthird: {}\n"
+    lint = folder.runner_lint("campaign.yml", text)
+    found = {(p["entry"], p["field"]): p for p in lint["problems"]}
+    assert found[(None, "dictionaries")]["message"] == "dictionary not found: gone.yml" and found[(None, "dictionaries")]["line"] == 3
+    assert found[("nominal", "maxdate")]["severity"] == "warning" and found[("nominal", "maxdate")]["line"] == 7
+    assert found[("nominal", "data_path")]["message"].startswith("session 'nominal' has no data")
+    assert found[(None, "speling")]["severity"] == "warning"
+    assert found[("second", "testruns_path")]["message"] == "scenario not found: limits/nope"
+    assert ("second", "data_path") not in found          # a result of an earlier session: not checked
+    assert found[("third", "testruns_path")]["message"].startswith("session 'third' has no testruns_path")
+    assert folder.runner_lint("campaign.yml", "a: [")["problems"][0]["message"].startswith("not YAML")
+    assert folder.runner_lint("campaign.yml", "name: x\n")["problems"][0]["message"].startswith("no session")
+
+
+def test_runner_lint_outside_the_folder(folder, tmp_path):
+    """A path outside the folder is checked only when the folder says so (the exploit mode, on the user's machine)."""
+    text = f"data_path: {tmp_path / 'nope'}\ns:\n  testruns_path: limits/scenario\n"
+    assert folder.runner_lint("campaign.yml", text)["problems"] == []
+    folder.outside = True
+    assert folder.runner_lint("campaign.yml", text)["problems"][0]["message"].startswith("data not found")

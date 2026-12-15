@@ -503,6 +503,9 @@ folds; a chain of folders holding nothing else is one line).
   this browser per user and workspace.
 - *add testcase* adds a scenario file to it, *add unit test* its unit tests file, and *New folder* (also the **+** of a
   folder) a folder of scenarios with its first scenario file.
+- Under the scenarios, *exploit_runner configurations* lists the YAML files of sessions of the workspace (see
+  [exploit_runner configuration](src/testsuit/exploit/README.md#exploit_runner-configuration)); *add configuration*
+  writes a new one with a first session.
 - *Edit* and *Run* share the last browsed location: *Edit* opens on the scenario the *Run* scenario picker browsed last,
   and that picker opens on the scenario last opened in *Edit*.
 
@@ -1009,7 +1012,8 @@ The checks run on test results are mexploit scenarios: YAML files of entries, ea
 
 - the **criteria editor** in the browser (the *Edit* subtab of **Criteria**): completion of the criteria, fields,
   helpers, parameters and keys; problems as you type; the unit tests with their matrix and coverage; the data of the
-  cases as tables and plots;
+  cases as tables and plots; the exploit_runner configurations, as a form (the scenarios of the workspace to pick, the
+  optional settings offered) or as YAML;
 - its *Run* subtab, which runs exploit_runner on:
   - scenarios: folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page with
     their sessions to pick, their full details in a dialog;
