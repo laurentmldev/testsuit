@@ -740,7 +740,7 @@ function CreateDialog({ title, path, content, help, relative, root, onClose, onC
       <button onClick={onClose}>{tr("Cancel")}</button>
       <button className="primary" disabled={!value.trim()} onClick={() => onCreate(value.trim(), content)}>{tr("Create")}</button>
     </>}>
-      <label className="field-label">{tr("File")}</label>
+      <label className="field-label">{root ? tr("File, relative to the root of the workspace") : tr("File, relative to the root of the repository")}</label>
       <input className="wide" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
       <p className="muted small">{help}</p>
       {clean && <FileLocation path={clean} root={root} relative={relative} />}
