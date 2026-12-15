@@ -3852,5 +3852,12 @@
  "3sjiz3": "Zurück zur üblichen Breite dieses Bereichs",
  "tnsrne": "Eine YAML-Datei mit Sitzungen, die jeweils ein Szenario auf ihren Daten ausführen: von exploit_runner ausgeführt oder auf der Seite Ausführen gewählt. Als *.runner.yml benannt, bleibt sie auch ohne Sitzung eine Konfiguration.",
  "1f3lzxd": "Testsuite",
- "jcdim0": "Testlauf"
+ "jcdim0": "Testlauf",
+ "1o43042": "Probleme, eines pro Zeile",
+ "abv040": "Unten anzeigen",
+ "yzal99": "Seine Testläufe ausblenden",
+ "6z0r0": "Seine Testläufe anzeigen",
+ "1mqdwyx": "erfüllt",
+ "1190mgf": "öffnet seine Daten…",
+ "1szyg5m": "{0} nicht erfüllt"
 }

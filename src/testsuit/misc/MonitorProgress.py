@@ -236,6 +236,7 @@ class MonitorProgress:
         self._parent: MonitorProgress | None = parent
         self._name: str | None = name
         self._sub_monitors: dict[str, MonitorProgress] = {}
+        self._info: dict = {}
         self._allowOverTotalItems=allowOverTotalItems
         self._debug=debug
         
@@ -446,6 +447,13 @@ class MonitorProgress:
             self._sub_monitors[name] = sub
         return sub
 
+    def set_info(self, key: str, value) -> None:
+        """Attach a detail to this monitor (shown by snapshot() as info), such as the progress of the work of an
+        item beyond what its items tell; the callback is told (no message), so that it shows it at once. Thread-safe."""
+        with self._lock:
+            self._info[key] = value
+        self._propagate("", "info", update_percent=True)
+
     def get_percent(self) -> float | None:
         """Return current overall completion percent (0-100), None if some total is not set yet. Thread-safe."""
         with self._lock:
@@ -454,12 +462,13 @@ class MonitorProgress:
     def snapshot(self) -> dict:
         """The state of this monitor and of its children, as plain data: {name, total, done (the items completed at
         this level, children not counted), completed (their ids), percent (None while some total is not set),
-        children: [snapshot...] in the order they were created}. Thread-safe."""
+        info (the details given with set_info()), children: [snapshot...] in the order they were created}. Thread-safe."""
         with self._lock:
             subs = list(self._sub_monitors.values())
             out = {"name": self._name, "total": self._total,
                    "done": len(self._completed_ids) + self._completed_count,
-                   "completed": sorted(self._completed_ids), "percent": self._percent_unlocked()}
+                   "completed": sorted(self._completed_ids), "percent": self._percent_unlocked(),
+                   "info": dict(self._info)}
         out["children"] = [sub.snapshot() for sub in subs]
         return out
 

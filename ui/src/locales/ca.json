@@ -3852,5 +3852,12 @@
  "3sjiz3": "Torna a l’amplada habitual d’aquest tauler",
  "tnsrne": "Un fitxer YAML de sessions, cadascuna executant un escenari sobre les seves dades: executat per exploit_runner, o triat a la pàgina Executa. Anomenat *.runner.yml, continua sent una configuració fins i tot sense sessió.",
  "1f3lzxd": "Test suite",
- "jcdim0": "test run"
+ "jcdim0": "test run",
+ "1o43042": "Problemes, un per línia",
+ "abv040": "Mostrar-lo a sota",
+ "yzal99": "Amagar els seus test runs",
+ "6z0r0": "Mostrar els seus test runs",
+ "1mqdwyx": "complert",
+ "1190mgf": "obrint les seves dades…",
+ "1szyg5m": "{0} no complert(s)"
 }

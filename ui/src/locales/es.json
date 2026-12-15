@@ -3852,5 +3852,12 @@
  "3sjiz3": "Volver al ancho habitual de este panel",
  "tnsrne": "Un archivo YAML de sesiones, cada una ejecutando un escenario sobre sus datos: ejecutado por exploit_runner, o elegido en la página Ejecutar. Llamado *.runner.yml, sigue siendo una configuración incluso sin sesión.",
  "1f3lzxd": "Test suite",
- "jcdim0": "test run"
+ "jcdim0": "test run",
+ "1o43042": "Problemas, uno por línea",
+ "abv040": "Mostrarlo abajo",
+ "yzal99": "Ocultar sus test runs",
+ "6z0r0": "Mostrar sus test runs",
+ "1mqdwyx": "cumplido",
+ "1190mgf": "abriendo sus datos…",
+ "1szyg5m": "{0} no cumplido(s)"
 }
