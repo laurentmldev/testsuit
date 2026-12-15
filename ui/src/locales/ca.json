@@ -3850,5 +3850,7 @@
  "1nzwaa6": "Obre la vista YAML",
  "1wpiiez": "El doble d’ample: més fàcil d’explorar (recordat en aquest navegador)",
  "3sjiz3": "Torna a l’amplada habitual d’aquest tauler",
- "tnsrne": "Un fitxer YAML de sessions, cadascuna executant un escenari sobre les seves dades: executat per exploit_runner, o triat a la pàgina Executa. Anomenat *.runner.yml, continua sent una configuració fins i tot sense sessió."
+ "tnsrne": "Un fitxer YAML de sessions, cadascuna executant un escenari sobre les seves dades: executat per exploit_runner, o triat a la pàgina Executa. Anomenat *.runner.yml, continua sent una configuració fins i tot sense sessió.",
+ "1f3lzxd": "Test suite",
+ "jcdim0": "test run"
 }

@@ -3850,5 +3850,7 @@
  "1nzwaa6": "Ouvrir la vue YAML",
  "1wpiiez": "Deux fois plus large : plus facile à explorer (mémorisé dans ce navigateur)",
  "3sjiz3": "Revenir à la largeur habituelle de ce panneau",
- "tnsrne": "Un fichier YAML de sessions, chacune exécutant un scénario sur ses données : exécuté par exploit_runner, ou choisi sur la page Exécuter. Nommé *.runner.yml, il reste une configuration même sans session."
+ "tnsrne": "Un fichier YAML de sessions, chacune exécutant un scénario sur ses données : exécuté par exploit_runner, ou choisi sur la page Exécuter. Nommé *.runner.yml, il reste une configuration même sans session.",
+ "1f3lzxd": "Test suite",
+ "jcdim0": "test run"
 }

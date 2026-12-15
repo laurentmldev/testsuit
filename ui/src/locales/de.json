@@ -3850,5 +3850,7 @@
  "1nzwaa6": "Die YAML-Ansicht öffnen",
  "1wpiiez": "Doppelt so breit: leichter zu durchsuchen (in diesem Browser gemerkt)",
  "3sjiz3": "Zurück zur üblichen Breite dieses Bereichs",
- "tnsrne": "Eine YAML-Datei mit Sitzungen, die jeweils ein Szenario auf ihren Daten ausführen: von exploit_runner ausgeführt oder auf der Seite Ausführen gewählt. Als *.runner.yml benannt, bleibt sie auch ohne Sitzung eine Konfiguration."
+ "tnsrne": "Eine YAML-Datei mit Sitzungen, die jeweils ein Szenario auf ihren Daten ausführen: von exploit_runner ausgeführt oder auf der Seite Ausführen gewählt. Als *.runner.yml benannt, bleibt sie auch ohne Sitzung eine Konfiguration.",
+ "1f3lzxd": "Testsuite",
+ "jcdim0": "Testlauf"
 }

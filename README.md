@@ -500,7 +500,7 @@ The same can be done once for every git tool of the machine: `git config --globa
 configuration and dictionary (a folder folds; a chain of folders holding nothing else is one line).
 
 - A folder is a row with a folder icon, its content indented along a guide line; a card is a box with a stripe of the
-  color of its kind (*scenario*, *config*, *dictionary*). In a folder come its files first (configurations, then
+  color of its kind (*test run* for a scenario, as in the report, *config*, *dictionary*). In a folder come its files first (configurations, then
   dictionaries), then its scenarios, then its subfolders. A scenario whose folder holds other things too (a
   configuration, a dictionary, subfolders) has its card in that folder, so that the folder is listed once.
 - A card is two lines (its name, then a summary: testcases, configuration name, who names the dictionary), expanded

@@ -521,7 +521,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory, onDi
         <section className="crit-center">
           {file ? (
             <div className={classes("doc-head", isScenarioDoc(file) || isUtestsFile(file) || isRunner(file) ? "kind-criteria" : "kind-other")}>
-              <span className="kind-chip">{isRunner(file) ? "exploit_runner" : isScenarioFile(file) ? tr("Scenario") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
+              <span className="kind-chip">{isRunner(file) ? "exploit_runner" : isScenarioFile(file) ? tr("Test suite") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
               <span className="doc-path" title={file}>{dirOf(file) && <span className="doc-dir">{dirOf(file)}/</span>}<span className="doc-base">{base(file)}</span></span>
               {isTable(file) && <div className="segmented">
                 <button className={view === "data" ? "selected" : ""} onClick={() => setView("data")}>{tr("Table and plot")}</button>
@@ -657,7 +657,7 @@ function ScenarioTree({ s, utests, current, problems, open, hits, onPick, onNewF
   return (
     <div className={classes("crit-card crit-kind-scenario", mine && "has-current")} title={tip} onClick={pickOnCard}>
       <div className="crit-card-title">
-        <span className="crit-card-kind">{tr("scenario")}</span>
+        <span className="crit-card-kind">{tr("test run")}</span>
         <span className="crit-card-name">{s.name}</span>
         {errorCount > 0 && <span className="count bad">{errorCount}</span>}
         {last && <span className={classes("badge", last.ok && last.fully_covered ? "ok" : last.ok ? "warn" : "bad")}
