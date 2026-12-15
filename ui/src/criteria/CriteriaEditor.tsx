@@ -21,7 +21,7 @@ import { ApiError } from "../api";
 import { Dialog } from "../fields";
 import { CodeEditor, type Marker } from "../monaco";
 import { attempt, classes, Markdown, notify, relPath, Spinner } from "../util";
-import type { CriteriaAdapter, CriterionInfo, Description, FileDoc, Overview, Problem, RequirementsList, RunEntry, ScenarioInfo, SearchMatch, UtestsInfo } from "./adapter";
+import type { CriteriaAdapter, CriterionInfo, Description, FileDoc, Overview, Problem, RequirementsList, RunEntry, RunnerConfigInfo, RunnerLint, ScenarioInfo, SearchMatch, UtestsInfo } from "./adapter";
 import { currentUsername, needs } from "../auth";
 import { lastPath, rememberPath } from "../secrets";
 import { DataView } from "./DataView";
@@ -29,6 +29,7 @@ import { setCriteriaContext } from "./expressions";
 import { entries, entryAt, fieldsOf, freeEntryName, templateEntryName, templateNamed, type Entry } from "./scenario";
 import { UnitTests } from "./UnitTests";
 import { UTESTS_SCHEMA } from "./utestsSchema";
+import { relTo, RunnerConfigForm, runnerSchema } from "./RunnerConfigForm";
 import { WORKSPACE_FILES_CHANGED } from "./WorkspaceGit";
 import { tr, trx } from "../i18n";
 
@@ -129,7 +130,11 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Map<string, SearchMatch> | null>(null);
   const [searching, setSearching] = useState(false);
-  const searchPaths = useMemo(() => scenarios.flatMap((s) => cardFiles(s, (ov?.utests || []).filter((u) => s.utests.includes(u.path)))), [scenarios, ov]);
+  // the exploit_runner configurations of the folder (under the scope, when there is one)
+  const runners = useMemo(() => (ov?.runner_configs || []).filter((r) => !scope || r.path.startsWith(scope.replace(/\/?$/, "/"))), [ov, scope]);
+  const isRunner = (p: string | null): p is string => !!p && runners.some((r) => r.path === p);
+  const searchPaths = useMemo(() => [...scenarios.flatMap((s) => cardFiles(s, (ov?.utests || []).filter((u) => s.utests.includes(u.path)))),
+    ...runners.map((r) => r.path)], [scenarios, runners, ov]);
   useEffect(() => {
     const q = query.trim();
     if (!q) { setHits(null); setSearching(false); return; }
@@ -170,6 +175,10 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
   const [view, setView] = useState<"data" | "text">("data");
   const textRef = useRef(text);
   textRef.current = text;
+  const runnerPaths = useRef(new Set<string>());
+  runnerPaths.current = new Set(runners.map((r) => r.path));
+  // an exploit_runner configuration: its form, or its YAML
+  const [runnerView, setRunnerView] = useState<"form" | "yaml">("form");
   const docRef = useRef(doc);
   docRef.current = doc;
 
@@ -196,7 +205,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
       setDoc({ ...written, content });
       setExternal(null);
       setState(textRef.current === content ? "saved" : "pending");
-      if (isUtestsFile(d.path) || force) reload();
+      if (isUtestsFile(d.path) || force || runnerPaths.current.has(d.path)) reload();
     } catch (e: any) {
       if (e instanceof ApiError && e.status === 409) {
         setState("conflict");
@@ -314,7 +323,22 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
     return () => { current = false; window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adapter, scenarioPath, file, text, desc, scenario?.included?.join(",")]);
-  const markers: Marker[] = useMemo(() => problems.filter((p) => p.file === file).map((p) => ({ line: p.line || 1, message: p.message, severity: p.severity })), [problems, file]);
+  // the problems of an exploit_runner configuration open, as it is edited
+  const [runnerLint, setRunnerLint] = useState<RunnerLint | null>(null);
+  const runnerOpen = isRunner(file) && !!doc;
+  useEffect(() => setRunnerLint(null), [file]);
+  useEffect(() => {
+    if (!runnerOpen || !file) return;
+    let current = true;
+    const t = window.setTimeout(() => {
+      adapter.runnerLint(file, text).then((r) => current && setRunnerLint(r))
+        .catch((e) => current && setRunnerLint({ problems: [{ file, line: null, severity: "error", message: e.message }], sessions: [] }));
+    }, 600);
+    return () => { current = false; window.clearTimeout(t); };
+  }, [adapter, runnerOpen, file, text]);
+  const runnerSchemaShown = useMemo(() => runnerSchema(), []);
+  const shownProblems = runnerOpen ? runnerLint?.problems || [] : problems;
+  const markers: Marker[] = useMemo(() => shownProblems.filter((p) => p.file === file).map((p) => ({ line: p.line || 1, message: p.message, severity: p.severity })), [shownProblems, file]);
 
   // ── editor context: completion of expressions and parameter names ──
   const uri = file ? `file:///criteria/${encodeURIComponent(adapter.label)}/${file}` : "";
@@ -331,7 +355,7 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
     setCriteriaContext(uri, { describe: desc, params, reqs: reqs?.items });
     return () => setCriteriaContext(uri, null);
   }, [uri, file, desc, params, reqs]);
-  const schema = isScenarioDoc(file) ? desc?.scenario_schema ?? null : file && isUtestsFile(file) ? UTESTS_SCHEMA : null;
+  const schema = isScenarioDoc(file) ? desc?.scenario_schema ?? null : file && isUtestsFile(file) ? UTESTS_SCHEMA : isRunner(file) ? runnerSchemaShown : null;
 
   const open = useCallback((path: string, line?: number) => {
     if (path !== file) onFile(path);
@@ -432,17 +456,25 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
           {!ov && !ovError && <Spinner text={tr("Reading the folder…")} />}
           {ov && !scenarios.length && <p className="muted crit-empty">{trx("No scenario here: a scenario is a folder of {0} files (usually {1} in a test definition).", <code>*.mexploit.yml</code>, <code>criteria/&lt;name&gt;/</code>)}</p>}
           {ov && !!scenarios.length && renderFolder(tree, -1)}
-          {hits && !hasCards(tree) && <p className="muted small crit-empty">{tr("Nothing matches “{0}”.", query.trim())}</p>}
+          {ov && <RunnerList runners={runners.filter((r) => !hits || hits.has(r.path))} current={file} open={open} hits={hits}
+            problems={runnerOpen ? runnerLint?.problems || [] : []}
+            onNew={() => setCreating({ title: tr("New exploit_runner configuration"), path: newRunnerPath(scenario, runners), content: runnerSkeleton(scenarios, newRunnerPath(scenario, runners)),
+              help: tr("A YAML file of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page.") })} />}
+          {hits && !hasCards(tree) && !runners.some((r) => hits.has(r.path)) && <p className="muted small crit-empty">{tr("Nothing matches “{0}”.", query.trim())}</p>}
         </aside>
 
         <section className="crit-center">
           {file ? (
-            <div className={classes("doc-head", isScenarioDoc(file) || isUtestsFile(file) ? "kind-criteria" : "kind-other")}>
-              <span className="kind-chip">{isScenarioFile(file) ? tr("Scenario") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
+            <div className={classes("doc-head", isScenarioDoc(file) || isUtestsFile(file) || isRunner(file) ? "kind-criteria" : "kind-other")}>
+              <span className="kind-chip">{isRunner(file) ? "exploit_runner" : isScenarioFile(file) ? tr("Scenario") : isScenarioDoc(file) ? tr("Included") : isUtestsFile(file) ? tr("Unit tests") : isTable(file) ? tr("Data") : /\.py$/.test(file) ? tr("Library of criteria") : tr("File")}</span>
               <span className="doc-path" title={file}>{dirOf(file) && <span className="doc-dir">{dirOf(file)}/</span>}<span className="doc-base">{base(file)}</span></span>
               {isTable(file) && <div className="segmented">
                 <button className={view === "data" ? "selected" : ""} onClick={() => setView("data")}>{tr("Table and plot")}</button>
                 <button className={view === "text" ? "selected" : ""} onClick={() => setView("text")}>{tr("Text")}</button>
+              </div>}
+              {isRunner(file) && <div className="segmented">
+                <button className={runnerView === "form" ? "selected" : ""} onClick={() => setRunnerView("form")}>{tr("Form")}</button>
+                <button className={runnerView === "yaml" ? "selected" : ""} onClick={() => setRunnerView("yaml")}>YAML</button>
               </div>}
               <span className={classes("save-state", state)}>{doc ? SAVE_LABEL[state] : ""}</span>
               {linting && <Spinner />}
@@ -457,7 +489,9 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
             </div>
           )}
           <div className="crit-doc">
-            {doc && file && (tableView ? <DataView text={text} /> : (
+            {doc && file && (tableView ? <DataView text={text} /> : isRunner(file) && runnerView === "form" ? (
+              <RunnerConfigForm path={file} text={text} onText={setText} ov={ov} lint={runnerLint} open={open} />
+            ) : (
               <CodeEditor uri={uri} value={text} onChange={setText} schema={schema} keys={keys} markers={markers}
                 onSave={() => save()} reveal={reveal} onCursor={setCursor} sections={isScenarioDoc(file)} />
             ))}
@@ -482,11 +516,18 @@ export function CriteriaEditor({ adapter, scope, file, onFile, bar, memory }: {
         </section>
 
         <aside className="session-side crit-side">
-          <EntryHelp entry={entry} desc={desc} open={open} />
-          <Palette desc={desc} error={descError} canAdd={isScenarioDoc(file) && !!doc} onAdd={addCheck} onRefresh={refreshDescribe} />
-          <h4>{trx("Problems {0}", scenario && <span className="muted small">{trx("of {0}", scenario.name)}</span>)}</h4>
+          {runnerOpen ? (
+            <div className="help-panel">
+              <h4>{tr("exploit_runner configuration")}</h4>
+              <p className="muted">{trx("Its sessions run one after the other, each one a scenario (or each scenario of a folder) on its data. The form offers the scenarios of the workspace and the settings not written yet; the YAML view completes them too. Run it with {0}, or pick it on the Run page.", <code>exploit_runner {base(file!)}</code>)}</p>
+            </div>
+          ) : <>
+            <EntryHelp entry={entry} desc={desc} open={open} />
+            <Palette desc={desc} error={descError} canAdd={isScenarioDoc(file) && !!doc} onAdd={addCheck} onRefresh={refreshDescribe} />
+          </>}
+          <h4>{trx("Problems {0}", runnerOpen ? <span className="muted small">{trx("of {0}", base(file!))}</span> : scenario && <span className="muted small">{trx("of {0}", scenario.name)}</span>)}</h4>
           {notes.map((n, i) => <div key={i} className="banner info small">{n}</div>)}
-          {scenario ? (problems.length ? (
+          {runnerOpen ? <RunnerProblems lint={runnerLint} open={(line) => { setRunnerView("yaml"); open(file!, line); }} /> : scenario ? (problems.length ? (
             <div className="problems">
               {problems.map((p, i) => (
                 <div key={i} className={classes("problem", p.severity)} onClick={() => open(p.file, p.line || undefined)}>
@@ -716,5 +757,81 @@ function NewFolderDialog({ parent, onClose, onCreate }: { parent: string; onClos
       <input className="wide mono" value={folder} onChange={(e) => setFolder(e.target.value)} autoFocus placeholder="criteria/my_scenario" />
       <p className="muted small">{file ? trx("Created with its first scenario file, {0}: a folder shows here once it holds one.", <code>{file}</code>) : tr("The path of the folder, in the workspace: its last part names the scenario.")}</p>
     </Dialog>
+  );
+}
+
+/** Where a new exploit_runner configuration goes: next to the folder of the scenario open (else at the root). */
+function newRunnerPath(scenario: ScenarioInfo | null, runners: RunnerConfigInfo[]): string {
+  const dir = scenario ? dirOf(scenario.path) : "";
+  const taken = new Set(runners.map((r) => r.path));
+  for (let n = 1; ; n++) {
+    const path = `${dir ? dir + "/" : ""}exploit_config${n > 1 ? `_${n}` : ""}.yml`;
+    if (!taken.has(path)) return path;
+  }
+}
+
+function runnerSkeleton(scenarios: ScenarioInfo[], path: string): string {
+  const first = scenarios[0];
+  const session = first ? first.name.replace(/[^A-Za-z0-9_-]+/g, "_") : "session_01";
+  const dicts = first?.dictionaries.map((d) => relTo(path, d)) || [];
+  return `# exploit_runner configuration: each top-level mapping other than the settings is a session, running a
+# scenario (or each scenario of a folder) on its data. Run it with: exploit_runner ${path.split("/").pop()}
+name: ${first ? `${first.name} campaign` : "My campaign"}
+${dicts.length ? `dictionaries: [${dicts.join(", ")}]` : "# dictionaries: [values.yml]      # keys rendering the scenarios"}
+defaultDataPath: data                 # the data of every session without a data_path of its own
+
+${session}:
+  testruns_path: ${first ? relTo(path, first.path) : "criteria/my_scenario"}
+`;
+}
+
+/** The exploit_runner configurations of the folder, in the left panel. */
+function RunnerList({ runners, current, open, hits, problems, onNew }: {
+  runners: RunnerConfigInfo[]; current: string | null; open: (p: string, line?: number) => void;
+  hits: Map<string, SearchMatch> | null; problems: Problem[]; onNew: () => void;
+}) {
+  const errors = problems.filter((p) => p.severity === "error").length;
+  if (hits && !runners.length) return null;
+  return (
+    <div className="tree-group crit-scenario crit-runners">
+      <div className="tree-group-title crit-card-title" title={tr("YAML files of sessions, each running a scenario on its data: run by exploit_runner, or picked on the Run page")}>
+        <span className="crit-card-name">{tr("exploit_runner configurations")}</span>
+        <span className="muted small">({runners.length})</span>
+      </div>
+      {runners.map((r) => (
+        <div key={r.path}>
+          <div className={classes("tree-row", current === r.path && "selected")} style={{ paddingLeft: 8 }} onClick={() => open(r.path)} title={r.path}>
+            <span className="tree-name">{base(r.path)}
+              <span className="muted small crit-runner-sub">{[dirOf(r.path), r.name].filter(Boolean).join(" · ")}</span></span>
+            {current === r.path && problems.length > 0 && <span className={classes("count", errors ? "bad" : "warn")}>{errors || problems.length}</span>}
+            <span className="badge" title={r.sessions.join(", ")}>{tr("{0} session(s)", r.sessions.length)}</span>
+          </div>
+          {hits?.get(r.path)?.lines.map((l) => (
+            <div key={l.line} className="tree-row crit-hit" onClick={() => open(r.path, l.line)} title={l.text}>
+              <span className="crit-hit-line">{l.line}</span><span className="crit-hit-text">{l.text.trim()}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+      {!hits && (
+        <div className="crit-card-actions">
+          <button className="mini" onClick={onNew} title={tr("A new exploit_runner configuration, with a first session")} {...needs("editor")}>{tr("add configuration")}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RunnerProblems({ lint, open }: { lint: RunnerLint | null; open: (line: number) => void }) {
+  if (!lint) return <Spinner />;
+  if (!lint.problems.length) return <div className="problems ok">{tr("No problem found.")}</div>;
+  return (
+    <div className="problems">
+      {lint.problems.map((p, i) => (
+        <div key={i} className={classes("problem", p.severity)} onClick={() => p.line && open(p.line)}>
+          <span className="where">{p.line ? `:${p.line}` : ""}{p.entry ? ` · ${p.entry}${p.field ? "." + p.field : ""}` : p.field ? ` · ${p.field}` : ""}</span>{p.message}
+        </div>
+      ))}
+    </div>
   );
 }

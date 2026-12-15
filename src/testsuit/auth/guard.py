@@ -57,6 +57,7 @@ PUT     /criteria/files/{path}                      editor  lab
 GET     /criteria/version/{path}                    guest
 GET     /criteria/raw/{path}                        guest   files
 POST    /criteria/lint                              guest
+POST    /criteria/runner/lint                       guest
 POST    /criteria/search                            guest
 POST    /criteria/keys                              guest
 POST    /criteria/params                            guest

@@ -121,6 +121,17 @@ if (info.available.includes("exploit") && !info.available.includes("sequencer"))
     await page.waitForSelector(".data-plot", { timeout: 20000 });
     if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-exploit-criteria-data.png` });
   }
+  // an exploit_runner configuration: its form (a session, the scenarios offered), then its YAML
+  const runner = (overview.runner_configs || [])[0];
+  if (runner) {
+    await page.goto(`${base}/ui/#/criteria?file=${encodeURIComponent(runner.path)}`);
+    await page.waitForSelector(".runner-form .runner-session", { timeout: 20000 });
+    const sessions = await page.$$eval(".runner-session-name", (inputs) => inputs.map((i) => i.value));
+    if (sessions.join() !== runner.sessions.join()) errors.push(`exploit_runner form: sessions ${sessions} instead of ${runner.sessions}`);
+    if (shots) await page.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-exploit-runner-form.png` });
+    await page.click(".doc-head .segmented button:has-text('YAML')");
+    await page.waitForSelector(".monaco-editor", { timeout: 20000 });
+  }
 }
 if (info.available.includes("exploit")) {
   // its Run page (the Run subtab of Criteria)
