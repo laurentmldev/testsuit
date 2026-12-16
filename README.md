@@ -716,7 +716,8 @@ memory_reserve = "1GB"                       # memory kept free: a job waits bef
     the machine of the server, *Upload…* sends them from the browser (their paths should be absolute, as Save JSON
     writes them). Each file is listed with its inputs, parameters and output, or why it cannot run.
   - The files that read or write the same database run one after the other, the others side by side, at most
-    `[tools] max_jobs` at once. An overall bar (each file counting the same) sits above a bar per file, with under
+    `[tools] max_jobs` at once. Two files writing the same output file are refused before anything runs (an HDF5
+    file is written in place, parameter by parameter), and so is an extraction of a file another one is writing. An overall bar (each file counting the same) sits above a bar per file, with under
     it a thinner bar for the parameter being read; a file folds open to the progress of its extraction, its errors
     and the parameters without data. *Stop* stops the files running after their current parameter, and the others
     never start.

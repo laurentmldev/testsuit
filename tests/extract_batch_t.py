@@ -195,3 +195,24 @@ def test_batch_stop(work):
     end = _wait(jobs.batches.get, batch["id"])
     assert end["state"] == "stopped"
     assert sum(1 for f in end["files"] if f["state"] == "stopped") >= 3      # one may have ended before the stop
+
+
+def test_two_extractions_never_write_the_same_file(work):
+    jobs = _jobs(max_jobs=2)
+    for name, out in (("a", "same.h5"), ("b", str(work / "same")), ("c", "other.csv")):
+        (work / f"{name}.json").write_text(json.dumps({"inputs": [str(SAMPLE)], "output": out, "overwrite": True}))
+    files = [{"path": str(work / f"{n}.json")} for n in "abc"]
+    listed = jobs.batches.read({"files": files})["files"]
+    # b names the same file as a (relative to its job file, the suffix of its format added)
+    assert listed[0]["error"] is None and listed[2]["error"] is None
+    assert "writes the same file as a.json" in listed[1]["error"]
+    batch = _wait(jobs.batches.get, jobs.batches.start({"files": files})["id"])
+    assert [f["state"] for f in batch["files"]] == ["done", "failed", "done"]
+    # nor two extractions of the page: the second is refused while the first writes it
+    body = {"paths": [str(SAMPLE)], "fields": [f"{SAMPLE.name}::Param1"], "format": "hdf5", "output": str(work / "x.h5"),
+            "overwrite": True}
+    first = jobs.start(body)
+    with jobs._lock:
+        jobs._jobs[first["id"]]["state"] = "running"     # still writing, whatever its pace
+    with pytest.raises(CriteriaError, match="being written by another extraction"):
+        jobs.start(body)
