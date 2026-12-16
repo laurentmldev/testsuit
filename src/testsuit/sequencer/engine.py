@@ -43,7 +43,7 @@ from testsuit.sequencer.model import FlatPhase, FlatStep, LogicalSlot, finally_o
 from testsuit.sequencer.transports import Result, Transport, strict, traced, untraced
 from testsuit.sequencer.cmdparams import PARAMS, command_params, criteria_missing_keys, default_params, exploit_keys, without_params
 from testsuit.sequencer.library import Resolved, without_comments
-from testsuit.sequencer.util import SequencerError, now, parse_duration, render, evaluate
+from testsuit.sequencer.util import SequencerError, deep_merge, now, parse_duration, render, evaluate
 
 log = logging.getLogger("testsuit.sequencer")
 
@@ -652,13 +652,33 @@ class StepRunner:
         check is met, failed when one is not, error when exploit_runner could not run them."""
         from testsuit.sequencer import exploitstep as xs
         xs.check_exploit(spec, f"step '{self.fs.id}'")
-        criteria = [str(c) for c in xs.as_list(spec["criteria"])]
-        folders = [self.ctx.bag / "definition" / xs.definition_target(c) for c in criteria]
-        absent = [c for c, f in zip(criteria, folders) if not f.exists()]
+        definition = self.ctx.bag / "definition"
+        raw: dict | None = None
+        dictionaries: list[Path] = []
+        if spec.get("config"):                         # an exploit_runner configuration: its sessions name the criteria
+            try:
+                by_session, dict_names, raw = xs.load_runner_config(str(spec["config"]),
+                                                                    lambda n: definition / xs.definition_target(n))
+            except SequencerError as e:
+                self.note(str(e))
+                return ERROR, str(e)
+            sessions, criteria = list(by_session), list(by_session.values())
+            dictionaries = [definition / xs.definition_target(d) for d in dict_names]
+            absent = [d for d, f in zip(dict_names, dictionaries) if not f.is_file()]
+            if absent:
+                self.note(f"dictionaries of '{spec['config']}' not in the datapack: {', '.join(absent)}")
+                return ERROR, f"dictionaries not in the datapack: {', '.join(absent)}"
+        else:
+            criteria = [str(c) for c in xs.as_list(spec["criteria"])]
+            sessions = xs.session_names(criteria)
+        folders = [definition / xs.definition_target(c) for c in criteria]
+        absent = list(dict.fromkeys(c for c, f in zip(criteria, folders) if not f.exists()))
         if absent:
             self.note(f"criteria not in the datapack: {', '.join(absent)}")
             return ERROR, f"criteria not in the datapack: {', '.join(absent)}"
-        unread = [f"{c} ({file}): {key}" for c, f in zip(criteria, folders) for file, key in criteria_missing_keys(f, keys)]
+        defined = deep_merge(xs.runner_config_keys(raw, dictionaries), keys) if raw is not None else keys
+        unread = list(dict.fromkeys(f"{c} ({file}): {key}" for c, f in zip(criteria, folders)
+                                    for file, key in criteria_missing_keys(f, defined)))
         if unread:
             self.note("criteria read keys nothing defines (give them in the step's 'with', as params.*): " + "; ".join(unread))
             return ERROR, "criteria read undefined keys: " + "; ".join(unread)
@@ -671,10 +691,16 @@ class StepRunner:
         if work.exists():                              # a retry starts again
             shutil.rmtree(work)
         work.mkdir(parents=True)
-        sessions = xs.session_names(criteria)
-        title = str(spec.get("name") or f"{keys.get('testdef', {}).get('name') or self.ctx.datapack.name} - {self.fs.id}")
-        config = xs.write_config(work, title, str(spec.get("description") or ""), folders, sessions, data, keys)
-        self.note("criteria: " + ", ".join(criteria))
+        title = str(spec.get("name") or (raw or {}).get("name")
+                    or f"{keys.get('testdef', {}).get('name') or self.ctx.datapack.name} - {self.fs.id}")
+        description = str(spec.get("description") or (raw or {}).get("description") or "")
+        if raw is None:
+            config = xs.write_config(work, title, description, folders, sessions, data, keys)
+        else:
+            config = xs.write_runner_config(work, title, description, raw, dict(zip(sessions, folders)),
+                                            dictionaries, data, keys)
+            self.note(f"exploit_runner configuration: {spec['config']} (sessions {', '.join(sessions)})")
+        self.note("criteria: " + ", ".join(dict.fromkeys(criteria)))
         self.note("data: " + ", ".join(p.relative_to(self.ctx.bag).as_posix() for p in data))
         verdict, reason = await self.shell(xs.command(config, work), dict(render(self.step.env, keys, self.fs.id)),
                                            timeout, False, {"exit": ["any"]})

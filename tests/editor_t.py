@@ -234,6 +234,36 @@ def test_step_params_and_exploit_keys_checked(repos):
     assert {m["key"] for m in keys["missing"]} == {"params.least", "params.most"}
 
 
+def test_exploit_step_config_checked(repos):
+    """An exploit step naming an exploit_runner configuration: the criteria of its sessions and its dictionaries
+    checked as the step's, the keys its dictionaries and keys give defined for its criteria."""
+    editor = repos.editor
+    session = editor.open("workspace0")
+    testdef = {"id": "count", "name": "Count", "setup_file": "../../setup/bench_setup.yml", "setup_config": "bench",
+               "pipeline": {"phases": [{"id": "run", "stage_slots": ["bench"], "steps": [
+                   {"id": "start", "slot": "dut", "do": "start"},
+                   {"id": "check", "needs": ["start"], "exploit": {"config": "criteria/count.runner.yml",
+                                                                   "data": ["run:dut/output/*.csv"]}}]}]}}
+    editor.write(session, "testdef/count/criteria/count/count.mexploit.yml",
+                 content="ok:\n  type: assert\n  expression: '{{ params.least }} >= {{ limits.most }}'\n")
+    editor.write(session, "testdef/count/criteria/count.runner.yml",
+                 content="dictionaries: [limits.yml, gone.yml]\nkeys: {params.least: 3}\n"
+                         "counting: {testruns_path: count}\nother: {testruns_path: nope}\n")
+    editor.write(session, "testdef/count/criteria/limits.yml", content="limits: {most: 2}\n")
+    written = editor.write(session, "testdef/count/testdef.yml", data=testdef)
+    errors = sorted(p["message"] for p in written["problems"] if p["severity"] == "error")
+    assert errors == ["step 'check': criteria 'criteria/nope' of 'criteria/count.runner.yml' not found (a session's "
+                      "testruns_path, relative to the configuration)",
+                      "step 'check': dictionary 'criteria/gone.yml' of 'criteria/count.runner.yml' not found"], errors
+    keys = editor.exploit_keys(session, "testdef/count/testdef.yml", [], {}, config="criteria/count.runner.yml")
+    assert keys["missing"] == [] and keys["sessions"] == {"counting": "criteria/count", "other": "criteria/nope"}
+    editor.write(session, "testdef/count/criteria/count.runner.yml", content="counting: {testruns_path: count}\n")
+    keys = editor.exploit_keys(session, "testdef/count/testdef.yml", [], {}, config="criteria/count.runner.yml")
+    assert {m["key"] for m in keys["missing"]} == {"params.least", "limits.most"}
+    keys = editor.exploit_keys(session, "testdef/count/testdef.yml", [], {}, config="criteria/gone.runner.yml")
+    assert "not found" in keys["problems"][0]
+
+
 def test_workspace_session(repos):
     editor = repos.editor
     session = editor.open("workspace0")
