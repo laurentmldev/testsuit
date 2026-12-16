@@ -99,6 +99,11 @@ POST    /extract/check                              guest
 POST    /extract/rename                             guest
 POST    /extract/inspect                            guest
 POST    /extract/start                              editor
+POST    /extract/jobfile                            guest
+POST    /extract/batch/read                         editor
+POST    /extract/batch                              editor
+GET     /extract/batch/{batch_id}                   guest
+POST    /extract/batch/{batch_id}/stop              guest
 POST    /extract/{job_id}/stop                      guest
 GET     /extract/{job_id}                           guest
 GET     /tools                                      guest

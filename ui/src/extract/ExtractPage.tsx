@@ -35,7 +35,7 @@ import { tr, trx } from "../i18n";
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean; warnings?: string[] }
 interface Stat { field: string; column: string; dtype: string; rows: number; missing: number; first: number | null; last: number | null; period: number | null; rate: number | null; gaps: number; largestGap: number | null; min: number | null; max: number | null; mean: number | null; std: number | null }
 interface JobItem { field: string; state: "reading" | "writing" | "done" | "skipped" | "failed" | "stopped"; rows: number | null; read: number | null; write: number | null }
-interface Job {
+export interface Job {
   id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string;
   size: number | null; skipped?: string[]; error: string | null; stats?: Stat[]; statsFrom?: number;
   // seconds it has run, and in its current phase; the progress within the current step (0 to 1) when its loader or
@@ -241,12 +241,24 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const allTicked = matching.length > 0 && matching.every((f) => ticked.has(f));
 
   const running = job?.state === "running";
+  // the body of an extraction: what Extract starts, and what Save JSON writes as a job file
+  const extractBody = () => ({ paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods, steps });
+  const [saved, setSaved] = useState<{ name: string; warnings: string[] } | null>(null);
+  const saveJson = async () => {
+    try {
+      const databases = Object.fromEntries(sources.filter((p) => dbEntries.has(p)).map((p) => [p, dbEntries.get(p)!]));
+      const r = await post<{ name: string; text: string; warnings: string[] }>("extract/jobfile", { ...extractBody(), databases, ...(grafanaOn && !choiceFound ? { grafana: choiceBody(choice) } : {}) });
+      downloadText(r.name, r.text, "application/json");
+      setSaved({ name: r.name, warnings: r.warnings });
+    }
+    catch (e: any) { notify(e.message, "error"); }
+  };
   const start = async () => {
     try {
       statsRead.current = 0;
       setJob(inspecting
         ? await post<Job>("extract/inspect", { paths: sources, fields: [...ticked], derived: named, modifiers: Object.fromEntries(RANGE_KEYS.map((k) => [k, mods[k] || ""])) })
-        : await post<Job>("extract/start", { paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods, steps, ...(grafanaOn && !choiceFound ? { grafana: choiceBody(choice) } : {}) }));
+        : await post<Job>("extract/start", { ...extractBody(), ...(grafanaOn && !choiceFound ? { grafana: choiceBody(choice) } : {}) }));
     }
     catch (e: any) { notify(e.message, "error"); }
   };
@@ -385,7 +397,15 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           <div className="plot-field-actions">
             <button className="primary" disabled={running || !picked || (isFile && !output.trim()) || !dbReady || !grafanaReady} onClick={start} {...needs("editor")}>{trx("Extract {0} parameter{1}", picked || "", picked === 1 ? "" : "s")}</button>
             {running && <button onClick={stop} disabled={job?.stopping} title={tr("Stops after the parameter being written (a database: after its current chunk)")}>{job?.stopping ? tr("Stopping…") : tr("Stop")}</button>}
+            <span style={{ flex: 1 }} />
+            <button disabled={!picked || (isFile && !output.trim()) || !dbReady} onClick={saveJson}
+              title={tr("Save this extraction as a JSON job file: run it from a console with tsdata extract -c <file>, or with others in From file")}>{tr("Save JSON")}</button>
           </div>
+          {saved && <div className="banner info small extract-saved">
+            <span>{trx("Saved {0}. Run it from a console with {1}, or with other job files in From file.", <code>{saved.name}</code>, <code>tsdata extract -c {saved.name}</code>)}</span>
+            {saved.warnings.map((w) => <div key={w} className="warn-text">{w}</div>)}
+            <button className="icon small" onClick={() => setSaved(null)} title={tr("Close")}>×</button>
+          </div>}
           {job && <JobProgress job={job} verb="written to" dated={modsGiven > 0}>
             {(job.state === "done" || job.state === "stopped") && <> <code>{job.output}</code>{job.size != null && <> ({bytes(job.size)})</>}</>}
             {downloadable && (local && !folder
@@ -412,6 +432,13 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   );
 }
 
+/** Downloads a text made in the page as a file. */
+export function downloadText(name: string, text: string, type = "text/plain") {
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.appendChild(link); link.click(); link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
 /** A duration for people: 45 s, 3 min 20 s, 1 h 05 min. */
 export function duration(sec: number): string {
   const s = Math.max(0, Math.round(sec));
@@ -426,7 +453,7 @@ const MAX_SKIPPED_SHOWN = 30;
  * file is merged), the time it has run and an estimate of what is left once a few parameters are done, the current
  * phase with how long it has lasted, and under it the progress of that step when its loader reports one, else a
  * moving bar once it lasts (a large file being parsed: nothing to measure, but it is not stuck). */
-function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; dated: boolean; children?: ReactNode }) {
+export function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; dated: boolean; children?: ReactNode }) {
   const running = job.state === "running";
   const merging = running && job.merged != null;
   // the parameters done, and the share done of the one being read or written when its loader or writer tells

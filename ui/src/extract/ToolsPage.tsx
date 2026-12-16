@@ -20,6 +20,7 @@ import { get } from "../api";
 import { classes } from "../util";
 import { DeletePage } from "./DeletePage";
 import { ExtractPage } from "./ExtractPage";
+import { ExtractTool } from "./ExtractBatch";
 import { GrafanaPage } from "./GrafanaPage";
 import { i18nTexts, tr, trx } from "../i18n";
 
@@ -73,7 +74,7 @@ export function ToolsPage({ base, tool, lead, row = true }: { base: string; tool
   return (
     <div className="tools-host">
       {row && <ToolsRow base={base} tools={tools} tool={tool} lead={lead} />}
-      {current?.name === "extract" && <ExtractPage key="extract" mode="extract" />}
+      {current?.name === "extract" && <ExtractTool />}
       {current?.name === "inspect" && <ExtractPage key="inspect" mode="inspect" extractAt={tools.some((t) => t.name === "extract") ? `#/${base}/extract` : undefined} />}
       {current?.name === "delete" && <DeletePage />}
       {current?.name === "grafana" && <GrafanaPage />}

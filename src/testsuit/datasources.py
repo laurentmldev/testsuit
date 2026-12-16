@@ -223,7 +223,10 @@ class Catalog:
         (testsuit.auth: the user's OIDC roles), or no roles given. user None: the user of the request being served
         (none when login is off: everything is open)."""
         if user is None:
-            from testsuit.auth import current_user
+            try:
+                from testsuit.auth import current_user
+            except ImportError:     # the small edition (tsdata, no pydantic): no login, everything is open
+                return True
             user = current_user()
         return not entry.roles or user is None or user.has_any(entry.roles)
 
