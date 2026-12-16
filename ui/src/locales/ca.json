@@ -698,7 +698,7 @@
  "1cfk1oo": "0 a 100, per defecte la de la configuració (`queue.default_priority`). La més alta s'executa primer; amb igual prioritat, en ordre d'enviament. Es pot canviar mentre l'execució espera.",
  "1cfmyrn": "Buit més gran",
  "1cfooxv": "Obrint…",
- "1cgq6ku": "cadascun una sessió de l'execució",
+ "n55frk": "seleccionar els criteris a verificar",
  "1cgy7mv": "no Jinja2: sense filtres, sense claus del datapack. Les variables: les de la font (Variables, a dalt), les extretes per ",
  "1chpnrp": "d'aquí a {0} s",
  "1chxmi9": "Tria un fitxer a l'esquerra, o crea'n un amb **+ Nou…**. Cada camp mostra aquí la seva ajuda quan hi passes per sobre.",
