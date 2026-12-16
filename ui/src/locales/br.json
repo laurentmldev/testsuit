@@ -1459,7 +1459,6 @@
  "1rcado": "Merkerioù",
  "1rdygvi": "Mod pazenn: al lañsadenn a ehan goude pep pazenn da zont ({0})",
  "1rf7gs0": "e dro",
- "1um4say": "Danevelloù mxp ({0})",
  "1rhzusu": "Kaset evel",
  "1rjkzjb": "Henchañ {0}",
  "1rk3wct": "n'eo ket liammet c'hoazh : evel ma vefe erounezet gant {0}",
@@ -3404,7 +3403,6 @@
  "tpo2k2": "berzh",
  "tprb08": "Arventennoù tsqd {0}",
  "tqtl7s": "n'eo ket kavet en e vammenn",
- "trfyql": "Danevell mxp al lañsadenn test-mañ",
  "tsoqcc": "Strolladoù pazennoù implijet gant meur a dermenadur test (pipeline.include).",
  "tvfvfh": "tennañ restroù",
  "tw8l7": "kaset d'al lostennad",
@@ -3922,5 +3920,6 @@
  "6z0r0": "Diskouez e test runs",
  "1mqdwyx": "doujet",
  "1190mgf": "o tigeriñ e roadennoù…",
- "1szyg5m": "{0} n'int ket doujet"
+ "1szyg5m": "{0} n'int ket doujet",
+ "5efw9l": "{0}: digeriñ e zanevell mxp en ivinell nevez"
 }

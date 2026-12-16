@@ -1459,7 +1459,6 @@
  "1rcado": "Marcatori",
  "1rdygvi": "Modalità passo-passo: l'esecuzione va in pausa dopo ogni passo ancora da venire ({0})",
  "1rf7gs0": "il suo turno",
- "1um4say": "Rapporti mxp ({0})",
  "1rhzusu": "Inviato come",
  "1rjkzjb": "Instradamento {0}",
  "1rk3wct": "non ancora assegnato: come lo eseguirebbe {0}",
@@ -3404,7 +3403,6 @@
  "tpo2k2": "riuscito",
  "tprb08": "Impostazioni di tsqd {0}",
  "tqtl7s": "non trovato nella sua sorgente",
- "trfyql": "Il report mxp di questa esecuzione di test",
  "tsoqcc": "Gruppi di passi usati da più definizioni di test (pipeline.include).",
  "tvfvfh": "preleva file",
  "tw8l7": "inviato alla coda",
@@ -3922,5 +3920,6 @@
  "6z0r0": "Mostra i suoi test run",
  "1mqdwyx": "rispettato",
  "1190mgf": "apertura dei suoi dati…",
- "1szyg5m": "{0} non rispettato/i"
+ "1szyg5m": "{0} non rispettato/i",
+ "5efw9l": "{0}: apri il suo report mxp in una nuova scheda"
 }

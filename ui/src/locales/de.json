@@ -1459,7 +1459,6 @@
  "1rcado": "Markierungen",
  "1rdygvi": "Einzelschrittmodus: der Lauf hält nach jedem noch kommenden Schritt an ({0})",
  "1rf7gs0": "seine Reihe",
- "1um4say": "mxp-Berichte ({0})",
  "1rhzusu": "Eingestellt als",
  "1rjkzjb": "Routing {0}",
  "1rk3wct": "noch nicht gebunden: wie {0} ihn ausführen würde",
@@ -3404,7 +3403,6 @@
  "tpo2k2": "erfolgreich",
  "tprb08": "tsqd-Einstellungen {0}",
  "tqtl7s": "in ihrer Quelle nicht gefunden",
- "trfyql": "Der mxp-Bericht dieses Testlaufs",
  "tsoqcc": "Gruppen von Schritten, die mehrere Testdefinitionen verwenden (pipeline.include).",
  "tvfvfh": "Dateien abholen",
  "tw8l7": "in die Warteschlange gestellt",
@@ -3922,5 +3920,6 @@
  "6z0r0": "Seine Testläufe anzeigen",
  "1mqdwyx": "erfüllt",
  "1190mgf": "öffnet seine Daten…",
- "1szyg5m": "{0} nicht erfüllt"
+ "1szyg5m": "{0} nicht erfüllt",
+ "5efw9l": "{0}: seinen mxp-Bericht in einem neuen Tab öffnen"
 }

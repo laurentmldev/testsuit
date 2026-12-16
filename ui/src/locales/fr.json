@@ -1459,7 +1459,6 @@
  "1rcado": "Marqueurs",
  "1rdygvi": "Mode pas à pas : l'exécution se met en pause après chaque étape à venir ({0})",
  "1rf7gs0": "son tour",
- "1um4say": "Rapports mxp ({0})",
  "1rhzusu": "Posté en tant que",
  "1rjkzjb": "Routage {0}",
  "1rk3wct": "pas encore lié : comme {0} l'exécuterait",
@@ -3404,7 +3403,6 @@
  "tpo2k2": "réussie",
  "tprb08": "Réglages de tsqd {0}",
  "tqtl7s": "introuvable dans sa source",
- "trfyql": "Le rapport mxp de cette exécution de test",
  "tsoqcc": "Groupes d'étapes utilisés par plusieurs définitions de test (pipeline.include).",
  "tvfvfh": "récupérer des fichiers",
  "tw8l7": "posté dans la file",
@@ -3922,5 +3920,6 @@
  "6z0r0": "Afficher ses test runs",
  "1mqdwyx": "respecté",
  "1190mgf": "ouverture de ses données…",
- "1szyg5m": "{0} non respecté(s)"
+ "1szyg5m": "{0} non respecté(s)",
+ "5efw9l": "{0} : ouvrir son rapport mxp dans un nouvel onglet"
 }
