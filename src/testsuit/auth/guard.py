@@ -80,6 +80,8 @@ POST    /exploit/runs                               guest
 GET     /exploit/runs/{run_id}                      guest
 POST    /exploit/runs/{run_id}/stop                 guest
 GET     /exploit/runs/{run_id}/files/{path}         guest   files
+GET     /exploit/runs/{run_id}/archive              editor
+POST    /exploit/runs/{run_id}/open                 guest
 GET     /plot/plotly.js                             guest
 POST    /plot/sources                               guest
 GET     /plot/readable                              guest
