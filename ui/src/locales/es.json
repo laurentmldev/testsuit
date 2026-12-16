@@ -3930,5 +3930,7 @@
  "1fhcb21": "sus sesiones nombran los criterios; se usan sus diccionarios, claves y fechas, cada sesión se ejecuta con los datos de abajo; relativo a la definición de prueba",
  "tmsb71": "el nombre de la configuración",
  "e94ckb": "en cola: otras ejecuciones de criterios ocupan esta máquina…",
- "9uuivy": "esperando a que se libere memoria…"
+ "9uuivy": "esperando a que se libere memoria…",
+ "i7lk6b": "exploit_runner está arrancando",
+ "3zbuvk": "{0} % hecho (haga clic en el paso para cada sesión y cada test run)"
 }

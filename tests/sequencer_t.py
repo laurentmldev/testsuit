@@ -692,6 +692,13 @@ def test_exploit_step(bench):
     assert step["exploit"]["checks"] == [{"criteria": "criteria/count", "scenario": "count", "check": "counted_enough",
                                           "status": "SUCCESS"}]
     assert step["exploit"]["report"] == "data/_sequencer/exploit/criteria/results/exploit_synthesis.html"
+    # how far it went (exploit_runner's progress file, read while it runs too): the Run page's bars
+    assert step["exploit"]["sessions"] == ["count"] and step["exploit"]["sessions_status"] == {"count": "SUCCESS"}
+    progress = step["exploit"]["progress"]
+    assert progress["percent"] == 100 and [s["name"] for s in progress["sessions"]] == ["count"]
+    assert [t["name"] for t in progress["sessions"][0]["testruns"]] == ["count"]
+    assert step["exploit"]["testruns"] == [{"session": "count", "testrun": "count",
+                                            "report": "data/_sequencer/exploit/criteria/results/count_latest/count/pytest_report.html"}]
     files = results_of(run)[0]
     assert step["exploit"]["report"] in files and "data/_sequencer/exploit/criteria/keys.yml" in files
     assert "data: data/dut/output/counts.csv" in read_member(run, "logs/exploit/criteria.log")

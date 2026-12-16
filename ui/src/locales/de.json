@@ -3930,5 +3930,7 @@
  "1fhcb21": "ihre Sessions benennen die Kriterien; ihre Wörterbücher, Schlüssel und Daten werden verwendet, jede Session läuft auf den Daten unten; relativ zur Testdefinition",
  "tmsb71": "der Name der Konfiguration",
  "e94ckb": "in der Warteschlange: andere Kriterienläufe belegen diese Maschine…",
- "9uuivy": "wartet auf freien Arbeitsspeicher…"
+ "9uuivy": "wartet auf freien Arbeitsspeicher…",
+ "i7lk6b": "exploit_runner startet",
+ "3zbuvk": "{0} % erledigt (Schritt anklicken für jede Session und jeden Testlauf)"
 }

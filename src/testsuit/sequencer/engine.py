@@ -52,6 +52,7 @@ _RANK = {SUCCEEDED: 0, SKIPPED: 0, FAILED: 1, ERROR: 2}
 PYTHON_CRASH = 70                   # exit status of a python step whose script raised (EX_SOFTWARE)
 DETACH_SETTLE = 0.5                 # a detached command that exits within this time is judged on its exit
 DEFAULT_STOP_GRACE = 30.0
+EXPLOIT_PROGRESS_POLL = 1.0         # an exploit step running: how often its progress file is read for the Run page
 
 
 # Runs a python step's script: the keys as `keys`, the script's folder first on sys.path, and an uncaught
@@ -166,7 +167,8 @@ class StepRecord:
     progress: dict | None = None
     # a delay running now: {"seconds": its duration, "since": when it started}, for the Run page's countdown
     delay: dict | None = None
-    # an exploit step's results: {folder, report, status, checks: [{criteria, scenario, check, status}]}
+    # an exploit step's results: {folder, sessions, sessions_status, report, status, checks: [{criteria, scenario, check, status}],
+    # progress (exploit_runner's progress file, also while it runs), testruns: [{session, testrun, report}]}
     exploit: dict | None = None
     # a manual operation: {title, text, checks: [{text, done, by, at}], base, since, outcome, note, by, at}
     manual: dict | None = None
@@ -702,9 +704,28 @@ class StepRunner:
             self.note(f"exploit_runner configuration: {spec['config']} (sessions {', '.join(sessions)})")
         self.note("criteria: " + ", ".join(dict.fromkeys(criteria)))
         self.note("data: " + ", ".join(p.relative_to(self.ctx.bag).as_posix() for p in data))
-        verdict, reason = await self.shell(xs.command(config, work), dict(render(self.step.env, keys, self.fs.id)),
-                                           timeout, False, {"exit": ["any"]})
-        self.record.exploit = xs.read_checks(work, sessions, criteria)
+        # while it runs, how far it is (exploit_runner's progress file): the bars of the Run page, on the step's card
+        # and in its details
+        base = {"folder": f"{xs.RUN_FOLDER}/{work.name}", "sessions": sessions}
+        self.record.exploit = dict(base)
+
+        async def follow() -> None:
+            told: dict | None = None
+            while True:
+                await asyncio.sleep(EXPLOIT_PROGRESS_POLL)
+                now_ = await asyncio.to_thread(xs.read_progress, work)
+                if now_ != told:
+                    told = now_
+                    self.record.exploit = {**base, **now_}
+                    self.ctx.notify("step", {"run": self.ctx.run_id, **self.record.as_dict()})
+
+        watcher = asyncio.create_task(follow())
+        try:
+            verdict, reason = await self.shell(xs.command(config, work), dict(render(self.step.env, keys, self.fs.id)),
+                                               timeout, False, {"exit": ["any"]})
+        finally:
+            watcher.cancel()
+        self.record.exploit = {**xs.read_checks(work, sessions, criteria), "sessions": sessions}
         if verdict != SUCCEEDED:                       # did not complete: crash, timeout, cancel
             return verdict, reason
         checks = self.record.exploit.get("checks") or []

@@ -32,6 +32,7 @@ import { tr, trx } from "../i18n";
 import { NavIcon } from "../navicons";
 import { ShellCode } from "../shell";
 import { RunDescription } from "../description";
+import { barWidth, checksOf, RunProgressView } from "../exploit/progress";
 
 const ENDED = ["succeeded", "failed", "error", "skipped"];
 /** The id of a phase's finally lane in the graph (after "phase:<id>/"), a name no step or sub-pipeline can take. */
@@ -79,6 +80,8 @@ function StepNode({ data }: NodeProps) {
   const uploading = (d.items || []).find((i: any) => i.state === "running" && i.progress);
   // a delay running: a bar and what is left of it
   const waiting = (d.items || []).find((i: any) => i.state === "running" && i.delay);
+  // an exploit step running: how far exploit_runner is overall (its details show each session and test run)
+  const exploiting = (d.items || []).find((i: any) => i.state === "running" && i.exploit);
   return (
     <div className={classes("step-node", STATE_COLORS[d.state] || "muted", d.selected && "selected", d.part === "finally" && "finally",
       (d.items || []).some((i: any) => i.state === "running") && "pulsing", d.paused && "paused-here")}
@@ -93,6 +96,7 @@ function StepNode({ data }: NodeProps) {
         : <div className="step-action">{d.action}</div>}
       {uploading && <UploadBar progress={uploading.progress} compact />}
       {waiting && <DelayBar delay={waiting.delay} compact />}
+      {exploiting && <ExploitBar exploit={exploiting.exploit} />}
       {vias.length > 0 && <div className="step-via">{vias.map((v) => <ViaTag key={v} via={v} title={tr("its command runs on {0}, which reaches the component of its slot", v)} />)}</div>}
       {d.items?.length > 1 && (
         <div className="step-items nowheel" style={{ maxHeight: SLOT_ROWS_SHOWN * SLOT_ROW }}>
@@ -127,6 +131,28 @@ export function UploadBar({ progress, compact }: { progress: { sent?: number; re
     <div className={classes("upload-progress", compact && "compact")} title={text}>
       <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div style={{ width: `${pct}%` }} /></div>
       {compact ? <span className="small">{pct}%</span> : <span className="small">{text}</span>}
+    </div>
+  );
+}
+
+/** An exploit step running, on its card: how far exploit_runner is overall (its progress file), the session running
+ *  and the checks done in its tooltip; the step's details show the bars of each session and test run. */
+export function ExploitBar({ exploit }: { exploit: any }) {
+  const p = exploit?.progress;
+  const pct = Math.round(p?.percent ?? 0);
+  const names: string[] = exploit?.sessions || [];
+  const current = (p?.sessions || []).find((x: any) => (x.percent ?? 0) < 100);
+  const checks = checksOf(p);
+  const text = [
+    !p ? tr("exploit_runner is starting") : current ? tr("Session {0} of {1}: {2}", Math.max(1, names.indexOf(current.name) + 1), Math.max(names.length, p.sessions.length), current.name)
+      : tr("{0} of {1} session{2} run", p.sessions_done, names.length, names.length === 1 ? "" : "s"),
+    checks && tr("{0}/{1} checks", checks.done, checks.total),
+    tr("{0}% done (click the step for each session and test run)", pct),
+  ].filter(Boolean).join(" · ");
+  return (
+    <div className="upload-progress exploit-progress compact" title={text}>
+      <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div style={{ width: barWidth(pct) }} /></div>
+      <span className="small mono">{pct}%</span>
     </div>
   );
 }
@@ -680,6 +706,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
                 {!logRecord?.started && <StepCommand runId={r.id} phase={selectedStep!.phase} step={selectedStep!.id} slot={selected!.match(/\[(.*)\]$/)?.[1]} />}
                 {editor && logRecord && <EditLabCommand record={logRecord} />}
                 <StepFiles runId={r.id} record={logRecord} records={records.filter((s) => isOfStep(selected, s.phase, s.id))} />
+                <ExploitProgress runId={r.id} record={logRecord} />
                 <ExploitChecks runId={r.id} record={logRecord} run={r} onReviewed={run.refresh} known={known.data} onIssues={known.refresh} />
                 {ended && logRecord && <StepReview run={r} record={logRecord} onDone={run.refresh} known={known.data} onIssues={known.refresh} />}
                 {logKey && <LogTail key={logKey} runId={r.id} step={logKey} live={!!live && !ENDED.includes(logRecord?.state)} />}
@@ -805,7 +832,7 @@ const checkKey = (step: string, c: any) => `check|${step}|${c.criteria || ""}|${
 function ExploitChecks({ runId, record, run, onReviewed, known, onIssues }: { runId: string; record: any; run?: any; onReviewed?: () => void;
   known?: any; onIssues?: () => void }) {
   const x = record?.exploit;
-  if (!x) return null;
+  if (!x || (record.state === "running" && !x.checks)) return null;     // running: its progress tells how far it is
   const step = stepKey(record.phase, record.id, slotOf(record));
   const review = run?.review;
   const ended = run && ["done", "cancelled"].includes(run.state);
@@ -843,6 +870,26 @@ function ExploitChecks({ runId, record, run, onReviewed, known, onIssues }: { ru
           </tbody>
         </table>
       )}
+    </div>
+  );
+}
+
+/** An exploit step's progress, as on the exploit Run page: the whole run, each session (criteria entry), each test run
+ *  check by check, live while it runs and kept once it ended; a test run's name opens its mxp report once written. */
+function ExploitProgress({ runId, record }: { runId: string; record: any }) {
+  const x = record?.exploit;
+  const running = record?.state === "running";
+  if (!x || (!running && !x.progress)) return null;
+  const reports = new Map<string, string>((x.testruns || []).map((t: any) => [`${t.session}/${t.testrun}`, t.report]));
+  const seconds = (iso?: string) => (iso ? new Date(iso).getTime() / 1000 : null);
+  return (
+    <div className="exploit-step-progress">
+      <RunProgressView sessions={x.sessions || []} progress={x.progress} running={running} started={seconds(record.started)}
+        ended={running ? null : seconds(record.ended)} sessionsStatus={x.sessions_status}
+        reportOf={(session, testrun) => {
+          const rel = reports.get(`${session}/${testrun}`);
+          return rel ? url(`runs/${runId}/files/${rel.split("/").map(encodeURIComponent).join("/")}`) : undefined;
+        }} />
     </div>
   );
 }

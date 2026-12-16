@@ -201,6 +201,8 @@ td .description { margin: 2px 0 0; max-width: 40ch; }
 /* a delay: a passive wait, its bar grey (a transfer's is blue) */
 .delay-progress .progress > div { background: var(--muted); transition: width 1s linear; }
 .step-node .delay-progress .progress { background: color-mix(in srgb, var(--muted) 22%, var(--panel)); }
+/* an exploit step running: exploit_runner's overall progress on its card */
+.exploit-progress .progress > div { background: var(--wait); }
 table.grid { border-collapse: collapse; width: 100%; background: var(--panel); }
 table.grid th, table.grid td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
 table.grid th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel-2); }
@@ -2150,6 +2152,8 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .xr-progress-testrun .xr-progress-count { text-align: right; }
 .xr-progress-doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xr-progress-count { white-space: nowrap; }
+/* an exploit step's progress in the details of a pipeline run: narrower than the exploit Run page */
+.exploit-step-progress .xr-progress-testrun { grid-template-columns: minmax(70px, 140px) minmax(50px, 1fr) auto minmax(0, 10em) auto; }
 .xr-session-data-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .xr-session-data-name { font-size: 14px; }
 .key-tree li > .key-value + .link { margin-left: 8px; }
