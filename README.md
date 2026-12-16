@@ -634,7 +634,7 @@ memory_reserve = "1GB"                       # memory kept free: a job waits bef
 
 - At most `max_jobs` run at once (per process: testsuit, and tsqd for its Exploit tab). The others are queued, with
   their place shown, so a few heavy extractions do not slow the server down for everyone. `"auto"` (the default) is
-  half the CPU cores of the machine, from 2 to 8.
+  half the CPU cores of the machine.
 - Before loading a parameter, a job waits while it would leave less than `memory_reserve` available (the machine's
   memory, or its container's limit: cgroup v2). It fails after 5 minutes, rather than have the server killed.
 

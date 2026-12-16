@@ -75,6 +75,7 @@ def main():
     parser.add_argument("--shiftDateSec",nargs="?", help="Shift dates of loaded params from given amount of seconds")
     parser.add_argument("--shiftDateRegex",nargs="?", help="Apply 'shiftDateSec' only to params matching given <file_name_regex>::<param_name_regex>")
     parser.add_argument("--param-cache",help="Memory limit of the params kept for the next checks of the run: a size (2GB), a share of the machine memory in use (90%%), or none. Past it the least recently used are dropped (loaded again if needed). Default: exploit.param_cache of testsuit.toml, else 90%%")
+    parser.add_argument("--max-runs",help="Criteria runs at once on this machine, whoever started them, the others queued: a number, auto (half the CPU cores) or none. Default: exploit.max_runs of testsuit.toml, else auto")
     parser.add_argument("--plot-backend",choices=plot_backend_names(),help="Plot backend of the figures, unless set by a criterion's rendering_engine (default: plotly, or PLOT_RENDERING_BACKEND environment variable)")
     parser.add_argument("--figure-format",help="Format of the figures, unless set by a criterion's figure_format. matplotlib: svg (default), png. plotly: interactive (default), svg, png")
     args, unknownargs = parser.parse_known_args()
@@ -87,7 +88,7 @@ def main():
                                                                                                 minDate=args.minDate,maxDate=args.maxDate,
                                                                                                 shiftDateSec=args.shiftDateSec,shiftDateRegex=args.shiftDateRegex,
                                                                                                 plot_backend=args.plot_backend,figure_format=args.figure_format,
-                                                                                                param_cache=args.param_cache)
+                                                                                                param_cache=args.param_cache,max_runs=args.max_runs)
     except OSError as e:
         # Windows: a path too long reads "path not found": tell what to do
         hint = explain_path_error(e)

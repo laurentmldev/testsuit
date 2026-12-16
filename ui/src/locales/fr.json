@@ -3923,5 +3923,7 @@
  "1nm1ty3": "Télécharger le dossier de cette exécution en zip, tel qu'il est maintenant (l'exécution continue)",
  "h4fo4b": "Télécharger le dossier de cette exécution en zip : ses logs, sa configuration et ses résultats, fichiers HDF5 des paramètres calculés compris (pas les données lues)",
  "s43qck": "Tout télécharger (zip)",
- "c6h79x": "L'ouvrir dans le gestionnaire de fichiers de cet ordinateur"
+ "c6h79x": "L'ouvrir dans le gestionnaire de fichiers de cet ordinateur",
+ "e94ckb": "en file d'attente : d'autres analyses de critères occupent cette machine…",
+ "9uuivy": "en attente de mémoire libre…"
 }

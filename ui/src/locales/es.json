@@ -3923,5 +3923,7 @@
  "1nm1ty3": "Descargar la carpeta de esta ejecución como zip, tal como está ahora (la ejecución continúa)",
  "h4fo4b": "Descargar la carpeta de esta ejecución como zip: sus registros, configuración y resultados, incluidos los archivos HDF5 de parámetros calculados (no los datos leídos)",
  "s43qck": "Descargar todo (zip)",
- "c6h79x": "Abrirla en el gestor de archivos de este ordenador"
+ "c6h79x": "Abrirla en el gestor de archivos de este ordenador",
+ "e94ckb": "en cola: otras ejecuciones de criterios ocupan esta máquina…",
+ "9uuivy": "esperando a que se libere memoria…"
 }

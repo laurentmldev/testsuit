@@ -161,6 +161,14 @@ modes = ["exploit"]
 # dropped and loaded again if needed. A share of the machine's memory ("90%", the default: kept while less is in use,
 # all the runs and programs of the machine counted), a size held by each run ("4GB"), or "none" (no limit).
 #param_cache = "90%"
+# Criteria runs (one per testrun) running at once on this machine, whoever started them: the others are queued until
+# one ends. A number, "auto" (the default: half the CPU cores), or "none" (no queue). A run also waits
+# while less than memory_reserve is available (the machine's, or its container's), unless no other run is running.
+#max_runs = "auto"
+#memory_reserve = "2GB"
+# The folder of the runs' lock files (default: the user's cache folder). Give a folder all the users that start runs
+# on this machine can write (testsuit and tsqd under other accounts) so that they share the same queue.
+#run_slots = "/var/lib/testsuit/run-slots"
 
 # ── [log]: the log files of testsuit ─────────────────────────────────────────────────────────────────────────
 # tsqd.log (what the sequencer daemon prints, in the user's configuration folder next to testsuit.log) rolls at
@@ -186,7 +194,7 @@ modes = ["exploit"]
 #enabled = ["extract", "inspect", "delete", "grafana"]
 # Extract and Inspect jobs running at once in a process (testsuit, and tsqd for its Exploit tab): the others wait,
 # queued, so that a few heavy extractions do not slow the server down for everyone. A number, or "auto" (the
-# default): half the CPU cores of the machine, from 2 to 8.
+# default): half the CPU cores of the machine.
 #max_jobs = "auto"
 # The memory a job keeps free: before loading a parameter, a job waits while what it would need leaves less than
 # this available (the machine's, or its container's cgroup limit), and fails after 5 minutes. Default: 1GB.
