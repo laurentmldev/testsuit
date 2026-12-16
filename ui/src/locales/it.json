@@ -3929,6 +3929,8 @@
  "tai0ts": "nessuna configurazione exploit_runner {0}",
  "1fhcb21": "le sue sessioni nominano i criteri; si usano i suoi dizionari, chiavi e date, ogni sessione gira sui dati qui sotto; relativo alla definizione di test",
  "tmsb71": "il nome della configurazione",
+ "e94ckb": "in coda: altre esecuzioni di criteri occupano questa macchina…",
+ "9uuivy": "in attesa che si liberi memoria…",
  "i7lk6b": "exploit_runner si sta avviando",
  "3zbuvk": "{0}% fatto (clicca sul passo per ogni sessione e ogni test run)"
 }

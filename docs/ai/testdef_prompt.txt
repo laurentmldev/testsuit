@@ -221,6 +221,7 @@ Expressions: Python on pandas series: param("<name or regex matching one>"), par
 helpers timerange(data,min,max) dropdups gradient autoz voffset mask_values_on_event addPoints overlap firstEqual
 firstOverpass get_min_val get_max_val dateOf, and pd np re datetime. Index = time in seconds. No imports, no dunders.
 get_param: <name> | {name, minDate, maxDate}; get_params: <name|regex> | [names] | {names, minDate, maxDate}.
+Each param is loaded once per run (keep the same name string to reuse it); a window is queried from databases, cut from files.
 Built-in types (REQUIRED fields):
   time_origin {expression}                       date that becomes t=0 for parameters loaded afterwards
   computed_param {expression}                    -> cp.<check name>; multi-line = function body with return

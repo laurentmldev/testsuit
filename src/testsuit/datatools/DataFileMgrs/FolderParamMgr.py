@@ -24,9 +24,17 @@ from collections.abc import Callable
 
 from testsuit.datatools import datatoolbox
 from testsuit.datatools.DataFileMgrs.AFileMgr import AFileMgr
+from testsuit.datatools.DataFileMgrs.ADatabaseFileMgr import ADatabaseFileMgr
 from testsuit.datatools.DataFileMgrs import formats
 from testsuit.plugins import load_plugins
 from testsuit.misc.MonitorProgress import MonitorProgress
+
+
+def _narrowed(bound: float | None, narrower: float | None, pick: Callable) -> float | None:
+    """The tighter of two bounds of a window (pick: max for a start, min for an end), None for an open one."""
+    if narrower is None:
+        return bound
+    return narrower if bound is None else pick(bound,narrower)
 
 
 class FolderParamMgr(AFileMgr):
@@ -194,6 +202,10 @@ class FolderParamMgr(AFileMgr):
 
         return rst
         
+    def hasDatabases(self) -> bool:
+        """Whether a database is among the sources (which apply findParams' dbMin/MaxDateSec in their queries)."""
+        return any(isinstance(fileMgr,ADatabaseFileMgr) for fileMgr in self.getFileMgrs())
+
     def getFileMgrs(self) -> list[AFileMgr]:
         """File manager of each file, in the order the files were found."""
         return self.__fileMgrs
@@ -379,7 +391,9 @@ class FolderParamMgr(AFileMgr):
                    _date_processing: bool=True, 
                    silent: bool=False,
                    callback: Callable | None=None, 
-                   mergeParams: bool=True) -> list:
+                   mergeParams: bool=True,
+                   dbMinDateSec: float | None=None,
+                   dbMaxDateSec: float | None=None) -> list:
         """Retrieve params matching provided path regex in each of handled files.
         Params with same name from various files and not overlapping in dates are merged together in a single Dataframe.
         If a callback is provided and mergeParams==True (default), cb is invoked on merged params (but then require to load all the params before invoking the cb).
@@ -390,6 +404,9 @@ class FolderParamMgr(AFileMgr):
         for ex: 'some_file::some_param'
         
         :param _date_processing (bool): if false, ignore min/max and date shift. (internal usage only)        
+        :param dbMinDateSec (float): start of a narrower time window for the databases only (ADatabaseFileMgr), on top
+            of min/maxDateSec: they query it, so they send less data. Files ignore it: they are read whole anyway.
+        :param dbMaxDateSec (float): end of that window.
         
         :return: a list of Pandas data series matching requested parameters or list of values returned by callback on each loaded param.
         """
@@ -450,8 +467,8 @@ class FolderParamMgr(AFileMgr):
                     abortEvent=abortEvent,
                     mergeParams=mergeParams,
                     callback=callback,
-                    minDateSec=minDateSec,
-                    maxDateSec=maxDateSec,
+                    minDateSec=_narrowed(minDateSec,dbMinDateSec,max) if isinstance(fileMgr,ADatabaseFileMgr) else minDateSec,
+                    maxDateSec=_narrowed(maxDateSec,dbMaxDateSec,min) if isinstance(fileMgr,ADatabaseFileMgr) else maxDateSec,
                     shiftDateSecValue=shiftDateSecValue,
                     shiftDateRegex=shiftDateRegex,
                     shiftDateInverted=shiftDateInverted,
