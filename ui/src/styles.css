@@ -2101,6 +2101,22 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 /* the problems of an exploit run (xr-run-problems), by session (exploit page) */
 .xr-run-problems { margin: 8px 0; border: 1px solid var(--border); border-left: 4px solid var(--bad); border-radius: 6px; background: var(--panel); }
 .xr-run-problems > summary { display: flex; align-items: center; gap: 6px; padding: 5px 8px; cursor: pointer; background: var(--panel-2); }
+/* the problems one per line (smaller), then their details in a panel of its own height: what is below stays in sight */
+.xr-problems-synthesis { margin: 6px 8px; padding: 0; list-style: none; font-size: 11px; max-height: 9.5em; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 4px; background: var(--panel-2); }
+.xr-problems-synthesis li { border-top: 1px solid var(--border); }
+.xr-problems-synthesis li:first-child { border-top: 0; }
+.xr-problems-synthesis button { display: flex; gap: 6px; align-items: center; width: 100%; padding: 1px 6px; text-align: left;
+  text-decoration: none; color: inherit; font-size: inherit; white-space: nowrap; overflow: hidden; }
+.xr-problems-synthesis button:hover { background: var(--panel); }
+.xr-problems-synthesis .badge { font-size: 10px; padding: 0 4px; }
+.xr-problem-more { padding: 1px 6px; }
+.xr-problems-synthesis .mono { font-size: inherit; }
+.xr-problem-line { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.xr-problems-scroll { max-height: 45vh; overflow-y: auto; padding-bottom: 2px; }
+.xr-problems-table { font-size: 12px; }
+.xr-problems-table tr.flash { animation: xr-flash 1.2s ease-out; }
+@keyframes xr-flash { from { background: var(--warn-soft); } to { background: transparent; } }
 .xr-problems-session { margin: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
 .xr-problems-session.has-errors { border-left: 3px solid var(--bad); }
 .xr-problems-session > summary { display: flex; align-items: center; gap: 6px; padding: 4px 8px; cursor: pointer; }
@@ -2131,6 +2147,22 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .xr-progress-session.current { box-shadow: inset 0 0 0 1px var(--wait); }
 .xr-progress-session .progress > div { background: var(--wait); }
 .xr-progress-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xr-progress-session { grid-template-columns: 14px auto minmax(80px, 160px) 1fr auto auto; }
+.xr-progress-fold { padding: 0; width: 14px; text-align: center; text-decoration: none; }
+.xr-progress-fold.hidden { visibility: hidden; }
+/* the test runs of a session, check by check: under it, indented, scrolled when many */
+.xr-progress-testruns { display: grid; gap: 2px; margin: 2px 0 2px 22px; padding-left: 8px; border-left: 1px dashed var(--wait);
+  max-height: 16em; overflow-y: auto; }
+.xr-progress-testrun { display: grid; grid-template-columns: minmax(90px, 180px) minmax(80px, 1fr) 11em minmax(0, 16em) 5em; gap: 8px;
+  align-items: center; padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+.xr-progress-testrun .progress { height: 4px; margin: 0; }
+.xr-progress-testrun .progress > div { background: var(--wait); }
+.xr-progress-testrun .progress > div.bad { background: var(--bad); }
+.xr-progress-testrun.ended .progress > div:not(.bad) { background: var(--ok); }
+.xr-progress-testrun.current { background: var(--panel-2); }
+.xr-progress-testrun .badge { font-size: 11px; justify-self: end; }
+.xr-progress-testrun .xr-progress-count { text-align: right; }
+.xr-progress-doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xr-progress-count { white-space: nowrap; }
 .xr-session-data-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .xr-session-data-name { font-size: 14px; }

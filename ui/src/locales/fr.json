@@ -3915,5 +3915,12 @@
  "15jodfp": "y ajouter",
  "17p594m": " (HDF5 ; seulement des données postérieures à celles de chaque paramètre, sinon le fichier reste tel quel)",
  "epyq4b": "Choisissez une option, ou donnez d'autres sorties à ces fichiers de tâche.",
- "cf498i": "Le fichier existant est renommé .old pendant l'écriture du nouveau, supprimé une fois celui-ci terminé, et remis en place si l'extraction échoue ou est arrêtée"
+ "cf498i": "Le fichier existant est renommé .old pendant l'écriture du nouveau, supprimé une fois celui-ci terminé, et remis en place si l'extraction échoue ou est arrêtée",
+ "1o43042": "Problèmes, un par ligne",
+ "abv040": "Le montrer ci-dessous",
+ "yzal99": "Masquer ses test runs",
+ "6z0r0": "Afficher ses test runs",
+ "1mqdwyx": "respecté",
+ "1190mgf": "ouverture de ses données…",
+ "1szyg5m": "{0} non respecté(s)"
 }

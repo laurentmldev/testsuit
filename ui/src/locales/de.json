@@ -3915,5 +3915,12 @@
  "15jodfp": "anhängen",
  "17p594m": " (HDF5; nur Daten nach denen jedes Parameters, sonst bleibt die Datei unverändert)",
  "epyq4b": "Eine Option wählen, oder diesen Auftragsdateien andere Ausgaben geben.",
- "cf498i": "Die vorhandene Datei wird in .old umbenannt, während die neue geschrieben wird, danach gelöscht, und wiederhergestellt, wenn die Extraktion fehlschlägt oder gestoppt wird"
+ "cf498i": "Die vorhandene Datei wird in .old umbenannt, während die neue geschrieben wird, danach gelöscht, und wiederhergestellt, wenn die Extraktion fehlschlägt oder gestoppt wird",
+ "1o43042": "Probleme, eines pro Zeile",
+ "abv040": "Unten anzeigen",
+ "yzal99": "Seine Testläufe ausblenden",
+ "6z0r0": "Seine Testläufe anzeigen",
+ "1mqdwyx": "erfüllt",
+ "1190mgf": "öffnet seine Daten…",
+ "1szyg5m": "{0} nicht erfüllt"
 }

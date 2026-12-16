@@ -3915,5 +3915,12 @@
  "15jodfp": "añadir",
  "17p594m": " (HDF5; solo datos posteriores a los de cada parámetro, si no el archivo queda como estaba)",
  "epyq4b": "Elija una opción, o dé otras salidas a esos archivos de tarea.",
- "cf498i": "El archivo existente se renombra .old mientras se escribe el nuevo, se borra cuando termina y se restaura si la extracción falla o se detiene"
+ "cf498i": "El archivo existente se renombra .old mientras se escribe el nuevo, se borra cuando termina y se restaura si la extracción falla o se detiene",
+ "1o43042": "Problemas, uno por línea",
+ "abv040": "Mostrarlo abajo",
+ "yzal99": "Ocultar sus test runs",
+ "6z0r0": "Mostrar sus test runs",
+ "1mqdwyx": "cumplido",
+ "1190mgf": "abriendo sus datos…",
+ "1szyg5m": "{0} no cumplido(s)"
 }

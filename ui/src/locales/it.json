@@ -3915,5 +3915,12 @@
  "15jodfp": "aggiungere",
  "17p594m": " (HDF5; solo dati successivi a quelli di ogni parametro, altrimenti il file resta com'era)",
  "epyq4b": "Scegline uno, o dai altri output a questi file di job.",
- "cf498i": "Il file esistente è rinominato .old mentre il nuovo viene scritto, eliminato quando è finito, e ripristinato se l'estrazione fallisce o viene fermata"
+ "cf498i": "Il file esistente è rinominato .old mentre il nuovo viene scritto, eliminato quando è finito, e ripristinato se l'estrazione fallisce o viene fermata",
+ "1o43042": "Problemi, uno per riga",
+ "abv040": "Mostralo qui sotto",
+ "yzal99": "Nascondi i suoi test run",
+ "6z0r0": "Mostra i suoi test run",
+ "1mqdwyx": "rispettato",
+ "1190mgf": "apertura dei suoi dati…",
+ "1szyg5m": "{0} non rispettato/i"
 }

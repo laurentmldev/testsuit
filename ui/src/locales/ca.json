@@ -3915,5 +3915,12 @@
  "15jodfp": "afegir-hi",
  "17p594m": " (HDF5; només dades posteriors a les de cada paràmetre, si no el fitxer queda com estava)",
  "epyq4b": "Trieu-ne una, o doneu altres sortides a aquests fitxers de tasca.",
- "cf498i": "El fitxer existent es reanomena .old mentre s'escriu el nou, s'esborra quan acaba i es restaura si l'extracció falla o s'atura"
+ "cf498i": "El fitxer existent es reanomena .old mentre s'escriu el nou, s'esborra quan acaba i es restaura si l'extracció falla o s'atura",
+ "1o43042": "Problemes, un per línia",
+ "abv040": "Mostrar-lo a sota",
+ "yzal99": "Amagar els seus test runs",
+ "6z0r0": "Mostrar els seus test runs",
+ "1mqdwyx": "complert",
+ "1190mgf": "obrint les seves dades…",
+ "1szyg5m": "{0} no complert(s)"
 }
