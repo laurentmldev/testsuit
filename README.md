@@ -1030,8 +1030,8 @@ The checks run on test results are mexploit test suites: YAML files of entries, 
 
 - the **criteria editor** in the browser (the *Edit* subtab of **Criteria**): completion of the criteria, fields,
   helpers, parameters and keys; problems as you type; the unit tests with their matrix and coverage; the data of the
-  cases as tables and plots; the exploit_runner configurations, as a form (the test runs of the workspace to pick, the
-  optional settings offered) or as YAML;
+  cases as tables and plots; the exploit_runner configurations, as a form (the test runs of the workspace, or the
+  folders holding them, to pick for each session; the optional settings offered) or as YAML;
 - its *Run* subtab, which runs exploit_runner on:
   - test runs: folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page with
     their sessions to pick, their full details in a dialog;

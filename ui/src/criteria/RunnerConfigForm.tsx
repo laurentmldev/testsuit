@@ -185,8 +185,9 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
     return mine.length ? mine.map((p) => p.message).join("; ") : null;
   };
 
-  // the scenarios of the workspace, for testruns_path: each scenario (a folder), its files, and the folders holding
-  // several of them (each one a test run)
+  // the scenarios of the workspace, for testruns_path: the folders holding test runs (exploit_runner runs each test
+  // run directly in it), each scenario (a folder), and, when the user asks for them (filesToo), its files
+  const [filesToo, setFilesToo] = useState(false);
   const scenarioChoices: Choice[] = useMemo(() => {
     const list = ov?.scenarios || [];
     const parents = new Map<string, number>();
@@ -195,14 +196,19 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
       parents.set(parent, (parents.get(parent) || 0) + 1);
     }
     return [
+      ...[...parents].map(([p, n]) => ({ value: relTo(path, p || "."), label: relTo(path, p || "."),
+        group: tr("folder of test runs"), description: tr("{0} test runs of the session", n) })),
       ...list.map((s) => ({ value: relTo(path, s.path), label: relTo(path, s.path), group: tr("test run"),
         description: tr("{0} file(s){1}", s.files.length, s.testdef ? tr(" · test {0}", s.testdef) : "") })),
-      ...[...parents].filter(([, n]) => n > 1).map(([p, n]) => ({ value: relTo(path, p || "."), label: relTo(path, p || "."),
-        group: tr("folder of test runs"), description: tr("{0} test runs of the session", n) })),
-      ...list.filter((s) => s.files.length > 1).flatMap((s) => s.files.map((f) => ({ value: relTo(path, f), label: relTo(path, f),
-        group: tr("test suite file"), description: tr("its folder run with this file alone") }))),
+      ...(filesToo ? list.filter((s) => s.files.length > 1).flatMap((s) => s.files.map((f) => ({ value: relTo(path, f), label: relTo(path, f),
+        group: tr("test suite file"), description: tr("its folder run with this file alone") }))) : []),
     ];
-  }, [ov, path]);
+  }, [ov, path, filesToo]);
+  const filesTick = (
+    <label className="runner-files-too muted small" title={tr("Also offer each testcase file (*.mexploit.yml) of the test runs: its folder is then run with this file alone.")}>
+      <input type="checkbox" checked={filesToo} onChange={(e) => setFilesToo(e.target.checked)} /> {tr("List the testcase files too")}
+    </label>
+  );
   // the dictionaries known in the workspace: those of the test definitions and of the unit tests
   const dictChoices: Choice[] = useMemo(() => {
     const all = new Set<string>();
@@ -318,9 +324,9 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
                 <span style={{ flex: 1 }} />
                 <button className="icon" onClick={() => window.confirm(tr("Remove the session {0}?", name)) && removeSession(name)} title={tr("Remove this session")}>×</button>
               </div>
-              <Field label={tr("Folder")} help={help("testruns_path")} error={problemOf(name, "testruns_path")}>
+              <Field label={tr("Path")} help={help("testruns_path")} error={problemOf(name, "testruns_path")} hint={filesTick}>
                 <Combo mono quiet value={s.testruns_path == null ? "" : String(s.testruns_path)} onChange={(v) => setSession(name, "testruns_path", v)} choices={scenarioChoices}
-                  placeholder={tr("a test run of the workspace…")} />
+                  placeholder={tr("a test run, a folder of test runs, or a testcase file…")} />
               </Field>
               {s.defaultDataPath !== undefined && (
                 <Field label={tr("Its default data")} help={help("session_data_path")} error={problemOf(name, "defaultDataPath")}>
@@ -341,7 +347,8 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
         })}
         {adding && (
           <div className="runner-session runner-new">
-            <Field label={tr("Folders")} help={tr("The test runs of the new sessions, one session each: pick as many as needed.")}>
+            <Field label={tr("Paths")} help={tr("What the new sessions run, one session each: test runs, folders of test runs (each test run in it, in parallel), or testcase files. Pick as many as needed.")}
+              hint={filesTick}>
               <MultiPick value={adding.picked} choices={scenarioChoices}
                 onChange={(v) => setAdding({ ...adding, picked: v, name: v.length === 1 ? adding.name : "" })} />
             </Field>
