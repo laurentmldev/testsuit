@@ -2102,39 +2102,21 @@ button.icon-only { padding-left: 6px; padding-right: 6px; display: inline-flex; 
 .xr-session-data-row .xr-paths { margin-bottom: 0; }
 .xr-session-data-row .xr-paths li { background: var(--panel); }
 /* the report of a run: offered at once when the run is seen ending */
-/* the problems of an exploit run (xr-run-problems), by session (exploit page) */
+/* the problems of an exploit run (xr-run-problems), one per line, each linked to the report (exploit page) */
 .xr-run-problems { margin: 8px 0; border: 1px solid var(--border); border-left: 4px solid var(--bad); border-radius: 6px; background: var(--panel); }
 .xr-run-problems > summary { display: flex; align-items: center; gap: 6px; padding: 5px 8px; cursor: pointer; background: var(--panel-2); }
-/* the problems one per line (smaller), then their details in a panel of its own height: what is below stays in sight */
-.xr-problems-synthesis { margin: 6px 8px; padding: 0; list-style: none; font-size: 11px; max-height: 9.5em; overflow-y: auto;
+/* the problems one per line (smaller), in a panel of its own height: what is below stays in sight */
+.xr-problems-synthesis { margin: 6px 8px; padding: 0; list-style: none; font-size: 11px; max-height: 16em; overflow-y: auto;
   border: 1px solid var(--border); border-radius: 4px; background: var(--panel-2); }
 .xr-problems-synthesis li { border-top: 1px solid var(--border); }
 .xr-problems-synthesis li:first-child { border-top: 0; }
-.xr-problems-synthesis button { display: flex; gap: 6px; align-items: center; width: 100%; padding: 1px 6px; text-align: left;
+.xr-problems-synthesis a, .xr-problems-synthesis li > span { display: flex; gap: 6px; align-items: center; width: 100%; padding: 1px 6px; text-align: left;
   text-decoration: none; color: inherit; font-size: inherit; white-space: nowrap; overflow: hidden; }
-.xr-problems-synthesis button:hover { background: var(--panel); }
+.xr-problems-synthesis a:hover { background: var(--panel); }
 .xr-problems-synthesis .badge { font-size: 10px; padding: 0 4px; }
 .xr-problem-more { padding: 1px 6px; }
 .xr-problems-synthesis .mono { font-size: inherit; }
 .xr-problem-line { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.xr-problems-scroll { max-height: 45vh; overflow-y: auto; padding-bottom: 2px; }
-.xr-problems-table { font-size: 12px; }
-.xr-problems-table tr.flash { animation: xr-flash 1.2s ease-out; }
-@keyframes xr-flash { from { background: var(--warn-soft); } to { background: transparent; } }
-.xr-problems-session { margin: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
-.xr-problems-session.has-errors { border-left: 3px solid var(--bad); }
-.xr-problems-session > summary { display: flex; align-items: center; gap: 6px; padding: 4px 8px; cursor: pointer; }
-.xr-problems-table { width: 100%; border-collapse: collapse; }
-.xr-problems-table td { padding: 4px 8px; border-top: 1px solid var(--border); vertical-align: top; }
-.xr-problems-table td:first-child { width: 1%; white-space: nowrap; }
-.xr-problem-where { width: 28%; word-break: break-word; }
-.xr-problem-msg pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
-.xr-problem-msg pre.clamped { max-height: 6.5em; overflow: hidden; }
-.xr-problem-details { margin-top: 4px; }
-.xr-problem-details > summary { cursor: pointer; color: var(--muted); }
-.xr-problem-details ol { margin: 4px 0; padding-left: 20px; }
-.xr-problem-details li { margin: 4px 0; }
-.xr-problem-details li .xr-problem-msg pre { background: var(--code); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; max-height: 20em; overflow: auto; }
 .xr-report { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); display: grid; gap: 6px; }
 .xr-report-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .xr-report.just-ended.ok { border-color: var(--ok); background: var(--ok-soft); }
