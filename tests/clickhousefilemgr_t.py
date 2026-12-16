@@ -119,6 +119,15 @@ def test_clickhouse_dates(tmp_path, clickhouse_db):
     np.testing.assert_allclose(temp.iloc[:, 0], [1, 2, 3])
 
 
+def test_clickhouse_db_window_within_global_dates(tmp_path, clickhouse_db):
+    """A window of a check (get_param minDate/maxDate) is queried, within the global min/max dates."""
+    scanner = _scanner(tmp_path, clickhouse_db, "table: bench\n", minDateSec=T0 + 2, maxDateSec=T0 + 6)
+    assert scanner.hasDatabases()
+    temp, = scanner.findParams("group/temp", silent=True, monitorProgress=MonitorProgress(name="utest"),
+                               dbMinDateSec=T0 + 4, dbMaxDateSec=T0 + 9)
+    np.testing.assert_allclose(temp.iloc[:, 0], [4, 5, 6])
+
+
 def test_clickhouse_long_table(tmp_path, clickhouse_db):
     scanner = _scanner(tmp_path, clickhouse_db, "table: ev.*\nparamNamesKey: name\n")
     assert scanner.getFileMgrs()[0].getFieldNames() == ["events.speed", "events.torque"]

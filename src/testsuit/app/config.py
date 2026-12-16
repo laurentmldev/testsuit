@@ -73,7 +73,8 @@ One file names the modes to turn on and has one section per mode::
     enabled = ["extract", "inspect", "delete", "grafana"]   # Extract (its modifier chain, derived parameters),
                                        # Inspect (stats, rate, gaps of parameters), Delete DB data, Grafana
                                        # datasource (only with [grafana])
-    max_jobs = 2                       # Extract and Inspect jobs running at once, the others queued
+    max_jobs = "auto"                  # Extract and Inspect jobs running at once, the others queued ("auto":
+                                       # half the CPU cores)
     memory_reserve = "1GB"             # memory kept free: a parameter that would leave less waits
 
     [plot]                             # the Live mode of the Plot page (databases, appended CSV files)
@@ -380,6 +381,45 @@ class ExploitSettings(_Model):
     folders: list[str] = Field(default_factory=list)   # more shared workspaces (others are added from the UI)
     results: str | None = None
     remote: bool = False                      # also answer other machines and a reverse proxy (authenticating!)
+    # memory limit of the params a mexploit run keeps for its next checks (testsuit.exploit.mexploit.paramcache):
+    # a size ("4GB"), a share of the machine's memory in use ("90%"), or "none"
+    param_cache: str = "90%"
+    # criteria runs (mexploit processes) at once on the machine, the others queued (testsuit.exploit.mexploit.runslots):
+    # a number, "auto" (half the CPU cores) or "none"; a run starts only with memory_reserve available
+    # (unless no other runs); run_slots: the folder of their locks (default: the user's cache folder)
+    max_runs: str = "auto"
+    memory_reserve: str = "2GB"
+    run_slots: str | None = None
+
+    @field_validator("max_runs", mode="before")
+    @classmethod
+    def _max_runs(cls, v):
+        from testsuit.exploit.mexploit.runslots import parse_max_runs
+        try:
+            parse_max_runs(v)
+        except ValueError as e:
+            raise ValueError(f"exploit.max_runs: {e}") from None
+        return str(v)
+
+    @field_validator("memory_reserve", mode="before")
+    @classmethod
+    def _exploit_memory_reserve(cls, v):
+        from testsuit.exploit.mexploit.runslots import parse_reserve
+        try:
+            parse_reserve(v)
+        except ValueError as e:
+            raise ValueError(f"exploit.memory_reserve: {e}") from None
+        return str(v)
+
+    @field_validator("param_cache", mode="before")
+    @classmethod
+    def _param_cache(cls, v):
+        from testsuit.exploit.mexploit.paramcache import parse_limit
+        try:
+            parse_limit(v)
+        except ValueError as e:
+            raise ValueError(f"exploit.param_cache: {e}") from None
+        return str(v)
 
 
 class SequencerSettings(_Model):
@@ -463,12 +503,23 @@ class GitSettings(_Model):
 TOOLS = {"extract": "Extract", "inspect": "Inspect", "delete": "Delete DB data", "grafana": "Grafana datasource"}
 
 
+def auto_max_jobs() -> int:
+    """[tools] max_jobs = "auto": half the CPU cores of the machine (at least 1)."""
+    return max(1, (os.cpu_count() or 2) // 2)
+
+
 class ToolsSettings(_Model):
     enabled: list[str] = Field(default_factory=lambda: list(TOOLS))
     # Extract and Inspect jobs running at once in a process (the others queued), and the memory each keeps free:
     # a parameter that would leave less waits (a heavy job does not freeze the server for the other users)
-    max_jobs: int = Field(default=2, ge=1, le=64)
+    # ("auto", the default: half the CPU cores)
+    max_jobs: int = Field(default_factory=lambda: auto_max_jobs(), ge=1, le=1024)
     memory_reserve: str = "1GB"
+
+    @field_validator("max_jobs", mode="before")
+    @classmethod
+    def _max_jobs(cls, v):
+        return auto_max_jobs() if isinstance(v, str) and v.strip().lower() == "auto" else v
 
     @field_validator("memory_reserve")
     @classmethod

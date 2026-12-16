@@ -3928,5 +3928,7 @@
  "750n7b": "Ejecutar una configuración de exploit_runner",
  "tai0ts": "no hay configuración de exploit_runner {0}",
  "1fhcb21": "sus sesiones nombran los criterios; se usan sus diccionarios, claves y fechas, cada sesión se ejecuta con los datos de abajo; relativo a la definición de prueba",
- "tmsb71": "el nombre de la configuración"
+ "tmsb71": "el nombre de la configuración",
+ "e94ckb": "en cola: otras ejecuciones de criterios ocupan esta máquina…",
+ "9uuivy": "esperando a que se libere memoria…"
 }

@@ -3928,5 +3928,7 @@
  "750n7b": "Lancer une configuration exploit_runner",
  "tai0ts": "pas de configuration exploit_runner {0}",
  "1fhcb21": "ses sessions nomment les critères ; ses dictionnaires, clés et dates sont utilisés, chaque session tourne sur les données ci-dessous ; relatif à la définition de test",
- "tmsb71": "le nom de la configuration"
+ "tmsb71": "le nom de la configuration",
+ "e94ckb": "en file d'attente : d'autres analyses de critères occupent cette machine…",
+ "9uuivy": "en attente de mémoire libre…"
 }
