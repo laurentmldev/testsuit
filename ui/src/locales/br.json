@@ -947,7 +947,7 @@
  "1gr5409": "Ho rolloù: {0}. Goulennit digant ur merour unan eus ar rolloù a lak testsuit.toml e kenglot gant guest, editor pe admin.",
  "1gs4vya": "barnadenn al lañsadenn",
  "1gswfvk": "Cheñchet eo restroù al lab abaoe m'eo bet karget al lab ({0}): adkargit evit o implijout.",
- "1gt351z": "Rollañ ar restroù testcase ivez",
+ "srll3x": "Diskouez an testcaseoù",
  "1gtb60p": "E vaeziennoù a vez lennet eus e zocstring: n'int ket gwiriet",
  "1gvcv40": "Kochit maeziennoù ha treset anezho, pe daouglikit war unan.",
  "1gviu50": "Diskouez en daolenn",
@@ -3774,8 +3774,8 @@
  "5tenwl": "Restr: {0}",
  "wxi9tj": "gwrizienn an takad-labour",
  "xrh2s2": "Ar roadennoù ma vez lañset an dalc'hoù warno dre ziouer (diret: ar roadennoù dibabet pa vez lañset a gemer o lec'h), hag al lodenn anezho a vez sellet gant ar gwiriadennoù.",
- "18t8l07": "Dizibab an {0} diskouezet",
- "a27g30": "Dibab an {0} diskouezet",
+ "1sysy62": "Dizibab an holl re welus",
+ "19qmvst": "Dibab an holl re welus",
  "1cfe3a7": "ouzhpennañ an hent-mañ",
  "1t64j2j": "skrivet",
  "19ra09g": "Restr, e-keñver gwrizienn an takad-labour",
@@ -3793,7 +3793,7 @@
  "2zvjbh": "{0} testcase",
  "i3kmyq": "testoù unanel",
  "7v8q4n": "geriadurioù: {0}",
- "9zkjif": "kefl",
+ "w49wwr": "runner",
  "hpo3l9": "envelet gant: {0}",
  "neq8l4": "envelet gant netra c'hoazh",
  "zmpxej": "alc'hwezioù: {0}",
@@ -3922,5 +3922,6 @@
  "6z0r0": "Diskouez e test runs",
  "1mqdwyx": "doujet",
  "1190mgf": "o tigeriñ e roadennoù…",
- "1szyg5m": "{0} n'int ket doujet"
+ "1szyg5m": "{0} n'int ket doujet",
+ "vda6me": "{0} hent gwelus"
 }

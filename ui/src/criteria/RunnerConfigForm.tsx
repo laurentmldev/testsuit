@@ -15,7 +15,7 @@
 // in the criteria editor: its settings, the optional ones offered to add, and its sessions, each running a
 // scenario (or a folder of scenarios) picked in the folders of the workspace (PathTree). It edits the text of the file (the
 // YAML library's document, so that its comments and the order of its keys stay as they are).
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { isCollection, isMap, isScalar, parseDocument, type Document, type Pair } from "yaml";
 import { Combo, Dialog, Field, KeyValues, Section, Tags, Text, type Choice } from "../fields";
 import { classes } from "../util";
@@ -203,7 +203,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
   const [browsing, setBrowsing] = useState<string | null>(null);
   const filesTick = (
     <label className="runner-files-too muted small" title={tr("Also offer each testcase file (*.mexploit.yml) of the test runs: its folder is then run with this file alone.")}>
-      <input type="checkbox" checked={filesToo} onChange={(e) => setFilesToo(e.target.checked)} /> {tr("List the testcase files too")}
+      <input type="checkbox" checked={filesToo} onChange={(e) => setFilesToo(e.target.checked)} /> {tr("Show testcases")}
     </label>
   );
   // the dictionaries known in the workspace: those of the test definitions and of the unit tests
@@ -348,8 +348,8 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
         {adding && (
           <div className="runner-session runner-new">
             <Field label={tr("Paths")} help={tr("What the new sessions run, one session each: test runs, folders of test runs (each test run in it, in parallel), or testcase files. Pick as many as needed.")}
-              hint={filesTick}>
-              <MultiPick value={adding.picked} tree={tree} from={path} filesToo={filesToo}
+>
+              <MultiPick value={adding.picked} tree={tree} from={path} filesToo={filesToo} filesTick={filesTick}
                 onChange={(v) => setAdding({ ...adding, picked: v, name: v.length === 1 ? adding.name : "" })} />
             </Field>
             {adding.picked.length === 1 ? (
@@ -452,9 +452,10 @@ export function FileLocation({ path, root, relative }: { path: string; root?: st
 }
 
 /** Several paths picked at once, in the tree of the folders of the workspace: a filter (which opens every folder
- *  holding a match), the paths shown all picked at once; a path typed that the tree has not can be added too. */
-function MultiPick({ value, tree, from, filesToo, onChange }: {
-  value: string[]; tree: FolderNode; from: string; filesToo: boolean; onChange: (v: string[]) => void;
+ *  holding a match), the paths shown all picked at once (the tickbox showing the testcases beside that button); a
+ *  path typed that the tree has not can be added too. */
+function MultiPick({ value, tree, from, filesToo, filesTick, onChange }: {
+  value: string[]; tree: FolderNode; from: string; filesToo: boolean; filesTick: ReactNode; onChange: (v: string[]) => void;
 }) {
   const [filter, setFilter] = useState("");
   const shown = pickableShown(tree, from, filesToo, filter);
@@ -466,9 +467,10 @@ function MultiPick({ value, tree, from, filesToo, onChange }: {
       <div className="multi-pick-bar">
         <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus
           placeholder={tr("filter the folders of the workspace, or type a path…")} />
-        <button type="button" className="small" disabled={!shown.length}
+        <button type="button" className="small" disabled={!shown.length} title={tr("{0} path(s) visible", shown.length)}
           onClick={() => onChange(allShown ? value.filter((v) => !shown.includes(v)) : [...value, ...shown.filter((v) => !value.includes(v))])}>
-          {allShown ? tr("Unpick the {0} shown", shown.length) : tr("Pick the {0} shown", shown.length)}</button>
+          {allShown ? tr("Unpick all visible") : tr("Pick all visible")}</button>
+        {filesTick}
         {filter.trim() && !all.includes(filter.trim()) && !value.includes(filter.trim()) && (
           <button type="button" className="small" onClick={() => { onChange([...value, filter.trim()]); setFilter(""); }}>{tr("add this path")}</button>
         )}

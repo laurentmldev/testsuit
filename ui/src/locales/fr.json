@@ -947,7 +947,7 @@
  "1gr5409": "Vos rôles : {0}. Demandez à un administrateur l'un des rôles que testsuit.toml associe à guest, editor ou admin.",
  "1gs4vya": "le verdict de l'exécution",
  "1gswfvk": "Les fichiers du lab ont changé depuis le chargement du lab ({0}) : rechargez pour les utiliser.",
- "1gt351z": "Lister aussi les fichiers de testcase",
+ "srll3x": "Afficher les testcases",
  "1gtb60p": "Ses champs sont lus dans sa docstring : non vérifiés",
  "1gvcv40": "Cochez des champs et tracez-les, ou double-cliquez sur l'un d'eux.",
  "1gviu50": "Afficher dans le tableau",
@@ -3774,8 +3774,8 @@
  "5tenwl": "Fichier : {0}",
  "wxi9tj": "la racine de l'espace de travail",
  "xrh2s2": "Les données sur lesquelles tournent les sessions par défaut (facultatif : les données choisies au lancement les remplacent), et la partie qu'en regardent les vérifications.",
- "18t8l07": "Décocher les {0} affichés",
- "a27g30": "Cocher les {0} affichés",
+ "1sysy62": "Décocher tous les visibles",
+ "19qmvst": "Cocher tous les visibles",
  "1cfe3a7": "ajouter ce chemin",
  "1t64j2j": "saisi",
  "19ra09g": "Fichier, relatif à la racine de l'espace de travail",
@@ -3793,7 +3793,7 @@
  "2zvjbh": "{0} testcase(s)",
  "i3kmyq": "tests unitaires",
  "7v8q4n": "dictionnaires : {0}",
- "9zkjif": "config",
+ "w49wwr": "runner",
  "hpo3l9": "nommé par : {0}",
  "neq8l4": "nommé par rien pour l'instant",
  "zmpxej": "clés : {0}",
@@ -3922,5 +3922,6 @@
  "6z0r0": "Afficher ses test runs",
  "1mqdwyx": "respecté",
  "1190mgf": "ouverture de ses données…",
- "1szyg5m": "{0} non respecté(s)"
+ "1szyg5m": "{0} non respecté(s)",
+ "vda6me": "{0} chemin(s) visible(s)"
 }

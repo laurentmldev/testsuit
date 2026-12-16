@@ -947,7 +947,7 @@
  "1gr5409": "Els teus rols: {0}. Demana a un administrador un dels rols que testsuit.toml associa a guest, editor o admin.",
  "1gs4vya": "el veredicte de l'execució",
  "1gswfvk": "Els fitxers del laboratori han canviat des que es va carregar el laboratori ({0}): recarrega per fer-los servir.",
- "1gt351z": "Llistar també els fitxers de testcase",
+ "srll3x": "Mostra els testcases",
  "1gtb60p": "Els seus camps es llegeixen de la seva docstring: no es comproven",
  "1gvcv40": "Marca camps i fes-ne el gràfic, o fes doble clic en un.",
  "1gviu50": "Mostra a la taula",
@@ -3774,8 +3774,8 @@
  "5tenwl": "Fitxer: {0}",
  "wxi9tj": "l'arrel de l'espai de treball",
  "xrh2s2": "Les dades sobre les quals corren les sessions per defecte (opcional: les dades triades en executar-la les substitueixen), i la part que en miren les comprovacions.",
- "18t8l07": "Desmarca els {0} mostrats",
- "a27g30": "Marca els {0} mostrats",
+ "1sysy62": "Desmarca tots els visibles",
+ "19qmvst": "Marca tots els visibles",
  "1cfe3a7": "afegeix aquest camí",
  "1t64j2j": "escrit",
  "19ra09g": "Fitxer, relatiu a l'arrel de l'espai de treball",
@@ -3793,7 +3793,7 @@
  "2zvjbh": "{0} cas(os) de prova",
  "i3kmyq": "proves unitàries",
  "7v8q4n": "diccionaris: {0}",
- "9zkjif": "config",
+ "w49wwr": "runner",
  "hpo3l9": "anomenat per: {0}",
  "neq8l4": "encara no anomenat per res",
  "zmpxej": "claus: {0}",
@@ -3922,5 +3922,6 @@
  "6z0r0": "Mostrar els seus test runs",
  "1mqdwyx": "complert",
  "1190mgf": "obrint les seves dades…",
- "1szyg5m": "{0} no complert(s)"
+ "1szyg5m": "{0} no complert(s)",
+ "vda6me": "{0} camí(ns) visible(s)"
 }

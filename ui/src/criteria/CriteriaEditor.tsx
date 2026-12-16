@@ -911,7 +911,7 @@ function RunnerCard({ r, current, open, hits, problems }: {
   return (
     <div className={classes("crit-card crit-kind-runner", mine && "has-current")} title={tip} onClick={() => open(r.path)}>
       <div className="crit-card-title">
-        <span className="crit-card-kind" title={tr("exploit_runner configuration")}>{tr("config")}</span>
+        <span className="crit-card-kind" title={tr("exploit_runner configuration")}>{tr("runner")}</span>
         <span className="crit-card-name">{base(r.path)}</span>
         {r.error ? <span className="count bad" title={r.error}>!</span>
           : mine && problems.length > 0 && <span className={classes("count", errors ? "bad" : "warn")}>{errors || problems.length}</span>}
