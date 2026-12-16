@@ -3899,5 +3899,12 @@
  "z4bbbt": "Elija una opción, o dé a cada archivo de tarea su propia salida.",
  "1c7atty": "en espera: un archivo anterior usa la misma base de datos o archivo",
  "1h8v9uy": "Cada parámetro ya presente en el archivo solo recibe datos posteriores a los suyos: uno cuyos tiempos se solapan, o son anteriores, se rechaza y el archivo queda como estaba (se escribe en una copia, que reemplaza el archivo al terminar la extracción)",
- "12mor2d": "Añadir si existe (solo datos posteriores)"
+ "12mor2d": "Añadir si existe (solo datos posteriores)",
+ "1itpae3": "Archivos de salida que ya existen:",
+ "uswv73": "reemplazarlos",
+ "ac57dg": " (cada uno se renombra .old mientras se escribe el nuevo, se borra cuando termina y se restaura si la extracción falla o se detiene)",
+ "15jodfp": "añadir",
+ "17p594m": " (HDF5; solo datos posteriores a los de cada parámetro, si no el archivo queda como estaba)",
+ "epyq4b": "Elija una opción, o dé otras salidas a esos archivos de tarea.",
+ "cf498i": "El archivo existente se renombra .old mientras se escribe el nuevo, se borra cuando termina y se restaura si la extracción falla o se detiene"
 }

@@ -3899,5 +3899,12 @@
  "z4bbbt": "Choisissez une option, ou donnez à chaque fichier de tâche sa propre sortie.",
  "1c7atty": "en attente : un fichier avant lui utilise la même base ou le même fichier",
  "1h8v9uy": "Chaque paramètre déjà dans le fichier ne reçoit que des données postérieures aux siennes : celui dont les temps les chevauchent, ou viennent avant, est refusé et le fichier laissé tel quel (l'écriture se fait dans une copie, qui remplace le fichier à la fin de l'extraction)",
- "12mor2d": "Y ajouter s'il existe (données postérieures seulement)"
+ "12mor2d": "Y ajouter s'il existe (données postérieures seulement)",
+ "1itpae3": "Fichiers de sortie déjà existants :",
+ "uswv73": "les remplacer",
+ "ac57dg": " (chacun est renommé .old pendant l'écriture du nouveau, supprimé une fois celui-ci terminé, remis en place si l'extraction échoue ou est arrêtée)",
+ "15jodfp": "y ajouter",
+ "17p594m": " (HDF5 ; seulement des données postérieures à celles de chaque paramètre, sinon le fichier reste tel quel)",
+ "epyq4b": "Choisissez une option, ou donnez d'autres sorties à ces fichiers de tâche.",
+ "cf498i": "Le fichier existant est renommé .old pendant l'écriture du nouveau, supprimé une fois celui-ci terminé, et remis en place si l'extraction échoue ou est arrêtée"
 }

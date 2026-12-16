@@ -46,7 +46,7 @@ export function ExtractTool() {
 /** A job file picked: a file of the machine of the server ({path}) or one sent by this browser ({name, text}). */
 interface Picked { key: string; name: string; path?: string; text?: string }
 /** What a job file holds (route /extract/batch/read). */
-interface Summary { name: string; path: string; inputs: string[]; params: number; patterns?: number; derived: number; steps: number; output: string; databases: string[]; error: string | null; sameAs?: string | null; note?: string | null }
+interface Summary { name: string; path: string; inputs: string[]; params: number; patterns?: number; derived: number; steps: number; output: string; databases: string[]; error: string | null; sameAs?: string | null; note?: string | null; existsAsked?: boolean }
 interface BatchFile { name: string; path: string; group: number; state: "waiting" | "opening" | "running" | "done" | "failed" | "stopped"; output: string; error: string | null; note?: string | null; job: (Job & { errorCount?: number; skippedCount?: number }) | null }
 interface Batch { id: string; state: "running" | "done" | "stopped"; total: number; done: number; failed: number; elapsed: number; stopping?: boolean; files: BatchFile[] }
 
@@ -73,6 +73,8 @@ function ExtractFromFile() {
   const [read, setRead] = useState<Record<string, Summary>>({});
   // the job files writing the same file: added to it one after the other, or renamed (none: refused)
   const [sameFile, setSameFile] = useState<"" | "append" | "rename">("");
+  // the outputs there already (their job file saying neither overwrite nor append): replaced or added to (none: refused)
+  const [existing, setExisting] = useState<"" | "replace" | "append">("");
   const [picker, setPicker] = useState(false);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -86,12 +88,13 @@ function ExtractFromFile() {
   useEffect(() => {
     if (!files.length) { setRead({}); return; }
     let live = true;
-    post<{ files: Summary[] }>("extract/batch/read", { files: files.map(body), sameFile: sameFile || undefined })
+    post<{ files: Summary[] }>("extract/batch/read", { files: files.map(body), sameFile: sameFile || undefined, existing: existing || undefined })
       .then((r) => live && setRead(Object.fromEntries(files.map((f, i) => [f.key, r.files[i]]))))
       .catch((e) => notify(e.message, "error"));
     return () => { live = false; };
-  }, [files, sameFile]);
+  }, [files, sameFile, existing]);
   const shared = files.some((f) => read[f.key]?.sameAs);
+  const there = files.some((f) => read[f.key]?.existsAsked);
   const add = (more: Picked[]) => setFiles((fs) => [...fs, ...more.filter((m) => !fs.some((f) => f.key === m.key))]);
   const onUpload = async (list: FileList | null) => {
     const picked = await Promise.all([...(list || [])].map(async (f) => ({ key: `upload:${f.name}:${f.size}:${f.lastModified}`, name: f.name, text: await f.text() })));
@@ -101,7 +104,7 @@ function ExtractFromFile() {
   const ready = files.filter((f) => read[f.key] && !read[f.key].error);
 
   const start = async () => {
-    try { setOpen(new Set()); setBatch(await post<Batch>("extract/batch", { files: files.map(body), sameFile: sameFile || undefined })); }
+    try { setOpen(new Set()); setBatch(await post<Batch>("extract/batch", { files: files.map(body), sameFile: sameFile || undefined, existing: existing || undefined })); }
     catch (e: any) { notify(e.message, "error"); }
   };
   useEffect(() => {
@@ -140,6 +143,14 @@ function ExtractFromFile() {
           <label><input type="radio" name="same-file" checked={sameFile === "rename"} disabled={running} onChange={() => setSameFile("rename")} />{" "}
             {tr("rename the outputs to unique names")}<span className="muted">{tr(" (name_2.h5, name_3.h5…)")}</span></label>
           {!sameFile && <span className="bad-text">{tr("Pick one, or give each job file its own output.")}</span>}
+        </div>}
+        {(there || existing) && <div className="extract-same-file small">
+          <strong>{tr("Output files that exist already:")}</strong>
+          <label><input type="radio" name="existing" checked={existing === "replace"} disabled={running} onChange={() => setExisting("replace")} />{" "}
+            {tr("replace them")}<span className="muted">{tr(" (each is renamed .old while the new one is written, deleted once it is done, put back if the extraction fails or is stopped)")}</span></label>
+          <label><input type="radio" name="existing" checked={existing === "append"} disabled={running} onChange={() => setExisting("append")} />{" "}
+            {tr("add to them")}<span className="muted">{tr(" (HDF5; only data after what each parameter holds, the file left as it was otherwise)")}</span></label>
+          {!existing && <span className="bad-text">{tr("Pick one, or give those job files other outputs.")}</span>}
         </div>}
         <div className="plot-field-actions">
           <button className="primary" disabled={running || !ready.length || ready.length !== files.length} onClick={start} {...needs("editor")}>

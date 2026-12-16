@@ -721,6 +721,11 @@ memory_reserve = "1GB"                       # memory kept free: a job waits bef
     are refused before anything runs): *add to it, one after the other* (HDF5, in the order of the list), or
     *rename the outputs to unique names* (`name_2.h5`, `name_3.h5`…, names no other file has). An extraction of a
     file that another one is writing is refused too.
+  - An output file there already, whose job file says neither `overwrite` nor `append`, is refused unless you pick
+    *replace them* or *add to them* (HDF5).
+  - **Replacing a file** (*Overwrite if it exists*, `overwrite: true`, `tsdata --overwrite`, *replace them*): the file
+    there is first renamed `<name>.old` (so that nobody takes it for the new one), deleted once the new one is
+    written, and put back if the extraction fails or is stopped.
   - **Adding to an HDF5 file** (*Add to it if it exists* in the form, `append: true` in a job file, `tsdata
     --append`) never changes what the file holds: a parameter already there gets only data after its own last
     time; one whose times overlap it, or come before, or whose columns or kind of values differ, is refused (listed

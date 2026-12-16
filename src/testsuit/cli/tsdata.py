@@ -977,7 +977,8 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
     common(e, True)
     e.add_argument("-o", "--output", metavar="FILE", help="the file to write: .h5, .hdf5 or .csv (required)")
     e.add_argument("--format", choices=["hdf5", "csv"], help="the format (default: from the suffix of the output)")
-    e.add_argument("--overwrite", action="store_true", help="replace the output if it exists")
+    e.add_argument("--overwrite", action="store_true", help="replace the output if it exists: it is renamed <name>.old "
+                   "while the new one is written, deleted once it is done, put back if the job fails or is stopped")
     e.add_argument("--append", action="store_true", help="add to the HDF5 output if it exists: a parameter already "
                    "there gets only data after its own (one that overlaps it, or comes before, is refused); the file "
                    "is replaced only once the job ends, a failure leaves it as it was")

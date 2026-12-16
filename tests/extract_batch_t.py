@@ -281,3 +281,41 @@ def test_append_checks_protect_the_data_already_there(work):
     with pytest.raises(CriteriaError, match="only an HDF5 file"):
         jobs.start({"paths": [str(SAMPLE)], "fields": [f"{SAMPLE.name}::Param1"], "format": "csv",
                     "output": str(work / "y.csv"), "append": True})
+
+
+def test_a_file_replaced_is_kept_aside_until_the_new_one_is_written(work):
+    jobs = _jobs()
+    out = work / "r.h5"
+    out.write_text("the old one")
+    # failed (the writer fails): the old file comes back, the part of the new one removed
+    from testsuit.exploit.editor import extract as ex
+    real = ex.ExtractJobs._run_hdf5
+
+    def failing(cls, job, *args, **kw):
+        assert (work / "r.h5.old").read_text() == "the old one" and job["replaced"].endswith("r.h5.old")
+        open(args[-1] if isinstance(args[-1], Path) else args[-2], "w").write("half")
+        raise RuntimeError("disk full")
+    ex.ExtractJobs._run_hdf5 = classmethod(failing)
+    try:
+        job = _wait(jobs.get, jobs.start({"paths": [str(SAMPLE)], "fields": [f"{SAMPLE.name}::Param1"], "output": str(out),
+                                          "overwrite": True})["id"])
+    finally:
+        ex.ExtractJobs._run_hdf5 = real
+    assert job["state"] == "failed" and job["restored"] and out.read_text() == "the old one"
+    assert not (work / "r.h5.old").exists()
+    # done: the new one, the old one deleted
+    job = _wait(jobs.get, jobs.start({"paths": [str(SAMPLE)], "fields": [f"{SAMPLE.name}::Param1"], "output": str(out),
+                                      "overwrite": True})["id"])
+    assert job["state"] == "done" and out.read_bytes()[:4] == b"\x89HDF" and not list(work.glob("r.h5.old*"))
+    # From file: an output there already is refused unless the batch replaces it or adds to it
+    (work / "j.json").write_text(json.dumps({"inputs": [str(SAMPLE)], "param": ["Param2"], "output": "r.h5"}))
+    files = [{"path": str(work / "j.json")}]
+    assert "exists already" in jobs.batches.read({"files": files})["files"][0]["error"]
+    assert "added to the file there" == jobs.batches.read({"files": files, "existing": "append"})["files"][0]["note"]
+    listed = jobs.batches.read({"files": files, "existing": "replace"})["files"][0]
+    assert listed["error"] is None and listed["note"].startswith("replaces the file there") and listed["existsAsked"]
+    end = _wait(jobs.batches.get, jobs.batches.start({"files": files, "existing": "replace"})["id"])
+    assert end["files"][0]["state"] == "done" and not list(work.glob("r.h5.old*"))
+    import h5py
+    with h5py.File(out) as h:
+        assert list(h["National_Instruments_csv"]) == ["Param2", "Timestamps"]

@@ -3899,5 +3899,12 @@
  "z4bbbt": "Trieu-ne una, o doneu a cada fitxer de tasca la seva pròpia sortida.",
  "1c7atty": "en espera: un fitxer anterior fa servir la mateixa base de dades o fitxer",
  "1h8v9uy": "Cada paràmetre que ja és al fitxer només rep dades posteriors a les seves: un amb temps que s'hi solapen, o anteriors, es rebutja i el fitxer queda com estava (s'escriu en una còpia, que substitueix el fitxer en acabar l'extracció)",
- "12mor2d": "Afegir-hi si existeix (només dades posteriors)"
+ "12mor2d": "Afegir-hi si existeix (només dades posteriors)",
+ "1itpae3": "Fitxers de sortida que ja existeixen:",
+ "uswv73": "substituir-los",
+ "ac57dg": " (cadascun es reanomena .old mentre s'escriu el nou, s'esborra quan acaba i es restaura si l'extracció falla o s'atura)",
+ "15jodfp": "afegir-hi",
+ "17p594m": " (HDF5; només dades posteriors a les de cada paràmetre, si no el fitxer queda com estava)",
+ "epyq4b": "Trieu-ne una, o doneu altres sortides a aquests fitxers de tasca.",
+ "cf498i": "El fitxer existent es reanomena .old mentre s'escriu el nou, s'esborra quan acaba i es restaura si l'extracció falla o s'atura"
 }

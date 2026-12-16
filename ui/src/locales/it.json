@@ -3899,5 +3899,12 @@
  "z4bbbt": "Scegline uno, o dai a ogni file di job il suo output.",
  "1c7atty": "in attesa: un file prima di esso usa lo stesso database o file",
  "1h8v9uy": "Ogni parametro già nel file riceve solo dati successivi ai suoi: uno i cui tempi li sovrappongono, o vengono prima, è rifiutato e il file resta com'era (la scrittura va in una copia, che sostituisce il file alla fine dell'estrazione)",
- "12mor2d": "Aggiungere se esiste (solo dati successivi)"
+ "12mor2d": "Aggiungere se esiste (solo dati successivi)",
+ "1itpae3": "File di output già esistenti:",
+ "uswv73": "sostituirli",
+ "ac57dg": " (ognuno è rinominato .old mentre il nuovo viene scritto, eliminato quando è finito, ripristinato se l'estrazione fallisce o viene fermata)",
+ "15jodfp": "aggiungere",
+ "17p594m": " (HDF5; solo dati successivi a quelli di ogni parametro, altrimenti il file resta com'era)",
+ "epyq4b": "Scegline uno, o dai altri output a questi file di job.",
+ "cf498i": "Il file esistente è rinominato .old mentre il nuovo viene scritto, eliminato quando è finito, e ripristinato se l'estrazione fallisce o viene fermata"
 }

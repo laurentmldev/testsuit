@@ -3899,5 +3899,12 @@
  "z4bbbt": "Eine Option wählen, oder jeder Auftragsdatei eine eigene Ausgabe geben.",
  "1c7atty": "wartet: eine Datei davor nutzt dieselbe Datenbank oder Datei",
  "1h8v9uy": "Jeder Parameter in der Datei erhält nur Daten nach seinen eigenen: einer, dessen Zeiten sie überlappen oder davor liegen, wird abgelehnt und die Datei bleibt unverändert (geschrieben wird in eine Kopie, die die Datei am Ende der Extraktion ersetzt)",
- "12mor2d": "Anhängen, falls vorhanden (nur spätere Daten)"
+ "12mor2d": "Anhängen, falls vorhanden (nur spätere Daten)",
+ "1itpae3": "Bereits vorhandene Ausgabedateien:",
+ "uswv73": "ersetzen",
+ "ac57dg": " (jede wird in .old umbenannt, während die neue geschrieben wird, danach gelöscht, und wiederhergestellt, wenn die Extraktion fehlschlägt oder gestoppt wird)",
+ "15jodfp": "anhängen",
+ "17p594m": " (HDF5; nur Daten nach denen jedes Parameters, sonst bleibt die Datei unverändert)",
+ "epyq4b": "Eine Option wählen, oder diesen Auftragsdateien andere Ausgaben geben.",
+ "cf498i": "Die vorhandene Datei wird in .old umbenannt, während die neue geschrieben wird, danach gelöscht, und wiederhergestellt, wenn die Extraktion fehlschlägt oder gestoppt wird"
 }
