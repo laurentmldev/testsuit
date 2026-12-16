@@ -310,15 +310,19 @@ class Issues:
                 lst.read = lst.total = len(found)
                 lst.exact = True
             lst.read_at = start.isoformat(timespec="seconds")
-            lst.complete, lst.error, lst.loading = True, "", False
+            lst.complete, lst.error = True, ""
             lst.checked = time.monotonic()
             lst.version += 1
             items = list(lst.issues.values())
         now_ = time.monotonic()
         for i in items:
             self._issues[(backend.identity, i.id)] = (now_, i)
-        lst.save()
-        lst.done.set()
+        try:
+            lst.save()      # on disk before the reading is said over: a restart then finds it (one save at a time)
+        finally:
+            with lst.lock:
+                lst.loading = False
+            lst.done.set()
 
     def _refreshed(self, binding: dict, sources: IssueSources | None, refresh: bool = False) -> dict:
         """A binding with its issue as the tool gives it now (as last seen when the tool cannot be reached)."""
