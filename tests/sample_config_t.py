@@ -133,6 +133,14 @@ def test_the_windows_zip_bundles_the_local_variant():
     assert "testsuit-local.toml" in launcher and r"%APPDATA%\testsuit\testsuit.toml" in launcher
 
 
+
+def test_the_windows_zips_unzip_in_appdata():
+    """Every zip holds testsuit/install: unzipped in %APPDATA% as they are, they give %APPDATA%\\testsuit\\install."""
+    build = (ROOT / "installer/portable/build.sh").read_text(encoding="utf-8")
+    assert 'FOLDER="testsuit/install"' in build
+    smoke = (ROOT / "installer/portable/smoke.ps1").read_text(encoding="utf-8")
+    assert 'Join-Path $Out "testsuit\\install"' in smoke
+
 def test_the_samples_are_packaged():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"samples/*.toml"' in pyproject

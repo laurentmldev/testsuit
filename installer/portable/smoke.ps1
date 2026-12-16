@@ -31,7 +31,10 @@ function Run([string]$What, [scriptblock]$Command, [int]$Expect = 0) {
 
 # the zips (three: the libraries, then the app) are unzipped in the same folder, the app last
 foreach ($z in ($Zip | Sort-Object { if ($_ -like "*-app.zip") { 1 } else { 0 } })) { Expand-Archive -Path $z -DestinationPath $Out -Force }
-$Dir = (Get-ChildItem $Out -Directory | Select-Object -First 1).FullName
+# the zips hold testsuit\install, so that unzipped in %APPDATA% they give %APPDATA%\testsuit\install
+$Dir = Join-Path $Out "testsuit\install"
+if (-not (Test-Path $Dir)) { throw "the zips do not hold the folder testsuit\install" }
+if (@(Get-ChildItem $Out).Count -ne 1 -or @(Get-ChildItem (Join-Path $Out "testsuit")).Count -ne 1) { throw "the zips hold more than testsuit\install" }
 if (-not (Test-Path "$Dir\tsdata.cmd")) { throw "tsdata.cmd is not in the zip" }
 $ts = "$Dir\tsdata.cmd"
 $py = "$Dir\python.exe"
