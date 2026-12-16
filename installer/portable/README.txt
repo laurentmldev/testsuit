@@ -16,11 +16,13 @@ All the zips go in the same folder (merge when Windows asks), in this order:
 
 If Windows (SmartScreen) warns about a zip: right-click it, Properties, Unblock, before unzipping.
 
-Recommended folder: %APPDATA%\testsuit\install
-  - type it in the Explorer address bar; usually C:\Users\YOU\AppData\Roaming\testsuit\install
+Recommended: unzip them directly in %APPDATA%
+  - type it in the Explorer address bar; usually C:\Users\YOU\AppData\Roaming
+  - every zip holds the folder testsuit\install, so this gives %APPDATA%\testsuit\install (this folder)
   - no administrator right needed
   - it sits beside the logs (testsuit.log, tsqd.log) that testsuit keeps in %APPDATA%\testsuit
-  - any other folder you can write to works (your Documents, not C:\Program Files)
+  - any other folder you can write to works (your Documents, not C:\Program Files): this folder is then its
+    testsuit\install, which may be moved anywhere
 
 Delete the folder to remove it.
 
@@ -29,6 +31,9 @@ NEW VERSIONS
 ------------
 
   - A new version of testsuit is the app zip alone: delete the app folder here and unzip the new app zip.
+  - Unzip it where you unzipped the libraries (%APPDATA% for the recommended folder): its files are under
+    testsuit\install too. For a folder of an earlier version, with no testsuit\install, copy the content of the zip's
+    testsuit\install into it instead.
   - If it needs other libraries, testsuit.cmd says so and names the zips. Each part has an ID of its own, so it may be
     one part only. (The IDs are in app\deps-needed.txt, and in the files deps-part1-ID1.txt and deps-part2-ID2.txt
     here.)

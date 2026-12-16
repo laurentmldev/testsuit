@@ -24,10 +24,21 @@ step:
   - scale:1e-3
   - {type: downsample, method: bucket, period: 1s, aggregate: mean}
 
+# Derived parameters: computed from others (p("<parameter>")); alone, with none of param, match, match_re
+#derived: [{name: dT, expression: 'p("T_out") - p("T_in")'}]
+
+# A database declared in testsuit.toml as an input, by name, with the fields its declaration leaves blank:
+#   inputs: [{source: lab-influx, database: runs, table: "temp.*"}]
+#testsuit_toml: ../testsuit.toml    # where they are declared (default: $TESTSUIT_CONFIG, ./testsuit.toml, the user's)
+
 # extract
 output: run12.csv                   # .csv or .h5, or set format: csv | hdf5
 #format: csv
 overwrite: false
+#append: false                      # HDF5: add to the file if it exists (only data after what each parameter holds)
+# or write into a destination of testsuit.toml, instead of output:
+#destination: lab-out
+#db: {database: copy, table: run12} # its blank fields
 
 # inspect
 #csv: stats.csv                     # the statistics to a CSV file

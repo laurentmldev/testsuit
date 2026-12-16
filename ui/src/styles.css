@@ -1022,6 +1022,7 @@ button.mini { padding: 1px 7px; font-size: 11.5px; line-height: 1.5; border-radi
 .file-location code { overflow-wrap: anywhere; }
 .runner-optional { display: flex; align-items: flex-start; gap: 4px; }
 .runner-optional > :first-child { flex: 1; min-width: 0; }
+.runner-files-too { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; cursor: pointer; }
 .tree-sub { padding: 0 10px 4px; }
 .case-row { cursor: default; }
 .tree-more { padding: 2px 10px; display: block; }
@@ -1918,6 +1919,48 @@ img.home-bullet-icon { object-fit: contain; }
 .extract-page { grid-template-columns: var(--side-w, 360px) 22px minmax(0, 1fr); }
 @media (min-width: 1920px) { .extract-page { --side-w: 432px; } }
 .extract-page.side-collapsed { --side-w: 0px; }
+/* the Extract tool: its Manually and From file subtabs, both kept mounted (the form keeps what was typed) */
+.extract-tool { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.extract-tabs { margin: 0; padding: 4px 12px 0; }
+.extract-tabs button { padding: 4px 12px; }
+.extract-tab { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.extract-tab.hidden { display: none; }
+.extract-saved { position: relative; display: grid; gap: 2px; padding-right: 28px; margin-top: 6px; }
+.extract-saved > button { position: absolute; top: 2px; right: 4px; }
+/* From file: the job files, then the progress of the batch: overall, a row per file (and a thin bar for its parameter
+   being read), folded open to its extraction */
+.extract-batch { max-width: 1280px; width: 100%; display: grid; gap: 10px; align-content: start; }
+.extract-batch-files { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.extract-batch-files th { text-align: left; font-weight: 600; color: var(--muted); padding: 3px 6px; border-bottom: 1px solid var(--border); }
+.extract-batch-files td { padding: 3px 6px; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extract-batch-files th:nth-child(1) { width: 22%; }
+.extract-batch-files th:nth-child(3) { width: 18%; }
+.extract-batch-files th:nth-child(5) { width: 32px; }
+.extract-batch-files td:last-child { overflow: visible; text-align: right; }
+.extract-batch-files tr.bad td:first-child { border-left: 3px solid var(--bad); }
+.extract-same-file { display: grid; gap: 3px; margin: 8px 0 2px; padding: 6px 10px; border: 1px solid var(--border); border-left: 3px solid var(--warn);
+  border-radius: 6px; background: var(--panel-2); }
+.extract-same-file label { display: flex; align-items: baseline; gap: 6px; }
+.extract-same-file input[type=radio] { width: auto; margin: 0; flex: none; }
+.extract-batch-note { display: block; font-family: var(--font, inherit); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.extract-batch-rows { display: grid; gap: 2px; margin-top: 8px; max-height: 60vh; overflow-y: auto; }
+.extract-batch-file { padding: 2px 6px; border-radius: 4px; }
+.extract-batch-file.current { background: var(--panel-2); }
+.extract-batch-file.pending { opacity: .65; }
+.extract-batch-row { display: grid; grid-template-columns: 14px minmax(120px, 220px) minmax(80px, 1fr) 7.5em minmax(0, 22em) auto; gap: 8px;
+  align-items: center; font-size: 12px; }
+.extract-batch-row .progress { height: 6px; margin: 0; }
+.extract-batch-row .progress > div { background: var(--wait); }
+.extract-batch-row .progress > div.bad { background: var(--bad); }
+.extract-batch-file.ended .extract-batch-row .progress > div:not(.bad) { background: var(--ok); }
+.extract-batch-row .badge { font-size: 11px; justify-self: end; white-space: nowrap; }
+.extract-batch-count { text-align: right; white-space: nowrap; }
+.extract-batch-name, .extract-batch-doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extract-batch-fold { padding: 0; width: 14px; text-align: center; text-decoration: none; }
+.extract-batch-bars { display: grid; gap: 2px; }
+.extract-batch-row .progress.extract-batch-step { height: 3px; }
+.extract-batch-row .progress.extract-batch-step > div { background: var(--run); }
+.extract-batch-detail { margin: 2px 0 6px 22px; padding-left: 8px; border-left: 1px dashed var(--wait); }
 .extract-page.side-collapsed > .plot-side { padding: 0; overflow: hidden; border: 0; visibility: hidden; }
 .side-rail { display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; border-right: 1px solid var(--border); }
 .side-rail button { padding: 2px 3px; }
@@ -2158,3 +2201,22 @@ button.badge.runner-testruns:hover { text-decoration: underline; }
 .testruns-run { font-weight: 600; font-size: 12.5px; }
 .testruns-list ul { list-style: none; margin: 2px 0 0; padding-left: 14px; }
 .testruns-list ul li { padding: 1px 0; }
+.path-tree { display: flex; flex-direction: column; }
+.path-tree-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; cursor: pointer; user-select: none; }
+.path-tree-row.pickable:hover { background: rgba(127, 127, 127, 0.12); }
+.path-tree-row.picked, .path-tree-row.picked:hover { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.path-tree-row.picked .path-tree-name { font-weight: 600; color: var(--accent); }
+.path-tree-row.inert .path-tree-name { color: var(--muted); font-style: italic; }
+.path-tree-row.inert .path-tree-icon { opacity: 0.45; filter: grayscale(1); }
+.path-tree-row.inert:hover .path-tree-name { color: var(--text); }
+.path-tree-row.kind-session .path-tree-name { font-weight: 600; }
+.path-tree-row.kind-testrun { --card: var(--run); }
+.path-tree-row.kind-file { font-size: 12px; }
+.path-tree-row.kind-file .path-tree-name { color: var(--muted); }
+.path-tree-row.kind-file.picked .path-tree-name { color: var(--accent); }
+.path-tree-icon { flex: none; width: 18px; text-align: center; }
+.path-tree-caret { border: none; background: none; padding: 0; width: 14px; cursor: pointer; color: var(--muted); }
+.path-tree-caret:disabled { cursor: default; }
+.path-tree-dialog { width: min(760px, 92vw); }
+.path-tree-dialog .path-tree { max-height: 60vh; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; margin-top: 6px; }
+.multi-pick-extra { display: flex; flex-direction: column; }

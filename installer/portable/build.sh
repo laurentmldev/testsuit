@@ -38,7 +38,9 @@ PY_EMBED_SHA256="${PY_EMBED_SHA256:-}"     # when given, the download is checked
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 BUILD="$ROOT/build/$EDITION"
-FOLDER="testsuit"; NAME="testsuit"
+# the folder the zips hold, testsuit\install: unzipped in %APPDATA% as they are, they give %APPDATA%\testsuit\install,
+# the recommended folder, beside the logs of %APPDATA%\testsuit (any other folder still works: unzip there and use install\)
+FOLDER="testsuit/install"; NAME="testsuit"
 rm -rf "$BUILD" "$ROOT/build/wheel-$EDITION"
 mkdir -p "$BUILD" "$ROOT/build/wheel-$EDITION" "$ROOT/installer-out"
 cd "$ROOT"
@@ -129,8 +131,8 @@ cp "$ROOT/LICENSE" "$BUILD/LICENSE.txt"
 cp "$HERE/README.txt" "$BUILD/README.txt"
 du -sh "$BUILD"
 
-# one folder in the zip: nothing to install, so nothing for Windows to ask (unzip anywhere writable). The full edition is
-# layered, all zips of that same folder: the app zip (testsuit, its web UI, the launchers: a few MB, the only one to download
+# one folder in the zip (testsuit/install, see FOLDER): nothing to install, so nothing for Windows to ask (unzip anywhere
+# writable). The full edition is layered, all zips of that same folder: the app zip (testsuit, its web UI, the launchers: a few MB, the only one to download
 # for a new version of testsuit) and the libraries in two zips, each under MAX_PART_MB (a download limit: companies' proxies
 # cap what a file may weigh): part 1 is the Python and the libraries of the data formats (tsdata alone runs with them),
 # part 2 the heavy libraries of the plots, filters and S3 (scipy, matplotlib, plotly, boto3...).

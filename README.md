@@ -49,12 +49,14 @@ when their `<id>` differs from the previous one, on each `v*` tag or by hand fro
 
 1. If Windows warns about a downloaded zip: right-click it, *Properties*, *Unblock*.
 2. Unzip the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks).
-3. Recommended folder: **`%APPDATA%\testsuit\install`** (type it in the Explorer address bar; usually
-   `C:\Users\<you>\AppData\Roaming\testsuit\install`).
+3. Recommended: unzip them **directly in `%APPDATA%`** (type it in the Explorer address bar; usually
+   `C:\Users\<you>\AppData\Roaming`). Every zip holds the folder `testsuit\install`, so they give
+   **`%APPDATA%\testsuit\install`**, the install folder.
    - It needs no administrator right.
    - It sits beside the logs (`testsuit.log`, `tsqd.log`) that testsuit keeps in `%APPDATA%\testsuit`.
    - The shortcut below can point to it.
-   - Any other folder you can write to works as well (your Documents, not `C:\Program Files`).
+   - Any other folder you can write to works as well (your Documents, not `C:\Program Files`): the install folder is
+     then its `testsuit\install`, which may be moved anywhere.
 
 Nothing is written outside that folder except the configuration below. So no administrator right is needed, and there
 is no installer `.exe` for SmartScreen, Smart App Control, an antivirus or a company policy to block. Delete the folder
@@ -63,6 +65,9 @@ to remove it.
 **Upgrading.** A new version of testsuit is the app zip alone:
 
 - Delete the `app` folder and unzip the new one over it.
+- Unzip it where the libraries were unzipped (`%APPDATA%` for the recommended folder): its files are under
+  `testsuit\install` too. For a folder of an earlier version, which held no `testsuit\install`, copy the content of
+  the zip's `testsuit\install` into it instead.
 - Unzipping over the old `app` folder without deleting it also works, and keeps your `testsuit.toml`. The old files of
   modules that no longer exist just stay unused.
 - Each part of the libraries has an `<id>` of its own, which changes only when what testsuit requires of that part
@@ -169,7 +174,7 @@ bash installer/portable/build.sh      # installer-out/: the app zip, testsuit-de
 ### tsdata
 
 `tsdata` is the Inspect and Extract tools of [the Tools tab](#the-tools-tab) on the command line, without the web
-server or a `testsuit.toml`.
+server (and without a `testsuit.toml`, unless the job reads or writes a database declared there).
 
 - It is part of every install of testsuit (`pip install testsuit`, the [Windows zip](#windows) as `tsdata.cmd`).
 - It runs the jobs of the app: same loaders, same steps, same outputs.
@@ -191,6 +196,13 @@ tsdata extract run12.csv -o out.csv --from "2026-11-12 08:00" --to "2026-11-12 0
 - `--rename MATCH REPLACE` renames parameters with a regex.
 - `--step` repeats the steps of the app, in the order given: `toffset`, `voffset`, `scale`, `downsample` and
   `lowpass` / `highpass` (Butterworth and Bessel need scipy; `moving-average` does not).
+- `--derived 'dT=p("T_out") - p("T_in")'` adds a derived parameter, as the app does (repeatable). With no `-p`,
+  `--match` or `--match-re`, only the derived ones are written.
+- `--append` adds to an existing HDF5 output (see *Adding to an HDF5 file* under the Tools tab).
+- `--destination NAME` writes into a destination of `testsuit.toml` instead of a file, its blank fields given with
+  `--db database=lab --db table=run12`.
+- `--testsuit-toml FILE` says which `testsuit.toml` declares those databases (default: `$TESTSUIT_CONFIG`,
+  `./testsuit.toml`, then the user's). Only its sources and destinations are read.
 
 **Inputs.** `tsdata --help` explains the files it reads, among them the **description files of the databases**:
 
@@ -217,6 +229,15 @@ from: 2026-11-12 08:00:00
 step: ["scale:1e-3", {type: downsample, method: bucket, period: 1s, aggregate: mean}]
 output: run12.csv
 ```
+
+- An input can also be a database declared in `testsuit.toml`, by name, with the fields its declaration leaves
+  blank: `{source: lab-influx, database: runs, table: "temp.*"}`. Its parameters are named
+  `runs.influxdbV3.yml::<parameter>` (the database, else the source name), as in the app.
+- `derived: [{name: dT, expression: 'p("T_out") - p("T_in")'}]`, `destination: lab-out` and `db: {database: copy}`
+  are the file forms of `--derived`, `--destination` and `--db`.
+- The **Save JSON** button of the Extract tool writes such a file (JSON) for the extraction set in the form, to run
+  it with `tsdata extract -c run12_params.json`, or with others in its *From file* subtab. A token or password typed
+  in the form is not written: add `token: env:<VARIABLE>` to the input, or declare it in `testsuit.toml`.
 
 `tsdata sample-config job.yml` writes a commented sample with every option (also in [examples/config/tsdata-job.yml](examples/config/tsdata-job.yml)); then `tsdata extract -c job.yml`. In the web app, the Database dialog and the parameter filter of Extract and Inspect show the same
 matching rules in their contextual help.
@@ -694,6 +715,31 @@ memory_reserve = "1GB"                       # memory kept free: a job waits bef
     not listed is created when written).
   - A CSV input is read in batches (its loader parses the whole file for any parameter). A CSV output is meant for
     modest volumes; prefer HDF5 for large ones.
+  - **Save JSON** downloads the extraction set in the form as a job file, the one `tsdata extract -c FILE` runs (see
+    [tsdata](#tsdata)). The databases picked with *Database…* are written by their name in `testsuit.toml` with the
+    fields typed, without a secret typed (a note says what to add). The Grafana datasource option is not part of it.
+  - The **From file** subtab (next to *Manually*, the form) runs job files, several at once: *Open…* picks them on
+    the machine of the server, *Upload…* sends them from the browser (their paths should be absolute, as Save JSON
+    writes them). Each file is listed with its inputs, parameters and output, or why it cannot run.
+  - The files that read or write the same database run one after the other, the others side by side, at most
+    `[tools] max_jobs` at once. When several files write the same output file, pick what becomes of them (else they
+    are refused before anything runs): *add to it, one after the other* (HDF5, in the order of the list), or
+    *rename the outputs to unique names* (`name_2.h5`, `name_3.h5`…, names no other file has). An extraction of a
+    file that another one is writing is refused too.
+  - An output file there already, whose job file says neither `overwrite` nor `append`, is refused unless you pick
+    *replace them* or *add to them* (HDF5).
+  - **Replacing a file** (*Overwrite if it exists*, `overwrite: true`, `tsdata --overwrite`, *replace them*): the file
+    there is first renamed `<name>.old` (so that nobody takes it for the new one), deleted once the new one is
+    written, and put back if the extraction fails or is stopped.
+  - **Adding to an HDF5 file** (*Add to it if it exists* in the form, `append: true` in a job file, `tsdata
+    --append`) never changes what the file holds: a parameter already there gets only data after its own last
+    time; one whose times overlap it, or come before, or whose columns or kind of values differ, is refused (listed
+    in the errors, the others go on). The writing goes to a copy of the file, which replaces it only once the
+    extraction ends, so a failure or a crash leaves the file as it was. The root attributes of each extraction
+    are kept (`ExtractedBy`, then `ExtractedBy_2`…). An overall bar (each file counting the same) sits above a bar per file, with under
+    it a thinner bar for the parameter being read; a file folds open to the progress of its extraction, its errors
+    and the parameters without data. *Stop* stops the files running after their current parameter, and the others
+    never start.
 - **Inspect** shows, for each parameter picked and the same steps: its rows, missing values, first and last times,
   period and rate, gaps (and the largest), min, max, mean and standard deviation.
   - Copied as CSV in one click.
@@ -1030,8 +1076,8 @@ The checks run on test results are mexploit test suites: YAML files of entries, 
 
 - the **criteria editor** in the browser (the *Edit* subtab of **Criteria**): completion of the criteria, fields,
   helpers, parameters and keys; problems as you type; the unit tests with their matrix and coverage; the data of the
-  cases as tables and plots; the exploit_runner configurations, as a form (the test runs of the workspace to pick, the
-  optional settings offered) or as YAML;
+  cases as tables and plots; the exploit_runner configurations, as a form (the path of each session picked in the tree of the
+  workspace folders: a test run, or a folder holding test runs; the optional settings offered) or as YAML;
 - its *Run* subtab, which runs exploit_runner on:
   - test runs: folders, single `*.mexploit.yml` files or exploit_runner configurations, summed up in the page with
     their sessions to pick, their full details in a dialog;

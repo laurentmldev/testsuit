@@ -35,7 +35,7 @@ import { tr, trx } from "../i18n";
 interface Sources { sources: { label: string; path: string }[]; fields: string[]; total: number; truncated: boolean; warnings?: string[] }
 interface Stat { field: string; column: string; dtype: string; rows: number; missing: number; first: number | null; last: number | null; period: number | null; rate: number | null; gaps: number; largestGap: number | null; min: number | null; max: number | null; mean: number | null; std: number | null }
 interface JobItem { field: string; state: "reading" | "writing" | "done" | "skipped" | "failed" | "stopped"; rows: number | null; read: number | null; write: number | null }
-interface Job {
+export interface Job {
   id: string; state: "running" | "done" | "failed" | "stopped"; phase: string; done: number; total: number; format?: string; output: string;
   size: number | null; skipped?: string[]; error: string | null; stats?: Stat[]; statsFrom?: number;
   // seconds it has run, and in its current phase; the progress within the current step (0 to 1) when its loader or
@@ -165,6 +165,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [output, setOutput] = useState("");
   const [overwrite, setOverwrite] = useState(false);
+  const [append, setAppend] = useState(false);       // HDF5: add to the file if it exists (only later data)
   const [job, setJob] = useState<Job | null>(null);
   const statsRead = useRef(0);
   const [database, setDatabase] = useState(false);
@@ -241,12 +242,24 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const allTicked = matching.length > 0 && matching.every((f) => ticked.has(f));
 
   const running = job?.state === "running";
+  // the body of an extraction: what Extract starts, and what Save JSON writes as a job file
+  const extractBody = () => ({ paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, append: format === "hdf5" && append, db, modifiers: mods, steps });
+  const [saved, setSaved] = useState<{ name: string; warnings: string[] } | null>(null);
+  const saveJson = async () => {
+    try {
+      const databases = Object.fromEntries(sources.filter((p) => dbEntries.has(p)).map((p) => [p, dbEntries.get(p)!]));
+      const r = await post<{ name: string; text: string; warnings: string[] }>("extract/jobfile", { ...extractBody(), databases, ...(grafanaOn && !choiceFound ? { grafana: choiceBody(choice) } : {}) });
+      downloadText(r.name, r.text, "application/json");
+      setSaved({ name: r.name, warnings: r.warnings });
+    }
+    catch (e: any) { notify(e.message, "error"); }
+  };
   const start = async () => {
     try {
       statsRead.current = 0;
       setJob(inspecting
         ? await post<Job>("extract/inspect", { paths: sources, fields: [...ticked], derived: named, modifiers: Object.fromEntries(RANGE_KEYS.map((k) => [k, mods[k] || ""])) })
-        : await post<Job>("extract/start", { paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods, steps, ...(grafanaOn && !choiceFound ? { grafana: choiceBody(choice) } : {}) }));
+        : await post<Job>("extract/start", { ...extractBody(), ...(grafanaOn && !choiceFound ? { grafana: choiceBody(choice) } : {}) }));
     }
     catch (e: any) { notify(e.message, "error"); }
   };
@@ -347,7 +360,9 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           {isFile ? <>
             <label className="small muted">{folder ? tr("Output file name (kept on the server in {0}; download it once done)", folder) : tr("Output file")}</label>
             <input className="mono" value={output} onChange={(e) => setOutput(e.target.value)} disabled={running} placeholder={`/path/to/params${SUFFIX[format] || ""}`} />
-            <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => setOverwrite(e.target.checked)} />{" "}{tr("Overwrite if it exists")}</label>
+            <label className="small" title={tr("The file there is renamed .old while the new one is written, deleted once it is done, and put back if the extraction fails or is stopped")}><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => { setOverwrite(e.target.checked); if (e.target.checked) setAppend(false); }} />{" "}{tr("Overwrite if it exists")}</label>
+            {format === "hdf5" && <label className="small" title={tr("Each parameter already in the file gets only data after its own: one whose times overlap it, or come before, is refused and the file is left as it was (the writing goes to a copy, which replaces the file once the extraction ends)")}>
+              <input type="checkbox" checked={append} disabled={running} onChange={(e) => { setAppend(e.target.checked); if (e.target.checked) setOverwrite(false); }} />{" "}{tr("Add to it if it exists (later data only)")}</label>}
             {format === "csv" && <p className="muted small">{tr("One file: a Timestamps column (seconds since 1970), then a column per parameter, merged in time.")}</p>}
             {format === "hdf5" && <p className="muted small">{tr("A group per source, a dataset per parameter; the dates, steps, renaming and derived expressions applied are written as attributes (ExtractSteps, ExtractSource…).")}</p>}
           </> : dest && <>
@@ -385,7 +400,15 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           <div className="plot-field-actions">
             <button className="primary" disabled={running || !picked || (isFile && !output.trim()) || !dbReady || !grafanaReady} onClick={start} {...needs("editor")}>{trx("Extract {0} parameter{1}", picked || "", picked === 1 ? "" : "s")}</button>
             {running && <button onClick={stop} disabled={job?.stopping} title={tr("Stops after the parameter being written (a database: after its current chunk)")}>{job?.stopping ? tr("Stopping…") : tr("Stop")}</button>}
+            <span style={{ flex: 1 }} />
+            <button disabled={!picked || (isFile && !output.trim()) || !dbReady} onClick={saveJson}
+              title={tr("Save this extraction as a JSON job file: run it from a console with tsdata extract -c <file>, or with others in From file")}>{tr("Save JSON")}</button>
           </div>
+          {saved && <div className="banner info small extract-saved">
+            <span>{trx("Saved {0}. Run it from a console with {1}, or with other job files in From file.", <code>{saved.name}</code>, <code>tsdata extract -c {saved.name}</code>)}</span>
+            {saved.warnings.map((w) => <div key={w} className="warn-text">{w}</div>)}
+            <button className="icon small" onClick={() => setSaved(null)} title={tr("Close")}>×</button>
+          </div>}
           {job && <JobProgress job={job} verb="written to" dated={modsGiven > 0}>
             {(job.state === "done" || job.state === "stopped") && <> <code>{job.output}</code>{job.size != null && <> ({bytes(job.size)})</>}</>}
             {downloadable && (local && !folder
@@ -412,6 +435,13 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   );
 }
 
+/** Downloads a text made in the page as a file. */
+export function downloadText(name: string, text: string, type = "text/plain") {
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.appendChild(link); link.click(); link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
 /** A duration for people: 45 s, 3 min 20 s, 1 h 05 min. */
 export function duration(sec: number): string {
   const s = Math.max(0, Math.round(sec));
@@ -426,7 +456,7 @@ const MAX_SKIPPED_SHOWN = 30;
  * file is merged), the time it has run and an estimate of what is left once a few parameters are done, the current
  * phase with how long it has lasted, and under it the progress of that step when its loader reports one, else a
  * moving bar once it lasts (a large file being parsed: nothing to measure, but it is not stuck). */
-function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; dated: boolean; children?: ReactNode }) {
+export function JobProgress({ job, verb, dated, children }: { job: Job; verb: string; dated: boolean; children?: ReactNode }) {
   const running = job.state === "running";
   const merging = running && job.merged != null;
   // the parameters done, and the share done of the one being read or written when its loader or writer tells
