@@ -3923,5 +3923,7 @@
  "1nm1ty3": "Télécharger le dossier de cette exécution en zip, tel qu'il est maintenant (l'exécution continue)",
  "h4fo4b": "Télécharger le dossier de cette exécution en zip : ses logs, sa configuration et ses résultats, fichiers HDF5 des paramètres calculés compris (pas les données lues)",
  "s43qck": "Tout télécharger (zip)",
- "c6h79x": "L'ouvrir dans le gestionnaire de fichiers de cet ordinateur"
+ "c6h79x": "L'ouvrir dans le gestionnaire de fichiers de cet ordinateur",
+ "i7lk6b": "exploit_runner démarre",
+ "3zbuvk": "{0} % fait (cliquez sur l'étape pour chaque session et chaque test run)"
 }

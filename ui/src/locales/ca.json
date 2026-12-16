@@ -3923,5 +3923,7 @@
  "1nm1ty3": "Baixa la carpeta d'aquesta execució com a zip, tal com és ara (l'execució continua)",
  "h4fo4b": "Baixa la carpeta d'aquesta execució com a zip: registres, configuració i resultats, inclosos els fitxers HDF5 dels paràmetres calculats (no les dades llegides)",
  "s43qck": "Baixa-ho tot (zip)",
- "c6h79x": "Obre-la al gestor de fitxers d'aquest ordinador"
+ "c6h79x": "Obre-la al gestor de fitxers d'aquest ordinador",
+ "i7lk6b": "exploit_runner s'està iniciant",
+ "3zbuvk": "{0} % fet (feu clic al pas per a cada sessió i cada test run)"
 }

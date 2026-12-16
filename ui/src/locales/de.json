@@ -3923,5 +3923,7 @@
  "1nm1ty3": "Den Ordner dieses Laufs als Zip herunterladen, so wie er jetzt ist (der Lauf geht weiter)",
  "h4fo4b": "Den Ordner dieses Laufs als Zip herunterladen: Logs, Konfiguration und Ergebnisse, einschließlich der HDF5-Dateien der berechneten Parameter (ohne die gelesenen Daten)",
  "s43qck": "Alles herunterladen (Zip)",
- "c6h79x": "Im Dateimanager dieses Computers öffnen"
+ "c6h79x": "Im Dateimanager dieses Computers öffnen",
+ "i7lk6b": "exploit_runner startet",
+ "3zbuvk": "{0} % erledigt (Schritt anklicken für jede Session und jeden Testlauf)"
 }
