@@ -1620,7 +1620,6 @@
  "1uawbtw": "Marca cada camp llistat (50 com a màxim)",
  "1uc44uh": "De les incidències llegides: {0}.",
  "1ud3y9o": "Genera i executa…",
- "1udcxyg": "nom de l'execució (opcional)",
  "1udit2h": "Treu aquesta crida",
  "1uf4i7l": "escrita a {0}",
  "1ufft3d": "ara: {0}",
@@ -3917,5 +3916,7 @@
  "1190mgf": "obrint les seves dades…",
  "1szyg5m": "{0} no complert(s)",
  "vda6me": "{0} camí(ns) visible(s)",
- "5efw9l": "{0}: obre el seu informe mxp en una pestanya nova"
+ "5efw9l": "{0}: obre el seu informe mxp en una pestanya nova",
+ "1l1x93e": "Execució: {0}",
+ "3es4wk": "El nom de l'execució, als seus informes"
 }

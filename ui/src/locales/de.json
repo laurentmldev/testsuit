@@ -1620,7 +1620,6 @@
  "1uawbtw": "Jedes aufgeführte Feld anhaken (höchstens 50)",
  "1uc44uh": "Von den gelesenen Tickets: {0}.",
  "1ud3y9o": "Erzeugen und ausführen…",
- "1udcxyg": "Name des Laufs (optional)",
  "1udit2h": "Diesen Aufruf entfernen",
  "1uf4i7l": "geschrieben in {0}",
  "1ufft3d": "jetzt: {0}",
@@ -3917,5 +3916,7 @@
  "1190mgf": "öffnet seine Daten…",
  "1szyg5m": "{0} nicht erfüllt",
  "vda6me": "{0} Pfad(e) sichtbar",
- "5efw9l": "{0}: seinen mxp-Bericht in einem neuen Tab öffnen"
+ "5efw9l": "{0}: seinen mxp-Bericht in einem neuen Tab öffnen",
+ "1l1x93e": "Lauf: {0}",
+ "3es4wk": "Der Name des Laufs, in seinen Berichten"
 }
