@@ -3887,9 +3887,17 @@
  "1h36v13": "El progreso de su extracción",
  "a3j943": "El parámetro en lectura: {0} %",
  "1naulg1": "{0}/{1} parám.",
- "1x9z1sz": "en espera: un archivo anterior usa la misma base de datos",
  "13ek1zk": "{0} errores",
  "17x04w4": "Guardar esta extracción como archivo de tarea JSON: ejecútelo desde una consola con tsdata extract -c <archivo>, o con otros en Desde archivo",
  "1arha6y": "Guardar JSON",
- "1ny3std": "{0} guardado. Ejecútelo desde una consola con {1}, o con otros archivos de tarea en Desde archivo."
+ "1ny3std": "{0} guardado. Ejecútelo desde una consola con {1}, o con otros archivos de tarea en Desde archivo.",
+ "pvh176": "Archivos de tarea que escriben el mismo archivo:",
+ "1rf5nfd": "añadir, uno tras otro",
+ "1mnzvzb": " (HDF5; los tiempos de un parámetro deben ser posteriores a los ya presentes en el archivo, si no se rechaza y el archivo queda como estaba)",
+ "ihtrpu": "renombrar las salidas con nombres únicos",
+ "12batoz": " (nombre_2.h5, nombre_3.h5…)",
+ "z4bbbt": "Elija una opción, o dé a cada archivo de tarea su propia salida.",
+ "1c7atty": "en espera: un archivo anterior usa la misma base de datos o archivo",
+ "1h8v9uy": "Cada parámetro ya presente en el archivo solo recibe datos posteriores a los suyos: uno cuyos tiempos se solapan, o son anteriores, se rechaza y el archivo queda como estaba (se escribe en una copia, que reemplaza el archivo al terminar la extracción)",
+ "12mor2d": "Añadir si existe (solo datos posteriores)"
 }

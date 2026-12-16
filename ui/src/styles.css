@@ -1937,6 +1937,11 @@ img.home-bullet-icon { object-fit: contain; }
 .extract-batch-files th:nth-child(5) { width: 32px; }
 .extract-batch-files td:last-child { overflow: visible; text-align: right; }
 .extract-batch-files tr.bad td:first-child { border-left: 3px solid var(--bad); }
+.extract-same-file { display: grid; gap: 3px; margin: 8px 0 2px; padding: 6px 10px; border: 1px solid var(--border); border-left: 3px solid var(--warn);
+  border-radius: 6px; background: var(--panel-2); }
+.extract-same-file label { display: flex; align-items: baseline; gap: 6px; }
+.extract-same-file input[type=radio] { width: auto; margin: 0; flex: none; }
+.extract-batch-note { display: block; font-family: var(--font, inherit); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .extract-batch-rows { display: grid; gap: 2px; margin-top: 8px; max-height: 60vh; overflow-y: auto; }
 .extract-batch-file { padding: 2px 6px; border-radius: 4px; }
 .extract-batch-file.current { background: var(--panel-2); }

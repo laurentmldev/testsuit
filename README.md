@@ -193,6 +193,7 @@ tsdata extract run12.csv -o out.csv --from "2026-11-12 08:00" --to "2026-11-12 0
   `lowpass` / `highpass` (Butterworth and Bessel need scipy; `moving-average` does not).
 - `--derived 'dT=p("T_out") - p("T_in")'` adds a derived parameter, as the app does (repeatable). With no `-p`,
   `--match` or `--match-re`, only the derived ones are written.
+- `--append` adds to an existing HDF5 output (see *Adding to an HDF5 file* under the Tools tab).
 - `--destination NAME` writes into a destination of `testsuit.toml` instead of a file, its blank fields given with
   `--db database=lab --db table=run12`.
 - `--testsuit-toml FILE` says which `testsuit.toml` declares those databases (default: `$TESTSUIT_CONFIG`,
@@ -716,8 +717,16 @@ memory_reserve = "1GB"                       # memory kept free: a job waits bef
     the machine of the server, *Upload…* sends them from the browser (their paths should be absolute, as Save JSON
     writes them). Each file is listed with its inputs, parameters and output, or why it cannot run.
   - The files that read or write the same database run one after the other, the others side by side, at most
-    `[tools] max_jobs` at once. Two files writing the same output file are refused before anything runs (an HDF5
-    file is written in place, parameter by parameter), and so is an extraction of a file another one is writing. An overall bar (each file counting the same) sits above a bar per file, with under
+    `[tools] max_jobs` at once. When several files write the same output file, pick what becomes of them (else they
+    are refused before anything runs): *add to it, one after the other* (HDF5, in the order of the list), or
+    *rename the outputs to unique names* (`name_2.h5`, `name_3.h5`…, names no other file has). An extraction of a
+    file that another one is writing is refused too.
+  - **Adding to an HDF5 file** (*Add to it if it exists* in the form, `append: true` in a job file, `tsdata
+    --append`) never changes what the file holds: a parameter already there gets only data after its own last
+    time; one whose times overlap it, or come before, or whose columns or kind of values differ, is refused (listed
+    in the errors, the others go on). The writing goes to a copy of the file, which replaces it only once the
+    extraction ends, so a failure or a crash leaves the file as it was. The root attributes of each extraction
+    are kept (`ExtractedBy`, then `ExtractedBy_2`…). An overall bar (each file counting the same) sits above a bar per file, with under
     it a thinner bar for the parameter being read; a file folds open to the progress of its extraction, its errors
     and the parameters without data. *Stop* stops the files running after their current parameter, and the others
     never start.

@@ -165,6 +165,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [output, setOutput] = useState("");
   const [overwrite, setOverwrite] = useState(false);
+  const [append, setAppend] = useState(false);       // HDF5: add to the file if it exists (only later data)
   const [job, setJob] = useState<Job | null>(null);
   const statsRead = useRef(0);
   const [database, setDatabase] = useState(false);
@@ -242,7 +243,7 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
 
   const running = job?.state === "running";
   // the body of an extraction: what Extract starts, and what Save JSON writes as a job file
-  const extractBody = () => ({ paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, db, modifiers: mods, steps });
+  const extractBody = () => ({ paths: sources, fields: [...ticked], derived: named, format: isFile ? format : "database", destination: dest?.name, output, overwrite, append: format === "hdf5" && append, db, modifiers: mods, steps });
   const [saved, setSaved] = useState<{ name: string; warnings: string[] } | null>(null);
   const saveJson = async () => {
     try {
@@ -359,7 +360,9 @@ export function ExtractPage({ mode = "extract", extractAt }: { mode?: "extract" 
           {isFile ? <>
             <label className="small muted">{folder ? tr("Output file name (kept on the server in {0}; download it once done)", folder) : tr("Output file")}</label>
             <input className="mono" value={output} onChange={(e) => setOutput(e.target.value)} disabled={running} placeholder={`/path/to/params${SUFFIX[format] || ""}`} />
-            <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => setOverwrite(e.target.checked)} />{" "}{tr("Overwrite if it exists")}</label>
+            <label className="small"><input type="checkbox" checked={overwrite} disabled={running} onChange={(e) => { setOverwrite(e.target.checked); if (e.target.checked) setAppend(false); }} />{" "}{tr("Overwrite if it exists")}</label>
+            {format === "hdf5" && <label className="small" title={tr("Each parameter already in the file gets only data after its own: one whose times overlap it, or come before, is refused and the file is left as it was (the writing goes to a copy, which replaces the file once the extraction ends)")}>
+              <input type="checkbox" checked={append} disabled={running} onChange={(e) => { setAppend(e.target.checked); if (e.target.checked) setOverwrite(false); }} />{" "}{tr("Add to it if it exists (later data only)")}</label>}
             {format === "csv" && <p className="muted small">{tr("One file: a Timestamps column (seconds since 1970), then a column per parameter, merged in time.")}</p>}
             {format === "hdf5" && <p className="muted small">{tr("A group per source, a dataset per parameter; the dates, steps, renaming and derived expressions applied are written as attributes (ExtractSteps, ExtractSource…).")}</p>}
           </> : dest && <>

@@ -3887,9 +3887,17 @@
  "1h36v13": "Araokadur e eztennadur",
  "a3j943": "An arventenn o vezañ lennet: {0} %",
  "1naulg1": "{0}/{1} arv.",
- "1x9z1sz": "o c'hortoz: ur restr a-raok a implij an hevelep diaz",
  "13ek1zk": "{0} fazi",
  "17x04w4": "Enrollañ an eztennadur-mañ evel ur restr labour JSON: d'he lañsañ diwar ur gonsol gant tsdata extract -c <restr>, pe gant re all e Diwar ur restr",
  "1arha6y": "Enrollañ JSON",
- "1ny3std": "{0} enrollet. Lañsit anezhañ diwar ur gonsol gant {1}, pe gant restroù labour all e Diwar ur restr."
+ "1ny3std": "{0} enrollet. Lañsit anezhañ diwar ur gonsol gant {1}, pe gant restroù labour all e Diwar ur restr.",
+ "pvh176": "Restroù labour a skriv en hevelep restr:",
+ "1rf5nfd": "ouzhpennañ, an eil goude egile",
+ "1mnzvzb": " (HDF5; amzerioù un arventenn a rank dont goude ar re a zo er restr dija, anez e vez nac'het hag ar restr lezet evel m'edo)",
+ "ihtrpu": "adenvel an ezvontoù gant anvioù dibar",
+ "12batoz": " (anv_2.h5, anv_3.h5…)",
+ "z4bbbt": "Dibabit unan, pe roit e ezvont dezhañ da bep restr labour.",
+ "1c7atty": "o c'hortoz: ur restr a-raok a implij an hevelep diaz pe restr",
+ "1h8v9uy": "Pep arventenn a zo er restr dija ne resev nemet roadennoù diwezhatoc'h eget he re: unan a zo he amzerioù a-gevret ganto, pe a-raok, a vez nac'het hag ar restr lezet evel m'edo (er skrivañ e vez graet en un eilskrid, a erlec'h ar restr e dibenn an eztennañ)",
+ "12mor2d": "Ouzhpennañ ma'z eus anezhañ (roadennoù diwezhatoc'h hepken)"
 }

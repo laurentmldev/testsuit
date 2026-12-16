@@ -3887,9 +3887,17 @@
  "1h36v13": "L'avanzamento della sua estrazione",
  "a3j943": "Il parametro in lettura: {0} %",
  "1naulg1": "{0}/{1} param.",
- "1x9z1sz": "in attesa: un file prima di esso usa lo stesso database",
  "13ek1zk": "{0} errori",
  "17x04w4": "Salva questa estrazione come file di job JSON: eseguilo da una console con tsdata extract -c <file>, o con altri in Da file",
  "1arha6y": "Salva JSON",
- "1ny3std": "{0} salvato. Eseguilo da una console con {1}, o con altri file di job in Da file."
+ "1ny3std": "{0} salvato. Eseguilo da una console con {1}, o con altri file di job in Da file.",
+ "pvh176": "File di job che scrivono lo stesso file:",
+ "1rf5nfd": "aggiungere, uno dopo l'altro",
+ "1mnzvzb": " (HDF5; i tempi di un parametro devono venire dopo quelli già nel file, altrimenti è rifiutato e il file resta com'era)",
+ "ihtrpu": "rinominare gli output con nomi unici",
+ "12batoz": " (nome_2.h5, nome_3.h5…)",
+ "z4bbbt": "Scegline uno, o dai a ogni file di job il suo output.",
+ "1c7atty": "in attesa: un file prima di esso usa lo stesso database o file",
+ "1h8v9uy": "Ogni parametro già nel file riceve solo dati successivi ai suoi: uno i cui tempi li sovrappongono, o vengono prima, è rifiutato e il file resta com'era (la scrittura va in una copia, che sostituisce il file alla fine dell'estrazione)",
+ "12mor2d": "Aggiungere se esiste (solo dati successivi)"
 }

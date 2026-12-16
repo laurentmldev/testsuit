@@ -203,9 +203,9 @@ def test_two_extractions_never_write_the_same_file(work):
         (work / f"{name}.json").write_text(json.dumps({"inputs": [str(SAMPLE)], "output": out, "overwrite": True}))
     files = [{"path": str(work / f"{n}.json")} for n in "abc"]
     listed = jobs.batches.read({"files": files})["files"]
-    # b names the same file as a (relative to its job file, the suffix of its format added)
+    # b names the same file as a (relative to its job file, the suffix of its format added): refused unless told
     assert listed[0]["error"] is None and listed[2]["error"] is None
-    assert "writes the same file as a.json" in listed[1]["error"]
+    assert "writes the same file as a.json" in listed[1]["error"] and listed[1]["sameAs"] == "a.json"
     batch = _wait(jobs.batches.get, jobs.batches.start({"files": files})["id"])
     assert [f["state"] for f in batch["files"]] == ["done", "failed", "done"]
     # nor two extractions of the page: the second is refused while the first writes it
@@ -216,3 +216,68 @@ def test_two_extractions_never_write_the_same_file(work):
         jobs._jobs[first["id"]]["state"] = "running"     # still writing, whatever its pace
     with pytest.raises(CriteriaError, match="being written by another extraction"):
         jobs.start(body)
+    end = time.time() + 30
+    while not jobs.get(first["id"])["ended"] and time.time() < end:     # its thread done before the folder goes
+        time.sleep(0.05)
+
+
+def test_job_files_writing_the_same_file_are_added_to_it_or_renamed(work):
+    jobs = _jobs(max_jobs=2)
+
+    def job(name, out, **kw):
+        (work / f"{name}.json").write_text(json.dumps({"inputs": [str(SAMPLE)], "output": out, **kw}))
+        return {"path": str(work / f"{name}.json")}
+    # the first half of the run, then the second, then a part overlapping what is there already
+    files = [job("first", "run.h5", param=["Param1"], to="1592230645.45", overwrite=True),
+             job("second", "run.h5", param=["Param1", "Param2"], **{"from": "1592230645.5"}),
+             job("again", "run.h5", param=["Param1"], **{"from": "1592230645.4"}),
+             job("csv", "other.csv"), job("csv2", "other.csv")]
+    listed = jobs.batches.read({"files": files, "sameFile": "append"})["files"]
+    assert [f.get("note") for f in listed[:3]] == [None, "added to the file of first.json, after it"] * 1 + \
+        ["added to the file of first.json, after it"]
+    assert "a CSV file cannot be added to" in listed[4]["error"]
+    batch = jobs.batches.start({"files": files[:3], "sameFile": "append"})
+    assert len({f["group"] for f in batch["files"]}) == 1          # one after the other
+    end = _wait(jobs.batches.get, batch["id"])
+    first, second, again = end["files"]
+    assert first["state"] == "done" and second["state"] == "done"
+    # the overlapping one changes nothing: refused, the file as it was
+    assert again["state"] == "failed" and "overlaps the data already in the file" in again["error"]
+    import h5py
+    with h5py.File(work / "run.h5") as h:
+        group = h["National_Instruments_csv"]
+        t = h[group["Param1"].attrs["TimestampRef"]][:group["Param1"].shape[0]]
+        # both halves, in time order, nothing of the gap nor twice
+        assert (t[1:] > t[:-1]).all() and not ((t > 1592230645.45) & (t < 1592230645.5)).any()
+        assert t[0] < 1592230645.4 and t[-1] > 1592230645.55 and len(t) == 119
+        assert "ExtractedBy_2" in h.attrs and "ExtractedBy_3" not in h.attrs
+    assert not (work / "run.h5.part").exists()
+    # renamed: each its own file, next to the first, of a name no other file has
+    (work / "run_2.h5").write_text("there already")
+    listed = jobs.batches.read({"files": files[:2], "sameFile": "rename"})["files"]
+    assert listed[1]["note"] == "renamed to run_3.h5" and listed[1]["output"] == str(work / "run_3.h5")
+    end = _wait(jobs.batches.get, jobs.batches.start({"files": files[:2], "sameFile": "rename"})["id"])
+    assert [f["state"] for f in end["files"]] == ["done", "done"] and (work / "run_3.h5").is_file()
+    with pytest.raises(CriteriaError, match="sameFile"):
+        jobs.batches.read({"files": files, "sameFile": "merge"})
+
+
+def test_append_checks_protect_the_data_already_there(work):
+    import pandas as pd
+    from testsuit.exploit.editor.extract import append_problem
+    from testsuit.datatools.DataframeToHdf5 import DataframeToHdf5
+    path = work / "x.h5"
+    DataframeToHdf5(str(path), "g", pd.DataFrame({"a": [1.0, 2.0, 3.0]}, index=[10.0, 11.0, 12.0]))
+    ok = pd.DataFrame({"a": [4.0]}, index=[13.0])
+    assert append_problem(path, "g", ok) is None
+    assert append_problem(path, "g", pd.DataFrame({"b": [1.0]}, index=[1.0])) is None       # a new parameter
+    assert "overlaps" in append_problem(path, "g", pd.DataFrame({"a": [4.0]}, index=[12.0]))
+    assert "comes before" in append_problem(path, "g", pd.DataFrame({"a": [4.0]}, index=[5.0]))
+    assert "text here, numbers in the file" in append_problem(path, "g", pd.DataFrame({"a": ["x"]}, index=[13.0]))
+    jobs = _jobs()
+    with pytest.raises(CriteriaError, match="not both"):
+        jobs.start({"paths": [str(SAMPLE)], "fields": [f"{SAMPLE.name}::Param1"], "output": str(path), "append": True,
+                    "overwrite": True})
+    with pytest.raises(CriteriaError, match="only an HDF5 file"):
+        jobs.start({"paths": [str(SAMPLE)], "fields": [f"{SAMPLE.name}::Param1"], "format": "csv",
+                    "output": str(work / "y.csv"), "append": True})

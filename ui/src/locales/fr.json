@@ -3887,9 +3887,17 @@
  "1h36v13": "La progression de son extraction",
  "a3j943": "Le paramètre en cours de lecture : {0} %",
  "1naulg1": "{0}/{1} param.",
- "1x9z1sz": "en attente : un fichier avant lui utilise la même base",
  "13ek1zk": "{0} erreurs",
  "17x04w4": "Enregistrer cette extraction comme fichier de tâche JSON : à lancer depuis une console avec tsdata extract -c <fichier>, ou avec d'autres dans Depuis un fichier",
  "1arha6y": "Enregistrer JSON",
- "1ny3std": "{0} enregistré. Lancez-le depuis une console avec {1}, ou avec d'autres fichiers de tâche dans Depuis un fichier."
+ "1ny3std": "{0} enregistré. Lancez-le depuis une console avec {1}, ou avec d'autres fichiers de tâche dans Depuis un fichier.",
+ "pvh176": "Fichiers de tâche écrivant le même fichier :",
+ "1rf5nfd": "y ajouter, l'un après l'autre",
+ "1mnzvzb": " (HDF5 ; les temps d'un paramètre doivent venir après ceux déjà dans le fichier, sinon il est refusé et le fichier laissé tel quel)",
+ "ihtrpu": "renommer les sorties avec des noms uniques",
+ "12batoz": " (nom_2.h5, nom_3.h5…)",
+ "z4bbbt": "Choisissez une option, ou donnez à chaque fichier de tâche sa propre sortie.",
+ "1c7atty": "en attente : un fichier avant lui utilise la même base ou le même fichier",
+ "1h8v9uy": "Chaque paramètre déjà dans le fichier ne reçoit que des données postérieures aux siennes : celui dont les temps les chevauchent, ou viennent avant, est refusé et le fichier laissé tel quel (l'écriture se fait dans une copie, qui remplace le fichier à la fin de l'extraction)",
+ "12mor2d": "Y ajouter s'il existe (données postérieures seulement)"
 }

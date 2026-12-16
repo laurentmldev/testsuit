@@ -3887,9 +3887,17 @@
  "1h36v13": "Der Fortschritt seiner Extraktion",
  "a3j943": "Der gelesene Parameter: {0} %",
  "1naulg1": "{0}/{1} Param.",
- "1x9z1sz": "wartet: eine Datei davor nutzt dieselbe Datenbank",
  "13ek1zk": "{0} Fehler",
  "17x04w4": "Diese Extraktion als JSON-Auftragsdatei speichern: aus einer Konsole mit tsdata extract -c <Datei> ausführen, oder mit anderen in Aus Datei",
  "1arha6y": "JSON speichern",
- "1ny3std": "{0} gespeichert. Aus einer Konsole mit {1} ausführen, oder mit anderen Auftragsdateien in Aus Datei."
+ "1ny3std": "{0} gespeichert. Aus einer Konsole mit {1} ausführen, oder mit anderen Auftragsdateien in Aus Datei.",
+ "pvh176": "Auftragsdateien, die dieselbe Datei schreiben:",
+ "1rf5nfd": "anhängen, eine nach der anderen",
+ "1mnzvzb": " (HDF5; die Zeiten eines Parameters müssen nach denen in der Datei liegen, sonst wird er abgelehnt und die Datei bleibt unverändert)",
+ "ihtrpu": "Ausgaben in eindeutige Namen umbenennen",
+ "12batoz": " (name_2.h5, name_3.h5…)",
+ "z4bbbt": "Eine Option wählen, oder jeder Auftragsdatei eine eigene Ausgabe geben.",
+ "1c7atty": "wartet: eine Datei davor nutzt dieselbe Datenbank oder Datei",
+ "1h8v9uy": "Jeder Parameter in der Datei erhält nur Daten nach seinen eigenen: einer, dessen Zeiten sie überlappen oder davor liegen, wird abgelehnt und die Datei bleibt unverändert (geschrieben wird in eine Kopie, die die Datei am Ende der Extraktion ersetzt)",
+ "12mor2d": "Anhängen, falls vorhanden (nur spätere Daten)"
 }

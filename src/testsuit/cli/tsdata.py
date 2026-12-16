@@ -123,7 +123,7 @@ config file  (-c FILE, YAML, JSON or TOML: the options of the command line, by t
           - scale:1e-3
           - {type: downsample, method: bucket, period: 1s, aggregate: mean}
         output: run12.csv                   # extract; format from the suffix, or format: hdf5
-        overwrite: true
+        overwrite: true                     # or append: true (an HDF5 file: add to it, later data only)
   other keys: param, match, date_unit, memory_reserve, quiet, no_progress, verbose, csv, json (inspect), derived,
   destination, db, testsuit_toml.
   An input may be a database declared in testsuit.toml, by name, with its blank fields:
@@ -181,6 +181,7 @@ step:
 output: run12.csv                   # .csv or .h5, or set format: csv | hdf5
 #format: csv
 overwrite: false
+#append: false                      # HDF5: add to the file if it exists (only data after what each parameter holds)
 # or write into a destination of testsuit.toml, instead of output:
 #destination: lab-out
 #db: {database: copy, table: run12} # its blank fields
@@ -203,13 +204,13 @@ CONFIG_KEYS = {"inputs": "inputs", "input": "inputs", "param": "param", "params"
                "match_re": "match_re", "from": "date_from", "to": "date_to", "date_unit": "date_unit", "rename": "rename",
                "step": "step", "steps": "step", "derived": "derived", "quiet": "quiet", "no_progress": "no_progress",
                "memory_reserve": "memory_reserve", "verbose": "verbose", "csv": "csv", "json": "json", "output": "output",
-               "format": "format", "overwrite": "overwrite", "destination": "destination", "db": "db",
+               "format": "format", "overwrite": "overwrite", "append": "append", "destination": "destination", "db": "db",
                "testsuit_toml": "testsuit_toml"}
 CONFIG_USED = {"fields": {"inputs", "match", "match_re", "quiet", "testsuit_toml"},
                "inspect": {"inputs", "param", "match", "match_re", "date_from", "date_to", "date_unit", "rename", "step", "derived",
                            "quiet", "no_progress", "memory_reserve", "verbose", "csv", "json", "testsuit_toml"},
                "extract": {"inputs", "param", "match", "match_re", "date_from", "date_to", "date_unit", "rename", "step", "derived",
-                           "quiet", "no_progress", "memory_reserve", "verbose", "output", "format", "overwrite", "destination",
+                           "quiet", "no_progress", "memory_reserve", "verbose", "output", "format", "overwrite", "append", "destination",
                            "db", "testsuit_toml"}}
 CONFIG_LISTS = {"inputs", "param", "match", "match_re", "step", "derived"}
 CONFIG_PATHS = {"inputs", "output", "csv", "testsuit_toml"}    # relative to the folder of the config file, not to the current one
@@ -467,7 +468,7 @@ def apply_config(args) -> None:
                 if not isinstance(value, (list, tuple)) or len(value) != 2:
                     raise UsageError("--config: rename: [MATCH, REPLACE] is expected")
                 value = [_text(v) for v in value]
-            elif name in ("quiet", "no_progress", "verbose", "overwrite", "json"):
+            elif name in ("quiet", "no_progress", "verbose", "overwrite", "append", "json"):
                 value = bool(value)
             else:
                 value = _text(value)
@@ -739,7 +740,7 @@ def extract_body(args, plots, jobs) -> tuple[dict, str]:
         body.update({"format": "database", "destination": args.destination, "db": dict(args.db or {})})
         return body, args.destination
     fmt = args.format or ("csv" if args.output.lower().endswith(".csv") else "hdf5")
-    body.update({"format": fmt, "output": args.output, "overwrite": args.overwrite})
+    body.update({"format": fmt, "output": args.output, "overwrite": args.overwrite, "append": bool(args.append)})
     output = str(Path(os.path.expanduser(args.output)).resolve())
     if not output.lower().endswith((".csv",) if fmt == "csv" else (".h5", ".hdf5")):
         output += ".csv" if fmt == "csv" else ".h5"
@@ -826,6 +827,8 @@ def jobfile_of(body: dict, databases: dict | None = None, catalog=None) -> tuple
         out["output"] = str(body.get("output") or "")
         out["format"] = str(body.get("format") or "hdf5")
         out["overwrite"] = bool(body.get("overwrite"))
+        if body.get("append"):
+            out["append"] = True
     return out, warnings
 
 
@@ -975,6 +978,9 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
     e.add_argument("-o", "--output", metavar="FILE", help="the file to write: .h5, .hdf5 or .csv (required)")
     e.add_argument("--format", choices=["hdf5", "csv"], help="the format (default: from the suffix of the output)")
     e.add_argument("--overwrite", action="store_true", help="replace the output if it exists")
+    e.add_argument("--append", action="store_true", help="add to the HDF5 output if it exists: a parameter already "
+                   "there gets only data after its own (one that overlaps it, or comes before, is refused); the file "
+                   "is replaced only once the job ends, a failure leaves it as it was")
     e.add_argument("--destination", metavar="NAME", help="write into this destination of testsuit.toml (a database) "
                    "instead of a file")
     e.add_argument("--db", action="append", metavar="KEY=VALUE", help="a blank field of the destination: --db database=lab "

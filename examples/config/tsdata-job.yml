@@ -35,6 +35,7 @@ step:
 output: run12.csv                   # .csv or .h5, or set format: csv | hdf5
 #format: csv
 overwrite: false
+#append: false                      # HDF5: add to the file if it exists (only data after what each parameter holds)
 # or write into a destination of testsuit.toml, instead of output:
 #destination: lab-out
 #db: {database: copy, table: run12} # its blank fields

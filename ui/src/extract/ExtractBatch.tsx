@@ -46,8 +46,8 @@ export function ExtractTool() {
 /** A job file picked: a file of the machine of the server ({path}) or one sent by this browser ({name, text}). */
 interface Picked { key: string; name: string; path?: string; text?: string }
 /** What a job file holds (route /extract/batch/read). */
-interface Summary { name: string; path: string; inputs: string[]; params: number; patterns?: number; derived: number; steps: number; output: string; databases: string[]; error: string | null }
-interface BatchFile { name: string; path: string; group: number; state: "waiting" | "opening" | "running" | "done" | "failed" | "stopped"; output: string; error: string | null; job: (Job & { errorCount?: number; skippedCount?: number }) | null }
+interface Summary { name: string; path: string; inputs: string[]; params: number; patterns?: number; derived: number; steps: number; output: string; databases: string[]; error: string | null; sameAs?: string | null; note?: string | null }
+interface BatchFile { name: string; path: string; group: number; state: "waiting" | "opening" | "running" | "done" | "failed" | "stopped"; output: string; error: string | null; note?: string | null; job: (Job & { errorCount?: number; skippedCount?: number }) | null }
 interface Batch { id: string; state: "running" | "done" | "stopped"; total: number; done: number; failed: number; elapsed: number; stopping?: boolean; files: BatchFile[] }
 
 const ENDED = new Set(["done", "failed", "stopped"]);
@@ -71,6 +71,8 @@ function ExtractFromFile() {
   const [info, setInfo] = useState<Info | null>(null);
   const [files, setFiles] = useState<Picked[]>([]);
   const [read, setRead] = useState<Record<string, Summary>>({});
+  // the job files writing the same file: added to it one after the other, or renamed (none: refused)
+  const [sameFile, setSameFile] = useState<"" | "append" | "rename">("");
   const [picker, setPicker] = useState(false);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -79,14 +81,17 @@ function ExtractFromFile() {
   const roots = info?.roots || [];
   const running = batch?.state === "running";
 
-  // what each file holds, read once it is picked (a file that cannot run says why before starting)
+  // what each file holds, read again when the files or the choice for a shared output change (a file that cannot run
+  // says why before starting, those writing the same file what becomes of them)
   useEffect(() => {
-    const fresh = files.filter((f) => !read[f.key]);
-    if (!fresh.length) return;
-    post<{ files: Summary[] }>("extract/batch/read", { files: fresh.map(body) })
-      .then((r) => setRead((x) => ({ ...x, ...Object.fromEntries(fresh.map((f, i) => [f.key, r.files[i]])) })))
+    if (!files.length) { setRead({}); return; }
+    let live = true;
+    post<{ files: Summary[] }>("extract/batch/read", { files: files.map(body), sameFile: sameFile || undefined })
+      .then((r) => live && setRead(Object.fromEntries(files.map((f, i) => [f.key, r.files[i]]))))
       .catch((e) => notify(e.message, "error"));
-  }, [files]);
+    return () => { live = false; };
+  }, [files, sameFile]);
+  const shared = files.some((f) => read[f.key]?.sameAs);
   const add = (more: Picked[]) => setFiles((fs) => [...fs, ...more.filter((m) => !fs.some((f) => f.key === m.key))]);
   const onUpload = async (list: FileList | null) => {
     const picked = await Promise.all([...(list || [])].map(async (f) => ({ key: `upload:${f.name}:${f.size}:${f.lastModified}`, name: f.name, text: await f.text() })));
@@ -96,7 +101,7 @@ function ExtractFromFile() {
   const ready = files.filter((f) => read[f.key] && !read[f.key].error);
 
   const start = async () => {
-    try { setOpen(new Set()); setBatch(await post<Batch>("extract/batch", { files: files.map(body) })); }
+    try { setOpen(new Set()); setBatch(await post<Batch>("extract/batch", { files: files.map(body), sameFile: sameFile || undefined })); }
     catch (e: any) { notify(e.message, "error"); }
   };
   useEffect(() => {
@@ -124,10 +129,18 @@ function ExtractFromFile() {
                 {!s ? <td colSpan={3} className="muted">{tr("reading…")}</td> : s.error ? <td colSpan={3} className="bad-text">{s.error}</td> : <>
                   <td className="mono cut-start" title={s.inputs.join("\n")}><bdi>{s.inputs.join(", ")}</bdi></td>
                   <td>{[s.params ? tr("{0} named", s.params) : "", s.patterns ? (s.patterns === 1 ? tr("1 pattern") : tr("{0} patterns", s.patterns)) : "", s.derived ? tr("{0} derived", s.derived) : "", !s.params && !s.patterns && !s.derived ? tr("all") : ""].filter(Boolean).join(", ")}{s.steps ? (s.steps === 1 ? tr(" · 1 step") : tr(" · {0} steps", s.steps)) : ""}</td>
-                  <td className="mono cut-start" title={s.output}><bdi>{s.output}</bdi></td></>}
+                  <td className="mono cut-start" title={s.output}><bdi>{s.output}</bdi>{s.note && <span className="muted extract-batch-note" title={s.note}>{s.note}</span>}</td></>}
                 <td><button className="icon small" disabled={running} title={tr("Remove")} onClick={() => setFiles((fs) => fs.filter((x) => x.key !== f.key))}>×</button></td>
               </tr>); })}</tbody>
           </table>}
+        {(shared || sameFile) && <div className="extract-same-file small">
+          <strong>{tr("Job files writing the same file:")}</strong>
+          <label><input type="radio" name="same-file" checked={sameFile === "append"} disabled={running} onChange={() => setSameFile("append")} />{" "}
+            {tr("add to it, one after the other")}<span className="muted">{tr(" (HDF5; a parameter's times must come after those already in the file, else it is refused and the file left as it was)")}</span></label>
+          <label><input type="radio" name="same-file" checked={sameFile === "rename"} disabled={running} onChange={() => setSameFile("rename")} />{" "}
+            {tr("rename the outputs to unique names")}<span className="muted">{tr(" (name_2.h5, name_3.h5…)")}</span></label>
+          {!sameFile && <span className="bad-text">{tr("Pick one, or give each job file its own output.")}</span>}
+        </div>}
         <div className="plot-field-actions">
           <button className="primary" disabled={running || !ready.length || ready.length !== files.length} onClick={start} {...needs("editor")}>
             {trx("Extract from {0} file{1}", files.length || "", files.length === 1 ? "" : "s")}</button>
@@ -181,7 +194,7 @@ function BatchProgress({ batch, open, toggle }: { batch: Batch; open: Set<number
                 </div>
                 <span className="small muted extract-batch-count">{j ? tr("{0}/{1} params", j.done, j.total) : ""}</span>
                 <span className="small muted extract-batch-doing" title={f.error || j?.phase || ""}>
-                  {f.state === "running" && j ? (j.waiting || j.phase) : f.state === "waiting" && shared ? tr("waiting: a file before it uses the same database") : f.error || (ENDED.has(f.state) ? f.output : STATE_LABEL[f.state]())}</span>
+                  {f.state === "running" && j ? (j.waiting || j.phase) : f.state === "waiting" && f.note ? f.note : f.state === "waiting" && shared ? tr("waiting: a file before it uses the same database or file") : f.error || (ENDED.has(f.state) ? f.output : STATE_LABEL[f.state]())}</span>
                 <span className={classes("badge", f.state === "done" && !bad && "ok", bad && "bad")}>{j?.errorCount && f.state === "done" ? tr("{0} errors", j.errorCount) : STATE_LABEL[f.state]()}</span>
               </div>
               {open.has(i) && <div className="extract-batch-detail">
