@@ -3917,5 +3917,11 @@
  "vda6me": "{0} chemin(s) visible(s)",
  "5efw9l": "{0} : ouvrir son rapport mxp dans un nouvel onglet",
  "1l1x93e": "Exécution : {0}",
- "3es4wk": "Le nom de l'exécution, dans ses rapports"
+ "3es4wk": "Le nom de l'exécution, dans ses rapports",
+ "nkhimo": "Ouvrir le dossier de cette exécution (ses logs et résultats) dans le gestionnaire de fichiers de cet ordinateur",
+ "vf0ban": "Ouvrir le dossier",
+ "1nm1ty3": "Télécharger le dossier de cette exécution en zip, tel qu'il est maintenant (l'exécution continue)",
+ "h4fo4b": "Télécharger le dossier de cette exécution en zip : ses logs, sa configuration et ses résultats, fichiers HDF5 des paramètres calculés compris (pas les données lues)",
+ "s43qck": "Tout télécharger (zip)",
+ "c6h79x": "L'ouvrir dans le gestionnaire de fichiers de cet ordinateur"
 }

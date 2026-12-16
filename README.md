@@ -1084,6 +1084,9 @@ The checks run on test results are mexploit test suites: YAML files of entries, 
   - dictionaries, and keys explored and set by hand (those the test runs read and no dictionary gives a value, defining
     them nowhere or leaving them empty, are required);
   - data picked in the page, for every session or specialized per session;
+
+  each run then downloads whole as a zip (logs, results, computed params HDF5 files), and its folder opens in the file
+  manager when the page runs on the machine of the workspace;
 - **Plot**, to plot the parameters of data files by hand (2D or 3D, a style per trace, exports to PNG, HTML and CSV);
 - the tools, each a top-level tab of its own:
   - Extract, to write parameters of data files or databases to HDF5, CSV or a database (InfluxDB, ClickHouse), through

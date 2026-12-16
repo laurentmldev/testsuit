@@ -3917,5 +3917,11 @@
  "vda6me": "{0} Pfad(e) sichtbar",
  "5efw9l": "{0}: seinen mxp-Bericht in einem neuen Tab öffnen",
  "1l1x93e": "Lauf: {0}",
- "3es4wk": "Der Name des Laufs, in seinen Berichten"
+ "3es4wk": "Der Name des Laufs, in seinen Berichten",
+ "nkhimo": "Den Ordner dieses Laufs (Logs und Ergebnisse) im Dateimanager dieses Computers öffnen",
+ "vf0ban": "Ordner öffnen",
+ "1nm1ty3": "Den Ordner dieses Laufs als Zip herunterladen, so wie er jetzt ist (der Lauf geht weiter)",
+ "h4fo4b": "Den Ordner dieses Laufs als Zip herunterladen: Logs, Konfiguration und Ergebnisse, einschließlich der HDF5-Dateien der berechneten Parameter (ohne die gelesenen Daten)",
+ "s43qck": "Alles herunterladen (Zip)",
+ "c6h79x": "Im Dateimanager dieses Computers öffnen"
 }

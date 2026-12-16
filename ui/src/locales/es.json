@@ -3917,5 +3917,11 @@
  "vda6me": "{0} ruta(s) visible(s)",
  "5efw9l": "{0}: abrir su informe mxp en una pestaña nueva",
  "1l1x93e": "Ejecución: {0}",
- "3es4wk": "El nombre de la ejecución, en sus informes"
+ "3es4wk": "El nombre de la ejecución, en sus informes",
+ "nkhimo": "Abrir la carpeta de esta ejecución (sus registros y resultados) en el gestor de archivos de este ordenador",
+ "vf0ban": "Abrir carpeta",
+ "1nm1ty3": "Descargar la carpeta de esta ejecución como zip, tal como está ahora (la ejecución continúa)",
+ "h4fo4b": "Descargar la carpeta de esta ejecución como zip: sus registros, configuración y resultados, incluidos los archivos HDF5 de parámetros calculados (no los datos leídos)",
+ "s43qck": "Descargar todo (zip)",
+ "c6h79x": "Abrirla en el gestor de archivos de este ordenador"
 }

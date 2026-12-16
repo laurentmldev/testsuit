@@ -3917,5 +3917,11 @@
  "vda6me": "{0} percorso/i visibile/i",
  "5efw9l": "{0}: apri il suo report mxp in una nuova scheda",
  "1l1x93e": "Esecuzione: {0}",
- "3es4wk": "Il nome dell'esecuzione, nei suoi rapporti"
+ "3es4wk": "Il nome dell'esecuzione, nei suoi rapporti",
+ "nkhimo": "Apri la cartella di questa esecuzione (log e risultati) nel gestore file di questo computer",
+ "vf0ban": "Apri cartella",
+ "1nm1ty3": "Scarica la cartella di questa esecuzione come zip, così com'è ora (l'esecuzione continua)",
+ "h4fo4b": "Scarica la cartella di questa esecuzione come zip: log, configurazione e risultati, inclusi i file HDF5 dei parametri calcolati (non i dati letti)",
+ "s43qck": "Scarica tutto (zip)",
+ "c6h79x": "Aprila nel gestore file di questo computer"
 }
