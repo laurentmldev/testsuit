@@ -965,7 +965,7 @@ Enabled by `server.editor`. It edits the files the CLI reads and MUST NOT add se
 
 ## 13. Extension points
 
-Plugins register through `testsuit.plugins` (entry points or `TESTSUIT_PLUGINS`) or the `[sequencer]` table of `testsuit.toml` `plugins`. `GET /plugins` (tsqd, `/seq/plugins`; the testsuit app's own process, `/app/plugins`; the Configuration tab) lists each one found: `name`, `source`, `target`, `package`, `version` (of the distribution installing it, else the `__version__` of its module or top package; null when neither says), `status` (`loaded` | `failed` | `not loaded`), `error`, and `includes`: what it registered while loading, by kind (testsuit's own built-ins excluded).
+Plugins register through `testsuit.plugins` (entry points or `TESTSUIT_PLUGINS`) or the `[sequencer]` table of `testsuit.toml` `plugins`. `GET /plugins` (tsqd, `/seq/plugins`; the testsuit app's own process, `/app/plugins`; the Configuration tab shows both in one table, by plugin name, with a status per server only when they differ) lists each one found: `name`, `source`, `target`, `package`, `version` (of the distribution installing it, else the `__version__` of its module or top package; null when neither says), `status` (`loaded` | `failed` | `not loaded`), `error`, and `includes`: what it registered while loading, by kind (testsuit's own built-ins excluded).
 
 | Registration | Contract | Built in |
 |---|---|---|
