@@ -3826,8 +3826,6 @@
  "14no6at": "Fitxers YAML de claus que renderitzen els test runs (`{{ my.key }}`), cadascun per sobre dels anteriors.",
  "1w2hkt": "El que executa la sessió: un test run (una carpeta de test suites `*.mexploit.yml`), un sol fitxer de test suite, o una carpeta de test runs (executats en paral·lel).",
  "66hl9b": "Una sessió: un test run, o cada test run d'una carpeta, sobre les seves dades.",
- "1fc8mcw": "carpeta de test runs",
- "19mthuv": "{0} test runs de la sessió",
  "1jnp1gt": "fitxer de test suite",
  "1t0errq": "Què és l'execució, on escriu els seus resultats i les claus que renderitzen els seus test runs.",
  "kes658": "Qualsevol altre mapa de primer nivell és una sessió: un test run, o cada test run d'una carpeta, sobre les seves dades. Les sessions s'executen una darrere l'altra.",

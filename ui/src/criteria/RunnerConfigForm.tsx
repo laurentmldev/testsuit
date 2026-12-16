@@ -191,7 +191,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
     }
     return [
       ...[...parents].map(([p, n]) => ({ value: relTo(path, p || "."), label: relTo(path, p || "."),
-        group: tr("folder of test runs"), description: tr("{0} test runs of the session", n) })),
+        description: tr("{0} test run(s)", n) })),
       ...list.map((s) => ({ value: relTo(path, s.path), label: relTo(path, s.path), group: tr("test run"),
         description: tr("{0} file(s){1}", s.files.length, s.testdef ? tr(" · test {0}", s.testdef) : "") })),
       ...(filesToo ? list.filter((s) => s.files.length > 1).flatMap((s) => s.files.map((f) => ({ value: relTo(path, f), label: relTo(path, f),

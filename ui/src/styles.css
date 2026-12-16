@@ -2128,13 +2128,19 @@ button.badge.runner-testruns:hover { text-decoration: underline; }
 .testruns-list ul { list-style: none; margin: 2px 0 0; padding-left: 14px; }
 .testruns-list ul li { padding: 1px 0; }
 .path-tree { display: flex; flex-direction: column; }
-.path-tree-row { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
-.path-tree-row:hover { background: rgba(127, 127, 127, 0.1); }
-.path-tree-row.picked .path-tree-name { font-weight: 600; }
-.path-tree-row.inert .path-tree-name { color: var(--muted); }
-.path-tree-row input { margin: 0; width: auto; flex: none; }
-.path-tree-name { cursor: pointer; }
-.path-tree-nopick { display: inline-block; width: 13px; }
+.path-tree-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; cursor: pointer; user-select: none; }
+.path-tree-row.pickable:hover { background: rgba(127, 127, 127, 0.12); }
+.path-tree-row.picked, .path-tree-row.picked:hover { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.path-tree-row.picked .path-tree-name { font-weight: 600; color: var(--accent); }
+.path-tree-row.inert .path-tree-name { color: var(--muted); font-style: italic; }
+.path-tree-row.inert .path-tree-icon { opacity: 0.45; filter: grayscale(1); }
+.path-tree-row.inert:hover .path-tree-name { color: var(--text); }
+.path-tree-row.kind-session .path-tree-name { font-weight: 600; }
+.path-tree-row.kind-testrun { --card: var(--run); }
+.path-tree-row.kind-file { font-size: 12px; }
+.path-tree-row.kind-file .path-tree-name { color: var(--muted); }
+.path-tree-row.kind-file.picked .path-tree-name { color: var(--accent); }
+.path-tree-icon { flex: none; width: 18px; text-align: center; }
 .path-tree-caret { border: none; background: none; padding: 0; width: 14px; cursor: pointer; color: var(--muted); }
 .path-tree-caret:disabled { cursor: default; }
 .path-tree-dialog { width: min(760px, 92vw); }

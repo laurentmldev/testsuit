@@ -3826,8 +3826,6 @@
  "14no6at": "File YAML di chiavi che rendono i test run (`{{ my.key }}`), ognuno sopra i precedenti.",
  "1w2hkt": "Ciò che la sessione esegue: un test run (una cartella di test suite `*.mexploit.yml`), un solo file di test suite, o una cartella di test run (eseguiti in parallelo).",
  "66hl9b": "Una sessione: un test run, o ogni test run di una cartella, sui suoi dati.",
- "1fc8mcw": "cartella di test run",
- "19mthuv": "{0} test run della sessione",
  "1jnp1gt": "file di test suite",
  "1t0errq": "Cos'è l'esecuzione, dove scrive i risultati e le chiavi che rendono i suoi test run.",
  "kes658": "Ogni altra mappa di primo livello è una sessione: un test run, o ogni test run di una cartella, sui suoi dati. Le sessioni vengono eseguite una dopo l'altra.",

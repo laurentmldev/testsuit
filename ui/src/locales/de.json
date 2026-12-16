@@ -3826,8 +3826,6 @@
  "14no6at": "YAML-Dateien mit Schlüsseln, die die Testläufe rendern (`{{ my.key }}`), jede über den vorherigen.",
  "1w2hkt": "Was die Sitzung ausführt: einen Testlauf (ein Ordner mit `*.mexploit.yml`-Testsuites), eine einzelne Testsuite-Datei oder einen Ordner von Testläufen (parallel ausgeführt).",
  "66hl9b": "Eine Sitzung: ein Testlauf oder jeder Testlauf eines Ordners auf ihren Daten.",
- "1fc8mcw": "Ordner von Testläufen",
- "19mthuv": "{0} Testläufe der Sitzung",
  "1jnp1gt": "Testsuite-Datei",
  "1t0errq": "Was der Lauf ist, wohin er seine Ergebnisse schreibt, und die Schlüssel, die seine Testläufe rendern.",
  "kes658": "Jede andere Zuordnung der obersten Ebene ist eine Sitzung: ein Testlauf oder jeder Testlauf eines Ordners auf ihren Daten. Die Sitzungen laufen nacheinander.",

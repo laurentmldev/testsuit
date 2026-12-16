@@ -3826,8 +3826,6 @@
  "14no6at": "Fichiers YAML de clés qui rendent les test runs (`{{ my.key }}`), chacun par-dessus les précédents.",
  "1w2hkt": "Ce que la session exécute : un test run (un dossier de test suites `*.mexploit.yml`), un seul fichier de test suite, ou un dossier de test runs (exécutés en parallèle).",
  "66hl9b": "Une session : un test run, ou chaque test run d'un dossier, sur ses données.",
- "1fc8mcw": "dossier de test runs",
- "19mthuv": "{0} test runs de la session",
  "1jnp1gt": "fichier de test suite",
  "1t0errq": "Ce qu'est l'exécution, où elle écrit ses résultats, et les clés qui rendent ses test runs.",
  "kes658": "Chaque autre élément de premier niveau est une session : un test run, ou chaque test run d'un dossier, sur ses données. Les sessions s'exécutent l'une après l'autre.",

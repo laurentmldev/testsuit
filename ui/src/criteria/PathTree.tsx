@@ -78,8 +78,12 @@ export function folderTree(ov: Overview | null): FolderNode {
   return nodes.get("")!;
 }
 
+/** The glyph of each kind of row: a folder that cannot be picked, a session folder (holding test runs), a test run, a
+ *  test suite file. */
+const ICONS = { folder: "📁", session: "🗂️", testrun: "📂", file: "📄" };
+
 /** What a row of the tree is: a folder (pickable or not) or a test suite file. */
-interface Row { key: string; depth: number; name: string; value: string | null; kind: string; description: string; node?: FolderNode; open: boolean; parent: boolean }
+interface Row { key: string; depth: number; name: string; value: string | null; kind: "folder" | "session" | "testrun" | "file"; description: string; node?: FolderNode; open: boolean; parent: boolean }
 
 /** The rows shown: the folders open (all of them, when filtered, with what matches and the folders above it). */
 function rows(tree: FolderNode, from: string, filesToo: boolean, open: Set<string>, filter: string): Row[] {
@@ -95,14 +99,14 @@ function rows(tree: FolderNode, from: string, filesToo: boolean, open: Set<strin
     out.push({
       key: n.path, depth, node: n, open: isOpen, parent: !!(n.folders.length || files.length), value,
       name: n.path ? n.name : tr("workspace"),
-      kind: n.scenario ? tr("test run") : n.runs ? tr("folder of test runs") : "",
+      kind: n.scenario ? "testrun" : n.runs ? "session" : "folder",
       description: n.scenario ? tr("{0} file(s){1}", n.scenario.files.length, n.scenario.testdef ? tr(" · test {0}", n.scenario.testdef) : "")
-        : n.runs ? tr("{0} test runs of the session", n.runs) : "",
+        : n.runs ? tr("{0} test run(s)", n.runs) : "",
     });
     if (!isOpen) return;
     for (const x of files) {
       if (f && !relTo(from, x).toLowerCase().includes(f) && !relTo(from, n.path).toLowerCase().includes(f)) continue;
-      out.push({ key: x, depth: depth + 1, name: x.split("/").pop() || x, value: relTo(from, x), kind: tr("test suite file"),
+      out.push({ key: x, depth: depth + 1, name: x.split("/").pop() || x, value: relTo(from, x), kind: "file",
         description: tr("its folder run with this file alone"), open: false, parent: false });
     }
     for (const c of n.folders) walk(c, depth + 1);
@@ -119,8 +123,8 @@ export function pickableShown(tree: FolderNode, from: string, filesToo: boolean,
   return rows(tree, from, filesToo, all, filter).flatMap((r) => (r.value ? [r.value] : []));
 }
 
-/** The tree: a click on a folder that cannot be picked opens or closes it; a pickable one is picked (checked, when
- *  several are picked at once). */
+/** The tree: a click on a folder that cannot be picked opens or closes it; a click on a pickable row picks it (or,
+ *  when several are picked at once, picks or unpicks it), the whole row highlighted; its arrow opens it. */
 export function PathTree({ tree, from, filesToo, value, multi, filter = "", onChange }: {
   tree: FolderNode;
   /** the configuration: the paths picked are relative to its folder */
@@ -159,16 +163,14 @@ export function PathTree({ tree, from, filesToo, value, multi, filter = "", onCh
         const isPicked = !!r.value && picked.has(inWorkspace(r.value));
         return (
           <div key={r.key} role="treeitem" aria-expanded={r.parent ? r.open : undefined} aria-selected={isPicked}
-            className={classes("path-tree-row", isPicked && "picked", !r.value && "inert", !r.node && "file")}
-            style={{ paddingLeft: 6 + r.depth * 16 }} title={r.value || tr("Open it: only a test run or a folder holding test runs can be picked")}>
+            className={classes("path-tree-row", `kind-${r.kind}`, isPicked && "picked", r.value ? "pickable" : "inert")}
+            style={{ paddingLeft: 6 + r.depth * 16 }} title={r.value || tr("Open it: only a test run or a folder holding test runs can be picked")}
+            onClick={() => (r.value ? pick(r.value) : r.node && toggle(r.node.path))}>
             <button type="button" className="path-tree-caret" tabIndex={-1} disabled={!r.parent || !r.node}
-              onClick={() => r.node && toggle(r.node.path)}>{r.parent ? (r.open ? "▾" : "▸") : ""}</button>
-            {r.value ? <input type={multi ? "checkbox" : "radio"} checked={isPicked} onChange={() => pick(r.value!)} />
-              : <span className="path-tree-nopick" />}
-            <span className="path-tree-name mono" onClick={() => (r.value ? pick(r.value) : r.node && toggle(r.node.path))}>
-              {r.node ? "📁" : "📄"} {r.name}
-            </span>
-            {r.kind && <span className="muted small">{r.kind}</span>}
+              onClick={(e) => { e.stopPropagation(); if (r.node) toggle(r.node.path); }}>{r.parent ? (r.open ? "▾" : "▸") : ""}</button>
+            <span className="path-tree-icon" aria-hidden>{ICONS[r.kind]}</span>
+            {r.kind === "testrun" && <span className="crit-card-kind">{tr("test run")}</span>}
+            <span className="path-tree-name mono">{r.name}</span>
             {r.description && <span className="muted small">{r.description}</span>}
           </div>
         );
