@@ -1025,6 +1025,7 @@ button.mini { padding: 1px 7px; font-size: 11.5px; line-height: 1.5; border-radi
 .runner-optional { display: flex; align-items: flex-start; gap: 4px; }
 .runner-optional > :first-child { flex: 1; min-width: 0; }
 .runner-files-too { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; cursor: pointer; }
+.multi-pick-bar .runner-files-too { margin-top: 0; white-space: nowrap; }
 .tree-sub { padding: 0 10px 4px; }
 .case-row { cursor: default; }
 .tree-more { padding: 2px 10px; display: block; }
