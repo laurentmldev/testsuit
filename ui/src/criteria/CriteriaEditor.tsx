@@ -720,7 +720,16 @@ function EntryHelp({ entry, desc, open }: { entry: Entry | null; desc: Descripti
     return (
       <div className="help-panel">
         <h4>{tr("Criteria")}</h4>
-        <p className="muted">{trx("Put the cursor in an entry to see its criterion and fields. In a value, Ctrl+Space completes: the helpers and computed parameters in expressions, the parameters of the data in parameter names, {0} the keys, and the requirements of the repository in a check's {1} (by id, title or path).", <code>{"{{"}</code>, <code>reqs</code>)}</p>
+        <div className="muted">
+          <p>{tr("Put the cursor in an entry to see its criterion and fields.")}</p>
+          <p>{tr("In a value, Ctrl+Space completes:")}</p>
+          <ul>
+            <li>{tr("helpers and computed parameters, in expressions;")}</li>
+            <li>{tr("parameters of the data, in parameter names;")}</li>
+            <li>{trx("the keys, after {0};", <code>{"{{"}</code>)}</li>
+            <li>{trx("requirements of the repository, in a check's {0} (by id, title or path).", <code>reqs</code>)}</li>
+          </ul>
+        </div>
       </div>
     );
   }

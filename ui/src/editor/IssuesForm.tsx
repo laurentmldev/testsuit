@@ -270,7 +270,7 @@ function SpecFields({ name, spec, backends, onChange }: { name: string; spec: Da
           hint={optionChoices.length > 0 && optionChoices.some((c) => !(c.value in options)) && <span className="small muted">{optionChoices.filter((c) => !(c.value in options)).map((c) => c.value).join(", ")}{optionChoices.some((c) => !(c.value in options)) ? tr(": other options of this backend") : ""}</span>}>
           <KeyValues value={options} known={optionChoices} exclude={["verify"]} keyPlaceholder={tr("new option (url, project…)")} onChange={(v) => set("options", v)} />
         </Field>
-        <Field label="TLS" help={tr("How the server's certificate is checked: against the usual authorities; against a CA bundle (a file on the sequencer host, relative to testsuit.toml's folder: your company's CA); or not at all (a self-signed certificate: anyone on the way could read the token).")}>
+        <Field label="TLS" help={tr("How the server's certificate is checked:\n\n- against the usual authorities;\n- against a CA bundle: a file on the sequencer host, relative to testsuit.toml's folder (your company's CA);\n- not at all: a self-signed certificate, but anyone on the way could read the token.")}>
           <Tls value={options.verify} onChange={(v) => set("options", pruned({ ...options, verify: v }))} />
         </Field>
         {methods.length > 1 && (
@@ -284,7 +284,7 @@ function SpecFields({ name, spec, backends, onChange }: { name: string; spec: Da
           <Credentials value={credentials} rows={rows} help={backend?.credentials} onChange={(v) => set("credentials", v)} />
           {mixed && <div className="bad-text small">{trx("{0}: not used to sign in this way (remove it)", given.filter((k) => !shown?.credentials.includes(k)).join(", "))}</div>}
         </Field>
-        <Field label={tr("Labels")} help={tr("The tracker's labels (tags) given to every issue tsq creates in this source, e.g. tsq, automated-test: to find them in the tracker (a filter, a board), apart from those people open by hand. Besides one label per requirement (Requirements, below).") + (backend?.name === "redmine" ? tr(" Redmine has no labels: not sent.") : "")}>
+        <Field label={tr("Labels")} help={tr("The tracker's labels (tags) given to every issue tsq creates in this source, e.g. tsq, automated-test.\n\n- To find them in the tracker (a filter, a board), apart from those people open by hand.\n- Besides one label per requirement (Requirements, below).") + (backend?.name === "redmine" ? tr(" Redmine has no labels: not sent.") : "")}>
           <Tags value={spec.labels} onChange={(v) => set("labels", v.length ? v : undefined)} placeholder={spec.labels?.length ? "" : "tsq"} />
         </Field>
         <Field label={tr("Filter")} wide help={FILTER_HELP}>
@@ -428,7 +428,7 @@ function ClassCard({ name, def, used, taken, backends, startOpen, onChange, onRe
         </Field>
         <Field label={tr("Description")} help={tr("What it is for (shown when picking a class).")}><Text value={def.description} onChange={(v) => onChange({ ...def, description: v || undefined })} /></Field>
         <SpecFields name={name} spec={def} backends={backends} onChange={onChange} />
-        <Field label={tr("Class variables")} wide help={tr("Declared here, given by each source of the class: {{ name }} in its label, options, credentials, labels and filter. Mandatory: every source must give a value; a default is used when it gives none.")}>
+        <Field label={tr("Class variables")} wide help={tr("Declared here, given by each source of the class.\n\n- Used as {{ name }} in its label, options, credentials, labels and filter.\n- Mandatory: every source must give a value.\n- A default is used when it gives none.")}>
           <ClassVars value={def.vars || {}} onChange={(v) => onChange({ ...def, vars: Object.keys(v).length ? v : undefined })}
             hint="{{ name }} in the label, options, credentials (env:GITLAB_TOKEN_{{ team }}), labels and filter of the class; each source of it gives the values." />
         </Field>

@@ -647,7 +647,7 @@ export function PipelineEditor({ doc, api }: { doc: Doc; api: { setData: (d: any
               }} />
           ) : (
             <div className="muted pad">
-              <Markdown text={tr("Pick a step to edit it, or add one from the palette: it is linked after the selected steps. A **comment** card (palette, *anywhere*) is a note on the graph: it is never run.\n\nA phase locks its **stage slots** (each with the lab stage it is bound to) and ad hoc **slots**, then runs its steps as their `needs` allow, in parallel otherwise. The **finally** steps run in the end whatever happened: stop leftovers, collect the outputs.")} />
+              <Markdown text={tr("- Pick a step to edit it.\n- Add one from the palette: it is linked after the selected steps.\n- A **comment** card (palette, *anywhere*) is a note on the graph: never run.\n\nA phase:\n\n- locks its **stage slots** (each with the lab stage it is bound to) and ad hoc **slots**;\n- runs its steps as their `needs` allow, in parallel otherwise.\n\nThe **finally** steps run in the end whatever happened: stop leftovers, collect the outputs.")} />
             </div>
           )}
         </div>
@@ -793,12 +793,12 @@ function Palette({ palette, held, subs, part, setPart, onAdd, selected, onCommen
         <button className="palette-item" onClick={() => onAdd({ id: "api", http: { url: "http://localhost:8080/api/status" } })}
           onMouseEnter={() => setHelp({ title: "http", text: tr("An HTTP request (a REST API call) from the sequencer host: URL, method, headers, body; it succeeds when the answer is the expected one.") })}>{tr("REST API call")}</button>
         <button className="palette-item" onClick={() => onAdd({ id: "criteria", exploit: { criteria: [], data: [] } })}
-          onMouseEnter={() => setHelp({ title: "exploit", text: tr("Check criteria (mexploit scenarios of the test definition) on outputs of the run, with exploit_runner on the sequencer host. The datapack holds only the criteria such steps name; the run page shows each check and the report.") })}>{tr("check criteria")}</button>
+          onMouseEnter={() => setHelp({ title: "exploit", text: tr("Check criteria (mexploit scenarios of the test definition) on outputs of the run.\n\n- Run by exploit_runner on the sequencer host.\n- The datapack holds only the criteria such steps name.\n- The run page shows each check and the report.") })}>{tr("check criteria")}</button>
         <button className="palette-item" onClick={() => onAdd({ id: "plug_cable", manual: { title: tr("Plug cable A"), text: tr("Plug **cable A** on pin F."), checks: [tr("Cable A plugged on pin F")] } })}
-          onMouseEnter={() => setHelp({ title: "manual", text: tr("An operation a person does on the bench (plug a cable, press a button): the run waits. The run page opens a dialog with its text (Markdown, pictures of the test definition's folder) and its checks; the operator ticks each, then answers Done or Failed.") })}>{tr("manual operation")}</button>
+          onMouseEnter={() => setHelp({ title: "manual", text: tr("An operation a person does on the bench (plug a cable, press a button): the run waits.\n\n- The run page opens a dialog with its text (Markdown, pictures of the test definition's folder) and its checks.\n- The operator ticks each check, then answers Done or Failed.") })}>{tr("manual operation")}</button>
         {(ctx.step_types || []).map((t: string) => <button key={t} className="palette-item" onClick={() => onAdd({ id: t, [t]: {} })}>{t}</button>)}
         <button className="palette-item comment-item" onClick={onComment}
-          onMouseEnter={() => setHelp({ title: "comment", text: tr("A note on the graph, like a sticky note (Markdown): why the steps are this way, what to beware of. It is kept in the file with its place on the graph and its color, never run, and shown on the run page under its phase, or at the bottom of its sub-pipeline.") })}>{tr("comment")}</button>
+          onMouseEnter={() => setHelp({ title: "comment", text: tr("A note on the graph, like a sticky note (Markdown): why the steps are this way, what to beware of.\n\n- Kept in the file with its place on the graph and its color.\n- Never run.\n- Shown on the run page under its phase, or at the bottom of its sub-pipeline.") })}>{tr("comment")}</button>
       </div>
       <SubPalette subs={subs} onAdd={onAdd} />
     </div>

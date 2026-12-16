@@ -320,7 +320,7 @@ export function GenerateDatapack({ sid, workspace, repository, testdef: initial,
           <Field label={tr("Check against the lab")} help={tr("Also check that the lab has the lab stages and roles the setup asks for, and run the checks of each slot class, as the queue does on posting.")}>
             <Toggle value={check} onChange={setCheck} label={tr("check (slower)")} />
           </Field>
-          <Field label={tr("Keys set by hand")} help={tr("Values given for this generation only, over the dictionaries (`datapack --set key=value`): nothing is written to the files. Setting a key no dictionary defines keeps the datapack conform. Overriding a defined key makes the datapack **non-conform**. Both are recorded in its `datapack.yml` and `baseline.yml`. A value is read as YAML: `3` is a number, `true` a boolean; quote it to keep it as text. The keys set here are remembered in this browser for each test definition (one with none remembered starts from those last set for another): check them before generating.")}>
+          <Field label={tr("Keys set by hand")} help={tr("Values for this generation only, over the dictionaries (`datapack --set key=value`).\n\n- Nothing is written to the files.\n- A key no dictionary defines: the datapack stays conform.\n- A defined key overridden: the datapack is **non-conform**.\n- Both are recorded in its `datapack.yml` and `baseline.yml`.\n- Read as YAML: `3` is a number, `true` a boolean; quote it to keep text.\n- Remembered in this browser per test definition (one with none starts from those last set for another): check them before generating.")}>
             {recalled.from && rows.length > 0 && <div className="muted small">{trx("None remembered for this test definition: these are the keys last set for {0}.", <code>{recalled.from}</code>)}</div>}
             <KeysByHand rows={rows} onChange={setRows} status={keyStatus} missing={missingKeys}
               known={(defined || []).filter((d) => d.origin !== "<datapack>").map((d) => ({ value: d.key, description: `\`${d.value}\`${d.origin ? ` · ${d.origin}` : ""}` }))}
@@ -450,7 +450,7 @@ function BaselineVersions({ sid, testdef, config, versions, onChange, datasets, 
   }, [sid, testdef, config]);
   if (datasets && datasets.length === 0 && !error) return null;
   return (
-    <Field label={tr("Baseline versions")} help={tr("The version of each dataset the datapack is built from. A version picked here is used **for this generation only** (`datapack --dataset-version`): nothing is written to the files, and a version other than the one written keeps the datapack conform when it is a **tag** of its source (a git tag, a release), and makes it **non-conform** otherwise (a branch, a commit). Both are recorded in its `datapack.yml` and `baseline.yml`. To change a version in the files, edit them in the Editor.")}>
+    <Field label={tr("Baseline versions")} help={tr("The version of each dataset the datapack is built from.\n\n- A version picked here is for **this generation only** (`datapack --dataset-version`): nothing is written to the files.\n- Another version than the one written keeps the datapack conform if it is a **tag** of its source (a git tag, a release), else makes it **non-conform** (a branch, a commit).\n- Both are recorded in its `datapack.yml` and `baseline.yml`.\n- To change a version in the files, edit them in the Editor.")}>
       {error && <pre className="error-box">{error}</pre>}
       {!datasets && !error && <Spinner text={tr("Reading the baseline…")} />}
       {datasets && datasets.length > 0 && (

@@ -328,7 +328,7 @@ function ParamDefaults({ declared, value, inherited, onChange }: {
   };
   return (
     <Field label={tr("Parameter defaults")} wide
-      help={tr("The default value of each parameter the role declares for this command: a pipeline step sets them with `with:`, the command reads them as `{{ params.<name> }}`. Templates, rendered at run time with the step's keys. Empty: no default, every step that runs it gives the value.")}>
+      help={tr("The default value of each parameter the role declares for this command.\n\n- A pipeline step sets them with `with:`.\n- The command reads them as `{{ params.<name> }}`.\n- Templates, rendered at run time with the step's keys.\n- Empty: no default, every step that runs it gives the value.")}>
       <table className="grid compact">
         <tbody>
           {names.map((n) => (
