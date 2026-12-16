@@ -1622,7 +1622,6 @@
  "1uawbtw": "Cocher chaque champ listé (50 au plus)",
  "1uc44uh": "Parmi les tickets lus : {0}.",
  "1ud3y9o": "Générer et exécuter…",
- "1udcxyg": "nom de l'exécution (facultatif)",
  "1udit2h": "Retirer cet appel",
  "1uf4i7l": "écrite dans {0}",
  "1ufft3d": "maintenant : {0}",
@@ -3922,5 +3921,7 @@
  "1190mgf": "ouverture de ses données…",
  "1szyg5m": "{0} non respecté(s)",
  "vda6me": "{0} chemin(s) visible(s)",
- "5efw9l": "{0} : ouvrir son rapport mxp dans un nouvel onglet"
+ "5efw9l": "{0} : ouvrir son rapport mxp dans un nouvel onglet",
+ "1l1x93e": "Exécution : {0}",
+ "3es4wk": "Le nom de l'exécution, dans ses rapports"
 }
