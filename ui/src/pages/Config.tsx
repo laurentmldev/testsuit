@@ -176,12 +176,10 @@ function SequencerSection({ info, editor, refresh }: { info: AppInfo; editor: bo
         ...(s.config ? [[tr("its configuration"), s.config]] as [string, string][] : []),
         ...(s.log ? [[tr("its log"), <LogLink which="tsqd" file={s.log} />]] as [string, React.ReactNode][] : []),
       ]} />}
-      {running && <>
+      {running && (
         <Folded title={trx("tsqd settings {0}", <span className="muted small">{tr("its configuration file, environment variables and defaults, as tsqd uses them")}</span>)}>
           <SettingsTable path="seq/config" />
-        </Folded>
-        <PluginsSection server="tsqd" path="seq/plugins" />
-      </>}
+        </Folded>)}
     </section>
   );
 }
@@ -237,7 +235,7 @@ export function ConfigPage({ info, editor, refresh, onStopped }: {
           {/* the sections of the modes off are left out */}
           <SettingsTable path="app/config" hide={["exploit", "sequencer"].filter((m) => !info.modes.includes(m))} />
         </Folded>
-        <PluginsSection server="testsuit" path="app/plugins" />
+        <PluginsSection seq={info.sequencer?.state === "running"} />
       </section>
       {on("exploit") && <ExploitSection seq={on("sequencer")} />}
       {on("sequencer") && <SequencerSection info={info} editor={editor} refresh={refresh} />}
