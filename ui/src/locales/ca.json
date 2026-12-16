@@ -1459,7 +1459,6 @@
  "1rcado": "Marcadors",
  "1rdygvi": "Mode pas a pas: l'execució es posa en pausa després de cada pas per venir ({0})",
  "1rf7gs0": "el seu torn",
- "1um4say": "Informes mxp ({0})",
  "1rhzusu": "Enviat com a",
  "1rjkzjb": "Encaminament {0}",
  "1rk3wct": "encara no assignat: com l'executaria {0}",
@@ -3404,7 +3403,6 @@
  "tpo2k2": "correcte",
  "tprb08": "Paràmetres de tsqd {0}",
  "tqtl7s": "no trobat a la seva font",
- "trfyql": "L'informe mxp d'aquesta execució de prova",
  "tsoqcc": "Grups de passos usats per diverses definicions de prova (pipeline.include).",
  "tvfvfh": "porta fitxers",
  "tw8l7": "enviat a la cua",
@@ -3923,5 +3921,6 @@
  "1mqdwyx": "complert",
  "1190mgf": "obrint les seves dades…",
  "1szyg5m": "{0} no complert(s)",
- "vda6me": "{0} camí(ns) visible(s)"
+ "vda6me": "{0} camí(ns) visible(s)",
+ "5efw9l": "{0}: obre el seu informe mxp en una pestanya nova"
 }
