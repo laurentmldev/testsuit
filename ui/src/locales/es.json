@@ -1459,7 +1459,6 @@
  "1rcado": "Marcadores",
  "1rdygvi": "Modo paso a paso: la ejecución se pausa tras cada paso por venir ({0})",
  "1rf7gs0": "su turno",
- "1um4say": "Informes mxp ({0})",
  "1rhzusu": "Enviado como",
  "1rjkzjb": "Enrutamiento {0}",
  "1rk3wct": "aún no asignado: como lo ejecutaría {0}",
@@ -3404,7 +3403,6 @@
  "tpo2k2": "correcto",
  "tprb08": "Ajustes de tsqd {0}",
  "tqtl7s": "no encontrado en su fuente",
- "trfyql": "El informe mxp de esta ejecución de prueba",
  "tsoqcc": "Grupos de pasos usados por varias definiciones de prueba (pipeline.include).",
  "tvfvfh": "traer archivos",
  "tw8l7": "enviado a la cola",
@@ -3922,5 +3920,6 @@
  "6z0r0": "Mostrar sus test runs",
  "1mqdwyx": "cumplido",
  "1190mgf": "abriendo sus datos…",
- "1szyg5m": "{0} no cumplido(s)"
+ "1szyg5m": "{0} no cumplido(s)",
+ "5efw9l": "{0}: abrir su informe mxp en una pestaña nueva"
 }
