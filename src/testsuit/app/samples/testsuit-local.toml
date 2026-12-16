@@ -163,6 +163,10 @@ browser = true
 # The exploit mode runs the user's code and reads any file of the machine: by default it answers this machine only.
 # true: also other machines and a reverse proxy; only behind one that authenticates the users, or with [auth].
 remote = false
+# Memory the params loaded by a criteria run are kept in, for its next checks: past it, the least recently used are
+# dropped and loaded again if needed. A share of the machine's memory ("90%", the default: kept while less is in use,
+# all the runs and programs of the machine counted), a size held by each run ("4GB"), or "none" (no limit).
+#param_cache = "90%"
 
 # ── [log]: the log files of testsuit ─────────────────────────────────────────────────────────────────────────
 # tsqd.log (what the sequencer daemon prints, in the user's configuration folder next to testsuit.log) rolls at
@@ -187,8 +191,9 @@ remote = false
 [tools]
 enabled = ["extract", "inspect", "delete", "grafana"]
 # Extract and Inspect jobs running at once in a process (testsuit, and tsqd for its Exploit tab): the others wait,
-# queued, so that a few heavy extractions do not slow the server down for everyone. Default: 2.
-#max_jobs = 2
+# queued, so that a few heavy extractions do not slow the server down for everyone. A number, or "auto" (the
+# default): half the CPU cores of the machine, from 2 to 8.
+#max_jobs = "auto"
 # The memory a job keeps free: before loading a parameter, a job waits while what it would need leaves less than
 # this available (the machine's, or its container's cgroup limit), and fails after 5 minutes. Default: 1GB.
 #memory_reserve = "1GB"

@@ -73,7 +73,8 @@ One file names the modes to turn on and has one section per mode::
     enabled = ["extract", "inspect", "delete", "grafana"]   # Extract (its modifier chain, derived parameters),
                                        # Inspect (stats, rate, gaps of parameters), Delete DB data, Grafana
                                        # datasource (only with [grafana])
-    max_jobs = 2                       # Extract and Inspect jobs running at once, the others queued
+    max_jobs = "auto"                  # Extract and Inspect jobs running at once, the others queued ("auto":
+                                       # half the CPU cores, from 2 to 8)
     memory_reserve = "1GB"             # memory kept free: a parameter that would leave less waits
 
     [plot]                             # the Live mode of the Plot page (databases, appended CSV files)
@@ -380,6 +381,19 @@ class ExploitSettings(_Model):
     folders: list[str] = Field(default_factory=list)   # more shared workspaces (others are added from the UI)
     results: str | None = None
     remote: bool = False                      # also answer other machines and a reverse proxy (authenticating!)
+    # memory limit of the params a mexploit run keeps for its next checks (testsuit.exploit.mexploit.paramcache):
+    # a size ("4GB"), a share of the machine's memory in use ("90%"), or "none"
+    param_cache: str = "90%"
+
+    @field_validator("param_cache", mode="before")
+    @classmethod
+    def _param_cache(cls, v):
+        from testsuit.exploit.mexploit.paramcache import parse_limit
+        try:
+            parse_limit(v)
+        except ValueError as e:
+            raise ValueError(f"exploit.param_cache: {e}") from None
+        return str(v)
 
 
 class SequencerSettings(_Model):
@@ -463,12 +477,23 @@ class GitSettings(_Model):
 TOOLS = {"extract": "Extract", "inspect": "Inspect", "delete": "Delete DB data", "grafana": "Grafana datasource"}
 
 
+def auto_max_jobs() -> int:
+    """[tools] max_jobs = "auto": half the CPU cores of the machine, at least 2 and at most 8."""
+    return max(2, min(8, (os.cpu_count() or 2) // 2))
+
+
 class ToolsSettings(_Model):
     enabled: list[str] = Field(default_factory=lambda: list(TOOLS))
     # Extract and Inspect jobs running at once in a process (the others queued), and the memory each keeps free:
     # a parameter that would leave less waits (a heavy job does not freeze the server for the other users)
-    max_jobs: int = Field(default=2, ge=1, le=64)
+    # ("auto", the default: half the CPU cores, from 2 to 8)
+    max_jobs: int = Field(default_factory=lambda: auto_max_jobs(), ge=1, le=64)
     memory_reserve: str = "1GB"
+
+    @field_validator("max_jobs", mode="before")
+    @classmethod
+    def _max_jobs(cls, v):
+        return auto_max_jobs() if isinstance(v, str) and v.strip().lower() == "auto" else v
 
     @field_validator("memory_reserve")
     @classmethod

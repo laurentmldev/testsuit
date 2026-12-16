@@ -626,14 +626,15 @@ The tools turned on in `testsuit.toml` (all by default) are at `#/tools/<tool>`.
 ```toml
 [tools]
 enabled = ["extract", "inspect", "delete", "grafana"]   # any of them, shown in this order
-max_jobs = 2                                 # Extract and Inspect jobs running at once, the others queued
+max_jobs = "auto"                            # Extract and Inspect jobs running at once, the others queued
 memory_reserve = "1GB"                       # memory kept free: a job waits before a parameter that would take it
 ```
 
 **Jobs and memory.** Extract and Inspect jobs run in the server.
 
 - At most `max_jobs` run at once (per process: testsuit, and tsqd for its Exploit tab). The others are queued, with
-  their place shown, so a few heavy extractions do not slow the server down for everyone.
+  their place shown, so a few heavy extractions do not slow the server down for everyone. `"auto"` (the default) is
+  half the CPU cores of the machine, from 2 to 8.
 - Before loading a parameter, a job waits while it would leave less than `memory_reserve` available (the machine's
   memory, or its container's limit: cgroup v2). It fails after 5 minutes, rather than have the server killed.
 
