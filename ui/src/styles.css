@@ -1134,7 +1134,7 @@ button.mini { padding: 1px 7px; font-size: 11.5px; line-height: 1.5; border-radi
 .xr-paths .xr-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .xr-paths .xr-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .xr-go { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.xr-go input { flex: 1; min-width: 180px; }
+.xr-run-title { margin: -2px 0 6px; overflow-wrap: anywhere; }
 .xr-dates { display: flex; gap: 12px; flex-wrap: wrap; }
 .xr-dates label { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 220px; }
 .xr-used table { margin-top: 6px; }
@@ -1146,6 +1146,10 @@ button.mini { padding: 1px 7px; font-size: 11.5px; line-height: 1.5; border-radi
 .xr-run-row.selected { background: var(--accent-soft); }
 .xr-run-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xr-counts { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+/* the run shown while it goes: its card blinks slightly, in the color of a running run (still with reduced motion) */
+.card.xr-detail.running { border-color: var(--run); animation: xr-detail-running 1.6s ease-in-out infinite; }
+@keyframes xr-detail-running { 50% { border-color: var(--border); box-shadow: 0 0 0 3px color-mix(in srgb, var(--run) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .card.xr-detail.running { animation: none; } }
 .xr-detail table.xr-kv th { text-align: left; vertical-align: top; padding: 2px 10px 2px 0; color: var(--muted); font-weight: normal; white-space: nowrap; }
 .xr-detail table.xr-kv td { overflow-wrap: anywhere; }
 /* the output of exploit_runner: a console of its own, apart from the run's details; maximized in a dialog as wide

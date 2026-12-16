@@ -1622,7 +1622,6 @@
  "1uawbtw": "Spunta ogni campo elencato (al massimo 50)",
  "1uc44uh": "Tra le issue lette: {0}.",
  "1ud3y9o": "Genera ed esegui…",
- "1udcxyg": "nome dell'esecuzione (facoltativo)",
  "1udit2h": "Rimuovi questa chiamata",
  "1uf4i7l": "scritta in {0}",
  "1ufft3d": "ora: {0}",
@@ -3922,5 +3921,7 @@
  "1190mgf": "apertura dei suoi dati…",
  "1szyg5m": "{0} non rispettato/i",
  "vda6me": "{0} percorso/i visibile/i",
- "5efw9l": "{0}: apri il suo report mxp in una nuova scheda"
+ "5efw9l": "{0}: apri il suo report mxp in una nuova scheda",
+ "1l1x93e": "Esecuzione: {0}",
+ "3es4wk": "Il nome dell'esecuzione, nei suoi rapporti"
 }
