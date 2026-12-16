@@ -13,7 +13,7 @@
 
 // The form of an exploit_runner configuration (exploit README, "exploit_runner configuration"), next to its YAML
 // in the criteria editor: its settings, the optional ones offered to add, and its sessions, each running a
-// scenario (or a folder of scenarios) picked among those of the workspace. It edits the text of the file (the
+// scenario (or a folder of scenarios) picked in the folders of the workspace (PathTree). It edits the text of the file (the
 // YAML library's document, so that its comments and the order of its keys stay as they are).
 import { useMemo, useState } from "react";
 import { isCollection, isMap, isScalar, parseDocument, type Document, type Pair } from "yaml";
@@ -21,6 +21,7 @@ import { Combo, Dialog, Field, KeyValues, Section, Tags, Text, type Choice } fro
 import { classes } from "../util";
 import type { Overview, Problem, RunnerLint } from "./adapter";
 import { tr, trx } from "../i18n";
+import { folderTree, normalize, PathTree, pickableShown, relTo, type FolderNode } from "./PathTree";
 
 /** What a configuration holds besides its sessions (service.py RUNNER_GLOBALS), and the dates (also of a session). */
 export const RUNNER_GLOBALS = ["name", "description", "results_path", "defaultDataPath", "dictionaries", "dico_files", "keys"];
@@ -70,14 +71,7 @@ export function runnerSchema() {
   };
 }
 
-/** The path from the folder of the file `from` to `to` (a file or a folder), both relative to the same root. */
-export function relTo(from: string, to: string): string {
-  const a = from.split("/").slice(0, -1);
-  const b = to.split("/").filter((p) => p && p !== ".");
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  return [...Array(a.length - i).fill(".."), ...b.slice(i)].join("/") || ".";
-}
+export { relTo };
 
 const empty = (v: any) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)
   || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
@@ -204,6 +198,9 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
         group: tr("test suite file"), description: tr("its folder run with this file alone") }))) : []),
     ];
   }, [ov, path, filesToo]);
+  const tree = useMemo(() => folderTree(ov), [ov]);
+  // the session whose path is picked in the tree of the workspace (a dialog)
+  const [browsing, setBrowsing] = useState<string | null>(null);
   const filesTick = (
     <label className="runner-files-too muted small" title={tr("Also offer each testcase file (*.mexploit.yml) of the test runs: its folder is then run with this file alone.")}>
       <input type="checkbox" checked={filesToo} onChange={(e) => setFilesToo(e.target.checked)} /> {tr("List the testcase files too")}
@@ -325,8 +322,11 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
                 <button className="icon" onClick={() => window.confirm(tr("Remove the session {0}?", name)) && removeSession(name)} title={tr("Remove this session")}>×</button>
               </div>
               <Field label={tr("Path")} help={help("testruns_path")} error={problemOf(name, "testruns_path")} hint={filesTick}>
-                <Combo mono quiet value={s.testruns_path == null ? "" : String(s.testruns_path)} onChange={(v) => setSession(name, "testruns_path", v)} choices={scenarioChoices}
-                  placeholder={tr("a test run, a folder of test runs, or a testcase file…")} />
+                <span className="runner-optional">
+                  <Combo mono quiet value={s.testruns_path == null ? "" : String(s.testruns_path)} onChange={(v) => setSession(name, "testruns_path", v)} choices={scenarioChoices}
+                    placeholder={tr("a test run, a folder of test runs, or a testcase file…")} />
+                  <button type="button" className="small" onClick={() => setBrowsing(name)} title={tr("Pick it in the folders of the workspace")}>{tr("Browse…")}</button>
+                </span>
               </Field>
               {s.defaultDataPath !== undefined && (
                 <Field label={tr("Its default data")} help={help("session_data_path")} error={problemOf(name, "defaultDataPath")}>
@@ -349,7 +349,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
           <div className="runner-session runner-new">
             <Field label={tr("Paths")} help={tr("What the new sessions run, one session each: test runs, folders of test runs (each test run in it, in parallel), or testcase files. Pick as many as needed.")}
               hint={filesTick}>
-              <MultiPick value={adding.picked} choices={scenarioChoices}
+              <MultiPick value={adding.picked} tree={tree} from={path} filesToo={filesToo}
                 onChange={(v) => setAdding({ ...adding, picked: v, name: v.length === 1 ? adding.name : "" })} />
             </Field>
             {adding.picked.length === 1 ? (
@@ -367,22 +367,20 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
           </div>
         )}
       </Section>
+      {browsing && (
+        <Dialog title={tr("Path of the session {0}", browsing)} onClose={() => setBrowsing(null)} className="path-tree-dialog">
+          <p className="muted small">{tr("Open the folders of the workspace: a test run, a folder holding test runs or, when listed, a testcase file can be picked.")}</p>
+          {filesTick}
+          <PathTree tree={tree} from={path} filesToo={filesToo} value={asList(data[browsing]?.testruns_path)}
+            onChange={(v) => { setSession(browsing, "testruns_path", v[v.length - 1]); setBrowsing(null); }} />
+        </Dialog>
+      )}
       {runsOf && (
         <TestRunsDialog session={runsOf} testruns={lint?.sessions.find((x) => x.name === runsOf)?.testruns || []} ov={ov}
           onPick={(file) => { setRunsOf(null); open(file); }} onClose={() => setRunsOf(null)} />
       )}
     </div>
   );
-}
-
-/** a/b/../c as a/c */
-function normalize(p: string): string {
-  const out: string[] = [];
-  for (const part of p.split("/")) {
-    if (part === "..") out.pop();
-    else if (part && part !== ".") out.push(part);
-  }
-  return out.join("/");
 }
 
 /** A free session name from the scenario it runs. */
@@ -453,37 +451,40 @@ export function FileLocation({ path, root, relative }: { path: string; root?: st
   );
 }
 
-/** Several choices picked at once: a filter, then the choices with a checkbox each (and the ones shown all at once);
- *  a path typed that no choice has can be added too. */
-function MultiPick({ value, choices, onChange }: { value: string[]; choices: Choice[]; onChange: (v: string[]) => void }) {
+/** Several paths picked at once, in the tree of the folders of the workspace: a filter (which opens every folder
+ *  holding a match), the paths shown all picked at once; a path typed that the tree has not can be added too. */
+function MultiPick({ value, tree, from, filesToo, onChange }: {
+  value: string[]; tree: FolderNode; from: string; filesToo: boolean; onChange: (v: string[]) => void;
+}) {
   const [filter, setFilter] = useState("");
-  const f = filter.trim().toLowerCase();
-  const shown = choices.filter((c) => !f || c.value.toLowerCase().includes(f) || (c.description || "").toLowerCase().includes(f));
-  const extra = value.filter((v) => !choices.some((c) => c.value === v));
-  const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
-  const allShown = shown.length > 0 && shown.every((c) => value.includes(c.value));
+  const shown = pickableShown(tree, from, filesToo, filter);
+  const all = pickableShown(tree, from, filesToo, "");
+  const extra = value.filter((v) => !all.includes(v));
+  const allShown = shown.length > 0 && shown.every((v) => value.includes(v));
   return (
     <div className="multi-pick">
       <div className="multi-pick-bar">
         <input className="mono" value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus
-          placeholder={tr("filter the test runs of the workspace, or type a path…")} />
+          placeholder={tr("filter the folders of the workspace, or type a path…")} />
         <button type="button" className="small" disabled={!shown.length}
-          onClick={() => onChange(allShown ? value.filter((v) => !shown.some((c) => c.value === v)) : [...value, ...shown.map((c) => c.value).filter((v) => !value.includes(v))])}>
+          onClick={() => onChange(allShown ? value.filter((v) => !shown.includes(v)) : [...value, ...shown.filter((v) => !value.includes(v))])}>
           {allShown ? tr("Unpick the {0} shown", shown.length) : tr("Pick the {0} shown", shown.length)}</button>
-        {filter.trim() && !choices.some((c) => c.value === filter.trim()) && !value.includes(filter.trim()) && (
+        {filter.trim() && !all.includes(filter.trim()) && !value.includes(filter.trim()) && (
           <button type="button" className="small" onClick={() => { onChange([...value, filter.trim()]); setFilter(""); }}>{tr("add this path")}</button>
         )}
       </div>
+      {extra.length > 0 && (
+        <div className="multi-pick-extra">
+          {extra.map((v) => (
+            <label key={v} className="multi-pick-row picked">
+              <input type="checkbox" checked onChange={() => onChange(value.filter((x) => x !== v))} />
+              <code>{v}</code><span className="muted small">{tr("typed")}</span>
+            </label>
+          ))}
+        </div>
+      )}
       <div className="multi-pick-list">
-        {[...extra.map((v) => ({ value: v, group: tr("typed"), description: "" } as Choice)), ...shown].map((c) => (
-          <label key={c.value} className={classes("multi-pick-row", value.includes(c.value) && "picked")}>
-            <input type="checkbox" checked={value.includes(c.value)} onChange={() => toggle(c.value)} />
-            <code>{c.value}</code>
-            {c.group && <span className="muted small">{c.group}</span>}
-            {c.description && <span className="muted small">{c.description}</span>}
-          </label>
-        ))}
-        {!shown.length && !extra.length && <div className="muted small">{tr("No test run matches.")}</div>}
+        <PathTree tree={tree} from={from} filesToo={filesToo} value={value} multi filter={filter} onChange={onChange} />
       </div>
       <div className="muted small">{tr("{0} picked", value.length)}</div>
     </div>

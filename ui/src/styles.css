@@ -2127,3 +2127,16 @@ button.badge.runner-testruns:hover { text-decoration: underline; }
 .testruns-run { font-weight: 600; font-size: 12.5px; }
 .testruns-list ul { list-style: none; margin: 2px 0 0; padding-left: 14px; }
 .testruns-list ul li { padding: 1px 0; }
+.path-tree { display: flex; flex-direction: column; }
+.path-tree-row { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.path-tree-row:hover { background: rgba(127, 127, 127, 0.1); }
+.path-tree-row.picked .path-tree-name { font-weight: 600; }
+.path-tree-row.inert .path-tree-name { color: var(--muted); }
+.path-tree-row input { margin: 0; width: auto; flex: none; }
+.path-tree-name { cursor: pointer; }
+.path-tree-nopick { display: inline-block; width: 13px; }
+.path-tree-caret { border: none; background: none; padding: 0; width: 14px; cursor: pointer; color: var(--muted); }
+.path-tree-caret:disabled { cursor: default; }
+.path-tree-dialog { width: min(760px, 92vw); }
+.path-tree-dialog .path-tree { max-height: 60vh; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; margin-top: 6px; }
+.multi-pick-extra { display: flex; flex-direction: column; }
