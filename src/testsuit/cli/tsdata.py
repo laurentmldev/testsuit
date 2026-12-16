@@ -123,8 +123,15 @@ config file  (-c FILE, YAML, JSON or TOML: the options of the command line, by t
           - scale:1e-3
           - {type: downsample, method: bucket, period: 1s, aggregate: mean}
         output: run12.csv                   # extract; format from the suffix, or format: hdf5
-        overwrite: true
-  other keys: param, match, date_unit, memory_reserve, quiet, no_progress, verbose, csv, json (inspect).
+        overwrite: true                     # or append: true (an HDF5 file: add to it, later data only)
+  other keys: param, match, date_unit, memory_reserve, quiet, no_progress, verbose, csv, json (inspect), derived,
+  destination, db, testsuit_toml.
+  An input may be a database declared in testsuit.toml, by name, with its blank fields:
+        inputs: [{source: lab-influx, database: runs, table: "temp.*"}]     # fields runs.influxdbV3.yml::<param>
+        derived: [{name: dT, expression: 'p("T_out") - p("T_in")'}]
+        destination: lab-out                # instead of output: a destination of testsuit.toml
+        db: {database: copy}                # its blank fields
+  The Save JSON button of the Extract tool of the app writes such a file; its From file tab runs several at once.
   A file to start from:  tsdata sample-config job.yml
   Then:  tsdata extract -c job.yml     tsdata inspect -c job.yml --csv stats.csv     tsdata fields -c job.yml
 
@@ -163,10 +170,21 @@ step:
   - scale:1e-3
   - {type: downsample, method: bucket, period: 1s, aggregate: mean}
 
+# Derived parameters: computed from others (p("<parameter>")); alone, with none of param, match, match_re
+#derived: [{name: dT, expression: 'p("T_out") - p("T_in")'}]
+
+# A database declared in testsuit.toml as an input, by name, with the fields its declaration leaves blank:
+#   inputs: [{source: lab-influx, database: runs, table: "temp.*"}]
+#testsuit_toml: ../testsuit.toml    # where they are declared (default: $TESTSUIT_CONFIG, ./testsuit.toml, the user's)
+
 # extract
 output: run12.csv                   # .csv or .h5, or set format: csv | hdf5
 #format: csv
 overwrite: false
+#append: false                      # HDF5: add to the file if it exists (only data after what each parameter holds)
+# or write into a destination of testsuit.toml, instead of output:
+#destination: lab-out
+#db: {database: copy, table: run12} # its blank fields
 
 # inspect
 #csv: stats.csv                     # the statistics to a CSV file
@@ -184,16 +202,18 @@ CONFIG_HELP = "read the options from a YAML, JSON or TOML file (see 'config file
 # uses: the other keys are ignored, so that one file can serve inspect and extract
 CONFIG_KEYS = {"inputs": "inputs", "input": "inputs", "param": "param", "params": "param", "match": "match",
                "match_re": "match_re", "from": "date_from", "to": "date_to", "date_unit": "date_unit", "rename": "rename",
-               "step": "step", "steps": "step", "quiet": "quiet", "no_progress": "no_progress",
+               "step": "step", "steps": "step", "derived": "derived", "quiet": "quiet", "no_progress": "no_progress",
                "memory_reserve": "memory_reserve", "verbose": "verbose", "csv": "csv", "json": "json", "output": "output",
-               "format": "format", "overwrite": "overwrite"}
-CONFIG_USED = {"fields": {"inputs", "match", "match_re", "quiet"},
-               "inspect": {"inputs", "param", "match", "match_re", "date_from", "date_to", "date_unit", "rename", "step", "quiet",
-                           "no_progress", "memory_reserve", "verbose", "csv", "json"},
-               "extract": {"inputs", "param", "match", "match_re", "date_from", "date_to", "date_unit", "rename", "step", "quiet",
-                           "no_progress", "memory_reserve", "verbose", "output", "format", "overwrite"}}
-CONFIG_LISTS = {"inputs", "param", "match", "match_re", "step"}
-CONFIG_PATHS = {"inputs", "output", "csv"}      # relative to the folder of the config file, not to the current one
+               "format": "format", "overwrite": "overwrite", "append": "append", "destination": "destination", "db": "db",
+               "testsuit_toml": "testsuit_toml"}
+CONFIG_USED = {"fields": {"inputs", "match", "match_re", "quiet", "testsuit_toml"},
+               "inspect": {"inputs", "param", "match", "match_re", "date_from", "date_to", "date_unit", "rename", "step", "derived",
+                           "quiet", "no_progress", "memory_reserve", "verbose", "csv", "json", "testsuit_toml"},
+               "extract": {"inputs", "param", "match", "match_re", "date_from", "date_to", "date_unit", "rename", "step", "derived",
+                           "quiet", "no_progress", "memory_reserve", "verbose", "output", "format", "overwrite", "append", "destination",
+                           "db", "testsuit_toml"}}
+CONFIG_LISTS = {"inputs", "param", "match", "match_re", "step", "derived"}
+CONFIG_PATHS = {"inputs", "output", "csv", "testsuit_toml"}    # relative to the folder of the config file, not to the current one
 
 
 # ── the progress drawn on the console ───────────────────────────────────────────────────────────────
@@ -435,33 +455,127 @@ def apply_config(args) -> None:
                 continue
             if name in CONFIG_LISTS:
                 value = [value] if not isinstance(value, list) else value
-                value = [v if name == "step" else _text(v) for v in value]
+                # a step, a derived parameter or a declared database input may be a mapping: kept as it is
+                value = [v if name in ("step", "derived") or (name == "inputs" and isinstance(v, dict)) else _text(v)
+                         for v in value]
+            elif name == "db":
+                if not isinstance(value, dict):
+                    raise UsageError("--config: db: a mapping of the blank fields of the destination is expected")
+                value = {str(k): _text(v) for k, v in value.items() if v is not None}
             elif name == "rename":
                 if isinstance(value, dict):
                     value = [value.get("match"), value.get("replace", "")]
                 if not isinstance(value, (list, tuple)) or len(value) != 2:
                     raise UsageError("--config: rename: [MATCH, REPLACE] is expected")
                 value = [_text(v) for v in value]
-            elif name in ("quiet", "no_progress", "verbose", "overwrite", "json"):
+            elif name in ("quiet", "no_progress", "verbose", "overwrite", "append", "json"):
                 value = bool(value)
             else:
                 value = _text(value)
             if name in CONFIG_PATHS:
-                value = [str(base / v) if not Path(v).is_absolute() and "://" not in v else v for v in value] \
+                value = [v if isinstance(v, dict) else str(base / v) if not Path(v).is_absolute() and "://" not in v
+                         else v for v in value] \
                     if isinstance(value, list) else str(base / value) if not Path(value).is_absolute() else value
             setattr(args, name, value)
+    if getattr(args, "derived", None):
+        args.derived = [derived_of(d) for d in args.derived]
+    if isinstance(getattr(args, "db", None), list):       # --db KEY=VALUE, repeated
+        pairs = {}
+        for item in args.db:
+            key, eq, value = str(item).partition("=")
+            if not eq or not key.strip():
+                raise UsageError(f"--db '{item}': KEY=VALUE is expected (database=lab)")
+            pairs[key.strip()] = value.strip()
+        args.db = pairs
     if args.command != "fields":
         args.date_unit = args.date_unit or "s"
         args.memory_reserve = args.memory_reserve or "1GB"
         if args.date_unit not in ("s", "ms", "us", "ns"):
             raise UsageError(f"date_unit: '{args.date_unit}' is not one of s, ms, us, ns")
     if args.command == "extract":
-        if not args.output:
-            raise UsageError("give the file to write: -o OUTPUT (or output: in the config file)")
+        if args.output and args.destination:
+            raise UsageError("give either the file to write (-o) or the destination to write into (--destination), not both")
+        if not args.output and not args.destination:
+            raise UsageError("give the file to write: -o OUTPUT (or output: in the config file), or a destination of "
+                             "testsuit.toml: --destination NAME")
         if args.format not in (None, "hdf5", "csv"):
             raise UsageError(f"format: '{args.format}' is not hdf5 or csv")
     if not args.inputs:
         raise UsageError("give the inputs: files or folders after the command (or inputs: in the config file)")
+
+
+def derived_of(item) -> dict:
+    """A derived parameter of the request: --derived "NAME=EXPRESSION", or a mapping of a config file ({name,
+    expression})."""
+    if isinstance(item, dict):
+        bad = [k for k in item if k not in ("name", "expression")]
+        if bad:
+            raise UsageError(f"derived: '{bad[0]}' is not name or expression")
+        return {"name": _text(item.get("name") or "").strip(), "expression": _text(item.get("expression") or "").strip()}
+    name, eq, expression = str(item).partition("=")
+    if not eq or not name.strip():
+        raise UsageError(f"--derived '{item}': NAME=EXPRESSION is expected, as in dT=p(\"T_out\") - p(\"T_in\")")
+    return {"name": name.strip(), "expression": expression.strip()}
+
+
+def declared(args) -> bool:
+    """Whether the request names a source (an input {source: ...}) or a destination of testsuit.toml."""
+    return any(isinstance(i, dict) for i in args.inputs or []) or bool(getattr(args, "destination", None))
+
+
+def config_file(path: str | None = None) -> Path | None:
+    """The testsuit.toml of the sources and destinations named: the one given, else $TESTSUIT_CONFIG, ./testsuit.toml,
+    the user's (as the testsuit app finds it: testsuit.app.config, which needs pydantic, not in the small edition)."""
+    if path:
+        return Path(os.path.expanduser(path))
+    if os.environ.get("TESTSUIT_CONFIG"):
+        return Path(os.path.expanduser(os.environ["TESTSUIT_CONFIG"]))
+    if os.name == "nt" and os.environ.get("APPDATA"):
+        user = Path(os.environ["APPDATA"])
+    else:
+        user = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    for candidate in (Path.cwd() / "testsuit.toml", user / "testsuit" / "testsuit.toml"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def load_catalog(path: str | None = None):
+    """The sources and destinations declared in testsuit.toml (testsuit.datasources.Catalog), read without the rest
+    of the file (which the app checks): what an input {source: <name>, ...} and --destination name."""
+    from testsuit.datasources import Catalog
+    file = config_file(path)
+    if file is None:
+        raise UsageError("a source or destination of testsuit.toml is named, and there is no testsuit.toml: give it "
+                         "with --testsuit-toml FILE (or $TESTSUIT_CONFIG)")
+    try:
+        try:
+            import tomllib
+        except ImportError:     # Python 3.10
+            import tomli as tomllib
+        data = tomllib.loads(file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise UsageError(f"--testsuit-toml: no file '{file}'") from None
+    except Exception as e:      # a syntax error: its line is in the message
+        raise UsageError(f"'{file}': {short(e)}") from e
+    return Catalog(data.get("sources") or {}, data.get("destinations") or {}, file.parent)
+
+
+def resolve_inputs(args, jobs) -> list[str]:
+    """The inputs as paths: a declared database {source: <name>, <its blank fields>...} becomes the temporary
+    description file its data loader reads (ExtractJobs.database), as the Database... form of the app makes it."""
+    out = []
+    for item in args.inputs or []:
+        if not isinstance(item, dict):
+            out.append(item)
+            continue
+        if not item.get("source"):
+            raise UsageError(f"input {item!r}: a declared database is {{source: <name in testsuit.toml>, <its blank fields>}}")
+        try:
+            out.append(jobs.database({k: _text(v) for k, v in item.items() if v is not None})["path"])
+        except Exception as e:      # CriteriaError: an unknown source, a field missing or declared already
+            raise UsageError(f"input '{item['source']}': {e}") from e
+    return out
 
 
 def modifiers_of(args) -> dict:
@@ -509,10 +623,11 @@ def hit(field: str, glob: str | None = None, regex: re.Pattern | None = None) ->
     return regex is not None and bool(regex.fullmatch(param) or regex.fullmatch(field))
 
 
-def pick_fields(plots, paths: list[str], names: list[str], patterns: list[str], regexes: list[str] | None = None) -> list[str]:
+def pick_fields(plots, paths: list[str], names: list[str], patterns: list[str], regexes: list[str] | None = None,
+                derived_only: bool = False) -> list[str]:
     """The fields ("<input>::<parameter>") asked: those named (-p: in full, or the parameter alone), those
     matching a glob (--match) or a regex (--match-re) on the parameter or on the full name, any case; all of them
-    with none of these."""
+    with none of these, but none when derived_only (derived parameters are asked: only those)."""
     from testsuit.exploit.editor.extract import resolve_ref
     listing = plots.sources(paths)
     fields = listing["fields"]
@@ -520,7 +635,7 @@ def pick_fields(plots, paths: list[str], names: list[str], patterns: list[str], 
         print(f"warning: {listing['total']} parameters, only the first {len(fields)} are used", file=sys.stderr)
     skip = time_columns(plots, paths)
     if not names and not patterns and not regexes:
-        return [f for f in fields if f not in skip]
+        return [] if derived_only else [f for f in fields if f not in skip]
     chosen: list[str] = []
     for ref in names:
         field = resolve_ref(ref, fields)
@@ -600,14 +715,121 @@ def new_jobs(args):
     from testsuit.exploit.editor.extract import ExtractJobs
     from testsuit.exploit.editor.plots import PlotData
     plots = PlotData()
-    return plots, ExtractJobs(plots, tools=["extract", "inspect"], max_jobs=1, memory_reserve=args.memory_reserve)
+    catalog = load_catalog(getattr(args, "testsuit_toml", None)) if declared(args) else None
+    return plots, ExtractJobs(plots, catalog=catalog, tools=["extract", "inspect"], max_jobs=1,
+                              memory_reserve=getattr(args, "memory_reserve", None) or "1GB")
 
 
-def request(args, plots) -> dict:
+def request(args, plots, jobs=None) -> dict:
+    """The body of ExtractJobs.inspect (and start, without its output): the declared databases of the inputs made
+    description files (jobs), the parameters picked, the derived ones, the dates, renaming and steps."""
+    if jobs is not None:
+        args.inputs = resolve_inputs(args, jobs)
     steps = [step_of(s) for s in args.step or []]
     check_scipy(steps)
-    return {"paths": [str(Path(p)) for p in args.inputs], "fields": pick_fields(plots, args.inputs, args.param or [], args.match or [], args.match_re or []),
+    derived = [d for d in getattr(args, "derived", None) or [] if d["name"] or d["expression"]]
+    fields = pick_fields(plots, args.inputs, args.param or [], args.match or [], args.match_re or [], derived_only=bool(derived))
+    return {"paths": [str(Path(p)) for p in args.inputs], "fields": fields, "derived": derived,
             "modifiers": modifiers_of(args), "steps": steps}
+
+
+def extract_body(args, plots, jobs) -> tuple[dict, str]:
+    """(the body of ExtractJobs.start, the output as the progress names it) of the extract command."""
+    body = request(args, plots, jobs)
+    if args.destination:
+        body.update({"format": "database", "destination": args.destination, "db": dict(args.db or {})})
+        return body, args.destination
+    fmt = args.format or ("csv" if args.output.lower().endswith(".csv") else "hdf5")
+    body.update({"format": fmt, "output": args.output, "overwrite": args.overwrite, "append": bool(args.append)})
+    output = str(Path(os.path.expanduser(args.output)).resolve())
+    if not output.lower().endswith((".csv",) if fmt == "csv" else (".h5", ".hdf5")):
+        output += ".csv" if fmt == "csv" else ".h5"
+    return body, output
+
+
+def jobfile_request(path: str | os.PathLike, plots, jobs) -> tuple[dict, str]:
+    """(the body of ExtractJobs.start, the output) of a job file, as tsdata extract -c FILE reads it: the From file
+    tab of the Extract tool runs the files Save JSON wrote. Its declared sources and destination are those of jobs
+    (the app's testsuit.toml). UsageError: what is wrong in the file."""
+    args = build_parser().parse_args(["extract", "-c", str(path)])
+    apply_config(args)
+    return extract_body(args, plots, jobs)
+
+
+def jobfile_of(body: dict, databases: dict | None = None, catalog=None) -> tuple[dict, list[str]]:
+    """The job file of an extraction of the app (the body of ExtractJobs.start), which tsdata extract -c FILE runs
+    the same (and the From file tab of the Extract tool): (its content, warnings). databases: {path of an input:
+    {source, values}}, the declared databases picked with Database... (their temporary files), written as
+    {source: <name>, <the values of its blank fields>}. A secret typed in the form is not written: catalog (the
+    declarations) names those, in the warnings."""
+    from testsuit.datatools.processing import STEPS
+    databases = databases or {}
+    warnings: list[str] = []
+    out: dict = {}
+
+    def secrets(kind: str, name: str) -> None:
+        if catalog is None:
+            return
+        try:
+            entry = catalog.entry(kind, name)
+        except Exception:       # an unknown name: tsdata says so when it runs
+            return
+        for f in entry.spec.fields:
+            if f.get("secret") and f["key"] not in entry.values:
+                warnings.append(f"'{entry.label}': its {f['label'].lower()} is not written to the file; add "
+                                f"{f['key']}: env:<VARIABLE> to it, or declare it in testsuit.toml")
+
+    inputs = []
+    for path in body.get("paths") or []:
+        db = databases.get(path)
+        if db is None:
+            inputs.append(str(path))
+            continue
+        inputs.append({"source": db["source"], **{k: str(v) for k, v in (db.get("values") or {}).items() if str(v or "").strip()}})
+        secrets("sources", db["source"])
+    out["inputs"] = inputs
+    out["param"] = [str(f) for f in body.get("fields") or []]
+    derived = [{"name": str(d.get("name") or "").strip(), "expression": str(d.get("expression") or "").strip()}
+               for d in body.get("derived") or []]
+    if any(d["name"] or d["expression"] for d in derived):
+        out["derived"] = [d for d in derived if d["name"] or d["expression"]]
+    mods = {k: str(v).strip() for k, v in (body.get("modifiers") or {}).items() if str(v or "").strip()}
+    for key, name in (("minDate", "from"), ("maxDate", "to")):
+        if key in mods:
+            out[name] = mods[key]
+    if mods.get("dateUnit", "s") != "s":
+        out["date_unit"] = mods["dateUnit"]
+    if mods.get("rename_fields_re_match"):
+        out["rename"] = [mods["rename_fields_re_match"], mods.get("rename_fields_re_replace", "")]
+    steps = []
+    for step in body.get("steps") or []:
+        spec = next((s for s in STEPS if s["type"] == step.get("type")), None)
+        if spec is None:
+            raise UsageError(f"step '{step.get('type')}': unknown")
+        keys = [p["key"] for p in spec["params"]]
+        steps.append({"type": spec["type"], **{k: str(v) for k, v in step.items() if k in keys and str(v or "").strip()}})
+    if steps:
+        out["step"] = steps
+    if str(body.get("format") or "hdf5") == "database":
+        out["destination"] = str(body.get("destination") or "")
+        given = {k: str(v) for k, v in (body.get("db") or {}).items() if str(v or "").strip()}
+        if catalog is not None:     # a secret typed is not written
+            try:
+                entry = catalog.entry("destinations", out["destination"])
+                hidden = {f["key"] for f in entry.spec.fields if f.get("secret")}
+                given = {k: v for k, v in given.items() if k not in hidden}
+            except Exception:
+                pass
+        if given:
+            out["db"] = given
+        secrets("destinations", out["destination"])
+    else:
+        out["output"] = str(body.get("output") or "")
+        out["format"] = str(body.get("format") or "hdf5")
+        out["overwrite"] = bool(body.get("overwrite"))
+        if body.get("append"):
+            out["append"] = True
+    return out, warnings
 
 
 def report(job: dict, args, what: str) -> int:
@@ -666,7 +888,7 @@ def stats_table(rows: list[dict]) -> str:
 
 
 def cmd_inspect(args, plots, jobs) -> int:
-    body = request(args, plots)
+    body = request(args, plots, jobs)
     job, stats = run_job(args, jobs, lambda: jobs.inspect(body), None)
     if stats:
         if args.csv:
@@ -683,13 +905,8 @@ def cmd_inspect(args, plots, jobs) -> int:
 
 
 def cmd_extract(args, plots, jobs) -> int:
-    body = request(args, plots)
-    fmt = args.format or ("csv" if args.output.lower().endswith(".csv") else "hdf5")
-    body.update({"format": fmt, "output": args.output, "overwrite": args.overwrite})
-    output = str(Path(os.path.expanduser(args.output)).resolve())
-    if not output.lower().endswith((".csv",) if fmt == "csv" else (".h5", ".hdf5")):
-        output += ".csv" if fmt == "csv" else ".h5"
-    job, _ = run_job(args, jobs, lambda: jobs.start(body), output)
+    body, output = extract_body(args, plots, jobs)
+    job, _ = run_job(args, jobs, lambda: jobs.start(body), output if not args.destination else None)
     return report(job, args, "written")
 
 
@@ -720,6 +937,9 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
                        'any case: "Temp_(in|out)_\\d+" (on the parameter, or on input::parameter; repeat for several)')
         p.add_argument("-q", "--quiet", action="store_true", help="no progress and no summary, only errors")
         p.add_argument("-c", "--config", metavar="FILE", help=CONFIG_HELP)
+        p.add_argument("--testsuit-toml", metavar="FILE", help="the testsuit.toml declaring the databases named in the "
+                       "inputs of the config file ({source: <name>}) and --destination (default: $TESTSUIT_CONFIG, "
+                       "./testsuit.toml, the user's)")
         if with_steps:
             p.add_argument("--from", dest="date_from", metavar="DATE", help="first time kept (on the times of the source)")
             p.add_argument("--to", dest="date_to", metavar="DATE", help="last time kept (included)")
@@ -729,6 +949,8 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
                            r"as in --rename '.*/([^/]+)$' '\1'")
             p.add_argument("--step", action="append", metavar="STEP", help="a step applied to the parameters, in the order "
                            "given (see below; repeat)")
+            p.add_argument("--derived", action="append", metavar="NAME=EXPR", help='a parameter computed from others, as '
+                           'in dT=p("T_out") - p("T_in") (repeat); with no -p, --match or --match-re, only the derived ones')
             p.add_argument("--no-progress", action="store_true", help="no progress bar (the summary still shown)")
             p.add_argument("--memory-reserve", metavar="SIZE",
                            help="memory kept free: a parameter that would leave less waits (default 1GB)")
@@ -741,6 +963,7 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
     f.add_argument("--match", action="append", metavar="GLOB", help='only those matching: "Temp*"')
     f.add_argument("--match-re", action="append", metavar="REGEX", help="only those whose whole name matches the regex")
     f.add_argument("-q", "--quiet", action="store_true", help="do not describe the inputs on stderr")
+    f.add_argument("--testsuit-toml", metavar="FILE", help="the testsuit.toml declaring the databases of the config file")
 
     i = sub.add_parser("inspect", help="rows, gaps, rate, min, max, mean and std of each parameter",
                        description="Statistics of each parameter, as a table (or --csv, --json), the steps and the date range "
@@ -754,7 +977,15 @@ def build_parser(loaded_plugins: list[str] | None = None) -> argparse.ArgumentPa
     common(e, True)
     e.add_argument("-o", "--output", metavar="FILE", help="the file to write: .h5, .hdf5 or .csv (required)")
     e.add_argument("--format", choices=["hdf5", "csv"], help="the format (default: from the suffix of the output)")
-    e.add_argument("--overwrite", action="store_true", help="replace the output if it exists")
+    e.add_argument("--overwrite", action="store_true", help="replace the output if it exists: it is renamed <name>.old "
+                   "while the new one is written, deleted once it is done, put back if the job fails or is stopped")
+    e.add_argument("--append", action="store_true", help="add to the HDF5 output if it exists: a parameter already "
+                   "there gets only data after its own (one that overlaps it, or comes before, is refused); the file "
+                   "is replaced only once the job ends, a failure leaves it as it was")
+    e.add_argument("--destination", metavar="NAME", help="write into this destination of testsuit.toml (a database) "
+                   "instead of a file")
+    e.add_argument("--db", action="append", metavar="KEY=VALUE", help="a blank field of the destination: --db database=lab "
+                   "--db table=run12 (repeat)")
     sc = sub.add_parser("sample-config", help="write a sample config file for -c",
                         description="Write a sample job file, with every option, to edit and give to -c.")
     sc.add_argument("file", nargs="?", metavar="FILE", help="the file to write (default: print it)")
@@ -829,10 +1060,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "sample-config":
             return cmd_sample_config(args)
         apply_config(args)
-        plots, jobs = new_jobs(args) if args.command != "fields" else (None, None)
+        plots, jobs = new_jobs(args) if args.command != "fields" or declared(args) else (None, None)
         if args.command == "fields":
             from testsuit.exploit.editor.plots import PlotData
-            code = cmd_fields(args, PlotData())
+            if jobs is not None:
+                args.inputs = resolve_inputs(args, jobs)
+            code = cmd_fields(args, plots or PlotData())
         elif args.command == "inspect":
             code = cmd_inspect(args, plots, jobs)
         else:
