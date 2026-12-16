@@ -70,7 +70,7 @@ export function TestdefForm({ doc, api }: { doc: Doc; api: { setData: (d: any) =
         <Field label={tr("Description")} help={help("description")} wide><Text multiline value={data.description} onChange={(v) => set("description", v)} /></Field>
       </Section>
       <Section title={tr("Description document")} collapsed={!data.description_file}
-        help={tr("A Markdown file that describes the test, rendered with the keys at generation and shipped in the datapack with the pictures, files and documents it shows: shown on the Datapacks page, the Run page and in the run report.")}
+        help={tr("A Markdown file that describes the test.\n\n- Rendered with the keys at generation.\n- Shipped in the datapack with the pictures, files and documents it shows.\n- Shown on the Datapacks page, the Run page and in the run report.")}
         actions={data.description_file ? <button className="small" onClick={() => setPreviewKey((n) => n + 1)} title={tr("Render it again, as saved")}>{tr("Refresh")}</button> : undefined}>
         <Field label={tr("Description file")} help={help("description_file")} wide
           error={descriptionPath && !files.some((f) => f.path === descriptionPath) ? tr("no file at this path in the session") : null}>
@@ -118,7 +118,7 @@ export function TestdefForm({ doc, api }: { doc: Doc; api: { setData: (d: any) =
           onOpen={setDictionary} openTitle={tr("View or edit this key file")} /></Field>
       </Section>
       <Section title={tr("Requirements")} collapsed={!(Array.isArray(data.reqs) ? data.reqs.length : data.reqs)}
-        help={tr("Requirements the test verifies, `[<source>:]<id>[@<version>]`, from the sources of `requirements.yml` at the root of the tests repository. A check of the criteria can list its own (`reqs`); a requirement listed here is verified by the run verdict. Unknown, deleted or rejected ones are problems, and fail the generation unless forced.")}>
+        help={tr("Requirements the test verifies, `[<source>:]<id>[@<version>]`, from the sources of `requirements.yml` at the root of the tests repository.\n\n- A requirement listed here is verified by the run verdict.\n- A check of the criteria can list its own (`reqs`).\n- Unknown, deleted or rejected ones are problems: they fail the generation unless forced.")}>
         <Field label={tr("Requirements")} help={help("reqs")}
           hint={reqSearch.data && (reqSearch.data.sources_file
             ? <>{trx("{0} requirement(s) from {1}: click the field and type an id, a title or a path{2}", reqSearch.data.items.length, <code>{reqSearch.data.sources_file}</code>, reqSearch.data.errors?.length ? <span className="bad-text"> · {reqSearch.data.errors.join("; ")}</span> : null)}</>
@@ -128,7 +128,7 @@ export function TestdefForm({ doc, api }: { doc: Doc; api: { setData: (d: any) =
         </Field>
       </Section>
       <Section title={tr("Keys given at each generation")} collapsed={!Object.keys(data.user_keys || {}).length}
-        help={tr("Keys the user gives each time a datapack is generated (`datapack --set name=value`, or the Generate form, where each has its field): free text, or one of a list of choices. No dictionary defines them; the generation refuses to start without them.")}>
+        help={tr("Keys the user gives each time a datapack is generated: free text, or one of a list of choices.\n\n- Given with `datapack --set name=value`, or in the Generate form (a field each).\n- No dictionary defines them.\n- The generation refuses to start without them.")}>
         <UserKeys value={data.user_keys || {}} onChange={(v) => set("user_keys", Object.keys(v).length ? v : undefined)} />
       </Section>
       <Section title={tr("Pipeline")}>

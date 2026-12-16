@@ -44,9 +44,12 @@ COMMENTS = h("Free notes for the people who maintain it (Markdown, as long as ne
 
 COMMENT_CARDS = h(
     "Comment cards: notes on the graph of the Editor, like sticky notes (Markdown), for the people who read the "
-    "pipeline. Never run nor rendered (templates in them stay as written). A card is free, or pinned to a step "
-    "(`step`): it then follows that step on the graph. `x` and `y` place it (pixels: on the graph for a free card, "
-    "from its step for a pinned one); without them the Editor places it. A card can also be given as its text only.",
+    "pipeline.\n\n"
+    "- Never run nor rendered (templates in them stay as written).\n"
+    "- A card is free, or pinned to a step (`step`): it then follows that step on the graph.\n"
+    "- `x` and `y` place it (pixels: on the graph for a free card, from its step for a pinned one); without them "
+    "the Editor places it.\n"
+    "- A card can also be given as its text only.",
     type="array", items={"anyOf": [{"type": "string"}, {
         "type": "object", "additionalProperties": False, "properties": {
             "text": h("The note (Markdown).", type="string"),
@@ -58,16 +61,21 @@ COMMENT_CARDS = h(
             "color": h("Color of the card: a name, or `#rrggbb`; none: yellow.", type="string",
                        anyOf=[{"enum": list(COMMENT_COLORS)}, {"pattern": "^#([0-9a-fA-F]{3}){1,2}$"}])}}]})
 
-STRICT_NOTE = ("Its lines run in one shell (a `cd` or `export` holds for the next lines) and it stops at the first "
-               "line that fails (`set -e`); `|| true` lets a line fail.")
+STRICT_NOTE = ("Its lines run in one shell:\n"
+               "- a `cd` or `export` holds for the next lines;\n"
+               "- it stops at the first line that fails (`set -e`); `|| true` lets a line fail.")
 
-TEMPLATE_NOTE = ("Jinja2 templates are rendered at run time: `{{ component.input_dir }}`, `{{ component.output_dir }}`, "
-                 "`{{ component.role }}`, `{{ component.host }}`, `{{ component.vars.<variable> }}`, `{{ remote_root }}`, "
-                 "`{{ run.id }}`, and every key of the datapack (`{{ scenario.duration_s }}`).")
+TEMPLATE_NOTE = ("Jinja2 templates, rendered at run time:\n"
+                 "- `{{ component.input_dir }}`, `{{ component.output_dir }}`;\n"
+                 "- `{{ component.role }}`, `{{ component.host }}`, `{{ component.vars.<variable> }}`;\n"
+                 "- `{{ remote_root }}`, `{{ run.id }}`;\n"
+                 "- every key of the datapack (`{{ scenario.duration_s }}`).")
 
-EXPECT = h("What a successful command gives. `exit`: accepted exit codes (default `[0]`, `any` for all); "
-           "`stdout` or `stderr`: a regular expression the output must match. A command that ran without the "
-           "expected result is `failed`; one that could not run or did not finish is `error`.",
+EXPECT = h("What a successful command gives:\n\n"
+           "- `exit`: accepted exit codes (default `[0]`, `any` for all);\n"
+           "- `stdout` or `stderr`: a regular expression the output must match.\n\n"
+           "A command that ran without the expected result is `failed`; one that could not run or did not finish "
+           "is `error`.",
            type="object", additionalProperties=False,
            properties={"exit": h("Accepted exit codes, or `any`.", type=["array", "integer", "string"],
                                  items={"type": ["integer", "string"]}, examples=[[0], [0, 1], "any"]),
@@ -76,9 +84,10 @@ EXPECT = h("What a successful command gives. `exit`: accepted exit codes (defaul
            defaultSnippets=[{"label": "exit codes", "body": {"exit": [0]}}])
 
 HTTP = h(
-    "An HTTP request (a REST API call): a URL, or a mapping. Sent from the sequencer host, or with `via` from "
-    "another component (with curl there). It passes when the answer is the expected one: by default a status "
-    "below 400. Templates allowed in every field.",
+    "An HTTP request (a REST API call): a URL, or a mapping.\n\n"
+    "- Sent from the sequencer host, or with `via` from another component (with curl there).\n"
+    "- Passes when the answer is the expected one: by default a status below 400.\n"
+    "- Templates allowed in every field.",
     type=["string", "object"], additionalProperties=False,
     properties={
         "url": h("The URL (`{{ component.vars.api }}/jobs`).", type="string"),
@@ -92,21 +101,27 @@ HTTP = h(
         "json": h("JSON body (sets `Content-Type: application/json`).", type=["object", "array", "string", "number", "boolean"]),
         "body": h("Raw body, as written.", type="string"),
         "body_file": h("Send a file's bytes as the body, as they are (like `curl --data-binary @file`; sets "
-                       "`Content-Type: application/octet-stream` unless a header gives it). The path can hold keys. "
-                       "It is read where the request is sent from: on the sequencer host, a relative path is in the "
-                       "run folder (`{{ run.dir }}`: the datapack's files), and only an absolute one works outside a "
-                       "run (by hand, status probes); with `via`, on that component (curl reads it there). Only one of "
-                       "`json`, `body` and `body_file`. The Run page shows the upload's progress.", type="string",
+                       "`Content-Type: application/octet-stream` unless a header gives it).\n\n"
+                       "- The path can hold keys.\n"
+                       "- Read where the request is sent from. On the sequencer host, a relative path is in the run "
+                       "folder (`{{ run.dir }}`: the datapack's files); only an absolute one works outside a run (by "
+                       "hand, status probes).\n"
+                       "- With `via`, read on that component (curl reads it there).\n"
+                       "- Only one of `json`, `body` and `body_file`.\n"
+                       "- The Run page shows the upload's progress.", type="string",
                        examples=["payload.bin", "{{ component.input_dir }}/firmware.bin"]),
         "timeout": h("How long the request may take (default 30 s): `30s`, `5m`. When given, it is the request's "
                      "limit, over the command's or step's `timeout`.", type=["string", "number"], examples=["30s", "5m"]),
         "verify": h("Check the server's TLS certificate (default true; false for a self-signed lab server).",
                     type="boolean"),
-        "extract": h("Take a part of the JSON answer, with a jq expression: a path (`.state`, `.jobs[0].state`, "
-                     "`.jobs[-1]`, `.jobs[].id`: a list, `.\"a key\".x`) or any jq filter, over several lines if need be "
-                     "(`.jobs | map(select(.state == \"run\")) | length`). An expression giving several values gives "
-                     "the list of them, none gives null. The expectations, a probe's states and the logs see that part "
-                     "(a string as is, like `jq -r`, anything else as JSON); `save` keeps the whole answer.",
+        "extract": h("Take a part of the JSON answer, with a jq expression:\n\n"
+                     "- a path: `.state`, `.jobs[0].state`, `.jobs[-1]`, `.jobs[].id` (a list), `.\"a key\".x`;\n"
+                     "- or any jq filter, over several lines if need be "
+                     "(`.jobs | map(select(.state == \"run\")) | length`).\n\n"
+                     "- Several values give the list of them, none gives null.\n"
+                     "- The expectations, a probe's states and the logs see that part (a string as is, like `jq -r`, "
+                     "anything else as JSON).\n"
+                     "- `save` keeps the whole answer.",
                      type="string", examples=[".status.state", ".jobs[0].state", ".items[].name",
                                               '.jobs | map(select(.state == "run")) | length']),
         "expect": h("The expected answer (default: a status below 400).", type="object", additionalProperties=False,
@@ -142,10 +157,10 @@ WAIT_KINDS = {
     "cmd": h("A shell command run on the component until it exits with 0.", type="string"),
 }
 
-WAIT_FOR = h("Wait until a check passes, polling every `interval` (default 0.5 s) until `timeout` "
-             "(default 60 s, then the step is `error`). Exactly one check kind: " +
-             ", ".join(f"`{k}`" for k in WAIT_KINDS) + ", or a plugin ready check. "
-             "`slot` names the slot checked when the step has none.",
+WAIT_FOR = h("Wait until a check passes.\n\n"
+             "- Polls every `interval` (default 0.5 s) until `timeout` (default 60 s, then the step is `error`).\n"
+             "- Exactly one check kind: " + ", ".join(f"`{k}`" for k in WAIT_KINDS) + ", or a plugin ready check.\n"
+             "- `slot` names the slot checked when the step has none.",
              type="object",
              properties={**WAIT_KINDS, "timeout": DURATION, "interval": DURATION,
                          "slot": h("The slot checked (in a step without `slot`).", type="string")},
@@ -158,14 +173,16 @@ WAIT_FOR = h("Wait until a check passes, polling every `interval` (default 0.5 s
                                                    "timeout": "30s"}}])
 
 PYTHON = h("A Python script, run like a shell command: on the component, or on the sequencer host for a step "
-           "without one (with the daemon's interpreter). Give `script` (a path on the target, usually an input of the "
-           "component) or inline `code`. The keys of the step are in the JSON file named by `TSQ_KEYS`, and already "
-           "loaded as `keys` in the script. Exit 0 succeeds, as for `run` (`expect`, `timeout`, `detach` apply); an "
-           "uncaught exception makes the step `error`, not `failed`.", type="object", additionalProperties=False,
+           "without one (with the daemon's interpreter).\n\n"
+           "- Give `script` (a path on the target, usually an input of the component) or inline `code`.\n"
+           "- The keys of the step are in the JSON file named by `TSQ_KEYS`, and already loaded as `keys` in the "
+           "script.\n"
+           "- Exit 0 succeeds, as for `run` (`expect`, `timeout`, `detach` apply).\n"
+           "- An uncaught exception makes the step `error`, not `failed`.", type="object", additionalProperties=False,
            properties={
                "script": h("Path of the script on the target: `{{ component.input_dir }}/check.py` for a script "
                            "deployed with the component's inputs, or relative to the run folder on the sequencer "
-                           "host. " + TEMPLATE_NOTE, type="string"),
+                           "host.\n\n" + TEMPLATE_NOTE, type="string"),
                "code": h("Inline Python code (not a template: read the keys from `keys`). `sys.exit(1)` fails "
                          "the step.", type="string"),
                "args": h("Arguments of the script (`sys.argv[1:]`), templates allowed.", type="array",
@@ -188,16 +205,17 @@ COMMAND = h(
     "- a plugin step type, given by its name.\n\n" + TEMPLATE_NOTE,
     type="object",
     properties={
-        "run": h("Shell command run on the component. " + STRICT_NOTE + " " + TEMPLATE_NOTE, type="string"),
+        "run": h("Shell command run on the component.\n\n" + STRICT_NOTE + "\n\n" + TEMPLATE_NOTE, type="string"),
         "python": PYTHON,
         "http": HTTP,
         "detach": h("Start the command and go on without waiting for it to end (a server, a simulation). "
                     "Its processes are recorded, then stopped by `signal` or `kill`.", type="boolean"),
         "via": h("Run the command on another component, for a component the sequencer cannot reach itself (in a "
-                 "sub-network behind the stage server): a role of its stage (`stage_server`), else of an ad hoc component, or another host. It "
-                 "gets `{{ component.host }}` (this component) and `{{ via.host }}`; its processes are recorded "
-                 "there, so `signal`, `kill` and the end of the run stop them. A `run` or `http` command (sent with curl "
-                 "from there).",
+                 "sub-network behind the stage server).\n\n"
+                 "- Names a role of its stage (`stage_server`), else of an ad hoc component, or another host.\n"
+                 "- The command gets `{{ component.host }}` (this component) and `{{ via.host }}`.\n"
+                 "- Its processes are recorded there, so `signal`, `kill` and the end of the run stop them.\n"
+                 "- A `run` or `http` command (sent with curl from there).",
                  type="string"),
         "timeout": DURATION,
         "expect": EXPECT,
@@ -259,23 +277,28 @@ PROBE_CHECK = h(
     defaultSnippets=[{"label": "HTTP request", "body": {"http": {"url": "${1:http://{{ component.host }}:8080/health}"}}},
                      {"label": "shell command", "body": {"run": "${1:systemctl is-active my-service}"}}])
 STATUS = h(
-    "How the state monitor finds the component's state (section 7.5): a `probe` command whose output and exit "
-    "status are matched against `states`, first match wins. `interval`: time between probes (default 30 s, "
-    "more often during runs).",
+    "How the state monitor finds the component's state (section 7.5).\n\n"
+    "- `probe`: a command whose output and exit status are matched against `states`, first match wins.\n"
+    "- `interval`: time between probes (default 30 s, more often during runs).",
     type="object",
     properties={
-        "probe": h("The probe: `{run: <shell command>}`, `{http: <request>}` (its states match the answer's body; "
-                   "`exit` is 0 when the answer is the expected one, else the HTTP status), a plugin state probe, or "
-                   "`{run: [...]}`: several checks of any of these kinds, mixed (a shell command and a REST call).",
+        "probe": h("The probe, one of:\n\n"
+                   "- `{run: <shell command>}`;\n"
+                   "- `{http: <request>}`: its states match the answer's body; `exit` is 0 when the answer is the "
+                   "expected one, else the HTTP status;\n"
+                   "- a plugin state probe;\n"
+                   "- `{run: [...]}`: several checks of any of these kinds, mixed (a shell command and a REST call).",
                    type="object", properties={"run": h("Shell command run on the component (locally with "
-                                                       "`transport: local`, on the `via` component with `via`). "
+                                                       "`transport: local`, on the `via` component with `via`).\n\n"
                                                        "A list: several checks, each run whatever the others gave, "
-                                                       "of any kind: a shell command (each in a shell of its own, OK "
-                                                       "when it exits with 0), `{http: <request>}` (OK when its answer "
-                                                       "is the expected one), a plugin state probe, each with its own "
-                                                       "`timeout` if needed. The rules match their outputs (a request: "
-                                                       "its body) one after the other, `exit` rules the first non-zero "
-                                                       "exit status (a request: its HTTP status). " + STRICT_NOTE,
+                                                       "each with its own `timeout` if needed:\n"
+                                                       "- a shell command: each in a shell of its own, OK when it "
+                                                       "exits with 0;\n"
+                                                       "- `{http: <request>}`: OK when its answer is the expected one;\n"
+                                                       "- a plugin state probe.\n\n"
+                                                       "The rules match their outputs (a request: its body) one after "
+                                                       "the other; `exit` rules the first non-zero exit status (a "
+                                                       "request: its HTTP status).\n\n" + STRICT_NOTE,
                                                        type=["string", "array"],
                                                        items={"anyOf": [{"type": "string"}, PROBE_CHECK]}),
                                               "http": HTTP, "timeout": DURATION}),
@@ -288,10 +311,12 @@ STATUS = h(
                     additionalProperties=False),
         "interval": DURATION,
         "via": h("Run the probe on another component, for a component the sequencer cannot reach itself (in a "
-                 "sub-network behind the stage server): a role of its stage (`stage_server`), else of an ad hoc component, or another host. Its "
-                 "commands get `{{ component.host }}` (the component probed) and `{{ via.host }}`; the self-test's "
-                 "`run` checks run there too. Map a powered-off component to `idle` in `states`, not `offline`, "
-                 "so that its stage stays available.", type="string"),
+                 "sub-network behind the stage server).\n\n"
+                 "- Names a role of its stage (`stage_server`), else of an ad hoc component, or another host.\n"
+                 "- Its commands get `{{ component.host }}` (the component probed) and `{{ via.host }}`.\n"
+                 "- The self-test's `run` checks run there too.\n"
+                 "- Map a powered-off component to `idle` in `states`, not `offline`, so that its stage stays "
+                 "available.", type="string"),
         "builtin": h("`linux_system`: `offline` when the transport fails, `running` while processes the "
                      "sequencer started are alive, `idle` otherwise.", type="string", enum=["linux_system"]),
         "comments": COMMENTS,
@@ -310,12 +335,13 @@ STATUS = h(
 
 SELFTEST = h(
     "Checks run on every bound component before each run, once its resources are locked and before anything is "
-    "deployed (section 7.6). A component adds to its parent's checks; a check with the same `id` replaces it. "
-    "When a check fails, nothing is deployed and the run goes back to the queue.",
+    "deployed (section 7.6).\n\n"
+    "- A component adds to its parent's checks; a check with the same `id` replaces it.\n"
+    "- When a check fails, nothing is deployed and the run goes back to the queue.",
     type="array",
     items={"type": "object", "required": ["id"],
            "properties": {"id": h("Name of the check, unique in the component chain.", type="string"),
-                          "run": h("Shell command run on the component: exit 0 passes. " + STRICT_NOTE, type="string"),
+                          "run": h("Shell command run on the component: exit 0 passes.\n\n" + STRICT_NOTE, type="string"),
                           "timeout": DURATION, "expect": EXPECT,
                           "builtin": h("A built-in check: `status`, `login`, `remote_root`, `disk`, `clock`.",
                                        type="string", enum=["status", "login", "remote_root", "disk", "clock"])},
@@ -331,10 +357,11 @@ COMPONENT = h(
         "extends": h("The parent class: `linux_system` for anything reachable over SSH (deploy, collect and "
                      "kill built in), `component` for something that is not a Linux system (a switch, an instrument "
                      "driven through its own API), or another class of the library.", type="string"),
-        "roles": h("The roles it supports (section 7.2): it must implement every command each lists. Inherited by "
-                   "the classes extending it, unless they list their own. A host extending a class with "
-                   "one role has that role; with several, it picks one with `tsq_role`. Leave out for a base "
-                   "class (`rpi5` hardware) whose hosts give their role.", type="array",
+        "roles": h("The roles it supports (section 7.2): it must implement every command each lists.\n\n"
+                   "- Inherited by the classes extending it, unless they list their own.\n"
+                   "- A host extending a class with one role has that role; with several, it picks one with "
+                   "`tsq_role`.\n"
+                   "- Leave out for a base class (`rpi5` hardware) whose hosts give their role.", type="array",
                    items={"type": "string"}),
         "description": h("What this class is: shown in the Editor when a lab component extends it.", type="string"),
         "transport": h("How the sequencer talks to this component: `ssh` (default), `local` (on the "
@@ -394,9 +421,12 @@ ROLE = h(
                             "description": h("What it is and how to make it (Markdown, as long as needed): shown in "
                                              "the Editor next to the datapack input.", type="string")})),
         "outputs": h("The outputs a component of this role is foreseen to produce, in its output folder once "
-                     "collected (section 4.2): exploit steps propose them as data. A mandatory one (the default) "
-                     "missing after a `collect` fails that step; an optional one is only listed. A role extending "
-                     "another one adds to its outputs, or redefines one by name.", type="array", items=h(
+                     "collected (section 4.2).\n\n"
+                     "- Exploit steps propose them as data.\n"
+                     "- A mandatory one (the default) missing after a `collect` fails that step; an optional one "
+                     "is only listed.\n"
+                     "- A role extending another one adds to its outputs, or redefines one by name.",
+                     type="array", items=h(
                          "An output the role foresees.", type="object", required=["name"], additionalProperties=False,
                          properties={
                              "name": h("Its path in the component's output folder, or a glob pattern (`telemetry.csv`, "
@@ -435,10 +465,12 @@ LOCK = h("Lock mode: `exclusive` (default): one datapack at a time; `shared`: se
          type="string", enum=["exclusive", "shared", "none"])
 
 VARS = {
-    "ansible_host": h("Address the sequencer connects to: an IP address, a DNS name, or a name of the lab's host "
-                      "names (`tsq_hosts` in `all.vars`), which the sequencer translates to its address (default: "
-                      "the host's name in the inventory). Commands get the address as `{{ component.host }}`, and "
-                      "the name as `{{ component.host_alias }}`.",
+    "ansible_host": h("Address the sequencer connects to (default: the host's name in the inventory):\n\n"
+                      "- an IP address or a DNS name;\n"
+                      "- or a name of the lab's host names (`tsq_hosts` in `all.vars`), which the sequencer "
+                      "translates to its address.\n\n"
+                      "Commands get the address as `{{ component.host }}`, and the name as "
+                      "`{{ component.host_alias }}`.",
                       type="string", examples=["10.42.1.10", "localhost", "bench-pi"]),
     "ansible_user": h("SSH user (key-based authentication only).", type="string", examples=["tsq"]),
     "ansible_port": h("SSH port (default 22).", type="integer"),
@@ -468,23 +500,26 @@ VARS = {
         type=["string", "array"], items={"type": "string"},
         examples=["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...", "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8"]),
     "tsq_ssh_jump": h(
-        "Host the SSH login goes through, like `ssh -J`: for a component the sequencer does not reach itself. "
-        "Applies to the built-in commands (`deploy`, `collect`, `kill`, `push`, `pull`) and custom SSH (`run`) "
-        "commands, probes included; not to HTTP commands, which keep their `via` (*Send it from*). "
-        "Each host logs in with its own credentials (`ansible_user`, key, port, `tsq_ssh_host_key`). "
-        "The jump host needs no setup but TCP forwarding (on by default). "
-        "On a stage group, applies to all its hosts but the jump host.",
+        "Host the SSH login goes through, like `ssh -J`: for a component the sequencer does not reach itself.\n\n"
+        "- Applies to the built-in commands (`deploy`, `collect`, `kill`, `push`, `pull`) and custom SSH (`run`) "
+        "commands, probes included.\n"
+        "- Not to HTTP commands, which keep their `via` (*Send it from*).\n"
+        "- Each host logs in with its own credentials (`ansible_user`, key, port, `tsq_ssh_host_key`).\n"
+        "- The jump host needs no setup but TCP forwarding (on by default).\n"
+        "- On a stage group, applies to all its hosts but the jump host.",
         type="string", examples=["stage_server", "bastion"]),
     "tsq_file_transfer": h(
-        "How `deploy`, `collect`, `push` and `pull` copy files over SSH: `auto` (default) uses SFTP, and scp when the "
-        "host has no SFTP server (Dropbear without one, an image you cannot change); `sftp` or `scp` forces one. "
-        "scp needs the `scp` command on the host.",
+        "How `deploy`, `collect`, `push` and `pull` copy files over SSH:\n\n"
+        "- `auto` (default): SFTP, and scp when the host has no SFTP server (Dropbear without one, an image you "
+        "cannot change);\n"
+        "- `sftp` or `scp` forces one (scp needs the `scp` command on the host).",
         type="string", enum=["auto", "sftp", "scp"]),
-    "tsq_role": h("Role of the component, a role of the lab library (section 7.1): the commands it must implement. "
-                  "Not needed when the component it extends supports one role (it has that one); one of them when "
-                  "it supports several; any role when it lists none. Datapacks bind their slots by "
-                  "role (`role: pilot` binds a host with role pilot, or a role extending it, in the stage). Several "
-                  "components of a stage can have the same role: each slot gets its own.",
+    "tsq_role": h("Role of the component, a role of the lab library (section 7.1): the commands it must implement.\n\n"
+                  "- Not needed when the component it extends supports one role (it has that one).\n"
+                  "- One of them when it supports several; any role when it lists none.\n"
+                  "- Datapacks bind their slots by role (`role: pilot` binds a host with role pilot, or a role "
+                  "extending it, in the stage).\n"
+                  "- Several components of a stage can have the same role: each slot gets its own.",
                   type="string"),
     "tsq_extends": h("The component class this host is (section 7.2): a class of the library, or another host. "
                      "It gives the implementations of the commands, the status probe and the self-test "
@@ -494,19 +529,23 @@ VARS = {
                   "listing `tags` only binds to a component or stage having them all. The id is always a tag.",
                   type="array", items={"type": "string"}, examples=[["calibrated", "rev_b"]]),
     "tsq_label": h("Name shown in the UI and the CLI (default: the host name).", type="string"),
-    "tsq_serial": h("Serial number of the piece of hardware this host is (optional), shown on the Infra tab and in "
-                    "run reports, given to commands as `{{ component.serial }}`. Set on the host itself: a group's is "
-                    "not inherited. Documentation only: no command, lock or binding depends on it.",
+    "tsq_serial": h("Serial number of the piece of hardware this host is (optional).\n\n"
+                    "- Shown on the Infra tab and in run reports; given to commands as `{{ component.serial }}`.\n"
+                    "- Set on the host itself: a group's is not inherited.\n"
+                    "- Documentation only: no command, lock or binding depends on it.",
                     type=["string", "integer"], examples=["SN-2026-00042"]),
-    "tsq_icon": h("How the Lab view draws the component: one of the pictures it has ("
-                  + ", ".join(f"`{i}`" for i in ICONS) + "), or an image file of the lab repository ("
-                  + ", ".join(ICON_EXTENSIONS) + "), relative to the inventory. Default: a plain box. Set on a group, "
-                  "it applies to its hosts.", type="string", examples=["switch", "icons/front_board.png"]),
+    "tsq_icon": h("How the Lab view draws the component (default: a plain box):\n\n"
+                  "- one of the pictures it has: " + ", ".join(f"`{i}`" for i in ICONS) + ";\n"
+                  "- or an image file of the lab repository (" + ", ".join(ICON_EXTENSIONS) + "), relative to the "
+                  "inventory.\n\n"
+                  "Set on a group, it applies to its hosts.", type="string", examples=["switch", "icons/front_board.png"]),
     "tsq_links": h("The components it is wired to that its configuration does not show, drawn as links on the Lab view "
-                   "(a tap between a switch and a board, a serial cable). Links its commands and probe give "
-                   "(`via`, `{{ stage.roles.<role> }}`, `{{ lab.components.<host> }}`) are drawn without it. A list "
-                   "of hosts, or a mapping host: label. For the diagram only: the sequencer does nothing with "
-                   "these links (no command, probe, lock or binding uses them).",
+                   "(a tap between a switch and a board, a serial cable).\n\n"
+                   "- A list of hosts, or a mapping host: label.\n"
+                   "- Links its commands and probe give (`via`, `{{ stage.roles.<role> }}`, "
+                   "`{{ lab.components.<host> }}`) are drawn without it.\n"
+                   "- For the diagram only: the sequencer does nothing with these links (no command, probe, lock or "
+                   "binding uses them).",
                    type=["array", "object", "string"], items={"type": "string"},
                    additionalProperties={"type": "string"}, examples=[["switch_1"], {"au": "USB GPIO adapter"}]),
     "tsq_description": h("What it is, shown in the editor and on the Infra tab: in `all.vars`, the lab; on a stage "
@@ -529,9 +568,11 @@ VARS = {
                      type="object"),
 }
 
-HOST_VARS = h("Variables of a host. `tsq_` variables are the sequencer's; any other variable is kept and reachable "
-              "in templates as `{{ component.vars.<name> }}`. A variable can hold keys of its own (`custom_grp: {keyA: v}`, "
-              "or `custom_grp.keyA: v`), read as `{{ component.vars.custom_grp.keyA }}`.", type=["object", "null"], properties=VARS,
+HOST_VARS = h("Variables of a host.\n\n"
+              "- `tsq_` variables are the sequencer's.\n"
+              "- Any other variable is kept, reachable in templates as `{{ component.vars.<name> }}`.\n"
+              "- A variable can hold keys of its own (`custom_grp: {keyA: v}`, or `custom_grp.keyA: v`), read as "
+              "`{{ component.vars.custom_grp.keyA }}`.", type=["object", "null"], properties=VARS,
               defaultSnippets=[{"label": "SSH host", "body": {"ansible_host": "${1:10.0.0.10}",
                                                               "tsq_role": "${2:role}"}},
                                {"label": "local process", "body": {"ansible_host": "localhost", "tsq_transport": "local",
@@ -574,13 +615,14 @@ INVENTORY = {
                                              examples=[["roles/", "classes/"]]),
                                              "tsq_hosts": h(
                                              "The lab's host names: a table `name: address` (an IP address or a "
-                                             "DNS name). A component's address (`ansible_host`) can be one of "
-                                             "these names: the sequencer translates it itself wherever it uses "
-                                             "the address (SSH, HTTP calls, `{{ component.host }}` in commands, "
-                                             "so a command run from another machine still gets the real address). "
-                                             "Nothing is written to `/etc/hosts`, and other programs on the "
-                                             "sequencer host do not know these names. A command can read any of "
-                                             "them: `{{ lab.hosts.<name> }}`.",
+                                             "DNS name).\n\n"
+                                             "- A component's address (`ansible_host`) can be one of these names.\n"
+                                             "- The sequencer translates it itself wherever it uses the address "
+                                             "(SSH, HTTP calls, `{{ component.host }}` in commands, so a command "
+                                             "run from another machine still gets the real address).\n"
+                                             "- Nothing is written to `/etc/hosts`: other programs on the "
+                                             "sequencer host do not know these names.\n"
+                                             "- A command can read any of them: `{{ lab.hosts.<name> }}`.",
                                              type=["object", "null"], additionalProperties={"type": "string"},
                                              examples=[{"bench-pi": "10.0.1.20", "psu-a": "10.0.1.31"}])}),
                                "hosts": h("Ad hoc components: in no stage, bound by role on their own "
@@ -706,10 +748,12 @@ SETUP = {
 # ── datapack side: test definition and pipeline ────────────────────────────
 
 EXPLOIT = h("Check criteria (mexploit scenarios) on outputs of the run: exploit_runner on the sequencer host, after "
-            "the steps that produce the data. Succeeded when every check is met, failed when one is not, error when "
-            "they cannot be run (no data, a crash). The datapack holds only the criteria its exploit steps name; the "
-            "report and each check's status are kept with the run (`data/_sequencer/exploit/<step>/`). No `slot` "
-            "nor `for_each`.", type="object", required=["criteria", "data"], additionalProperties=False,
+            "the steps that produce the data.\n\n"
+            "- Succeeded when every check is met, failed when one is not, error when they cannot be run (no data, "
+            "a crash).\n"
+            "- The datapack holds only the criteria its exploit steps name.\n"
+            "- The report and each check's status are kept with the run (`data/_sequencer/exploit/<step>/`).\n"
+            "- No `slot` nor `for_each`.", type="object", required=["criteria", "data"], additionalProperties=False,
             properties={
                 "criteria": h("Scenario folders (holding `*.mexploit.yml` files), or folders of them, relative to the "
                               "test definition. Not a template: the criteria a step checks are known before the run.",
@@ -725,11 +769,12 @@ EXPLOIT = h("Check criteria (mexploit scenarios) on outputs of the run: exploit_
             defaultSnippets=[{"label": "criteria on outputs", "body": {
                 "criteria": ["criteria/${1:name}"], "data": ["${2:test_run}:${3:slot}/output/${4:*.csv}"]}}])
 
-MANUAL = h("An operation a person does on the bench (plug a cable, press a button): the run waits for the operator. "
-           "The Run page opens a dialog with its text and pictures, the All runs list flags the run; the operator "
-           "ticks every check or bypasses it with a reason, may comment each and the whole, then answers Done "
-           "(succeeded), Failed (failed, with the reason) or Redo from one of `redo_from`. No answer within the "
-           "step's `timeout`: error. No `slot` nor `for_each`.", type="object", additionalProperties=False,
+MANUAL = h("An operation a person does on the bench (plug a cable, press a button): the run waits for the operator.\n\n"
+           "- The Run page opens a dialog with its text and pictures; the All runs list flags the run.\n"
+           "- The operator ticks every check or bypasses it with a reason, and may comment each and the whole.\n"
+           "- Then answers Done (succeeded), Failed (failed, with the reason) or Redo from one of `redo_from`.\n"
+           "- No answer within the step's `timeout`: error.\n"
+           "- No `slot` nor `for_each`.", type="object", additionalProperties=False,
            properties={
                "title": h("Title of the dialog (default: the step id).", type="string"),
                "text": h("What to do, in Markdown (`**bold**`, lists, links, headings). A picture "
@@ -753,7 +798,7 @@ STEP_FIELDS = {
                   "every slot of the phase, or a role.", type=["array", "string"], items={"type": "string"},
                   examples=["slots"]),
     "do": h("A command of the slot's role, as its lab component implements it (`deploy`, `start`, `ready`, `stop`, `collect`...).", type="string"),
-    "run": h("An inline shell command, on the component (or in the run folder on the sequencer host without one). "
+    "run": h("An inline shell command, on the component (or in the run folder on the sequencer host without one).\n\n"
              + TEMPLATE_NOTE, type="string"),
     "python": PYTHON,
     "http": HTTP,
@@ -767,10 +812,12 @@ STEP_FIELDS = {
                type=["string", "number"]),
     "wait_for": WAIT_FOR,
     "uses": h("Run a sub-pipeline (`pipeline.subpipelines`, or an included file) as one step.", type="string"),
-    "with": h("Parameters: of the sub-pipeline (`uses`), read as `params.*` in it; of the lab command (`do`), those "
-              "its role declares, by name (never a plain key); keys of the exploit criteria (`exploit`), as "
-              "`params.<name>` (a plain key the test does not define: a warning). Values are templates, rendered at "
-              "run time with the step's keys.", type="object"),
+    "with": h("Parameters, by the kind of step:\n\n"
+              "- `uses`: of the sub-pipeline, read as `params.*` in it;\n"
+              "- `do`: those the role of the lab command declares, by name (never a plain key);\n"
+              "- `exploit`: keys of the criteria, as `params.<name>` (a plain key the test does not define: a "
+              "warning).\n\n"
+              "Values are templates, rendered at run time with the step's keys.", type="object"),
     "needs": h("Steps that must have ended successfully before this one starts: the edges of the graph. A step "
                "with no `needs` starts with the phase.", type="array", items={"type": "string"}),
     "if": h("Run the step only when this expression is true, otherwise it is `skipped`: `succeeded('<step>')`, "
@@ -785,10 +832,11 @@ STEP_FIELDS = {
                            "verdict still counts (`false` stops them).",
                            type="boolean"),
     "breakpoint": h("Pause the run after this step for the operator's Next (step mode `breakpoints`, on by default "
-                    "when the pipeline writes one): `manual` (the default) only when an operator marks it during the "
-                    "run, `always` after every run of it, `on_error` when it failed or is in error (even with "
-                    "`continue_on_error`). A skipped step never pauses, nor a finally step. An operator can clear it "
-                    "for one run.", type="string", enum=["manual", "always", "on_error"]),
+                    "when the pipeline writes one):\n\n"
+                    "- `manual` (the default): only when an operator marks it during the run;\n"
+                    "- `always`: after every run of it;\n"
+                    "- `on_error`: when it failed or is in error (even with `continue_on_error`).\n\n"
+                    "A skipped step never pauses, nor a finally step. An operator can clear it for one run.", type="string", enum=["manual", "always", "on_error"]),
     "env": h("Environment variables of the step's command.", type="object"),
 }
 
@@ -860,13 +908,16 @@ TESTDEF = {
         "name": h("Readable name.", type="string"),
         "description": h("What the test checks, in a few words.", type="string"),
         "description_file": h(
-            "The description document of the test: a Markdown file, relative to this file, rendered with the keys "
-            "(`{{ key }}`) at generation and shipped in the datapack with everything it shows. Pictures "
-            "`![alt](path)`, links `[text](path)` and includes `@include{path}` (alone on a line: Markdown, text, "
-            "picture, PDF, Word, Excel or PowerPoint file) name a web address, or a local path: relative to the file "
-            "naming it, absolute, `workspace:<path>` (root of the tests repository) or `{{ <dataset>.path }}/<path>` "
-            "(a dataset of the baseline). Local contents are copied into the datapack; a missing one fails the "
-            "generation. Shown on the Datapacks page, the Run page and in the run report.", type="string"),
+            "The description document of the test: a Markdown file, relative to this file.\n\n"
+            "- Rendered with the keys (`{{ key }}`) at generation, and shipped in the datapack with everything it "
+            "shows.\n"
+            "- Shown on the Datapacks page, the Run page and in the run report.\n\n"
+            "Pictures `![alt](path)`, links `[text](path)` and includes `@include{path}` (alone on a line: Markdown, "
+            "text, picture, PDF, Word, Excel or PowerPoint file) name a web address, or a local path:\n"
+            "- relative to the file naming it, or absolute;\n"
+            "- `workspace:<path>`: from the root of the tests repository;\n"
+            "- `{{ <dataset>.path }}/<path>`: in a dataset of the baseline.\n\n"
+            "Local contents are copied into the datapack; a missing one fails the generation.", type="string"),
         "setup_file": h("The setup file, relative to this file.", type="string"),
         "setup_config": h("The setup configuration used (`datapack --setup-config` can choose another).",
                           type="string"),
@@ -879,8 +930,10 @@ TESTDEF = {
                                "choices": h("The values it can take (a list to pick from); none: free text.",
                                             type="array")})),
         "reqs": h("Requirements the test verifies, `[<source>:]<id>[@<version>]`, from the sources of `requirements.yml` "
-                  "at the root of the tests repository (its checks can list their own with `reqs`). Verified by the "
-                  "run verdict: list a requirement on the checks that verify it when there are some.",
+                  "at the root of the tests repository.\n\n"
+                  "- Verified by the run verdict.\n"
+                  "- Its checks can list their own with `reqs`: list a requirement on the checks that verify it "
+                  "when there are some.",
                   type="array", items={"type": "string"}),
         "pipeline": PIPELINE,
     },
@@ -940,17 +993,20 @@ SOURCE = h(
                      "(`testsuit.reqs.register_req_backend`).", type="string"),
         "label": h("A readable name, shown in the source picker.", type="string"),
         "options": h("Options of the backend (a URL, a project, a file...).", type="object"),
-        "credentials": h("Credentials of the backend, by name, each read on the machine that reads the source: "
-                         "`env:<VARIABLE>` (an environment variable) or `file:<path>` (the content of a file, such as "
-                         "a Docker secret `/run/secrets/<name>`; relative to this file). A value written here is "
-                         "refused. A reference can use the variables (`env:ALM_TOKEN_{{ subsystem }}`).",
+        "credentials": h("Credentials of the backend, by name, each read on the machine that reads the source:\n\n"
+                         "- `env:<VARIABLE>`: an environment variable;\n"
+                         "- `file:<path>`: the content of a file, such as a Docker secret `/run/secrets/<name>` "
+                         "(relative to this file).\n\n"
+                         "A value written here is refused. A reference can use the variables "
+                         "(`env:ALM_TOKEN_{{ subsystem }}`).",
                          type="object", additionalProperties=h("`env:<VARIABLE>` or `file:<path>`", type="string",
                                                                pattern="^(env:([A-Za-z_][A-Za-z0-9_]*|.*\\{\\{.*)|file:.+)$")),
         "vars": h("Variables of the source, by name: `{{ name }}` in its options (`$name` in the jq expressions of "
-                  "the rest backend). A value can be a Jinja2 expression of the datapack keys, with a fallback for where "
-                  "there are none (`{{ sut.version | default('3.2') }}`: the Editor's coverage view). "
-                  "`{value, mandatory: true}`: it must have a value, and is the context of the requirements, shown with "
-                  "them and recorded in the datapack (a branch, a version).",
+                  "the rest backend).\n\n"
+                  "- A value can be a Jinja2 expression of the datapack keys, with a fallback for where there are none "
+                  "(`{{ sut.version | default('3.2') }}`: the Editor's coverage view).\n"
+                  "- `{value, mandatory: true}`: it must have a value, and is the context of the requirements, shown "
+                  "with them and recorded in the datapack (a branch, a version).",
                   type="object", propertyNames={"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
                   additionalProperties={"anyOf": [
                       {"type": ["string", "number", "boolean", "null"]},
@@ -968,7 +1024,7 @@ CLASS = h(
         "backend": SOURCE["properties"]["backend"], "label": h("A readable name; a source of it can have its own.", type="string"),
         "description": h("What the class is for, shown when a source picks it.", type="string"),
         "options": SOURCE["properties"]["options"], "dynamic_tags": DYNAMIC_TAGS,
-        "credentials": h(SOURCE["properties"]["credentials"]["description"] + " Usually named after a class variable: "
+        "credentials": h(SOURCE["properties"]["credentials"]["description"] + "\n\nUsually named after a class variable: "
                          "`env:ALM_TOKEN_{{ subsystem }}`.", type="object",
                          additionalProperties=SOURCE["properties"]["credentials"]["additionalProperties"]),
         "vars": h("The class variables, by name: `{{ name }}` in the options and credentials (`$name` in jq). Each "

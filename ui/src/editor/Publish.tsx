@@ -173,7 +173,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
           <Text mono value={tag} onChange={setTag} placeholder="none" />
         </Field>
       </div>
-      <CredentialsFields creds={creds} help={tr("Your own, needed for every push and its tag: used for this push only, never stored, given to git through its askpass, then forgotten. A push is refused without them.")} />
+      <CredentialsFields creds={creds} help={tr("Your own, needed for every push and its tag.\n\n- Used for this push only, never stored.\n- Given to git through its askpass, then forgotten.\n- A push is refused without them.")} />
     </Dialog>
   );
 }

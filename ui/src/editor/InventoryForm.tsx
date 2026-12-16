@@ -315,7 +315,7 @@ function DefaultsForm({ inv, update }: { inv: Inv; update: (fn: (d: Inv) => void
         hint={tr("names a component's Address field can use: the sequencer translates them itself")}>
         <HostNames value={vars.tsq_hosts} onChange={(v) => set("tsq_hosts", v)} usedBy={(n) => allHosts(inv).filter((h) => addressOf(inv, h) === n)} />
       </Field>
-      <Field label={tr("Other variables")} help={tr("Any other variable is kept, and reachable in templates as `{{ component.vars.<name> }}`. A name like `custom_grp.keyA` is a key of a group of variables, written nested in the YAML and read as `{{ component.vars.custom_grp.keyA }}`.")} wide>
+      <Field label={tr("Other variables")} help={tr("Any other variable is kept.\n\n- Reachable in templates as `{{ component.vars.<name> }}`.\n- `custom_grp.keyA` is a key of a group of variables: written nested in the YAML, read as `{{ component.vars.custom_grp.keyA }}`.")} wide>
         <KeyValues nested value={vars} onChange={(v) => update((d) => setAt(d, ["all", "vars"], v))} known={knownVars(schemas, ["all", "vars"], ["tsq_hosts"])}
           exclude={["tsq_transport", "tsq_remote_root", "tsq_shell", "ansible_user", "ansible_ssh_private_key_file", "tsq_library", "tsq_description", "tsq_hosts", "tsq_serial"]} />
       </Field>
@@ -651,7 +651,7 @@ function HostForm({ inv, name, update, onRenamed, onDeleted, focusCommand }: {
         empty={tr("None: it uses the commands above. Override one there to give it its own implementation.")} />
       <div data-field="tsq_status"><StatusEditor value={vars.tsq_status} onChange={(v) => set("tsq_status", v)} inherited={base?.status ? { spec: base.status.spec ?? base.status, from: base.status.from ?? baseName } : undefined} /></div>
       <div data-field="tsq_selftest"><SelftestEditor value={vars.tsq_selftest} onChange={(v) => set("tsq_selftest", v.length ? v : undefined)} inherited={(base?.selftest || []).map((c: any) => (typeof c === "string" ? { spec: { id: c }, from: baseName } : c))} /></div>
-      <Section title={tr("Other variables")} help={tr("Any variable: `ansible_user`, `ansible_port`, or your own, reachable as `{{ component.vars.<name> }}` in commands. A name like `custom_grp.keyA` is a key of a group of variables, written nested in the YAML and read as `{{ component.vars.custom_grp.keyA }}`.")}>
+      <Section title={tr("Other variables")} help={tr("Any variable: `ansible_user`, `ansible_port`, or your own.\n\n- Reachable in commands as `{{ component.vars.<name> }}`.\n- `custom_grp.keyA` is a key of a group of variables: written nested in the YAML, read as `{{ component.vars.custom_grp.keyA }}`.")}>
         <KeyValues nested value={vars} onChange={(v) => update((d) => setAt(d, path, v))} known={knownVars(schemas, ["all", "hosts", "_"])}
           exclude={["tsq_label", "tsq_serial", "tsq_description", "tsq_icon", "tsq_links", "tsq_tags", "ansible_host", "tsq_role", "tsq_extends", "tsq_lock", "tsq_transport", "tsq_remote_root", "tsq_shell", "tsq_ssh_host_key", "tsq_ssh_jump", "tsq_commands", "tsq_status", "tsq_selftest"]} />
       </Section>
@@ -726,7 +726,7 @@ function NewStage({ inv, onClose, onCreate }: { inv: Inv; onClose: () => void; o
   };
   return (
     <Dialog title={tr("New stage")} onClose={onClose} footer={<button className="primary" disabled={!name || taken.includes(name) || !type} onClick={create}>{tr("Create the stage")}</button>}>
-      <Field label={tr("Copy the components of")} help={tr("A new stage is usually a second copy of an existing one: same roles and components, other hosts. Shared components (lock `shared`, or already in several stages) are shared again, the others are copied under a new name, without their address.")}>
+      <Field label={tr("Copy the components of")} help={tr("A new stage is usually a second copy of an existing one: same roles and components, other hosts.\n\n- Shared components (lock `shared`, or already in several stages): shared again.\n- The others: copied under a new name, without their address.")}>
         <Choices value={copyFrom} onChange={(v) => {
           setCopyFrom(v || "");
           const s = stages.find((x) => x.name === v);
@@ -799,7 +799,7 @@ function NewHost({ inv, stage, onClose, onCreate }: { inv: Inv; stage: string | 
         <Combo value={role} onChange={setRole} choices={roles} strict />
         <RoleCard name={role} />
       </Field>
-      <Field name="tsq_extends" label={tr("Extends")} help={tr("The component class it is (from the lab library, or another component of the inventory): it implements the commands of the role, and gives the status probe and the self-test. When it supports only this role, the component needs no tsq_role.")}>
+      <Field name="tsq_extends" label={tr("Extends")} help={tr("The component class it is: from the lab library, or another component of the inventory.\n\n- It implements the commands of the role.\n- It gives the status probe and the self-test.\n- When it supports only this role, the component needs no tsq_role.")}>
         <Combo value={ext} onChange={setExt} choices={componentChoices(ctx, { hosts: true })} strict placeholder={tr("linux_system (default)")} />
         <ComponentCard name={ext} />
       </Field>

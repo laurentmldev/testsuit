@@ -469,6 +469,8 @@ tr.finally-row td { color: var(--muted); }
 .help-panel { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
 .help-panel h4 { margin-top: 0; text-transform: none; letter-spacing: 0; color: var(--text); font-size: 13.5px; }
 .help-panel p { margin: 4px 0; }
+.help-panel ul, .help-panel ol { margin: 4px 0; padding-left: 18px; }
+.help-panel li { margin: 2px 0; }
 .problems { display: flex; flex-direction: column; gap: 3px; }
 .problems.ok { color: var(--ok); }
 .problem { padding: 4px 6px; border-radius: 4px; cursor: pointer; font-size: 12.5px; border-left: 3px solid var(--bad); background: var(--bad-soft); }
@@ -1436,7 +1438,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .manual-by input { width: 140px; }
 input.manual-note { flex: 1; min-width: 200px; }
 .md .md-h { font-weight: 600; margin: 10px 0 4px; } .md .md-h1 { font-size: 17px; } .md .md-h2 { font-size: 15px; }
-.md ol { margin: 4px 0; padding-left: 22px; }
+.md ol, .md ul { margin: 4px 0; padding-left: 22px; }
 .md a.md-picture { display: inline-block; }
 .md a.md-picture img { max-width: 100%; }
 .runs-tree td .chip { margin-left: 6px; }
