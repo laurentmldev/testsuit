@@ -719,6 +719,79 @@ def test_exploit_step_results(bench):
     assert "no file of the run matches 'dut/output/nope/*.csv'" in read_member(run, "logs/exploit/criteria.log")
 
 
+RUNNER_CONFIG = """name: Counts, from the configuration
+defaultDataPath: nowhere/*.csv          # replaced by the data of the run
+dictionaries: [limits.yml]
+keys:
+  params.note: given by the configuration
+counting:
+  testruns_path: count
+  defaultDataPath: elsewhere/*.csv
+"""
+
+
+def test_exploit_step_config(bench):
+    """An exploit step naming an exploit_runner configuration: the datapack holds it, its dictionaries and the
+    criteria of its sessions; it runs with its sessions and dictionaries, on the data of the run, the run's keys
+    over the dictionaries'."""
+    def config_bench(name: str, **values) -> Path:
+        write(bench.dp / "testdef" / name / "criteria" / "speed.runner.yml", RUNNER_CONFIG)
+        write(bench.dp / "testdef" / name / "criteria" / "limits.yml", "min_count: 3\n")
+        return exploit_bench(bench, name, {"config": "criteria/speed.runner.yml", "data": ["test_run:dut/output/*.csv"]},
+                             **values)
+    zip_path = config_bench("xp_config")
+    with zipfile.ZipFile(zip_path) as z:
+        names = z.namelist()
+    for kept in ("definition/criteria/speed.runner.yml", "definition/criteria/limits.yml",
+                 "definition/criteria/count/count.mexploit.yml"):
+        assert any(n.endswith(kept) for n in names), kept
+    assert not any("criteria/unused" in n for n in names)
+    run = run_one(bench, zip_path)
+    log = read_member(run, "logs/exploit/criteria.log")
+    assert (run["verdict"], run["reason"]) == ("succeeded", ""), log
+    assert "exploit_runner configuration: criteria/speed.runner.yml (sessions counting)" in log
+    record = yaml.safe_load(read_member(run, "run.yml"))
+    [step] = [s for s in record["steps"] if s["id"] == "criteria"]
+    assert step["exploit"]["checks"] == [{"criteria": "criteria/count", "scenario": "count", "check": "counted_enough",
+                                          "status": "SUCCESS"}]
+    config = yaml.safe_load(read_member(run, "data/_sequencer/exploit/criteria/exploit.yml"))
+    assert config["name"] == "Counts, from the configuration"
+    assert config["defaultDataPath"][0].endswith("data/dut/output/counts.csv") and "defaultDataPath" not in config["counting"]
+    assert config["counting"]["testruns_path"].endswith("definition/criteria/count")
+    assert [Path(d).name for d in config["dictionaries"]] == ["limits.yml", "config_keys.yml", "keys.yml"]
+    # a key of the test is over the configuration's dictionaries
+    run = run_one(bench, config_bench("xp_config_keys", min_count=100000))
+    assert run["verdict"] == "failed", read_member(run, "logs/exploit/criteria.log")
+
+
+def test_exploit_step_config_checked(tmp_path):
+    from testsuit.sequencer.exploitstep import pipeline_exploit_steps, pipeline_runner_files
+    from testsuit.sequencer.model import Step
+    from testsuit.sequencer.util import SequencerError
+    Step(id="ok", exploit={"config": "criteria/a.runner.yml", "data": ["run:dut/output/a.csv"]}).check()
+    with pytest.raises(SequencerError, match="not both"):
+        Step(id="b", exploit={"config": "a.runner.yml", "criteria": ["c"], "data": ["dut/a.csv"]}).check()
+    with pytest.raises(SequencerError, match="cannot be a template"):
+        Step(id="t", exploit={"config": "{{ x }}.runner.yml", "data": ["dut/a.csv"]}).check()
+    with pytest.raises(SequencerError, match="or give 'exploit.config'"):
+        Step(id="n", exploit={"data": ["dut/a.csv"]}).check()
+    write(tmp_path / "cfg" / "a.runner.yml", "minDate: 2026-01-02 03:04:05\ndictionaries: ../dicos/k.yml\n"
+                                             "s1: {testruns_path: ../criteria/one}\ns2: {testruns_path: two/}\n")
+    pipeline = {"phases": [{"id": "p", "steps": [{"id": "a", "exploit": {"config": "cfg/a.runner.yml", "data": "x/y"}},
+                                                 {"id": "b", "exploit": {"config": "cfg/none.runner.yml", "data": "x/y"}}]}]}
+    a, b = pipeline_exploit_steps(pipeline, tmp_path)
+    assert (a["config"], a["criteria"], a["dictionaries"]) == ("cfg/a.runner.yml", ["criteria/one", "cfg/two"], ["dicos/k.yml"])
+    assert b["criteria"] == [] and "not found" in b["problem"]
+    with pytest.raises(SequencerError, match="not found"):
+        pipeline_runner_files(pipeline, tmp_path)
+    pipeline["phases"][0]["steps"].pop()
+    assert pipeline_runner_files(pipeline, tmp_path) == ["cfg/a.runner.yml", "dicos/k.yml"]
+    for bad, problem in (("s: {testruns_path: /abs}", "plain path"), ("s: {testruns_path: 'testrun_path(x)/y'}", "plain path"),
+                         ("s: {defaultDataPath: a}", "has no testruns_path"), ("name: x", "has no session")):
+        write(tmp_path / "cfg" / "a.runner.yml", bad + "\n")
+        assert problem in pipeline_exploit_steps(pipeline, tmp_path)[0]["problem"]
+
+
 def test_exploit_step_checked(bench):
     from testsuit.sequencer.exploitstep import definition_target, pipeline_exploit_steps
     from testsuit.sequencer.model import Step
