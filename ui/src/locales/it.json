@@ -698,7 +698,7 @@
  "1cfk1oo": "Da 0 a 100, predefinito dalla configurazione (`queue.default_priority`). Il più alto viene eseguito prima; a parità di priorità, in ordine di invio. Può essere cambiata mentre l'esecuzione attende.",
  "1cfmyrn": "Buco più grande",
  "1cfooxv": "Apertura…",
- "1cgq6ku": "ognuno una sessione dell'esecuzione",
+ "n55frk": "selezionare i criteri da verificare",
  "1cgy7mv": "non Jinja2: niente filtri, niente chiavi del datapack. Le variabili: quelle della sorgente (Variabili, sopra), quelle estratte da ",
  "1chpnrp": "tra {0} s",
  "1chxmi9": "Scegli un file a sinistra, o creane uno con **+ Nuovo…**. Ogni campo mostra qui il suo aiuto quando ci passi sopra.",

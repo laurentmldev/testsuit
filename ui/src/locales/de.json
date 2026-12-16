@@ -698,7 +698,7 @@
  "1cfk1oo": "0 bis 100, Standard aus der Konfiguration (`queue.default_priority`). Höher läuft zuerst; bei gleicher Priorität in Einreichungsreihenfolge. Kann geändert werden, während der Lauf wartet.",
  "1cfmyrn": "Größte Lücke",
  "1cfooxv": "Wird geöffnet…",
- "1cgq6ku": "jedes eine Sitzung des Laufs",
+ "n55frk": "zu prüfende Kriterien auswählen",
  "1cgy7mv": "kein Jinja2: keine Filter, keine Datapack-Schlüssel. Die Variablen: die der Quelle (Variablen, oben), die extrahierten durch ",
  "1chpnrp": "in {0} s",
  "1chxmi9": "Wählen Sie links eine Datei oder legen Sie eine mit **+ Neu…** an. Jedes Feld zeigt hier seine Hilfe, wenn Sie darauf zeigen.",

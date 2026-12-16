@@ -698,7 +698,7 @@
  "1cfk1oo": "0 a 100, por defecto la de la configuración (`queue.default_priority`). La más alta se ejecuta primero; a igual prioridad, en orden de envío. Se puede cambiar mientras la ejecución espera.",
  "1cfmyrn": "Hueco mayor",
  "1cfooxv": "Abriendo…",
- "1cgq6ku": "cada uno una sesión de la ejecución",
+ "n55frk": "seleccionar los criterios a verificar",
  "1cgy7mv": "no Jinja2: sin filtros, sin claves del datapack. Las variables: las de la fuente (Variables, arriba), las extraídas por ",
  "1chpnrp": "en {0} s",
  "1chxmi9": "Elige un archivo a la izquierda, o crea uno con **+ Nuevo…**. Cada campo muestra aquí su ayuda cuando lo señalas.",
