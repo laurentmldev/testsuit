@@ -753,11 +753,19 @@ EXPLOIT = h("Check criteria (mexploit scenarios) on outputs of the run: exploit_
             "a crash).\n"
             "- The datapack holds only the criteria its exploit steps name.\n"
             "- The report and each check's status are kept with the run (`data/_sequencer/exploit/<step>/`).\n"
-            "- No `slot` nor `for_each`.", type="object", required=["criteria", "data"], additionalProperties=False,
+            "- `criteria` or `config` (an exploit_runner configuration), not both.\n"
+            "- No `slot` nor `for_each`.", type="object", required=["data"], additionalProperties=False,
+            oneOf=[{"required": ["criteria"]}, {"required": ["config"]}],
             properties={
                 "criteria": h("Scenario folders (holding `*.mexploit.yml` files), or folders of them, relative to the "
                               "test definition. Not a template: the criteria a step checks are known before the run.",
                               type=["array", "string"], items={"type": "string"}, examples=[["criteria/max_speed"]]),
+                "config": h("An exploit_runner configuration (`*.runner.yml`), relative to the test definition, in "
+                            "place of `criteria`: its sessions (their `testruns_path` name the criteria), its "
+                            "dictionaries and `keys` (under the step's keys: the run's keys win) and its dates "
+                            "(`minDate`, `maxDate`, `shiftDateSec`, `shiftDateRegex`) are used; every session runs on "
+                            "`data` (its own `defaultDataPath` is not). Its paths must be plain and relative to it. Not "
+                            "a template.", type="string", examples=["criteria/speed.runner.yml"]),
                 "data": h("Files or folders of the run folder the criteria read: `[<phase>:]<slot or *>/<path>`, "
                           "globs allowed (`test_run:telemetry/output/*.csv`). The phase only says where they come "
                           "from; outputs are there once collected. Templates allowed.",
@@ -767,7 +775,9 @@ EXPLOIT = h("Check criteria (mexploit scenarios) on outputs of the run: exploit_
                 "description": h("Description shown in the report.", type="string"),
             },
             defaultSnippets=[{"label": "criteria on outputs", "body": {
-                "criteria": ["criteria/${1:name}"], "data": ["${2:test_run}:${3:slot}/output/${4:*.csv}"]}}])
+                "criteria": ["criteria/${1:name}"], "data": ["${2:test_run}:${3:slot}/output/${4:*.csv}"]}},
+                {"label": "exploit_runner configuration on outputs", "body": {
+                "config": "criteria/${1:name}.runner.yml", "data": ["${2:test_run}:${3:slot}/output/${4:*.csv}"]}}])
 
 MANUAL = h("An operation a person does on the bench (plug a cable, press a button): the run waits for the operator.\n\n"
            "- The Run page opens a dialog with its text and pictures; the All runs list flags the run.\n"

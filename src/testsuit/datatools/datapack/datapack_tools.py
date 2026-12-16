@@ -875,7 +875,18 @@ class _Builder:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
         # the criteria the pipeline's exploit steps check: only those (sequencer SPEC, section 6.8)
-        from testsuit.sequencer.exploitstep import copy_criteria, pipeline_criteria
+        from testsuit.sequencer.exploitstep import copy_criteria, pipeline_criteria, pipeline_runner_files
+        from testsuit.sequencer.util import SequencerError
+        try:                                   # the exploit_runner configurations they name, and their dictionaries
+            runner_files = pipeline_runner_files(pipeline, self.testdef_dir)
+        except SequencerError as e:
+            raise DatapackError(f"{e} (in the pipeline of '{self.testdef_file}')") from None
+        for name in runner_files:
+            source = _expand(name, self.testdef_dir)
+            if not source.is_file():
+                raise DatapackError(f"file '{name}' of an exploit_runner configuration an exploit step of "
+                                    f"'{self.testdef_file}' names not found (paths are relative to the test definition)")
+            copy_criteria(name, source, definition)
         for name in pipeline_criteria(pipeline, self.testdef_dir):
             source = _expand(name, self.testdef_dir)
             if not source.exists():

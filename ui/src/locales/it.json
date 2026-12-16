@@ -3924,6 +3924,11 @@
  "h4fo4b": "Scarica la cartella di questa esecuzione come zip: log, configurazione e risultati, inclusi i file HDF5 dei parametri calcolati (non i dati letti)",
  "s43qck": "Scarica tutto (zip)",
  "c6h79x": "Aprila nel gestore file di questo computer",
+ "4iv7e6": "{0} sessione/i{1}",
+ "750n7b": "Eseguire una configurazione exploit_runner",
+ "tai0ts": "nessuna configurazione exploit_runner {0}",
+ "1fhcb21": "le sue sessioni nominano i criteri; si usano i suoi dizionari, chiavi e date, ogni sessione gira sui dati qui sotto; relativo alla definizione di test",
+ "tmsb71": "il nome della configurazione",
  "i7lk6b": "exploit_runner si sta avviando",
  "3zbuvk": "{0}% fatto (clicca sul passo per ogni sessione e ogni test run)"
 }

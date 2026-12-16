@@ -844,18 +844,35 @@ function SubPalette({ subs, onAdd }: { subs: Record<string, any>; onAdd: (step: 
 
 // ── forms ───────────────────────────────────────────────────────────────
 
-/** The criteria an exploit step checks (scenario folders, relative to the test definition) and the files of the
- *  run they read (`[<phase>:]<slot or *>/<path>`, globs allowed). */
+/** The criteria an exploit step checks (scenario folders, relative to the test definition, or the sessions of an
+ *  exploit_runner configuration) and the files of the run they read (`[<phase>:]<slot or *>/<path>`, globs allowed). */
 function ExploitEditor({ value, onChange, testdef, phaseIds, phaseSlots, slotRoles, help }: {
   value: any; onChange: (v: any) => void; testdef?: string; phaseIds: string[]; phaseSlots: Record<string, string[]>;
   slotRoles: Record<string, string>; help: (field?: string) => any;
 }) {
   const { sid, ctx } = useSession();
   const [scenarios, setScenarios] = useState<any[] | null>(null);
+  const [runners, setRunners] = useState<any[]>([]);
   useEffect(() => {
-    get<any>(`edit/sessions/${sid}/criteria`).then((ov) => setScenarios(ov.scenarios || [])).catch(() => setScenarios([]));
+    get<any>(`edit/sessions/${sid}/criteria`).then((ov) => {
+      setScenarios(ov.scenarios || []);
+      setRunners(ov.runner_configs || []);
+    }).catch(() => setScenarios([]));
   }, [sid]);
   const v = value || {};
+  // the criteria from scenario folders, or from the sessions of an exploit_runner configuration
+  const [byConfig, setByConfig] = useState<boolean>(v.config !== undefined);
+  const switchTo = (config: boolean) => {
+    setByConfig(config);
+    const next = { ...v };
+    delete next[config ? "criteria" : "config"];
+    if (!config) next.criteria = [];
+    onChange(next);
+  };
+  const runnerChoices: Choice[] = runners.filter((r: any) => !r.error).map((r: any) => ({
+    value: relPath(testdef || "", r.path),
+    description: tr("{0} session(s){1}", (r.sessions || []).length, r.name ? `: ${r.name}` : ""),
+  }));
   const set = (k: string, x: any) => {
     const next = { ...v, [k]: x };
     if (x === undefined || x === "" || (k !== "criteria" && k !== "data" && Array.isArray(x) && !x.length)) delete next[k];
@@ -878,17 +895,27 @@ function ExploitEditor({ value, onChange, testdef, phaseIds, phaseSlots, slotRol
     { value: `${ph}:*/output/`, description: tr("the outputs of every slot, collected in phase {0}", ph) },
   ]);
   const unknown = asList(v.criteria).filter((c: string) => scenarios && !criteriaChoices.some((ch) => ch.value === c.replace(/\/$/, "") || ch.value.startsWith(c.replace(/\/$/, "") + "/")));
+  const unknownConfig = byConfig && v.config && !runnerChoices.some((ch) => ch.value === v.config);
   return (
     <div className="sub-form">
-      <Field label={tr("Criteria")} help={help("criteria")} error={unknown.length ? tr("no scenario in {0}", unknown.join(", ")) : null}
-        hint={tr("scenario folders (of *.mexploit.yml files), relative to the test definition")}>
-        <Tags value={asList(v.criteria)} onChange={(x) => set("criteria", x)} choices={criteriaChoices} />
-      </Field>
+      <Toggle value={byConfig} onChange={switchTo} label={tr("Run an exploit_runner configuration")} />
+      {byConfig ? (
+        <Field label={tr("exploit_runner configuration")} help={help("config")}
+          error={unknownConfig ? tr("no exploit_runner configuration {0}", v.config) : null}
+          hint={tr("its sessions name the criteria; its dictionaries, keys and dates are used, every session runs on the data below; relative to the test definition")}>
+          <Combo mono value={v.config} onChange={(x) => set("config", x)} choices={runnerChoices} />
+        </Field>
+      ) : (
+        <Field label={tr("Criteria")} help={help("criteria")} error={unknown.length ? tr("no scenario in {0}", unknown.join(", ")) : null}
+          hint={tr("scenario folders (of *.mexploit.yml files), relative to the test definition")}>
+          <Tags value={asList(v.criteria)} onChange={(x) => set("criteria", x)} choices={criteriaChoices} />
+        </Field>
+      )}
       <Field label={tr("Data")} help={help("data")} hint={tr("files of the run: [phase:]slot/output/<sub-folder, file or pattern such as aaa_*.csv>; the outputs the lab roles foresee are proposed")}>
         <Tags keys value={asList(v.data)} onChange={(x) => set("data", x)} choices={dataChoices} />
       </Field>
       <div className="inline-fields">
-        <Field label={tr("Report title")} help={help("name")}><Text keys value={v.name} onChange={(x) => set("name", x)} placeholder={tr("the test name and the step id")} /></Field>
+        <Field label={tr("Report title")} help={help("name")}><Text keys value={v.name} onChange={(x) => set("name", x)} placeholder={byConfig ? tr("the name of the configuration") : tr("the test name and the step id")} /></Field>
       </div>
     </div>
   );
@@ -933,23 +960,23 @@ function CommandParams({ declared, defaults, value, onChange, help }: {
 
 /** The keys an exploit step gives its criteria (`with:`), as `params.<name>`: those its criteria read that nothing
  *  defines are proposed, with the problems of the ones given (a key of the test is never overridden). */
-function ExploitKeys({ testdef, criteria, value, onChange, help }: {
-  testdef?: string; criteria: string[]; value: any; onChange: (v: any) => void; help?: string;
+function ExploitKeys({ testdef, criteria, config, value, onChange, help }: {
+  testdef?: string; criteria: string[]; config?: string; value: any; onChange: (v: any) => void; help?: string;
 }) {
   const { sid } = useSession();
   const [found, setFound] = useState<any>(null);
   const given = value && typeof value === "object" ? value : {};
   useEffect(() => {
-    if (!testdef || !criteria.length) return setFound(null);
+    if (!testdef || (!criteria.length && !config)) return setFound(null);
     let current = true;
-    const t = setTimeout(() => post<any>(`edit/sessions/${sid}/exploit_keys`, { testdef, criteria, with: given })
+    const t = setTimeout(() => post<any>(`edit/sessions/${sid}/exploit_keys`, { testdef, criteria, config, with: given })
       .then((r) => current && setFound(r)).catch(() => current && setFound(null)), 300);
     return () => {
       current = false;
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sid, testdef, JSON.stringify(criteria), JSON.stringify(given)]);
+  }, [sid, testdef, config, JSON.stringify(criteria), JSON.stringify(given)]);
   const missing: any[] = found?.missing || [];
   const proposed = [...new Set(missing.map((m) => (m.key.startsWith("params.") ? m.key : `params.${m.key.split(".").pop()}`)))];
   const notes: string[] = [...(found?.problems || []), ...(found?.warnings || [])];
@@ -1119,7 +1146,7 @@ function StepForm({ step, part, siblings, palette, held, subs, isSub, schemas, o
         help={(f) => helpText(schemas.testdef, ["pipeline", "phases", 0, "steps", 0, "http", ...(f ? [f] : [])])} /></div>}
       {action === "exploit" && <ExploitEditor value={step.exploit} onChange={(v) => set("exploit", v)} testdef={testdef} phaseIds={phaseIds || []}
         phaseSlots={phaseSlots || {}} slotRoles={palette ? Object.fromEntries(Object.entries<any>(palette.slots).map(([id, c]) => [id, c.role])) : {}} help={(f) => helpText(schemas.testdef, ["pipeline", "phases", 0, "steps", 0, "exploit", ...(f ? [f] : [])])} />}
-      {action === "exploit" && <ExploitKeys testdef={testdef} criteria={asList(step.exploit?.criteria)} value={step.with} onChange={(v) => set("with", v)} help={help("with")} />}
+      {action === "exploit" && <ExploitKeys testdef={testdef} criteria={asList(step.exploit?.criteria)} config={step.exploit?.config || undefined} value={step.with} onChange={(v) => set("with", v)} help={help("with")} />}
       {action === "manual" && <ManualEditor value={step.manual} onChange={(v) => set("manual", v)} steps={others}
         help={(f) => helpText(schemas.testdef, ["pipeline", "phases", 0, "steps", 0, "manual", ...(f ? [f] : [])])} />}
       {action === "delay" && <Field label={tr("Duration")} help={help("delay")}><Text keys value={step.delay} onChange={(v) => set("delay", v)} placeholder={tr("30s, or {{ scenario.duration_s }}s")} /></Field>}

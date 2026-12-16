@@ -327,9 +327,19 @@ def _criteria_key_problems(where: str, step, definition_dir: Path, keys: dict) -
     """The keys the criteria of an exploit step read (their scenario files) that neither the step's keys nor
     its ``with:`` define: its checks would fail on them."""
     from testsuit.sequencer.cmdparams import criteria_missing_keys
-    from testsuit.sequencer.exploitstep import as_list
+    from testsuit.sequencer.exploitstep import as_list, load_runner_config, runner_config_keys
+    from testsuit.sequencer.util import deep_merge
     problems = []
-    for name in as_list((step.exploit or {}).get("criteria")):
+    spec = step.exploit or {}
+    names = [str(c) for c in as_list(spec.get("criteria"))]
+    if spec.get("config"):                     # the criteria of its sessions, with the keys of its dictionaries
+        try:
+            sessions, dictionaries, raw = load_runner_config(str(spec["config"]), lambda n: definition_dir / n)
+        except SequencerError:
+            return []                          # reported with the criteria not found
+        names = list(dict.fromkeys(sessions.values()))
+        keys = deep_merge(runner_config_keys(raw, [definition_dir / d for d in dictionaries]), keys)
+    for name in names:
         for file, key in criteria_missing_keys(definition_dir / str(name), keys):
             hint = "" if key.startswith("params.") else f", as 'params.{key.split('.')[-1]}' (read it so in the criteria)"
             problems.append(f"{where}: criteria '{name}' ({file}) read '{key}', which no dictionary, run-time key nor "
@@ -2296,9 +2306,18 @@ class Editor:
             return []
         out = []
         for step in pipeline_exploit_steps(raw.get("pipeline") if isinstance(raw, dict) else None, path.parent):
+            if step.get("problem"):
+                out.append((step["config"], f"step '{step['id']}': {step['problem']}"))
+            for name in step.get("dictionaries") or []:
+                if not (path.parent / name).is_file():
+                    out.append((step["config"], f"step '{step['id']}': dictionary '{name}' of '{step['config']}' "
+                                                "not found"))
             for name in step["criteria"]:
                 if not (path.parent / name).exists():
-                    out.append((name, f"step '{step['id']}': criteria '{name}' not found (exploit criteria are "
+                    out.append((step["config"], f"step '{step['id']}': criteria '{name}' of '{step['config']}' not "
+                                                "found (a session's testruns_path, relative to the configuration)")
+                               if "config" in step else
+                               (name, f"step '{step['id']}': criteria '{name}' not found (exploit criteria are "
                                       "scenario folders, relative to the test definition)"))
         return out
 
@@ -2853,10 +2872,13 @@ class Editor:
                 "step_types": sorted(registry.step_types), "ready_checks": sorted(registry.ready_checks)}
 
     def exploit_keys(self, session: EditSession, testdef_rel: str, criteria: list[str], given: dict | None = None,
-                     setup_config: str | None = None) -> dict:
+                     setup_config: str | None = None, config: str | None = None) -> dict:
         """The keys the criteria of an exploit step read that neither the test (its dictionaries), the run nor the
         step's ``with:`` (``given``) define, for the exploit step form to propose them; ``problems`` and
-        ``warnings``: those of its ``with:``."""
+        ``warnings``: those of its ``with:``. With ``config`` (an exploit_runner configuration), the criteria of its
+        sessions, its dictionaries and keys defining keys too; ``sessions``: ``{session: criteria}``."""
+        from testsuit.sequencer.exploitstep import load_runner_config, runner_config_keys
+        from testsuit.sequencer.util import deep_merge
         from testsuit.sequencer.cmdparams import criteria_missing_keys, exploit_keys, exploit_with_problems
         context = self._datapack_keys(session, testdef_rel, setup_config) or {}
         given = dict(given or {})
@@ -2868,11 +2890,20 @@ class Editor:
         except SequencerError:
             pass
         folder = self.path(session, testdef_rel).parent
+        extra: dict[str, Any] = {}
+        if config:
+            try:
+                sessions, dictionaries, raw = load_runner_config(config, lambda n: folder / n)
+            except SequencerError as e:
+                return {"missing": [], "problems": [*errors, str(e)], "warnings": warnings, "sessions": {}}
+            criteria = list(dict.fromkeys(sessions.values()))
+            keys = deep_merge(runner_config_keys(raw, [folder / d for d in dictionaries]), keys)
+            extra["sessions"] = sessions
         missing = []
         for name in criteria:
             for file, key in criteria_missing_keys(folder / str(name), keys):
                 missing.append({"key": key, "criteria": name, "file": file})
-        return {"missing": missing, "problems": errors, "warnings": warnings}
+        return {"missing": missing, "problems": errors, "warnings": warnings, **extra}
 
     # ── keys, template preview, datapack generation ──────────────────────
 
