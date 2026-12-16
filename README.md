@@ -49,12 +49,14 @@ when their `<id>` differs from the previous one, on each `v*` tag or by hand fro
 
 1. If Windows warns about a downloaded zip: right-click it, *Properties*, *Unblock*.
 2. Unzip the libraries (both parts), then the app zip, **in the same folder** (merge when Windows asks).
-3. Recommended folder: **`%APPDATA%\testsuit\install`** (type it in the Explorer address bar; usually
-   `C:\Users\<you>\AppData\Roaming\testsuit\install`).
+3. Recommended: unzip them **directly in `%APPDATA%`** (type it in the Explorer address bar; usually
+   `C:\Users\<you>\AppData\Roaming`). Every zip holds the folder `testsuit\install`, so they give
+   **`%APPDATA%\testsuit\install`**, the install folder.
    - It needs no administrator right.
    - It sits beside the logs (`testsuit.log`, `tsqd.log`) that testsuit keeps in `%APPDATA%\testsuit`.
    - The shortcut below can point to it.
-   - Any other folder you can write to works as well (your Documents, not `C:\Program Files`).
+   - Any other folder you can write to works as well (your Documents, not `C:\Program Files`): the install folder is
+     then its `testsuit\install`, which may be moved anywhere.
 
 Nothing is written outside that folder except the configuration below. So no administrator right is needed, and there
 is no installer `.exe` for SmartScreen, Smart App Control, an antivirus or a company policy to block. Delete the folder
@@ -63,6 +65,9 @@ to remove it.
 **Upgrading.** A new version of testsuit is the app zip alone:
 
 - Delete the `app` folder and unzip the new one over it.
+- Unzip it where the libraries were unzipped (`%APPDATA%` for the recommended folder): its files are under
+  `testsuit\install` too. For a folder of an earlier version, which held no `testsuit\install`, copy the content of
+  the zip's `testsuit\install` into it instead.
 - Unzipping over the old `app` folder without deleting it also works, and keeps your `testsuit.toml`. The old files of
   modules that no longer exist just stay unused.
 - Each part of the libraries has an `<id>` of its own, which changes only when what testsuit requires of that part
