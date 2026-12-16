@@ -3923,5 +3923,10 @@
  "1nm1ty3": "Descargar la carpeta de esta ejecución como zip, tal como está ahora (la ejecución continúa)",
  "h4fo4b": "Descargar la carpeta de esta ejecución como zip: sus registros, configuración y resultados, incluidos los archivos HDF5 de parámetros calculados (no los datos leídos)",
  "s43qck": "Descargar todo (zip)",
- "c6h79x": "Abrirla en el gestor de archivos de este ordenador"
+ "c6h79x": "Abrirla en el gestor de archivos de este ordenador",
+ "4iv7e6": "{0} sesión(es){1}",
+ "750n7b": "Ejecutar una configuración de exploit_runner",
+ "tai0ts": "no hay configuración de exploit_runner {0}",
+ "1fhcb21": "sus sesiones nombran los criterios; se usan sus diccionarios, claves y fechas, cada sesión se ejecuta con los datos de abajo; relativo a la definición de prueba",
+ "tmsb71": "el nombre de la configuración"
 }

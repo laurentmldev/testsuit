@@ -3923,5 +3923,10 @@
  "1nm1ty3": "Den Ordner dieses Laufs als Zip herunterladen, so wie er jetzt ist (der Lauf geht weiter)",
  "h4fo4b": "Den Ordner dieses Laufs als Zip herunterladen: Logs, Konfiguration und Ergebnisse, einschließlich der HDF5-Dateien der berechneten Parameter (ohne die gelesenen Daten)",
  "s43qck": "Alles herunterladen (Zip)",
- "c6h79x": "Im Dateimanager dieses Computers öffnen"
+ "c6h79x": "Im Dateimanager dieses Computers öffnen",
+ "4iv7e6": "{0} Session(s){1}",
+ "750n7b": "Eine exploit_runner-Konfiguration ausführen",
+ "tai0ts": "keine exploit_runner-Konfiguration {0}",
+ "1fhcb21": "ihre Sessions benennen die Kriterien; ihre Wörterbücher, Schlüssel und Daten werden verwendet, jede Session läuft auf den Daten unten; relativ zur Testdefinition",
+ "tmsb71": "der Name der Konfiguration"
 }

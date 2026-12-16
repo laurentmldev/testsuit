@@ -379,7 +379,7 @@ def add_editor_routes(app: FastAPI, seq) -> Editor:
     async def exploit_keys(sid: str, body: dict):
         """The keys the criteria of an exploit step read that nothing defines (the step's ``with:`` gives them)."""
         return await run(editor.exploit_keys, session(sid), str(body["testdef"]), [str(c) for c in body.get("criteria") or []],
-                         body.get("with") or {}, body.get("setup_config"))
+                         body.get("with") or {}, body.get("setup_config"), body.get("config") or None)
 
     @app.post("/edit/sessions/{sid}/run_problems")
     async def run_problems(sid: str, body: dict):
