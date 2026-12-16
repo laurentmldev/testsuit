@@ -107,7 +107,7 @@ function rows(tree: FolderNode, from: string, filesToo: boolean, open: Set<strin
     for (const x of files) {
       if (f && !relTo(from, x).toLowerCase().includes(f) && !relTo(from, n.path).toLowerCase().includes(f)) continue;
       out.push({ key: x, depth: depth + 1, name: x.split("/").pop() || x, value: relTo(from, x), kind: "file",
-        description: tr("its folder run with this file alone"), open: false, parent: false });
+        description: "", open: false, parent: false });
     }
     for (const c of n.folders) walk(c, depth + 1);
   };

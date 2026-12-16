@@ -195,7 +195,7 @@ export function RunnerConfigForm({ path, text, onText, ov, lint, open, root, onY
       ...list.map((s) => ({ value: relTo(path, s.path), label: relTo(path, s.path), group: tr("test run"),
         description: tr("{0} file(s){1}", s.files.length, s.testdef ? tr(" · test {0}", s.testdef) : "") })),
       ...(filesToo ? list.filter((s) => s.files.length > 1).flatMap((s) => s.files.map((f) => ({ value: relTo(path, f), label: relTo(path, f),
-        group: tr("test suite file"), description: tr("its folder run with this file alone") }))) : []),
+        group: tr("test suite file") }))) : []),
     ];
   }, [ov, path, filesToo]);
   const tree = useMemo(() => folderTree(ov), [ov]);
