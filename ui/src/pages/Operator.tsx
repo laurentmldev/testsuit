@@ -17,7 +17,7 @@
 import { useState } from "react";
 import { post } from "../api";
 import { Dialog } from "../fields";
-import { ago, attempt, Badge, classes, time } from "../util";
+import { ago, attempt, Badge, classes, time, useTick } from "../util";
 import { tr, trx } from "../i18n";
 
 const AUTHOR = "tsq.author";
@@ -166,11 +166,43 @@ function ContinueDialog({ runId, step, onClose, onDone }: { runId: string; step:
   );
 }
 
+const untilSeconds = (iso: string) => (new Date(iso).getTime() - Date.now()) / 1000;
+/** "in 42 s", "in 12 min", "in 1 h 05 min", or "now". */
+function untilText(iso: string): string {
+  const s = Math.round(untilSeconds(iso));
+  if (s <= 0) return tr("now");
+  if (s < 90) return tr("in {0} s", s);
+  if (s < 3600) return tr("in {0} min", Math.round(s / 60));
+  return tr("in {0} h {1} min", Math.floor(s / 3600), String(Math.floor((s % 3600) / 60)).padStart(2, "0"));
+}
+
+/** "1 h", "1 h 30 min", "20 min", "45 s": a breakpoint timeout, in seconds. */
+function durationText(seconds: number): string {
+  if (seconds < 60) return tr("{0} s", +seconds.toFixed(1));
+  const h = Math.floor(seconds / 3600), m = Math.round((seconds % 3600) / 60);
+  return h ? (m ? tr("{0} h {1} min", h, m) : tr("{0} h", h)) : tr("{0} min", m);
+}
+
+/** A run ended because nobody answered a pause in time: where, how long it waited, and what that did. */
+export function BreakpointTimeoutBanner({ run }: { run: any }) {
+  const t = run.control?.timed_out;
+  if (!t) return null;
+  return (
+    <div className="banner error breakpoint-timeout-banner">
+      <strong>{tr("⏱ Breakpoint timeout: the run ended in error")}</strong>
+      <div>{trx("Nobody pressed Continue within {0} at the breakpoint after step {1} (paused at {2}, ended at {3}).", durationText(t.after),
+        <code>{t.step}</code>, time(t.since), time(t.at))}</div>
+      <div className="muted small">{tr("The steps of that phase still to run were skipped, its finally steps ran, and the later phases did not run. The step itself kept its own verdict. The time a run waits at a breakpoint is set by [sequencer.breakpoints] timeout (1 h by default).")}</div>
+    </div>
+  );
+}
+
 /** The steps paused after they ran (step-by-step mode): a banner each with Continue, Run again and, for a step that did
  *  not succeed, Accept (counted as succeeded, the run non-conform) beside Continue (its failure kept). */
 export function PauseBanners({ run, onChanged }: { run: any; onChanged: () => void }) {
   const [continuing, setContinuing] = useState<string | null>(null);
   const paused: any[] = run.paused || [];
+  useTick(paused.some((p) => p.until), 15000);
   if (!paused.length) return null;
   return (
     <>
@@ -178,6 +210,8 @@ export function PauseBanners({ run, onChanged }: { run: any; onChanged: () => vo
         <div key={p.step} className="banner pause-banner">
           <span aria-hidden="true">⏸</span>
           <span>{tr("Paused after")}{" "}<code>{p.step}</code> <Badge value={p.verdict} /> <span className="muted">{trx("since {0}", ago(p.since))}</span></span>
+          {p.until && <span className={classes("pause-deadline", untilSeconds(p.until) < 300 && "soon")} title={tr("At {0}, without an answer, the steps still to run are skipped and the run ends in error (breakpoint timeout, [sequencer.breakpoints] timeout)", time(p.until))}>
+            {trx("⏱ the run ends in error {0} without an answer", untilText(p.until))}</span>}
           <span className="spacer" />
           <button className="small" onClick={() => stepAction(run.id, p.step, "run_again").then(onChanged)} title={tr("Run this step again, and the steps that need it")}>{tr("Run again")}</button>
           {p.verdict !== "succeeded" && <button className="small danger" onClick={() => setContinuing(p.step)} title={tr("Count it as succeeded and go on: the steps that need it run, the run is then not conform")}>{tr("Accept…")}</button>}

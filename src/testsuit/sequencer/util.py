@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -91,6 +92,21 @@ def sha256_header(page: str) -> dict[str, str]:
 def now() -> str:
     """Current UTC time, ISO 8601, second precision."""
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def later(seconds: float) -> str:
+    """The UTC time in that many seconds, ISO 8601, second precision."""
+    return datetime.fromtimestamp(time.time() + seconds, timezone.utc).replace(microsecond=0).isoformat()
+
+
+def duration_text(seconds: float) -> str:
+    """'1h', '1h30min', '20min', '45s', '1.5s': a duration as written in a pipeline or the configuration."""
+    if seconds < 60:
+        return f"{seconds:g}s"
+    whole = int(round(seconds))
+    h, rest = divmod(whole, 3600)
+    m, s = divmod(rest, 60)
+    return "".join(part for part in (f"{h}h" if h else "", f"{m}min" if m else "", f"{s}s" if s else ""))
 
 
 def load_yaml(path: Path) -> Any:

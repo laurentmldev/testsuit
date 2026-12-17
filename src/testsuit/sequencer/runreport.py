@@ -26,6 +26,7 @@ from testsuit.sequencer import review as rv
 from testsuit.sequencer.campaigns import _CSS, INTERVENTION, _duration, _seconds, a, badge, verdict_html
 from testsuit.sequencer.reportlinks import OnlineLinks
 from testsuit.sequencer.reportsections import BY_ID, Selection
+from testsuit.sequencer.util import duration_text
 
 
 @dataclass
@@ -167,6 +168,7 @@ def _steps_section(run: dict, to, logs: list[dict] | None, selection: Selection)
     e = html.escape
     rid = run["id"]
     targets = (run.get("review") or {}).get("targets") or {}
+    timed_out = ((run.get("control") or {}).get("timed_out") or {}).get("step")
     step_rows = []
     for s in run.get("steps") or []:
         key = rv.step_key(s)
@@ -179,7 +181,10 @@ def _steps_section(run: dict, to, logs: list[dict] | None, selection: Selection)
             f"<tr><td><code>{e(key)}</code>" + (' <span class="muted small">(does not count)</span>' if s.get("continue_on_error") else "")
             + f"</td><td>{cell}</td><td>{e(_duration(_seconds(s.get('started'), s.get('ended'))))}</td>"
             f"<td>{e(str(s.get('exit_status') if s.get('exit_status') is not None else ''))}</td>"
-            f"<td>{e(str(s.get('reason') or ''))}{_notes(targets.get(f'step|{key}'))}</td><td>{log_link}</td></tr>")
+            f"<td>{e(str(s.get('reason') or ''))}"
+            + (' <span class="warn"><b>⏱ breakpoint timed out</b>: nobody pressed Continue in time, the run ended here</span>'
+               if timed_out == f"{s.get('phase')}:{s.get('id')}" else "")
+            + f"{_notes(targets.get(f'step|{key}'))}</td><td>{log_link}</td></tr>")
     body = ('<div class="scroll"><table><thead><tr><th>Step</th><th>State</th><th>Duration</th><th>Exit</th>'
             '<th>Reason, review</th><th></th></tr></thead><tbody>'
             + ("".join(step_rows) or '<tr><td colspan="6" class="muted">No step ran.</td></tr>') + "</tbody></table></div>")
@@ -256,7 +261,7 @@ def run_report_html(run: dict, journal: list[dict] | None = None, links=None, re
  {" · ran " + e(_duration(_seconds(run.get("activated_at"), run.get("ended_at")))) if run.get("ended_at") else ""}
  {" · campaign run " + a(to.campaign(campaign), "<code>" + e(campaign) + "</code>") if campaign else ""}
  {" · runs again " + a(to.run(run["rerun_of"]), "<code>" + e(run["rerun_of"]) + "</code>") if run.get("rerun_of") else ""}</div>
-{f'<div class="warn">{e(str(run["reason"]))}</div>' if run.get("reason") else ""}
+{_reason_html(run)}
 <dl style="margin-top:12px">
 <dt>Ran on</dt><dd>{e(bound) or '<span class="muted">not bound</span>'}</dd>
 <dt>Results</dt><dd>{a(to.results(rid), "results zip") if run.get("results") and to.results(rid) else '<span class="muted">' + ("in the sequencer" if run.get("results") else "none") + "</span>"}</dd>
@@ -265,6 +270,19 @@ def run_report_html(run: dict, journal: list[dict] | None = None, links=None, re
 {body}
 </main><script>{parts.SCRIPT}</script></body></html>
 """
+
+
+def _reason_html(run: dict) -> str:
+    """Why the run ended as it did; a breakpoint timeout stands out: nobody answered a pause in time."""
+    e = html.escape
+    timed_out = (run.get("control") or {}).get("timed_out")
+    if timed_out:
+        return ('<div class="review-banner draft"><b>BREAKPOINT TIMEOUT</b>: the run ended in error because nobody pressed '
+                f'Continue within {e(duration_text(timed_out.get("after") or 0))} at the breakpoint after step '
+                f'<code>{e(str(timed_out.get("step")))}</code> (paused at {e(str(timed_out.get("since") or ""))}, ended at '
+                f'{e(str(timed_out.get("at") or ""))}). The steps of that phase still to run were skipped, its finally '
+                "steps ran, and the later phases did not run.</div>")
+    return f'<div class="warn">{e(str(run["reason"]))}</div>' if run.get("reason") else ""
 
 
 def _logs_html(logs: list[dict] | None, rid: str, to, intro: str = "") -> str:

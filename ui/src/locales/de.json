@@ -3933,5 +3933,16 @@
  "i7lk6b": "exploit_runner startet",
  "3zbuvk": "{0} % erledigt (Schritt anklicken für jede Session und jeden Testlauf)",
  "uuslh9": "Was er ausführen wird, seine Schlüssel so ausgewertet, wie der Lauf sie jetzt sieht (auf einen Wert zeigen, um seinen Schlüssel zu sehen):",
- "rh2il6": "Was er ausführen wird, seine Schlüssel aus den Aufzeichnungen des Laufs ausgewertet, entfernte Wurzeln wie konfiguriert (auf einen Wert zeigen, um seinen Schlüssel zu sehen):"
+ "rh2il6": "Was er ausführen wird, seine Schlüssel aus den Aufzeichnungen des Laufs ausgewertet, entfernte Wurzeln wie konfiguriert (auf einen Wert zeigen, um seinen Schlüssel zu sehen):",
+ "bah8fr": "jetzt",
+ "1f0d8fn": "in {0} h {1} min",
+ "ssa2ag": "{0} s",
+ "vu5ox5": "{0} h",
+ "zqj3dx": "⏱ Haltepunkt-Zeitüberschreitung: der Lauf endete mit Fehler",
+ "14b31ky": "Niemand hat innerhalb von {0} am Haltepunkt nach Schritt {1} auf Fortsetzen gedrückt (pausiert um {2}, beendet um {3}).",
+ "31zpby": "Die noch auszuführenden Schritte dieser Phase wurden übersprungen, ihre finally-Schritte liefen, und die späteren Phasen liefen nicht. Der Schritt selbst behielt sein eigenes Urteil. Wie lange ein Lauf an einem Haltepunkt wartet, legt [sequencer.breakpoints] timeout fest (standardmäßig 1 h).",
+ "eq164m": "Um {0} werden ohne Antwort die noch auszuführenden Schritte übersprungen und der Lauf endet mit Fehler (Haltepunkt-Zeitüberschreitung, [sequencer.breakpoints] timeout)",
+ "10r3wko": "⏱ der Lauf endet {0} ohne Antwort mit Fehler",
+ "1t1s48a": "Niemand hat an diesem Haltepunkt innerhalb der Haltepunkt-Zeitüberschreitung auf Fortsetzen gedrückt: der Lauf endete hier mit Fehler",
+ "1we96bk": "⏱ Haltepunkt-Zeit überschritten"
 }

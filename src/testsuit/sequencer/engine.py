@@ -43,7 +43,7 @@ from testsuit.sequencer.model import FlatPhase, FlatStep, LogicalSlot, finally_o
 from testsuit.sequencer.transports import Result, Transport, strict, traced, untraced
 from testsuit.sequencer.cmdparams import PARAMS, command_params, criteria_missing_keys, default_params, exploit_keys, without_params
 from testsuit.sequencer.library import Resolved, without_comments
-from testsuit.sequencer.util import SequencerError, deep_merge, now, parse_duration, render, evaluate
+from testsuit.sequencer.util import SequencerError, deep_merge, duration_text, later, now, parse_duration, render, evaluate
 
 log = logging.getLogger("testsuit.sequencer")
 
@@ -294,6 +294,12 @@ class RunContext:
     phase_runner: Any = None
     step_mode: dict = field(default_factory=lambda: {"mode": "off", "breakpoints": [], "cleared": []})
     pauses: dict[str, dict] = field(default_factory=dict)
+    # how long a pause waits for the operator ([sequencer.breakpoints] timeout; None: no limit), the pause whose wait
+    # ran out ({step, verdict, since, at, after}: the run then ends in error), and why a phase ended before its steps
+    # did (a breakpoint or phase timeout, as the run's reason)
+    breakpoint_timeout: float | None = None
+    timed_out: dict | None = None
+    end_reason: str = ""
     forced: dict[str, str] = field(default_factory=dict)
     step_tasks: dict[str, asyncio.Task] = field(default_factory=dict)
     passes: dict[str, int] = field(default_factory=dict)
@@ -1162,6 +1168,8 @@ class PhaseRunner:
     def __init__(self, ctx: RunContext, flat: FlatPhase):
         self.ctx, self.flat = ctx, flat
         self.id = flat.phase.id
+        self.expired: str | None = None          # the step whose breakpoint timed out: the phase's steps end there
+        self.released: list[str] = []            # the steps paused when the phase's steps were stopped
 
     def record(self, fs: FlatStep, slot: str | None) -> StepRecord:
         rec = StepRecord(phase=self.id, id=fs.id, slot=slot or "",
@@ -1348,18 +1356,44 @@ class PhaseRunner:
         return written == "always" or (written == "on_error" and ran in (FAILED, ERROR))
 
     async def pause(self, fs: FlatStep, verdict: str, ran: str | None = None) -> None:
-        """Step-by-step mode: wait after a step for the operator's Next (its dependants wait too)."""
+        """Step-by-step mode: wait after a step for the operator's Next (its dependants wait too), at most the
+        breakpoint timeout: without an answer by then, the phase's steps stop and the run ends in error."""
         key = f"{self.id}:{fs.id}"
         future = asyncio.get_running_loop().create_future()
-        self.ctx.pauses[key] = {"phase": self.id, "step": fs.id, "verdict": verdict, "ran": ran or verdict,
-                                "since": now(), "future": future}
-        self.ctx.notify("pause", {"run": self.ctx.run_id, "step": key, "verdict": verdict, "state": "paused"})
+        limit = self.ctx.breakpoint_timeout
+        entry = {"phase": self.id, "step": fs.id, "verdict": verdict, "ran": ran or verdict, "since": now(),
+                 "future": future, **({"until": later(limit)} if limit else {})}
+        self.ctx.pauses[key] = entry
+        self.ctx.notify("pause", {"run": self.ctx.run_id, "step": key, "verdict": verdict, "state": "paused",
+                                  **({"until": entry["until"]} if limit else {})})
         try:
-            await future
+            if limit:
+                try:
+                    await asyncio.wait_for(future, limit)
+                except asyncio.TimeoutError:
+                    self.breakpoint_expired(key, entry, limit)
+            else:
+                await future
+        except asyncio.CancelledError:              # the phase's steps stopped while paused (timeout, cancel)
+            self.released.append(key)
+            raise
         finally:
             if self.ctx.pauses.get(key, {}).get("future") is future:
                 del self.ctx.pauses[key]
             self.ctx.notify("pause", {"run": self.ctx.run_id, "step": key, "state": "resumed"})
+
+    def breakpoint_expired(self, key: str, entry: dict, limit: float) -> None:
+        """Nobody answered a pause within the breakpoint timeout: the steps of the phase still to run are skipped,
+        its finally steps run, and the run ends in error, its reason saying so."""
+        self.expired = entry["step"]
+        self.ctx.timed_out = {"step": key, "verdict": entry["verdict"], "since": entry["since"], "at": now(),
+                              "after": limit}
+        self.ctx.end_reason = (f"breakpoint timeout: nobody pressed Continue within {duration_text(limit)} at the "
+                               f"breakpoint after step {key} (paused since {entry['since']})")
+        log.warning(f"run {self.ctx.run_id}: {self.ctx.end_reason}")
+        self.ctx.notify("pause", {"run": self.ctx.run_id, "step": key, "state": "timed_out", "after": limit})
+        if self.ctx.main_task is not None and not self.ctx.main_task.done():
+            self.ctx.main_task.cancel()
 
     def resume(self, step_id: str | None = None) -> list[str]:
         """Let paused steps go on (one, or all of this phase)."""
@@ -1442,7 +1476,9 @@ class PhaseRunner:
             await self.rewind(step_id, keep_self=True)       # the steps it held back run now
         return "ended"
 
-    async def run(self, timeout: float | None) -> str:
+    async def run(self, timeout: float | None, timeout_of: str = "") -> str:
+        """Its main steps, at most timeout seconds (timeout_of: which timeout that is, e.g. 'the phase timeout
+        (10min)', for the run's reason), then its finally steps."""
         self.ctx.notify("phase", {"run": self.ctx.run_id, "phase": self.id, "state": "running"})
         main_error = None
         verdicts: dict[str, str] = {}
@@ -1454,10 +1490,19 @@ class PhaseRunner:
             verdicts = await asyncio.wait_for(main, timeout)
         except asyncio.TimeoutError:
             main_error = "timeout"
+            if self.expired is None:
+                paused = f" while paused at the breakpoint after step {', '.join(self.released)}" if self.released else ""
+                which = timeout_of or f"the timeout ({duration_text(timeout or 0)})"
+                self.ctx.end_reason = self.ctx.end_reason or (
+                    f"timeout: phase {self.id} did not end within {which}{paused}"
+                    + (" (the time paused counts)" if paused else ""))
         except asyncio.CancelledError:
-            if not self.ctx.abort_mode:
+            if self.expired is not None and not self.ctx.abort_mode and main.cancelled():
+                main_error = f"breakpoint timeout after step {self.expired}"
+            elif not self.ctx.abort_mode:
                 raise
-            main_error = self.ctx.abort_mode
+            else:
+                main_error = self.ctx.abort_mode
         finally:
             self.ctx.main_task = None
         if main_error:

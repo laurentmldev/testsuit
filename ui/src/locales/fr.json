@@ -3933,5 +3933,16 @@
  "i7lk6b": "exploit_runner démarre",
  "3zbuvk": "{0} % fait (cliquez sur l'étape pour chaque session et chaque test run)",
  "uuslh9": "Ce qu'elle exécutera, ses clés évaluées telles que l'exécution les voit maintenant (pointez une valeur pour voir sa clé) :",
- "rh2il6": "Ce qu'elle exécutera, ses clés évaluées d'après les enregistrements de l'exécution, racines distantes telles que configurées (pointez une valeur pour voir sa clé) :"
+ "rh2il6": "Ce qu'elle exécutera, ses clés évaluées d'après les enregistrements de l'exécution, racines distantes telles que configurées (pointez une valeur pour voir sa clé) :",
+ "bah8fr": "maintenant",
+ "1f0d8fn": "dans {0} h {1} min",
+ "ssa2ag": "{0} s",
+ "vu5ox5": "{0} h",
+ "zqj3dx": "⏱ Délai de point d'arrêt dépassé : l'exécution s'est terminée en erreur",
+ "14b31ky": "Personne n'a appuyé sur Continuer dans les {0} au point d'arrêt après l'étape {1} (en pause à {2}, terminée à {3}).",
+ "31zpby": "Les étapes de cette phase restant à exécuter ont été ignorées, ses étapes finally ont été exécutées et les phases suivantes ne l'ont pas été. L'étape elle-même garde son propre verdict. La durée d'attente à un point d'arrêt est réglée par [sequencer.breakpoints] timeout (1 h par défaut).",
+ "eq164m": "À {0}, sans réponse, les étapes restant à exécuter sont ignorées et l'exécution se termine en erreur (délai de point d'arrêt, [sequencer.breakpoints] timeout)",
+ "10r3wko": "⏱ l'exécution se termine en erreur {0} sans réponse",
+ "1t1s48a": "Personne n'a appuyé sur Continuer à ce point d'arrêt dans le délai de point d'arrêt : l'exécution s'est terminée ici, en erreur",
+ "1we96bk": "⏱ délai de point d'arrêt dépassé"
 }

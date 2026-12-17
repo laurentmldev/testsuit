@@ -252,8 +252,11 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
             run["steps"] = [r.as_dict() for r in execution.ctx.records.values()]
             run["awaiting_manual"] = awaiting(run["steps"])
             ctx = execution.ctx
-            run["paused"] = [{"step": k, "verdict": p["verdict"], "since": p["since"]} for k, p in ctx.pauses.items()]
-            run["control"] = {**ctx.step_mode, "paused": run["paused"]}
+            run["paused"] = [{"step": k, "verdict": p["verdict"], "since": p["since"],
+                              **({"until": p["until"]} if p.get("until") else {})} for k, p in ctx.pauses.items()]
+            run["control"] = {**ctx.step_mode, "paused": run["paused"],
+                              **({"timed_out": ctx.timed_out} if ctx.timed_out else {})}
+            run["breakpoint_timeout"] = ctx.breakpoint_timeout
             run["replaced_steps"] = ctx.history
             run["running_phase"] = ctx.phase_runner.id if ctx.phase_runner is not None else None
         run["wait"] = seq.wait_info(run)                 # why it, or its next phase, does not start yet

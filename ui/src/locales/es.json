@@ -3933,5 +3933,16 @@
  "i7lk6b": "exploit_runner está arrancando",
  "3zbuvk": "{0} % hecho (haga clic en el paso para cada sesión y cada test run)",
  "uuslh9": "Lo que ejecutará, sus claves evaluadas tal como la ejecución las ve ahora (apunte a un valor para ver su clave):",
- "rh2il6": "Lo que ejecutará, sus claves evaluadas a partir de los registros de la ejecución, raíces remotas tal como están configuradas (apunte a un valor para ver su clave):"
+ "rh2il6": "Lo que ejecutará, sus claves evaluadas a partir de los registros de la ejecución, raíces remotas tal como están configuradas (apunte a un valor para ver su clave):",
+ "bah8fr": "ahora",
+ "1f0d8fn": "en {0} h {1} min",
+ "ssa2ag": "{0} s",
+ "vu5ox5": "{0} h",
+ "zqj3dx": "⏱ Tiempo de espera del punto de interrupción agotado: la ejecución terminó en error",
+ "14b31ky": "Nadie pulsó Continuar en {0} en el punto de interrupción tras el paso {1} (en pausa a las {2}, terminada a las {3}).",
+ "31zpby": "Los pasos de esa fase pendientes se omitieron, sus pasos finally se ejecutaron y las fases siguientes no se ejecutaron. El paso conservó su propio veredicto. El tiempo que una ejecución espera en un punto de interrupción lo fija [sequencer.breakpoints] timeout (1 h por defecto).",
+ "eq164m": "A las {0}, sin respuesta, los pasos pendientes se omiten y la ejecución termina en error (tiempo de espera del punto de interrupción, [sequencer.breakpoints] timeout)",
+ "10r3wko": "⏱ la ejecución termina en error {0} sin respuesta",
+ "1t1s48a": "Nadie pulsó Continuar en este punto de interrupción dentro del tiempo de espera: la ejecución terminó aquí, en error",
+ "1we96bk": "⏱ tiempo de punto de interrupción agotado"
 }

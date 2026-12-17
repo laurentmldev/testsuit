@@ -106,7 +106,7 @@ One file names the modes to turn on and has one section per mode::
     [sequencer]                        # the test sequencer: tsqd, started and supervised by testsuit
     listen = "127.0.0.1:8640"          # where tsqd listens (the UI reaches it through testsuit's port)
     url = "http://lab:8640"            # or: a tsqd running elsewhere, used as it is (not started)
-    [sequencer.lab]                    # and its own settings: .storage, .server, .queue, .selftest, .monitor
+    [sequencer.lab]                    # and its own settings: .storage, .server, .queue, .selftest, .monitor, .breakpoints
     folder = "/srv/tsq/lab"
 
 A sample with every setting, commented and explained: samples/testsuit.toml (testsuit.app.sample_config).
@@ -127,6 +127,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from testsuit.auth import AuthSettings
 from testsuit.sequencer.config import (
+    BreakpointSettings,
     LabSettings,
     MonitorSettings,
     QueueSettings,
@@ -433,6 +434,7 @@ class SequencerSettings(_Model):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     selftest: SelftestSettings = Field(default_factory=SelftestSettings)
     monitor: MonitorSettings = Field(default_factory=MonitorSettings)
+    breakpoints: BreakpointSettings = Field(default_factory=BreakpointSettings)
     plugins: list[str] = Field(default_factory=list)       # in addition to the installed entry points
 
     @field_validator("listen")
