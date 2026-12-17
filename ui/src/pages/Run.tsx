@@ -31,6 +31,7 @@ import { RunIssuesTab, TargetIssues, useRunIssues } from "./Issues";
 import { tr, trx } from "../i18n";
 import { NavIcon } from "../navicons";
 import { ShellCode } from "../shell";
+import { Rendered } from "./LabGraph";
 import { RunDescription } from "../description";
 import { barWidth, checksOf, RunProgressView } from "../exploit/progress";
 
@@ -911,8 +912,9 @@ function StepReview({ run, record, onDone, known, onIssues }: { run: any; record
   );
 }
 
-/** What a step will run, as written (its templates not rendered yet), shown before it runs: its own script, or the
- *  lab command of each slot on the component bound to it (or that would take it, the run not bound yet). */
+/** What a step will run, shown before it runs: its own script, or the lab command of each slot on the component bound
+ *  to it (or that would take it, the run not bound yet). A shell script shows its keys evaluated, each value showing
+ *  its key when pointed at (as on the Lab page); the others as written. */
 function StepCommand({ runId, phase, step, slot }: { runId: string; phase: string; step: string; slot?: string }) {
   const [info, setInfo] = useState<any>(null);
   useEffect(() => {
@@ -924,18 +926,21 @@ function StepCommand({ runId, phase, step, slot }: { runId: string; phase: strin
   if (!info) return null;
   const commands: any[] = (info.commands || []).filter((c: any) => !slot || c.slot === slot);
   if (!info.script && !commands.length) return null;
-  const code = (kind: string | undefined, text: string) => (
-    <pre className="step-command-code mono small">{kind === "run" ? <ShellCode text={text} /> : text}</pre>
+  const code = (kind: string | undefined, text: string, segments?: any[]) => (
+    <pre className="step-command-code mono small">{kind === "run" ? (segments ? <Rendered shell segments={segments} /> : <ShellCode text={text} />) : text}</pre>
   );
+  const scriptSegments = info.script ? (slot && info.script.slots?.[slot]) || info.script.segments : undefined;
   return (
     <div className="step-command small">
-      <div className="muted">{tr("What it will run, as written (its {{ keys }} are filled in when it runs):")}</div>
-      {info.script && code(info.script.kind, info.script.text)}
+      <div className="muted">{info.live ? tr("What it will run, its keys evaluated as the run sees them now (point at a value to see its key):")
+        : tr("What it will run, its keys evaluated from the run's records, remote roots as configured (point at a value to see its key):")}</div>
+      {info.script && code(info.script.kind, info.script.text, scriptSegments)}
       {commands.map((c) => (
         <div key={c.slot}>
           <div>{trx("lab command {0} of {1}{2}", <code>{c.name}</code>, c.component ? <code>{c.component}</code> : <span className="muted">{tr("(none)")}</span>,
             <span className="muted">{" · "}{[tr("slot {0}", c.slot), c.detach && tr("detached"), !c.bound && c.component && tr("not bound yet: as {0} would run it", c.component), c.source && tr("defined in {0}", c.source), c.via && tr("via {0}", c.via)].filter(Boolean).join(" · ")}</span>)}</div>
-          {c.problem ? <div className="error-text">{c.problem}</div> : code(c.kind, c.text)}
+          {c.problem ? <div className="error-text">{c.problem}</div> : code(c.kind, c.text, c.segments)}
+          {c.params_problem && <div className="error-text">{c.params_problem}</div>}
         </div>
       ))}
       {info.with && Object.keys(info.with).length > 0 && <div className="muted">{trx("with: {0}", <code>{Object.entries(info.with).map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ")}</code>)}</div>}

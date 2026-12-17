@@ -2611,7 +2611,6 @@
  "f80epg": "Siguiendo el paso en ejecución: haz clic en otro para dejar de seguir, en uno en ejecución para volver a seguir.",
  "f8gyyo": "Id",
  "f92r62": "Modo paso a paso",
- "f9kzr1": "Lo que ejecutará, tal como está escrito (sus {{ claves }} se rellenan al ejecutarse):",
  "fbrodp": "ningún tipo de paso: añade un paso del tipo deseado desde el panel izquierdo y luego elimina este",
  "fcti66": "salidas de cada slot de {0}",
  "fczvun": "salidas de {0} en la fase {1}",
@@ -3932,5 +3931,7 @@
  "e94ckb": "en cola: otras ejecuciones de criterios ocupan esta máquina…",
  "9uuivy": "esperando a que se libere memoria…",
  "i7lk6b": "exploit_runner está arrancando",
- "3zbuvk": "{0} % hecho (haga clic en el paso para cada sesión y cada test run)"
+ "3zbuvk": "{0} % hecho (haga clic en el paso para cada sesión y cada test run)",
+ "uuslh9": "Lo que ejecutará, sus claves evaluadas tal como la ejecución las ve ahora (apunte a un valor para ver su clave):",
+ "rh2il6": "Lo que ejecutará, sus claves evaluadas a partir de los registros de la ejecución, raíces remotas tal como están configuradas (apunte a un valor para ver su clave):"
 }

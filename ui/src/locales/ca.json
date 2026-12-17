@@ -2611,7 +2611,6 @@
  "f80epg": "Seguint el pas en execució: fes clic en un altre per deixar de seguir, en un d'en execució per tornar a seguir.",
  "f8gyyo": "Id",
  "f92r62": "Mode pas a pas",
- "f9kzr1": "Què executarà, tal com està escrit (les seves {{ claus }} s'omplen en executar-se):",
  "fbrodp": "cap tipus de pas: afegiu un pas del tipus volgut des del panell esquerre i després suprimiu aquest",
  "fcti66": "sortides de cada slot de {0}",
  "fczvun": "sortides de {0} a la fase {1}",
@@ -3932,5 +3931,7 @@
  "e94ckb": "en cua: altres execucions de criteris ocupen aquesta màquina…",
  "9uuivy": "esperant que s'alliberi memòria…",
  "i7lk6b": "exploit_runner s'està iniciant",
- "3zbuvk": "{0} % fet (feu clic al pas per a cada sessió i cada test run)"
+ "3zbuvk": "{0} % fet (feu clic al pas per a cada sessió i cada test run)",
+ "uuslh9": "El que executarà, les seves claus avaluades tal com l'execució les veu ara (apunteu un valor per veure'n la clau):",
+ "rh2il6": "El que executarà, les seves claus avaluades a partir dels registres de l'execució, arrels remotes tal com estan configurades (apunteu un valor per veure'n la clau):"
 }

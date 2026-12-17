@@ -1351,29 +1351,93 @@ class Sequencer:
             return transport._root, (f"cannot reach {transport.host} ({e}): its commands are shown with its remote "
                                      f"root as configured ({transport._root})")
 
-    def step_command(self, datapack, binding: Binding, phase_id: str, step_id: str) -> dict:
-        """What a step of a run runs, as written (templates not rendered): its own script (``run``, ``python``),
-        or for a ``do:`` step the lab command of each slot it targets, on the component bound to the slot, else
-        (the run not bound yet) on the first one of the lab that could take it (``bound`` false). Nothing runs."""
+    def _step_keys(self, datapack, binding: Binding, run: dict | None, flat, fs, logical: str | None,
+                   comp=None, stage=None) -> tuple[dict, bool]:
+        """The keys a step of a run sees, before it runs, for one of its slots (``logical``, None for none), and
+        whether they are those of the run executing now. Executing (its slots bound): the keys it runs with,
+        their remote roots resolved. Not yet: as near as the run's records give them, the slots' remote roots as
+        configured (``comp``, ``stage``: the component that would take the slot, the run not bound yet)."""
+        execution = self.executions.get(run["id"]) if run else None
+        ctx = execution.ctx if execution is not None else None
+        if ctx is not None and (logical is None or logical in ctx.bound):
+            return ctx.keys(flat.phase.id, fs.params, ctx.bound.get(logical) if logical else None), True
+        inv = self.lab.inventory
+        run_id = (run or {}).get("id", "")
+
+        def bound_slot(slot_id: str, concrete, where) -> BoundSlot:
+            lc = datapack.needs.slots[slot_id]
+            bound = BoundSlot(logical=lc, concrete=concrete, stage=where, stage_slot=lc.stage_slot or "",
+                              resolved=self.lab.resolve(concrete, where), transport=self.transport_for(concrete.id),
+                              root=str(self.transport_for(concrete.id)._root))
+            if concrete.lock != "exclusive":
+                bound.work = f"{bound.root}/.tsq/{run_id}"
+            return bound
+        slots: dict = {}
+        for slot_id, comp_id in binding.slots.items():
+            lc = datapack.needs.slots.get(slot_id)
+            if lc is None or comp_id not in inv.components:
+                continue
+            where = inv.stages.get(binding.stage_slots.get(lc.stage_slot, "")) if lc.stage_slot else None
+            slots[slot_id] = bound_slot(slot_id, inv.components[comp_id], where)
+        if logical and logical not in slots and comp is not None and logical in datapack.needs.slots:
+            slots[logical] = bound_slot(logical, comp, stage)
+        slot = slots.get(logical) if logical else None
+        keys = dict(datapack.context)
+        keys.update({
+            "run": {"id": run_id, "dir": str(datapack.dir), "priority": (run or {}).get("priority")},
+            "phase": {"id": flat.phase.id},
+            "slots": {s.id: s.keys() for s in slots.values()},
+            "stage_slots": {r: {"id": r, "stage": s} for r, s in binding.stage_slots.items()},
+            "params": fs.params or {},
+        })
+        keys.update(self.lab.lab_keys(slot.concrete if slot else None, slot.stage if slot else None))
+        if slot is not None:
+            keys["slot"] = slot.keys()
+            keys["component"] = slot.component_keys()
+            keys["remote_root"] = slot.root
+        return keys, False
+
+    def _slot_component(self, datapack, binding: Binding, logical: str) -> tuple[Any, Any, bool]:
+        """(component, stage, bound) of a slot of a run: the component bound to it, else (the run not bound yet)
+        the first one of the lab that could take it (None when none can)."""
+        needs, inv = datapack.needs, self.lab.inventory
+        lc = needs.slots.get(logical)
+        if logical in binding.slots and binding.slots[logical] in inv.components:
+            stage = None
+            if lc is not None and lc.stage_slot and binding.stage_slots.get(lc.stage_slot) in inv.stages:
+                stage = inv.stages[binding.stage_slots[lc.stage_slot]]
+            return inv.components[binding.slots[logical]], stage, True
+        if lc is not None and lc.stage_slot:             # the first stage of its type that has a component for it
+            for candidate in inv.stages_of_type(needs.stage_slots.get(lc.stage_slot, "")):
+                assigned = self.lab.stage_assignment(candidate, needs.in_stage_slot(lc.stage_slot)) or {}
+                if lc.id in assigned:
+                    return assigned[lc.id], candidate, False
+        elif lc is not None:
+            return next((c for c in inv.adhoc if self.lab.fits(c, lc.role, lc.tags)), None), None, False
+        return None, None, False
+
+    def step_command(self, datapack, binding: Binding, phase_id: str, step_id: str, run: dict | None = None) -> dict:
+        """What a step of a run runs, before it runs: its own script (``run``, ``python``), or for a ``do:`` step
+        the lab command of each slot it targets, on the component bound to the slot, else (the run not bound yet)
+        on the first one of the lab that could take it (``bound`` false). Nothing runs.
+
+        Each shell script and ``run`` command comes as written (``text``) and with its keys evaluated
+        (``segments``: its text, with the key behind each value, or why a key cannot be evaluated yet), with the
+        keys of the run executing now (``live``), else as near as the run's records give them (the remote roots
+        as configured). A step's own script on several slots is evaluated for each (``slots``: slot -> segments)."""
+        from testsuit.sequencer.cmdparams import PARAMS, command_params
         from testsuit.sequencer.model import phase_slots
         flat = next((f for f in datapack.phases if f.phase.id == phase_id), None)
         fs = next((x for x in ([*flat.steps, *flat.finally_] if flat else []) if x.id == step_id), None)
         if fs is None:
             raise SequencerError(f"no step '{phase_id}:{step_id}' in the run's pipeline")
         step = fs.step
-        out: dict = {"step": f"{phase_id}:{step_id}", "action": step.action}
-        if step.run is not None:
-            out["script"] = {"kind": "run", "text": str(step.run)}
-        if step.python:
-            py = step.python
-            out["script"] = ({"kind": "python", "text": str(py["code"])} if py.get("code")
-                             else {"kind": "python script", "text": str(py.get("script", ""))})
-        if not step.do:
-            return out
+        where = f"{phase_id}:{step_id}"
+        out: dict = {"step": where, "action": step.action, "live": False}
         needs, inv = datapack.needs, self.lab.inventory
         held = phase_slots(flat.phase, needs)
         if step.slot:
-            targets = [step.slot]
+            targets = [step.slot] if "{{" not in str(step.slot) else []
         elif step.for_each is None:
             targets = []
         elif step.for_each == "slots":
@@ -1382,24 +1446,27 @@ class Sequencer:
             targets = [c for c in held if needs.slots[c].role == step.for_each] if "{{" not in step.for_each else []
         else:
             targets = [str(c) for c in step.for_each]
+        if step.run is not None:
+            out["script"] = {"kind": "run", "text": str(step.run)}
+            by_slot = {}
+            for logical in targets or [None]:
+                comp, stage, _ = self._slot_component(datapack, binding, logical) if logical else (None, None, False)
+                keys, live = self._step_keys(datapack, binding, run, flat, fs, logical, comp, stage)
+                out["live"] = out["live"] or live
+                by_slot[logical or ""] = self._segments(str(step.run), keys, where)
+            out["script"]["segments"] = next(iter(by_slot.values()))
+            if len(by_slot) > 1:
+                out["script"]["slots"] = by_slot
+        if step.python:
+            py = step.python
+            out["script"] = ({"kind": "python", "text": str(py["code"])} if py.get("code")
+                             else {"kind": "python script", "text": str(py.get("script", ""))})
+        if not step.do:
+            return out
         commands = []
         for logical in targets:
             entry: dict = {"slot": logical, "name": step.do, "component": None, "bound": False}
-            lc = needs.slots.get(logical)
-            comp = stage = None
-            if logical in binding.slots and binding.slots[logical] in inv.components:
-                comp = inv.components[binding.slots[logical]]
-                if lc is not None and lc.stage_slot and binding.stage_slots.get(lc.stage_slot) in inv.stages:
-                    stage = inv.stages[binding.stage_slots[lc.stage_slot]]
-                entry["bound"] = True
-            elif lc is not None and lc.stage_slot:             # the first stage of its type that has a component for it
-                for candidate in inv.stages_of_type(needs.stage_slots.get(lc.stage_slot, "")):
-                    assigned = self.lab.stage_assignment(candidate, needs.in_stage_slot(lc.stage_slot)) or {}
-                    if lc.id in assigned:
-                        comp, stage = assigned[lc.id], candidate
-                        break
-            elif lc is not None:
-                comp = next((c for c in inv.adhoc if self.lab.fits(c, lc.role, lc.tags)), None)
+            comp, stage, entry["bound"] = self._slot_component(datapack, binding, logical)
             if comp is None:
                 entry["problem"] = "no component of the lab can take this slot"
                 commands.append(entry)
@@ -1417,6 +1484,22 @@ class Sequencer:
                 entry["kind"] = kind
                 if kind == "run":
                     entry["text"] = str(spec["run"])
+                    keys, live = self._step_keys(datapack, binding, run, flat, fs, logical, comp, stage)
+                    out["live"] = out["live"] or live
+                    try:                                # its parameters: its defaults, then the step's with:
+                        keys = {**keys, PARAMS: command_params(f"step '{fs.id}'", step.do, step.with_ or {},
+                                                               resolved.command_params.get(step.do, {}),
+                                                               default_params(spec, step.do), keys)}
+                    except SequencerError as e:
+                        entry["params_problem"] = str(e)
+                    if spec.get("via"):                 # on another component: the via key, as when it runs
+                        try:
+                            via = self.lab.find_via(comp, stage, str(spec["via"]), f"command '{step.do}' of {comp.id}")
+                            keys = {**keys, "via": {"id": via.id, "host": via.host, "host_alias": via.host_alias,
+                                                    "role": via.role, "label": via.label, "vars": via.vars}}
+                        except SequencerError:
+                            pass
+                    entry["segments"] = self._segments(entry["text"], keys, f"{comp.id}.{step.do}")
                 elif kind == "builtin":
                     entry["text"] = f"built-in {spec['builtin']}"
                 else:

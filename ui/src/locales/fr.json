@@ -2611,7 +2611,6 @@
  "f80epg": "Suivi de l'étape en cours : cliquez sur une autre pour arrêter, sur une étape en cours pour suivre à nouveau.",
  "f8gyyo": "Id",
  "f92r62": "Mode pas à pas",
- "f9kzr1": "Ce qu'elle exécutera, tel qu'écrit (ses {{ clés }} sont remplies à l'exécution) :",
  "fbrodp": "aucun type d'étape : ajoutez une étape du type voulu depuis le panneau de gauche, puis supprimez celle-ci",
  "fcti66": "sorties de chaque slot de {0}",
  "fczvun": "sorties de {0} dans la phase {1}",
@@ -3932,5 +3931,7 @@
  "e94ckb": "en file d'attente : d'autres analyses de critères occupent cette machine…",
  "9uuivy": "en attente de mémoire libre…",
  "i7lk6b": "exploit_runner démarre",
- "3zbuvk": "{0} % fait (cliquez sur l'étape pour chaque session et chaque test run)"
+ "3zbuvk": "{0} % fait (cliquez sur l'étape pour chaque session et chaque test run)",
+ "uuslh9": "Ce qu'elle exécutera, ses clés évaluées telles que l'exécution les voit maintenant (pointez une valeur pour voir sa clé) :",
+ "rh2il6": "Ce qu'elle exécutera, ses clés évaluées d'après les enregistrements de l'exécution, racines distantes telles que configurées (pointez une valeur pour voir sa clé) :"
 }
