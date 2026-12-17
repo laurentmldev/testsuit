@@ -25,7 +25,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator
 
 from testsuit.sequencer.util import SequencerError, load_yaml, parse_duration, parse_size
 
@@ -135,9 +135,21 @@ class Config(_Model):
     breakpoints: BreakpointSettings = Field(default_factory=BreakpointSettings)
     plugins: list[str] = Field(default_factory=list)
 
+    # title and logo of testsuit.toml (its top level, as the UI's), heading the reports: not a [sequencer] setting
+    _brand: dict = PrivateAttr(default_factory=lambda: {"title": "testsuit", "logo": None, "given": False})
+
     # where the file was read from, and which settings it gave (the others are defaults)
     file: Path | None = None
     given: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def brand(self) -> dict:
+        """{title, logo, given} of testsuit.toml: the header of the reports (logo: a file or an http(s) URL, None:
+        testsuit's icon; given: testsuit.toml sets the title or the logo)."""
+        return self._brand
+
+    def set_brand(self, title: str = "testsuit", logo: str | None = None, given: bool = False) -> None:
+        self._brand = {"title": title, "logo": logo, "given": given}
 
     # ── resolved paths ──────────────────────────────────────────────────
     @property
@@ -211,6 +223,7 @@ def config_of(app) -> Config:
                     plugins=list(seq.plugins),
                     server=ServerSettings(listen=seq.listen, editor=seq.server.editor, workspaces=seq.server.workspaces))
     config.file = app.file
+    config.set_brand(app.title, str(app.logo_file) if app.logo_file else app.logo, bool({"title", "logo"} & set(app.given or {})))
     given = dict((app.given or {}).get("sequencer") or {})
     if "listen" in given:       # one setting for the app and tsqd: shown as server.listen too
         given["server"] = {**(given.get("server") or {}), "listen": given["listen"]}

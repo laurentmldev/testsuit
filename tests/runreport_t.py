@@ -138,28 +138,47 @@ def test_run_export_sections(run_with_lab_changes, tmp_path):
         asyncio.run(seq.start_export("campaign", "x", sections="review"))
 
 
-def test_report_header_matches_the_exploit_report():
-    """A run report, a campaign report and a test plan start as the exploit_runner report: its logo (the one a plugin
-    sets), the title in a frame, a table of what the report is about; a DRAFT watermark while the review is open."""
+def test_report_header_matches_the_exploit_report(tmp_path):
+    """A run report, a campaign report and a test plan start as the exploit_runner report: the title and logo of
+    testsuit.toml (as the UI's top bar), the report's title in a frame, a table of what the report is about; a DRAFT
+    watermark while the review is open. When testsuit.toml sets neither, a logo set by a plugin comes first."""
+    from testsuit.app.config import load_config as load_app_config
     from testsuit.exploit.runner import report_html as rh
-    from testsuit.sequencer.campaigns import report_html as campaign_report_html
+    from testsuit.sequencer import campaigns
+    from testsuit.sequencer.config import config_of
     from testsuit.sequencer.runreport import run_report_html
     run = {"id": "r1", "testdef": "count", "state": "done", "verdict": "failed", "name": "count_dp",
            "submitted_at": "2026-12-17T10:00:00+00:00", "conform": True, "review": {"state": "open"},
            "binding": {"slots": {"dut": "counter_1"}}}
-    page = run_report_html(run)
-    assert re.search(r'<div class="report-logo">\s*<svg class="mxp-logo"', page) and ">M-Exploit<" in page
-    assert re.search(r'<h1 class="main-title">count <span class="badge failed">', page)
-    assert re.search(r'<table class="main-info">.*<th>datapack</th><td><code>count_dp</code>.*<th>ran on</th><td>dut=counter_1', page)
-    assert '<div class="watermark">- DRAFT -</div>' in page
-    assert '<div class="watermark">' not in run_report_html({**run, "review": {"state": "signed_off"}})
     try:
-        rh.set_default_report_logo(title="Toy Train")                       # as a plugin does
-        assert ">Toy Train<" in campaign_report_html({"id": "c1", "campaign": "nightly", "state": "done", "conform": True})
+        campaigns.set_report_brand()                                    # no testsuit.toml: testsuit's icon and title
+        page = run_report_html(run)
+        assert re.search(r'<div class="report-logo"><img class="brand-logo" src="data:image/svg\+xml;base64,[^"]+" alt="">'
+                         r'<span class="brand-title">testsuit</span></div>', page)
+        assert re.search(r'<h1 class="main-title">count <span class="badge failed">', page)
+        assert re.search(r'<table class="main-info">.*<th>datapack</th><td><code>count_dp</code>.*<th>ran on</th><td>dut=counter_1', page)
+        assert '<div class="watermark">- DRAFT -</div>' in page
+        assert '<div class="watermark">' not in run_report_html({**run, "review": {"state": "signed_off"}})
+
+        (tmp_path / "lab.png").write_bytes(b"\x89PNG fake")
+        (tmp_path / "testsuit.toml").write_text('title = "Rail lab"\nlogo = "lab.png"\n')
+        config = config_of(load_app_config(tmp_path / "testsuit.toml"))
+        assert config.brand == {"title": "Rail lab", "logo": str(tmp_path / "lab.png"), "given": True}
+        campaigns.set_report_brand(**config.brand)
+        rh.set_default_report_logo(title="Toy Train")                     # a plugin's logo: testsuit.toml comes first
+        page = campaigns.report_html({"id": "c1", "campaign": "nightly", "state": "done", "conform": True})
+        assert 'src="data:image/png;base64,' in page and '<span class="brand-title">Rail lab</span>' in page
+        assert "Toy Train" not in page
+        campaigns.set_report_brand("Rail lab", "https://example.com/logo.svg", True)
+        assert '<img class="brand-logo" src="https://example.com/logo.svg"' in run_report_html(run)
+
+        campaigns.set_report_brand()                                    # testsuit.toml sets neither: the plugin's
+        assert ">Toy Train<" in run_report_html(run) and "brand-title" not in run_report_html(run).split("</style>")[1]
         rh.set_default_report_logo(svg="")
         assert '<div class="report-logo">' not in run_report_html(run)
     finally:
         rh.set_default_report_logo()
+        campaigns.set_report_brand()
 
 
 def test_files_section_shows_modified_inputs():

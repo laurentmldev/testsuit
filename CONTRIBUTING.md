@@ -124,7 +124,7 @@ set_default_report_logo(svg="path/to/logo.svg")    # or title="Toy Train": every
 
 From the command line: `exploit_runner --report-logo logo.svg` or `--report-logo-title "Toy Train"`.
 
-The sequencer's run reports, campaign reports and test plans start with the same header as the exploit_runner report: the logo set with `set_default_report_logo()` (by a plugin, since the sequencer loads them), the title in a frame, then a table of what the report is about.
+The sequencer's run reports, campaign reports and test plans start with the same header as the exploit_runner report: the `title` and `logo` of testsuit.toml, else (when it sets neither) the logo set with `set_default_report_logo()` (by a plugin, since the sequencer loads them), else testsuit's icon and title, the title in a frame, then a table of what the report is about.
 
 ### datapack importers
 

@@ -326,8 +326,8 @@ their credentials when they are used.
 
 ```toml
 modes = ["sequencer", "exploit"]   # default ["exploit"]
-title = "Rail lab"                 # the title of the UI (top bar and browser tab); default "testsuit"
-logo = "logo.svg"                  # an image before the title: a file, or an http(s) URL; default testsuit's icon
+title = "Rail lab"                 # the title of the UI (top bar and browser tab) and of the sequencer's reports; default "testsuit"
+logo = "logo.svg"                  # an image before the title (UI and reports): a file, or an http(s) URL; default testsuit's icon
 icon = "testsuit.ico"              # the icon of the browser tab: a .ico (or png, svg) file, or an http(s) URL; default testsuit's
 
 [ui]
