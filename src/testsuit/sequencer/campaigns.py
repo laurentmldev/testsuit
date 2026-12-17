@@ -19,8 +19,11 @@ links lead to the sequencer's pages (run, step log, exploit report, results zip)
 """
 from __future__ import annotations
 
+import base64
 import html
+import mimetypes
 from datetime import datetime
+from pathlib import Path
 
 from testsuit.sequencer.reportlinks import OnlineLinks
 
@@ -188,7 +191,75 @@ tr.node td { background:var(--card); font-weight:600; } td.c { text-align:center
 .review-banner.draft { background:var(--errbg); color:var(--err); } .review-banner.final { background:var(--okbg); color:var(--ok); }
 .review-line.accepted b { color:var(--ok); } .review-line.rejected b { color:var(--bad); } .review-line.comment b { color:var(--muted); }
 .issue.closed { color:var(--muted); text-decoration: line-through; } .issue a { font-weight:600; }
+.report-logo { margin:0 0 12px; display:flex; align-items:center; justify-content:center; gap:14px; }
+.report-logo svg { display:block; margin:0 auto; max-width:100%; }
+.report-logo .brand-logo { height:64px; max-width:240px; object-fit:contain; }
+.report-logo .brand-title { font:bold 34px Arial, sans-serif; color:#333; }
+h1.main-title { text-align:center; font-size:25px; font-weight:bold; border:1px solid #9a9a9a; border-radius:3px;
+  background:#f1f1f1; padding:0.8em; margin:0 0 14px; }
+h1.main-title .badge { font-size:14px; vertical-align:middle; } h1.main-title .muted { font-weight:400; }
+table.main-info { width:max-content; max-width:100%; margin:0 0 14px; }
+table.main-info th, table.main-info td { border:1px solid #ddd; padding:8px; font-size:14px; }
+table.main-info th { background:#f2f2f2; color:var(--fg); font-weight:bold; white-space:nowrap; }
+.watermark { position:fixed; top:50%; left:50%; transform:translate(-50%, -50%) rotate(-45deg); font-size:8rem;
+  color:rgba(0, 0, 0, 0.06); pointer-events:none; user-select:none; z-index:9999; }
+@media (prefers-color-scheme: dark) {
+  h1.main-title { background:var(--card); border-color:var(--line); }
+  table.main-info th, table.main-info td { border-color:var(--line); } table.main-info th { background:var(--card); }
+  .report-logo .mxp-logo .mxp-title { fill:var(--fg); } .report-logo .brand-title { color:var(--fg); }
+  .watermark { color:rgba(255, 255, 255, 0.06); } }
+@media print { .watermark { position:absolute; } }
 """
+
+
+DEFAULT_LOGO = Path(__file__).resolve().parent.parent / "app" / "logo.svg"   # testsuit's icon
+_brand: dict = {"title": "testsuit", "logo": None, "given": False}
+
+
+def set_report_brand(title: str = "testsuit", logo: str | None = None, given: bool = False) -> None:
+    """The title and logo of testsuit.toml (the UI's), at the top of the reports made from now on in this process.
+    logo: an image file or an http(s) URL (None: testsuit's icon); given: testsuit.toml sets the title or the logo
+    (else a logo a plugin set with ``report_html.set_default_report_logo()`` comes first)."""
+    _brand.update(title=title, logo=logo, given=given)
+
+
+def _image_src(logo: str | None) -> str:
+    """The src of the logo: its URL, else the file embedded (a report is one self-contained file)."""
+    if logo and logo.startswith(("http://", "https://")):
+        return logo
+    path = Path(logo) if logo else DEFAULT_LOGO
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return ""
+    mime = "image/svg+xml" if path.suffix.lower() == ".svg" else mimetypes.guess_type(path.name)[0] or "image/png"
+    return f"data:{mime};base64,{base64.b64encode(data).decode()}"
+
+
+def report_logo_html() -> str:
+    """The logo and title at the top of a report: those of testsuit.toml, as in the UI's top bar; when it sets neither,
+    the logo a plugin set (``report_html.set_default_report_logo()``), else testsuit's icon and title."""
+    if not _brand["given"]:
+        from testsuit.exploit.runner import report_html as rh
+        if rh.resolve_report_logo() is not rh.SVG_LOGO:          # a plugin changed it ("" for none)
+            return rh.resolve_report_logo()
+    src = _image_src(_brand["logo"])
+    return ((f'<img class="brand-logo" src="{html.escape(src)}" alt="">' if src else "")
+            + f'<span class="brand-title">{html.escape(_brand["title"] or "")}</span>')
+
+
+def report_header(title_html: str, rows: list[tuple[str, str]], banner: str = "", draft: bool = False) -> str:
+    """The top of a report, as the one of the exploit_runner report: the logo and title of testsuit.toml
+    (``report_logo_html``), the report's title in a frame, banner (HTML) below, then a table of what it is about
+    (rows: [(label, HTML)], those with an empty value left out). draft: a DRAFT watermark across the page, as on a
+    draft exploit report."""
+    logo = report_logo_html()
+    info = "".join(f"<tr><th>{html.escape(label)}</th><td>{value}</td></tr>" for label, value in rows if value)
+    return ((f'<div class="report-logo">{logo}</div>' if logo else "")
+            + f'<h1 class="main-title">{title_html}</h1>'
+            + ('<div class="watermark">- DRAFT -</div>' if draft else "")
+            + banner
+            + (f'<table class="main-info">{info}</table>' if info else ""))
 
 
 def requirements_html(cov, view: dict, base="") -> str:
@@ -349,15 +420,18 @@ def report_html(view: dict, base: str = "", requirements=None, links=None) -> st
                      for k, label in (("accepted", "accepted by review"), ("rejected", "rejected by review"))
                      if reviewed.get(k))
     title = view.get("title") or view.get("campaign") or view["id"]
+    header = report_header(f'{e(str(title))} {verdict_html(view.get("verdict") or view.get("state"), view.get("raw_verdict"))}', [
+        ("campaign", f'<code>{e(str(view.get("campaign") or ""))}</code>'),
+        ("run", f'<code>{e(view["id"])}</code>'),
+        ("submitted", e(str(view.get("submitted_at") or ""))),
+        ("ended", e(str(view.get("ended_at") or view.get("last_ended_at") or "")) if view.get("state") == "done" else ""),
+        ("duration", e(_duration(view.get("duration_s"))) if view.get("duration_s") is not None else ""),
+    ], banner=review_banner(view), draft=(view.get("review") or {}).get("state") == "open")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(str(title))} · campaign report</title><style>{_CSS}</style></head>
 <body><main>
-{review_banner(view)}
-<h1>{e(str(title))} {verdict_html(view.get("verdict") or view.get("state"), view.get("raw_verdict"))}</h1>
-<div class="muted">campaign <code>{e(str(view.get("campaign") or ""))}</code> · run <code>{e(view["id"])}</code>
- · submitted {e(str(view.get("submitted_at") or ""))}{" · ended " + e(str(view.get("ended_at") or view.get("last_ended_at") or "")) if view.get("state") == "done" else ""}
- {" · " + e(_duration(view.get("duration_s"))) if view.get("duration_s") is not None else ""}</div>
+{header}
 {f'<p>{e(view["description"])}</p>' if view.get("description") else ""}
 <div class="tiles">{tiles}</div>
 <h2>Runs</h2>

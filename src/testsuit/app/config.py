@@ -16,7 +16,7 @@
 One file names the modes to turn on and has one section per mode::
 
     modes = ["exploit", "sequencer"]   # default: ["exploit"]
-    title = "Rail lab"                 # the UI's title (top bar and browser tab)
+    title = "Rail lab"                 # the UI's title (top bar and browser tab), and the sequencer reports'
     logo = "logo.svg"                  # an image before the title: a file, or an http(s) URL (default: testsuit's icon)
     icon = "testsuit.ico"              # the icon of the browser tab: a file (.ico, png, svg) or an http(s) URL (default: testsuit's)
 

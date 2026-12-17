@@ -45,6 +45,7 @@
 modes = ["exploit"]
 
 # The title of the UI (top bar and browser tab), and an image shown before it: a file, or an http(s) URL.
+# Both also head the sequencer's reports (run and campaign reports, test plans).
 # Default: "testsuit" and testsuit's own icon.
 #title = "Rail lab"
 #logo = "logo.svg"

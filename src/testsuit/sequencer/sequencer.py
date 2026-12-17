@@ -128,6 +128,8 @@ class Sequencer:
     def __init__(self, config: Config, store: Store | None = None, local: bool = False):
         self.config = config
         self.local = local
+        from testsuit.sequencer.campaigns import set_report_brand
+        set_report_brand(**config.brand)
         for name in ("incoming", "runs", "results"):
             folder = config.storage_path(name)
             try:
