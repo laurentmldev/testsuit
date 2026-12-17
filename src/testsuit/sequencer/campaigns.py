@@ -188,7 +188,37 @@ tr.node td { background:var(--card); font-weight:600; } td.c { text-align:center
 .review-banner.draft { background:var(--errbg); color:var(--err); } .review-banner.final { background:var(--okbg); color:var(--ok); }
 .review-line.accepted b { color:var(--ok); } .review-line.rejected b { color:var(--bad); } .review-line.comment b { color:var(--muted); }
 .issue.closed { color:var(--muted); text-decoration: line-through; } .issue a { font-weight:600; }
+.report-logo { margin:0 0 4px; } .report-logo svg { display:block; margin:0 auto 12px auto; max-width:100%; }
+h1.main-title { text-align:center; font-size:25px; font-weight:bold; border:1px solid #9a9a9a; border-radius:3px;
+  background:#f1f1f1; padding:0.8em; margin:0 0 14px; }
+h1.main-title .badge { font-size:14px; vertical-align:middle; } h1.main-title .muted { font-weight:400; }
+table.main-info { width:max-content; max-width:100%; margin:0 0 14px; }
+table.main-info th, table.main-info td { border:1px solid #ddd; padding:8px; font-size:14px; }
+table.main-info th { background:#f2f2f2; color:var(--fg); font-weight:bold; white-space:nowrap; }
+.watermark { position:fixed; top:50%; left:50%; transform:translate(-50%, -50%) rotate(-45deg); font-size:8rem;
+  color:rgba(0, 0, 0, 0.06); pointer-events:none; user-select:none; z-index:9999; }
+@media (prefers-color-scheme: dark) {
+  h1.main-title { background:var(--card); border-color:var(--line); }
+  table.main-info th, table.main-info td { border-color:var(--line); } table.main-info th { background:var(--card); }
+  .report-logo .mxp-logo .mxp-title { fill:var(--fg); }
+  .watermark { color:rgba(255, 255, 255, 0.06); } }
+@media print { .watermark { position:absolute; } }
 """
+
+
+def report_header(title_html: str, rows: list[tuple[str, str]], banner: str = "", draft: bool = False) -> str:
+    """The top of a report, as the one of the exploit_runner report: its logo (the one set with
+    ``report_html.set_default_report_logo()``, by a plugin for instance), its title in a frame, banner (HTML) below,
+    then a table of what it is about (rows: [(label, HTML)], those with an empty value left out). draft: a DRAFT
+    watermark across the page, as on a draft exploit report."""
+    from testsuit.exploit.runner.report_html import resolve_report_logo
+    logo = resolve_report_logo()
+    info = "".join(f"<tr><th>{html.escape(label)}</th><td>{value}</td></tr>" for label, value in rows if value)
+    return ((f'<div class="report-logo">{logo}</div>' if logo else "")
+            + f'<h1 class="main-title">{title_html}</h1>'
+            + ('<div class="watermark">- DRAFT -</div>' if draft else "")
+            + banner
+            + (f'<table class="main-info">{info}</table>' if info else ""))
 
 
 def requirements_html(cov, view: dict, base="") -> str:
@@ -349,15 +379,18 @@ def report_html(view: dict, base: str = "", requirements=None, links=None) -> st
                      for k, label in (("accepted", "accepted by review"), ("rejected", "rejected by review"))
                      if reviewed.get(k))
     title = view.get("title") or view.get("campaign") or view["id"]
+    header = report_header(f'{e(str(title))} {verdict_html(view.get("verdict") or view.get("state"), view.get("raw_verdict"))}', [
+        ("campaign", f'<code>{e(str(view.get("campaign") or ""))}</code>'),
+        ("run", f'<code>{e(view["id"])}</code>'),
+        ("submitted", e(str(view.get("submitted_at") or ""))),
+        ("ended", e(str(view.get("ended_at") or view.get("last_ended_at") or "")) if view.get("state") == "done" else ""),
+        ("duration", e(_duration(view.get("duration_s"))) if view.get("duration_s") is not None else ""),
+    ], banner=review_banner(view), draft=(view.get("review") or {}).get("state") == "open")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(str(title))} · campaign report</title><style>{_CSS}</style></head>
 <body><main>
-{review_banner(view)}
-<h1>{e(str(title))} {verdict_html(view.get("verdict") or view.get("state"), view.get("raw_verdict"))}</h1>
-<div class="muted">campaign <code>{e(str(view.get("campaign") or ""))}</code> · run <code>{e(view["id"])}</code>
- · submitted {e(str(view.get("submitted_at") or ""))}{" · ended " + e(str(view.get("ended_at") or view.get("last_ended_at") or "")) if view.get("state") == "done" else ""}
- {" · " + e(_duration(view.get("duration_s"))) if view.get("duration_s") is not None else ""}</div>
+{header}
 {f'<p>{e(view["description"])}</p>' if view.get("description") else ""}
 <div class="tiles">{tiles}</div>
 <h2>Runs</h2>

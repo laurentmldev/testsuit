@@ -2170,6 +2170,8 @@ A person can judge a result after the run: a check not met that is known and har
 
 `tsq export <run> --sections review.journal,configuration,steps.logs.collapsed` picks them on the command line (`id[.option][.collapsed]`, comma-separated); `GET /runs/{id}/report?sections=...` likewise. Without logs, exploit reports nor previews the export is the report alone, one HTML file.
 
+**The header of a report**: run reports, campaign reports and test plans start like the exploit_runner report: the same logo (the one a plugin sets with `set_default_report_logo()`, if any), the title in a frame with its verdict, the banners, then a table of what the report is about (the run, its datapack, when it ran and on what, its results). While its review is open, a **DRAFT** watermark crosses the page.
+
 **Checksum of a report**: a report or a test plan downloaded comes with its **SHA-256**, shown in the dialog once the file is ready (with **Copy**), and printed by `tsq export`. Send it with the file, by another channel: whoever receives the file runs `sha256sum <file>` (`Get-FileHash` on Windows) and gets the same value when the file is unchanged. Reports carry no seal nor signature.
 
 **The test plan of a test definition**: **Test plan…**, beside **Generate…** on the Datapacks page, gives what the test

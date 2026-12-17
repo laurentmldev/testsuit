@@ -23,7 +23,8 @@ import html
 from dataclasses import dataclass, field
 
 from testsuit.sequencer import review as rv
-from testsuit.sequencer.campaigns import _CSS, INTERVENTION, _duration, _seconds, a, badge, verdict_html
+from testsuit.sequencer.campaigns import (_CSS, INTERVENTION, _duration, _seconds, a, badge, report_header,
+                                         verdict_html)
 from testsuit.sequencer.reportlinks import OnlineLinks
 from testsuit.sequencer.reportsections import BY_ID, Selection
 
@@ -245,26 +246,33 @@ def run_report_html(run: dict, journal: list[dict] | None = None, links=None, re
     toc = "".join(f'<a href="#sec-{s.id}">{e(BY_ID[s.id].title)}</a>' for s in selection.sections)
     title = run.get("testdef") or rid
     campaign = run.get("campaign_run")
+    banner += _reason_html(run)
+    results = (a(to.results(rid), "results zip") if run.get("results") and to.results(rid) else
+               '<span class="muted">' + ("in the sequencer" if run.get("results") else "none") + "</span>")
+    header = report_header(f'{e(str(title))} {verdict_html(run.get("verdict") or run.get("state"), run.get("raw_verdict"))}', [
+        ("run", a(to.run(rid), f"<code>{e(rid)}</code>")),
+        ("datapack", f'<code>{e(str(run.get("name") or ""))}</code>'),
+        ("submitted", e(str(run.get("submitted_at") or ""))),
+        ("ran", e(_duration(_seconds(run.get("activated_at"), run.get("ended_at")))) if run.get("ended_at") else ""),
+        ("campaign run", a(to.campaign(campaign), f"<code>{e(campaign)}</code>") if campaign else ""),
+        ("runs again", a(to.run(run["rerun_of"]), f'<code>{e(run["rerun_of"])}</code>') if run.get("rerun_of") else ""),
+        ("ran on", e(bound) or '<span class="muted">not bound</span>'),
+        ("results", results),
+    ], banner=banner, draft=st == rv.OPEN)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(str(title))} · run report{e(title_suffix)}</title><style>{_CSS}{_LOG_CSS}{parts.CSS}</style></head>
 <body><main>
-{banner}
-<h1>{e(str(title))} {verdict_html(run.get("verdict") or run.get("state"), run.get("raw_verdict"))}</h1>
-<div class="muted">run {a(to.run(rid), f"<code>{e(rid)}</code>")}
- · datapack <code>{e(str(run.get("name") or ""))}</code> · submitted {e(str(run.get("submitted_at") or ""))}
- {" · ran " + e(_duration(_seconds(run.get("activated_at"), run.get("ended_at")))) if run.get("ended_at") else ""}
- {" · campaign run " + a(to.campaign(campaign), "<code>" + e(campaign) + "</code>") if campaign else ""}
- {" · runs again " + a(to.run(run["rerun_of"]), "<code>" + e(run["rerun_of"]) + "</code>") if run.get("rerun_of") else ""}</div>
-{f'<div class="warn">{e(str(run["reason"]))}</div>' if run.get("reason") else ""}
-<dl style="margin-top:12px">
-<dt>Ran on</dt><dd>{e(bound) or '<span class="muted">not bound</span>'}</dd>
-<dt>Results</dt><dd>{a(to.results(rid), "results zip") if run.get("results") and to.results(rid) else '<span class="muted">' + ("in the sequencer" if run.get("results") else "none") + "</span>"}</dd>
-</dl>
+{header}
 <nav class="rtoc">{toc}<span class="spacer"></span><button type="button" data-fold="open">Expand all</button><button type="button" data-fold="close">Collapse all</button></nav>
 {body}
 </main><script>{parts.SCRIPT}</script></body></html>
 """
+
+
+def _reason_html(run: dict) -> str:
+    """Why the run ended as it did."""
+    return f'<div class="warn" style="margin:0 0 14px">{html.escape(str(run["reason"]))}</div>' if run.get("reason") else ""
 
 
 def _logs_html(logs: list[dict] | None, rid: str, to, intro: str = "") -> str:

@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-from testsuit.sequencer.campaigns import _CSS
+from testsuit.sequencer.campaigns import _CSS, report_header
 from testsuit.sequencer.reportsections import SectionDef, Selection
 
 e = html.escape
@@ -439,16 +439,17 @@ def test_plan_html(data: PlanData, raw_pipeline: dict | None = None, sections=No
     title = td.get("name") or td.get("id") or td.get("path") or "test definition"
     git = data.git or {}
     ref = git.get("tag") or (git.get("commit") or "")[:12]
+    header = report_header(f'{e(str(title))} <span class="muted">· test plan</span>', [
+        ("test definition", f'<code>{e(str(td.get("id") or ""))}</code> · <code>{e(str(td.get("path") or ""))}</code>'),
+        ("configuration", f'<b>{e(str(td.get("setup_config") or ""))}</b>'),
+        ("workspace", (e(data.workspace) + (f" <code>{e(str(ref))}</code>" if ref else "")) if data.workspace else ""),
+        ("issued", e(data.issued_at) if data.issued_at else ""),
+    ], banner=banner)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(str(title))} · test plan</title><style>{_CSS}{parts.CSS}{PLAN_CSS}</style></head>
 <body><main>
-{banner}
-<h1>{e(str(title))} <span class="muted" style="font-weight:400">· test plan</span></h1>
-<div class="muted">test definition <code>{e(str(td.get("id") or ""))}</code> · <code>{e(str(td.get("path") or ""))}</code>
- · configuration <b>{e(str(td.get("setup_config") or ""))}</b>
- {(" · " + e(data.workspace) + (" <code>" + e(str(ref)) + "</code>" if ref else "")) if data.workspace else ""}
- {" · issued " + e(data.issued_at) if data.issued_at else ""}</div>
+{header}
 {f'<p>{e(str(td["description"]))}</p>' if td.get("description") else ""}
 <nav class="rtoc">{toc}<span class="spacer"></span><button type="button" data-fold="open">Expand all</button><button type="button" data-fold="close">Collapse all</button></nav>
 {body}

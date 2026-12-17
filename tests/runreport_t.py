@@ -138,6 +138,30 @@ def test_run_export_sections(run_with_lab_changes, tmp_path):
         asyncio.run(seq.start_export("campaign", "x", sections="review"))
 
 
+def test_report_header_matches_the_exploit_report():
+    """A run report, a campaign report and a test plan start as the exploit_runner report: its logo (the one a plugin
+    sets), the title in a frame, a table of what the report is about; a DRAFT watermark while the review is open."""
+    from testsuit.exploit.runner import report_html as rh
+    from testsuit.sequencer.campaigns import report_html as campaign_report_html
+    from testsuit.sequencer.runreport import run_report_html
+    run = {"id": "r1", "testdef": "count", "state": "done", "verdict": "failed", "name": "count_dp",
+           "submitted_at": "2026-12-17T10:00:00+00:00", "conform": True, "review": {"state": "open"},
+           "binding": {"slots": {"dut": "counter_1"}}}
+    page = run_report_html(run)
+    assert re.search(r'<div class="report-logo">\s*<svg class="mxp-logo"', page) and ">M-Exploit<" in page
+    assert re.search(r'<h1 class="main-title">count <span class="badge failed">', page)
+    assert re.search(r'<table class="main-info">.*<th>datapack</th><td><code>count_dp</code>.*<th>ran on</th><td>dut=counter_1', page)
+    assert '<div class="watermark">- DRAFT -</div>' in page
+    assert '<div class="watermark">' not in run_report_html({**run, "review": {"state": "signed_off"}})
+    try:
+        rh.set_default_report_logo(title="Toy Train")                       # as a plugin does
+        assert ">Toy Train<" in campaign_report_html({"id": "c1", "campaign": "nightly", "state": "done", "conform": True})
+        rh.set_default_report_logo(svg="")
+        assert '<div class="report-logo">' not in run_report_html(run)
+    finally:
+        rh.set_default_report_logo()
+
+
 def test_files_section_shows_modified_inputs():
     """An input found modified on the target (run.inputs): flagged, the run's inputs not conform."""
     from testsuit.sequencer.reportlinks import OnlineLinks
