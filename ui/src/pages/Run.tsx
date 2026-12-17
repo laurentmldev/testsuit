@@ -24,7 +24,7 @@ import { layout, mergeGroupEdges } from "../graph";
 import { ago, attempt, Badge, BreakpointTag, classes, ConsoleText, Elapsed, openInNewTab, setQuery, Spinner, STATE_COLORS, time, useTick, ViaTag } from "../util";
 import { Named } from "../kinds";
 import { ManualOperations, rerun } from "./Manual";
-import { breakpointOf, Interventions, PauseBanners, StepActions, StepModeControl, UpcomingBreakpoints } from "./Operator";
+import { BreakpointTimeoutBanner, breakpointOf, Interventions, PauseBanners, StepActions, StepModeControl, UpcomingBreakpoints } from "./Operator";
 import { abort, ACTIVE, PriorityInput, repost, RunStateBadge } from "./Queue";
 import { ExportButton, ReviewButtons, ReviewedVerdict, ReviewNotes, ReviewStateBadge, RunReviewTab } from "./Review";
 import { RunIssuesTab, TargetIssues, useRunIssues } from "./Issues";
@@ -91,6 +91,7 @@ function StepNode({ data }: NodeProps) {
       <div className="step-id">{d.label}</div>
       {/* the run waits at its breakpoint now: it blinks, until Continue, Run again or Accept in the banner above */}
       {d.paused ? <span className="chip breakpoint-tag waiting" title={tr("The run waits at its breakpoint: Continue, Run again or Accept in the banner above")}>{tr("⏸ waits for you")}</span>
+        : d.timedOut ? <span className="chip breakpoint-tag timed-out" title={tr("Nobody pressed Continue at this breakpoint within the breakpoint timeout: the run ended here, in error")}>{tr("⏱ breakpoint timed out")}</span>
         : d.part !== "finally" && <BreakpointTag mode={d.breakpoint} cleared={d.cleared} by={d.breakpointBy} />}
       {(d.items || []).some((i: any) => i.state === "running" && i.manual && !i.manual.outcome)
         ? <div className="step-action step-manual" title={tr("Waits for a manual operation: open it from the banner above")}>{tr("✋ waits for you")}</div>
@@ -204,12 +205,14 @@ function commentHeight(text: string): number {
   return 14 + lines * 17;
 }
 
-export function RunGraph({ pipeline, records, selected, onSelect, onBackground, focus, focusAt = 0.5, control, className }: {
+export function RunGraph({ pipeline, records, selected, onSelect, onBackground, focus, focusAt = 0.5, control, timedOut, className }: {
   pipeline: any; records: any[]; selected: string | null; onSelect: (key: string, step: any, phase: string) => void;
   /** a click on the graph but on a step: its background, a phase or sub-pipeline frame, a comment card */
   onBackground?: () => void;
   /** the run's step mode: the written breakpoints an operator cleared show struck, the steps it waits after blink */
   control?: any;
+  /** the step ('phase:step') at whose breakpoint nobody answered in time: the run ended there, in error */
+  timedOut?: string | null;
   focus?: string | null;                         // a step ('phase:step') to bring into view, at the same zoom
   focusAt?: number;                              // where across the graph it is brought: 0.5 the middle, 1/3 its left third
   className?: string;
@@ -387,6 +390,7 @@ export function RunGraph({ pipeline, records, selected, onSelect, onBackground, 
         ...n.data, label: step.id.split(".").pop(), action: `${step.action === "do" ? step.do : step.action}${target ? ` · ${target}` : ""}${paramText ? ` · ${paramText.length > 40 ? paramText.slice(0, 39) + "…" : paramText}` : ""}${met ? ` · ${met}` : ""}`,
         state, items, part: step.part, selected: isOfStep(selected, phase, step.id), ...breakpointOf(control, phase, step, state),
         paused: (control?.paused || []).some((p: any) => p.step === `${phase}:${step.id}`),
+        timedOut: timedOut === `${phase}:${step.id}`,
         selectedSlot: isOfStep(selected, phase, step.id) ? (selected!.match(/\[(.*)\]$/)?.[1] ?? slotOf(items[0])) : null,
         onPickSlot: (slot: string) => onSelect(stepKey(phase, step.id, slot), step, phase),
         title: tr("{0}:{1}\n{2}{3}{4}{5}\nneeds: {6}\n{7}", phase, step.id, step.action, step.do ? " " + step.do : "", paramText ? `\nparameters: ${paramText}` : "", step.if ? `\nif ${step.if}` : "", step.needs.join(", ") || "-", items.map((i: any) => `${slotOf(i) || "-"}: ${i.state}${i.reason ? " (" + i.reason + ")" : ""}`).join("\n")),
@@ -674,7 +678,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
       {r.campaign_run && <div className="muted small">{trx("part of campaign run {0}{1}", <a href={`#/campaigns/${r.campaign_run}`}>{r.campaign_run}</a>, r.rerun_of && <>{" "}{trx("· runs again the datapack of run {0}", <a href={`#/runs/${r.rerun_of}`}>{r.rerun_of}</a>)}</>)}</div>}
       <ManualOperations runId={r.id} records={records} onAnswered={run.refresh} />
       <PauseBanners run={r} onChanged={run.refresh} />
-      {r.reason && <div className="banner warn">{r.reason}</div>}
+      {r.control?.timed_out ? <BreakpointTimeoutBanner run={r} /> : r.reason && <div className="banner warn">{r.reason}</div>}
       {r.wait ? <WaitBanner run={r} onRetry={run.refresh} /> : r.waiting_for && <div className="banner info">{trx("Waiting for: {0}", r.waiting_for)}</div>}
       {r.inputs?.conform === false && (
         <div className="banner warn">
@@ -693,7 +697,7 @@ export function RunPage({ id, tab: asked, editor, file, line }: { id: string; ta
         <>
           {live && <UpcomingBreakpoints run={r} pipeline={pipeline.data} records={records} onPick={(k) => { pick(k); setPanel(true); }} />}
           <div className="run-pipeline">
-            {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => { pick(k); setPanel(true); }} onBackground={() => setPanel(false)} control={live ? r.control : undefined}
+            {pipeline.data ? <RunGraph pipeline={pipeline.data} records={records} selected={selected} onSelect={(k) => { pick(k); setPanel(true); }} onBackground={() => setPanel(false)} control={live ? r.control : undefined} timedOut={r.control?.timed_out?.step}
               focus={!pinned && running ? `${running.phase}:${running.id}` : null} focusAt={1 / 3} className="run-graph" />
               : <p className="muted">{pipeline.error || tr("Loading the pipeline…")}</p>}
             {live && (pinned || !selected) && runningKey && <button className="small run-follow" onClick={followRunning} title={tr("Select the step running now, and keep following the steps as they run (clicking a running step does it too)")}>{tr("Follow the running step")}</button>}

@@ -320,6 +320,8 @@ timeout = "60s"
 max_attempts = 3
 [sequencer.monitor]
 interval = "30s"
+[sequencer.breakpoints]              # section 10.4
+timeout = "3600s"                    # a run paused at a breakpoint without an answer by then ends in error; 0 or "off": no limit
 ```
 
 `tsq config` prints the settings in use, with where each one comes from (`testsuit.toml` or default).
@@ -1330,6 +1332,8 @@ More:
 - The step's card shows a **⏸ breakpoint** (or **⏸ on error**) tag, in the pipeline editor and on the Run page (struck
   there when cleared; there, a breakpoint ticked for the run shows too, before the step runs).
 - In the pipeline editor, it is the **Breakpoint** choice of the step's **Options**.
+- A pause waits at most `[sequencer.breakpoints] timeout` (1 hour by default) for **Continue**. Then the run ends in
+  error: a **breakpoint timeout** (section 10.4).
 
 ```yaml
 - {id: flash, slot: dut, do: flash, breakpoint: on_error}   # look at the bench before the next steps go on
@@ -2135,6 +2139,16 @@ A test with a person in the loop may need a step run again even though it succee
     - **Run again**;
     - for a step that did not succeed, **Accept…** (counted as succeeded, the run non-conform).
   - Back to **off**, the paused steps go on.
+  - **Breakpoint timeout**: a pause waits at most `[sequencer.breakpoints] timeout` (`3600s` by default; `0` or
+    `"off"`: no limit). Its banner says when (**⏱ the run ends in error in 42 min without an answer**, in red in its
+    last 5 minutes). Without an answer by then, the steps of the phase still to run are skipped (`breakpoint timeout
+    after step <step>`), its `finally` steps run, the later phases do not, and the run ends in error. Its reason says
+    so (`breakpoint timeout: nobody pressed Continue within 1h at the breakpoint after step test_run:flash ...`). The
+    Run page shows it in a red **⏱ Breakpoint timeout** banner, the step's card is tagged **⏱ breakpoint timed out**,
+    and the run report has a **BREAKPOINT TIMEOUT** banner and marks the step's rows.
+  - The time paused counts in the phase and pipeline `timeout`. A run ended by one says which one, and whether a
+    step was paused then (`timeout: phase test_run did not end within its phase timeout (10min) while paused at the
+    breakpoint after step test_run:flash`).
   - **The pauses show before they happen**: above the run graph, **Breakpoints to come** lists the steps not ended yet
     that the run will pause after (a click selects one). Their cards carry the tag, a breakpoint ticked for the run
     outlined, and every step still to come is tagged **⏸ each step** when it pauses after each step.

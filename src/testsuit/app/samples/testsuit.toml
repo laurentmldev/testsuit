@@ -336,6 +336,12 @@ modes = ["exploit"]
 #timeout = "60s"
 #max_attempts = 3
 
+# How long a run paused at a breakpoint (step-by-step mode) waits for the operator's Continue: without an answer by
+# then, the steps of its phase still to run are skipped and the run ends in error (a "breakpoint timeout").
+# 0 or "off": no limit. The time paused also counts in the pipeline's and phase's own timeouts.
+#[sequencer.breakpoints]
+#timeout = "3600s"
+
 # How often the state of the components is monitored.
 #[sequencer.monitor]
 #interval = "30s"

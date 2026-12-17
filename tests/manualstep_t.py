@@ -429,3 +429,52 @@ def test_written_breakpoints(tmp_path, monkeypatch):
         await seq.close()
         return run
     assert asyncio.run(off())["verdict"] == "succeeded"
+
+
+def test_breakpoint_timeout(tmp_path, monkeypatch):
+    """nobody answers a pause within [sequencer.breakpoints] timeout (default 1h): the phase's steps still to run are
+    skipped, its finally steps run, and the run ends in error saying why; a phase timeout reached while paused says so"""
+    from testsuit.sequencer.config import BreakpointSettings, Config
+    assert Config().breakpoints.timeout == 3600.0
+    assert BreakpointSettings(timeout="off").timeout is None and BreakpointSettings(timeout=0).timeout is None
+    assert BreakpointSettings(timeout="30min").timeout == 1800.0
+    monkeypatch.setattr(datapack_tools, "git_state", lambda folder: {"commit": "0" * 40, "tag": None, "clean": False})
+    bench = Bench(tmp_path, stages=1)
+    pipeline = copy.deepcopy(PIPELINE)
+    pipeline["phases"][0]["steps"][1]["breakpoint"] = "always"           # start
+    zip_path = bench.build("bp_timeout", pipeline, duration=0)
+
+    async def main(timeout):
+        seq = bench.sequencer()
+        seq.config.breakpoints.timeout = timeout
+        run = seq.submit(zip_path)
+        seen = {}
+
+        async def operator(seq):
+            await paused(seq, run["id"], "test_run:start")
+            seen["until"] = seq.executions[run["id"]].ctx.pauses["test_run:start"].get("until")
+        [run] = await run_until_done(seq, [run["id"]], during=operator)
+        seen["report"] = seq.run_report_html(run["id"])
+        await seq.close()
+        return run, seen
+    run, seen = asyncio.run(main(0.3))
+    assert seen["until"]
+    assert "BREAKPOINT TIMEOUT</b>: the run ended in error because nobody pressed Continue within 0.3s" in seen["report"]
+    assert "⏱ breakpoint timed out</b>" in seen["report"]
+    assert run["verdict"] == "error" and run["reason"].startswith("breakpoint timeout: nobody pressed Continue within 0.3s")
+    assert "after step test_run:start" in run["reason"]
+    assert run["control"]["timed_out"]["step"] == "test_run:start" and run["control"]["timed_out"]["after"] == 0.3
+    assert record_of(run, "start")["state"] == "succeeded"
+    assert record_of(run, "ready")["state"] == "skipped"
+    assert record_of(run, "ready")["reason"] == "breakpoint timeout after step start"
+    assert all(s["state"] == "succeeded" for s in run["steps"] if s["id"] == "collect" and s["phase"] == "test_run")
+    assert all(s["phase"] != "exploit" for s in run["steps"])           # the next phase does not run
+
+    phased = copy.deepcopy(pipeline)
+    phased["phases"][0]["timeout"] = "1s"
+    zip_path = bench.build("bp_phase_timeout", phased, duration=0)
+    run, seen = asyncio.run(main(None))
+    assert run["verdict"] == "error" and "BREAKPOINT TIMEOUT" not in seen["report"]
+    assert run["reason"] == ("timeout: phase test_run did not end within its phase timeout (1s) while paused at the "
+                             "breakpoint after step test_run:start (the time paused counts)")
+    assert "timed_out" not in (run["control"] or {})

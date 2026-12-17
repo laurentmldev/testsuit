@@ -3933,5 +3933,16 @@
  "i7lk6b": "exploit_runner s'està iniciant",
  "3zbuvk": "{0} % fet (feu clic al pas per a cada sessió i cada test run)",
  "uuslh9": "El que executarà, les seves claus avaluades tal com l'execució les veu ara (apunteu un valor per veure'n la clau):",
- "rh2il6": "El que executarà, les seves claus avaluades a partir dels registres de l'execució, arrels remotes tal com estan configurades (apunteu un valor per veure'n la clau):"
+ "rh2il6": "El que executarà, les seves claus avaluades a partir dels registres de l'execució, arrels remotes tal com estan configurades (apunteu un valor per veure'n la clau):",
+ "bah8fr": "ara",
+ "1f0d8fn": "d'aquí a {0} h {1} min",
+ "ssa2ag": "{0} s",
+ "vu5ox5": "{0} h",
+ "zqj3dx": "⏱ Temps d'espera del punt d'aturada esgotat: l'execució ha acabat en error",
+ "14b31ky": "Ningú no ha premut Continua en {0} al punt d'aturada després del pas {1} (en pausa a les {2}, acabada a les {3}).",
+ "31zpby": "Els passos d'aquella fase pendents s'han omès, els seus passos finally s'han executat i les fases següents no s'han executat. El pas mateix ha conservat el seu propi veredicte. El temps que una execució espera en un punt d'aturada el fixa [sequencer.breakpoints] timeout (1 h per defecte).",
+ "eq164m": "A les {0}, sense resposta, els passos pendents s'ometen i l'execució acaba en error (temps d'espera del punt d'aturada, [sequencer.breakpoints] timeout)",
+ "10r3wko": "⏱ l'execució acaba en error {0} sense resposta",
+ "1t1s48a": "Ningú no ha premut Continua en aquest punt d'aturada dins del temps d'espera: l'execució ha acabat aquí, en error",
+ "1we96bk": "⏱ temps del punt d'aturada esgotat"
 }
