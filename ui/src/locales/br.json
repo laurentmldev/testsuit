@@ -2611,7 +2611,6 @@
  "f80epg": "O heuliañ ar bazenn o treiñ: klikit war unan all evit paouez, war unan o treiñ evit heuliañ en-dro.",
  "f8gyyo": "Id",
  "f92r62": "Mod pazenn",
- "f9kzr1": "Ar pezh a vo erounezet, evel m'eo skrivet (e {{ alc'hwezioù }} a vez leuniet pa vez erounezet) :",
  "fbrodp": "seurt pazenn ebet: ouzhpennit ur bazenn eus ar seurt c'hoantaet eus ar banell a-gleiz, ha goude dilamit houmañ",
  "fcti66": "ezvontoù pep lec'h eus {0}",
  "fczvun": "ezvontoù {0} er prantad {1}",
@@ -3932,5 +3931,7 @@
  "e94ckb": "e roll-gortoz : dielfennadurioù all a implij ar mekanik-mañ…",
  "9uuivy": "o c'hortoz memor dieub…",
  "i7lk6b": "exploit_runner a loc'h",
- "3zbuvk": "{0} % graet (klikit war ar bazenn evit pep dalc'h ha pep test run)"
+ "3zbuvk": "{0} % graet (klikit war ar bazenn evit pep dalc'h ha pep test run)",
+ "uuslh9": "Ar pezh a lañso, e alc'hwezioù priziet evel ma wel an erounit anezho bremañ (merkit un dalvoudegezh evit gwelet he alc'hwez) :",
+ "rh2il6": "Ar pezh a lañso, e alc'hwezioù priziet diouzh enrolladennoù an erounit, gwriziadoù a-bell evel ma 'z int kefluniet (merkit un dalvoudegezh evit gwelet he alc'hwez) :"
 }

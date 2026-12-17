@@ -2391,6 +2391,8 @@ def test_daemon_api_and_cli(daemon, capsys):
     start = requests.get(f"{url}/runs/{run['id']}/steps/test_run:start/command").json()
     assert [(c["slot"], c["bound"], c["kind"]) for c in start["commands"]] == [("dut", True, "run")], start
     assert start["commands"][0]["component"] and start["commands"][0]["text"]
+    shown = "".join(seg["text"] for seg in start["commands"][0]["segments"])    # its keys evaluated
+    assert "{{" not in shown and shown.startswith("sh /") and "/dut/input/app.sh " in shown, start
     collect = requests.get(f"{url}/runs/{run['id']}/steps/test_run:collect/command").json()
     assert collect["commands"][0]["text"] == "built-in collect", collect
     assert requests.get(f"{url}/runs/{run['id']}/steps/test_run:nope/command").status_code == 404
@@ -3696,13 +3698,53 @@ def test_step_command_before_binding(bench):
         dp = load_datapack(Path(run["dir"]))
         steps = [(f.phase.id, s.id, s.step.do) for f in dp.phases for s in [*f.steps, *f.finally_] if s.step.do]
         phase, step, name = next(x for x in steps if x[2] == "start")
-        out = seq.step_command(dp, Binding(), phase, step)
+        out = seq.step_command(dp, Binding(), phase, step, run)
+        script = seq.step_command(dp, Binding(), "exploit", "analyse", run)
         await seq.close()
-        return out, name
-    out, name = asyncio.run(main())
+        return out, name, script, run
+    out, name, script, run = asyncio.run(main())
     [command] = out["commands"]
     assert command["name"] == name and command["bound"] is False and command["component"], out
     assert command["kind"] == "run" and command["text"], out
+    # its keys evaluated, with the remote root as configured of the component that would take the slot
+    assert out["live"] is False
+    shown = "".join(seg["text"] for seg in command["segments"])
+    root = str(bench.root / "remote" / command["component"])
+    assert "{{" not in shown and shown == f"sh {root}/.tsq/{run['id']}/dut/input/app.sh {root}/.tsq/{run['id']}/dut/output" \
+        or shown == f"sh {root}/dut/input/app.sh {root}/dut/output", shown
+    assert [seg["key"] for seg in command["segments"] if seg["key"]] == ["component.input_dir", "component.output_dir"]
+    # a step's own script: evaluated too, on the component that would take its slot
+    assert script["script"]["text"].startswith("sh {{ slot.input_dir }}")
+    seq_root = str(bench.root / "remote" / "seq_host")
+    assert "".join(seg["text"] for seg in script["script"]["segments"]).startswith(f"sh {seq_root}/.tsq/{run['id']}/analysis/input/check.sh "), script
+    # a key nothing defines before it runs: kept as written, with why
+    assert Sequencer._segments("echo {{ nope.x }}", {}, "w")[1]["missing"] == ["nope.x"]
+
+
+def test_step_command_live_keys(bench):
+    """A run executing: a step not run yet shows its command with the keys it will run with (remote roots resolved)."""
+    from testsuit.sequencer.intake import load_datapack
+    from testsuit.sequencer.scheduler import Binding
+    seen = {}
+
+    async def main():
+        seq = bench.sequencer()
+        run = seq.submit(bench.build(duration="1s"))
+
+        async def during(seq):
+            await running_step(seq, run["id"], "test_run:run")
+            now = seq.store.get_run(run["id"])
+            dp = load_datapack(Path(now["dir"]))
+            seen["start"] = seq.step_command(dp, Binding.from_dict(now.get("binding")), "test_run", "start", now)
+            seen["bound"] = seq.executions[run["id"]].ctx.bound["dut"].root
+        await run_until_done(seq, [run["id"]], during=during)
+        await seq.close()
+    asyncio.run(main())
+    out = seen["start"]
+    [command] = out["commands"]
+    assert out["live"] is True and command["bound"] is True, out
+    shown = "".join(seg["text"] for seg in command["segments"])
+    assert shown.startswith(f"sh {seen['bound']}/") and "{{" not in shown, shown
 
 
 def test_copy_step_logs_names(tmp_path):

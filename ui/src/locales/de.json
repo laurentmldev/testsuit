@@ -2611,7 +2611,6 @@
  "f80epg": "Folgt dem laufenden Schritt: auf einen anderen klicken zum Beenden, auf einen laufenden, um wieder zu folgen.",
  "f8gyyo": "ID",
  "f92r62": "Einzelschrittmodus",
- "f9kzr1": "Was er ausführen wird, wie geschrieben (seine {{ Schlüssel }} werden beim Ausführen gefüllt):",
  "fbrodp": "kein Schritttyp: einen Schritt des gewünschten Typs im linken Bereich hinzufügen, dann diesen löschen",
  "fcti66": "Ausgaben jedes Slots von {0}",
  "fczvun": "Ausgaben von {0} in Phase {1}",
@@ -3932,5 +3931,7 @@
  "e94ckb": "in der Warteschlange: andere Kriterienläufe belegen diese Maschine…",
  "9uuivy": "wartet auf freien Arbeitsspeicher…",
  "i7lk6b": "exploit_runner startet",
- "3zbuvk": "{0} % erledigt (Schritt anklicken für jede Session und jeden Testlauf)"
+ "3zbuvk": "{0} % erledigt (Schritt anklicken für jede Session und jeden Testlauf)",
+ "uuslh9": "Was er ausführen wird, seine Schlüssel so ausgewertet, wie der Lauf sie jetzt sieht (auf einen Wert zeigen, um seinen Schlüssel zu sehen):",
+ "rh2il6": "Was er ausführen wird, seine Schlüssel aus den Aufzeichnungen des Laufs ausgewertet, entfernte Wurzeln wie konfiguriert (auf einen Wert zeigen, um seinen Schlüssel zu sehen):"
 }

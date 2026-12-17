@@ -470,7 +470,7 @@ def create_app(seq: Sequencer, lifespan=None, auth=None, provider=None) -> FastA
         phase, _, step_id = step.partition(":")
         dp = await asyncio.to_thread(load_datapack, Path(run["dir"]), run.get("routing"))
         try:
-            return seq.step_command(dp, Binding.from_dict(run.get("binding")), phase, step_id)
+            return seq.step_command(dp, Binding.from_dict(run.get("binding")), phase, step_id, run)
         except SequencerError as e:
             raise HTTPException(404, str(e)) from e
 
