@@ -55,8 +55,8 @@ from testsuit.sequencer import review as review_mod
 from testsuit.sequencer.runlog import RunLog
 if TYPE_CHECKING:
     from testsuit.reqs.coverage import Coverage
-from testsuit.sequencer.util import (SequencerError, deep_merge, dump_yaml, file_sha256, now, parse_duration, render,
-                                     wait_event)
+from testsuit.sequencer.util import (SequencerError, deep_merge, dump_yaml, duration_text, file_sha256, now, parse_duration,
+                                     render, wait_event)
 
 log = logging.getLogger("testsuit.sequencer")
 
@@ -981,6 +981,8 @@ class Sequencer:
         self.store.update_run(run["id"], state="queued", verdict=None, reason=None, submitted_at=now(),
                               activated_at=None, ended_at=None, waiting_for=None, attempts=0, binding=None,
                               phase=None, results=None, warnings=None, steps=None, abort=None, interventions=None,
+                              # its step mode kept, not what happened at its breakpoints
+                              control={k: v for k, v in (run.get("control") or {}).items() if k not in ("paused", "timed_out")},
                               dir=str(run_dir / bag.name), local=int(self.local), owner=OWNER)
         if run.get("campaign_run"):                          # its campaign run is not over any more
             self.store.update_campaign_run(run["campaign_run"], ended_at=None, verdict=None)
@@ -1886,14 +1888,17 @@ class RunExecution:
         written = any(fs.step.breakpoint in ("always", "on_error") for flat in self.datapack.phases for fs in flat.steps)
         ctx.step_mode = {"mode": control.get("mode") or ("breakpoints" if written else "off"),
                          "breakpoints": list(control.get("breakpoints") or []), "cleared": list(control.get("cleared") or [])}
+        ctx.breakpoint_timeout = self.seq.config.breakpoints.timeout
         return ctx
 
     def save_control(self) -> None:
         """The step-by-step mode of the run and the steps paused now, for every process and the runs list."""
         if self.ctx is None:
             return
-        paused = [{"step": k, "verdict": p["verdict"], "since": p["since"]} for k, p in self.ctx.pauses.items()]
-        self.store.update_run(self.run_id, control={**self.ctx.step_mode, "paused": paused})
+        paused = [{"step": k, "verdict": p["verdict"], "since": p["since"], **({"until": p["until"]} if p.get("until") else {})}
+                  for k, p in self.ctx.pauses.items()]
+        self.store.update_run(self.run_id, control={**self.ctx.step_mode, "paused": paused,
+                                                    **({"timed_out": self.ctx.timed_out} if self.ctx.timed_out else {})})
 
     def add_nonconform(self, why: str) -> None:
         known = list(self.store.get_run(self.run_id)["nonconform"] or [])
@@ -2082,8 +2087,12 @@ class RunExecution:
                 remaining = max(1.0, deadline - time.monotonic())
             phase_timeout = parse_duration(flat.phase.timeout)
             limit = min([t for t in (remaining, phase_timeout) if t] or [None]) if (remaining or phase_timeout) else None
-            verdict = await PhaseRunner(self.ctx, flat).run(limit)
+            which = (f"its phase timeout ({duration_text(phase_timeout)})" if phase_timeout and limit == phase_timeout
+                     else f"the pipeline timeout ({duration_text(timeout)})" if timeout else "")
+            verdict = await PhaseRunner(self.ctx, flat).run(limit, which)
             self.phase_verdicts[phase_id] = verdict
+            if self.ctx.end_reason and not self.reason:
+                self.reason = self.ctx.end_reason
             self.snapshot_steps()
             self.release_after(order[index + 1:])
         verdicts = list(self.phase_verdicts.values())
@@ -2471,6 +2480,7 @@ class RunExecution:
             "steps": [r.as_dict() for r in (self.ctx.records.values() if self.ctx else [])],
             **({"replaced_steps": self.ctx.history} if self.ctx and self.ctx.history else {}),
             **({"interventions": self.ctx.interventions} if self.ctx and self.ctx.interventions else {}),
+            **({"breakpoint_timeout": self.ctx.timed_out} if self.ctx and self.ctx.timed_out else {}),
             "lab_warnings": self.seq.lab.warnings, "abort": self.abort_mode,
             **({"campaign_run": current["campaign_run"]} if current.get("campaign_run") else {}),
             **({"routing": current["routing"]} if current.get("routing") else {})})

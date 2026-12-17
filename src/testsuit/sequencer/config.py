@@ -113,6 +113,18 @@ class MonitorSettings(_Model):
         return parse_duration(v)
 
 
+class BreakpointSettings(_Model):
+    # how long a run waits at a breakpoint for the operator's answer before it ends in error; 0 or "off": no limit
+    timeout: float | None = 3600.0
+
+    @field_validator("timeout", mode="before")
+    @classmethod
+    def _duration(cls, v):
+        if v in (None, False, "off", "none", ""):
+            return None
+        return parse_duration(v) or None
+
+
 class Config(_Model):
     lab: LabSettings = Field(default_factory=LabSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
@@ -120,6 +132,7 @@ class Config(_Model):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     selftest: SelftestSettings = Field(default_factory=SelftestSettings)
     monitor: MonitorSettings = Field(default_factory=MonitorSettings)
+    breakpoints: BreakpointSettings = Field(default_factory=BreakpointSettings)
     plugins: list[str] = Field(default_factory=list)
 
     # where the file was read from, and which settings it gave (the others are defaults)
@@ -194,6 +207,7 @@ def config_of(app) -> Config:
     """The configuration of the sequencer in an AppConfig (testsuit.toml): its [sequencer] table."""
     seq = app.sequencer
     config = Config(lab=seq.lab, storage=seq.storage, queue=seq.queue, selftest=seq.selftest, monitor=seq.monitor,
+                    breakpoints=seq.breakpoints,
                     plugins=list(seq.plugins),
                     server=ServerSettings(listen=seq.listen, editor=seq.server.editor, workspaces=seq.server.workspaces))
     config.file = app.file

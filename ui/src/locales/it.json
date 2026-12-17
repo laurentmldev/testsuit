@@ -3933,5 +3933,16 @@
  "i7lk6b": "exploit_runner si sta avviando",
  "3zbuvk": "{0}% fatto (clicca sul passo per ogni sessione e ogni test run)",
  "uuslh9": "Ciò che eseguirà, le sue chiavi valutate come l'esecuzione le vede ora (punta un valore per vederne la chiave):",
- "rh2il6": "Ciò che eseguirà, le sue chiavi valutate dai registri dell'esecuzione, radici remote come configurate (punta un valore per vederne la chiave):"
+ "rh2il6": "Ciò che eseguirà, le sue chiavi valutate dai registri dell'esecuzione, radici remote come configurate (punta un valore per vederne la chiave):",
+ "bah8fr": "ora",
+ "1f0d8fn": "tra {0} h {1} min",
+ "ssa2ag": "{0} s",
+ "vu5ox5": "{0} h",
+ "zqj3dx": "⏱ Timeout del punto di interruzione: l'esecuzione è terminata in errore",
+ "14b31ky": "Nessuno ha premuto Continua entro {0} al punto di interruzione dopo il passo {1} (in pausa alle {2}, terminata alle {3}).",
+ "31zpby": "I passi di quella fase ancora da eseguire sono stati saltati, i suoi passi finally sono stati eseguiti e le fasi successive no. Il passo stesso ha mantenuto il proprio verdetto. Il tempo di attesa a un punto di interruzione è impostato da [sequencer.breakpoints] timeout (1 h per impostazione predefinita).",
+ "eq164m": "Alle {0}, senza risposta, i passi ancora da eseguire vengono saltati e l'esecuzione termina in errore (timeout del punto di interruzione, [sequencer.breakpoints] timeout)",
+ "10r3wko": "⏱ l'esecuzione termina in errore {0} senza risposta",
+ "1t1s48a": "Nessuno ha premuto Continua a questo punto di interruzione entro il timeout: l'esecuzione è terminata qui, in errore",
+ "1we96bk": "⏱ timeout del punto di interruzione"
 }

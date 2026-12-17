@@ -3933,5 +3933,16 @@
  "i7lk6b": "exploit_runner a loc'h",
  "3zbuvk": "{0} % graet (klikit war ar bazenn evit pep dalc'h ha pep test run)",
  "uuslh9": "Ar pezh a lañso, e alc'hwezioù priziet evel ma wel an erounit anezho bremañ (merkit un dalvoudegezh evit gwelet he alc'hwez) :",
- "rh2il6": "Ar pezh a lañso, e alc'hwezioù priziet diouzh enrolladennoù an erounit, gwriziadoù a-bell evel ma 'z int kefluniet (merkit un dalvoudegezh evit gwelet he alc'hwez) :"
+ "rh2il6": "Ar pezh a lañso, e alc'hwezioù priziet diouzh enrolladennoù an erounit, gwriziadoù a-bell evel ma 'z int kefluniet (merkit un dalvoudegezh evit gwelet he alc'hwez) :",
+ "bah8fr": "bremañ",
+ "1f0d8fn": "a-benn {0} e {1} munut",
+ "ssa2ag": "{0} s",
+ "vu5ox5": "{0} e",
+ "zqj3dx": "⏱ Amzer ar poent-ehan tremenet: echu eo an erounit gant ur fazi",
+ "14b31ky": "Den n'en deus pouezet war Kenderc'hel e-pad {0} er poent-ehan goude ar pazenn {1} (ehanet da {2}, echu da {3}).",
+ "31zpby": "Lammet eo bet pazennoù ar prantad-se a chome da erounit, erounet eo bet e bazennoù finally, ha n'eo ket bet erounet ar prantadoù war-lerc'h. Miret en deus ar bazenn he barnadenn dezhi. Amzer gortoz un erounit en ur poent-ehan a vez lakaet gant [sequencer.breakpoints] timeout (1 e dre ziouer).",
+ "eq164m": "Da {0}, hep respont, e vez lammet ar pazennoù a chom da erounit hag echu e vez an erounit gant ur fazi (amzer ar poent-ehan, [sequencer.breakpoints] timeout)",
+ "10r3wko": "⏱ echuiñ a raio an erounit gant ur fazi {0} hep respont",
+ "1t1s48a": "Den n'en deus pouezet war Kenderc'hel er poent-ehan-mañ a-raok fin an amzer: echu eo an erounit amañ, gant ur fazi",
+ "1we96bk": "⏱ amzer ar poent-ehan tremenet"
 }
